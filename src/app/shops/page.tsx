@@ -428,6 +428,12 @@ export default function ShopsPage() {
             Commandes
           </Link>
           <Link
+            href="/shops/shipdeals"
+            className="inline-flex h-7 items-center rounded-lg border border-border px-2.5 text-[0.8rem] font-medium whitespace-nowrap"
+          >
+            ShipDeal
+          </Link>
+          <Link
             href="/shops/reports"
             className="inline-flex h-7 items-center rounded-lg border border-border px-2.5 text-[0.8rem] font-medium whitespace-nowrap"
           >

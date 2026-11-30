@@ -104,8 +104,16 @@ NODE_ENV=production
 DATABASE_URL="postgresql://chipshop:MOT_DE_PASSE@127.0.0.1:5432/chipshop?schema=public"
 
 BETTER_AUTH_SECRET="...32+ caractères aléatoires, jamais le secret de dev..."
+# Obligatoire en HTTPS public — JAMAIS http://localhost:3011 (sinon TikTok code_challenge).
 BETTER_AUTH_URL="https://shipshop.klambocore.com"
 NEXT_PUBLIC_APP_URL="https://shipshop.klambocore.com"
+SHIPSHOP_PUBLIC_URL="https://shipshop.klambocore.com"
+
+# Login Kit (sinon /api/auth/sign-in/social → PROVIDER_NOT_FOUND)
+TIKTOK_CLIENT_KEY="..."
+TIKTOK_CLIENT_SECRET="..."
+# Redirect TikTok à enregistrer dans le portail :
+# https://shipshop.klambocore.com/api/auth/callback/tiktok
 
 APP_NAME="ShipShop"
 NEXT_PUBLIC_APP_NAME="ShipShop"
@@ -216,7 +224,9 @@ sudo certbot --nginx -d shipshop.klambocore.com
 ## 6. PM2
 
 Chemin VPS : **`/var/www/shop/shipshop`**.  
-L’app écoute en interne sur le **port 3000**. Nginx termine TLS.
+L’app écoute en interne sur le **port 3000** (ou **3011** selon le process PM2).  
+Nginx termine TLS et reverse-proxy vers ce port (`proxy_pass http://127.0.0.1:3011` si besoin).  
+Le port Node ne doit **pas** être exposé publiquement.
 
 Prérequis : `.env` prod, `pnpm install`, `pnpm prisma migrate deploy`, `pnpm build`.
 
@@ -252,6 +262,7 @@ pm2 start shipshop
 ```
 
 **`pnpm build`** (serveur) :
+
 - heap Node plafonné à 2048 Mo
 - saute le typecheck Next (`SHIPSHOP_BUILD_SKIP_TSC=1`) → plus d’exit **137** au « Running TypeScript… »
 - typecheck local/CI : `pnpm typecheck` — build avec typecheck : `pnpm build:checked`

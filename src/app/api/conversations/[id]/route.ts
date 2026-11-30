@@ -59,6 +59,24 @@ export async function GET(
         orderBy: { createdAt: "asc" },
         include: {
           sender: { select: { id: true, name: true, image: true } },
+          shipDeal: {
+            select: {
+              id: true,
+              token: true,
+              status: true,
+              publicPriceCents: true,
+              negotiatedCents: true,
+              discountCents: true,
+              discountPercent: true,
+              quantity: true,
+              shippingCents: true,
+              totalCents: true,
+              currency: true,
+              note: true,
+              expiresAt: true,
+              productId: true,
+            },
+          },
         },
       }),
     ),
@@ -81,7 +99,20 @@ export async function GET(
     ),
   ]);
 
-  return NextResponse.json({ conversation, messages, openIssues });
+  return NextResponse.json({
+    conversation,
+    messages: messages.map((row) => ({
+      ...row,
+      shipDeal: row.shipDeal
+        ? {
+            ...row.shipDeal,
+            discountPercent: Number(row.shipDeal.discountPercent),
+            expiresAt: row.shipDeal.expiresAt?.toISOString() ?? null,
+          }
+        : null,
+    })),
+    openIssues,
+  });
 }
 
 const messageSchema = z.object({

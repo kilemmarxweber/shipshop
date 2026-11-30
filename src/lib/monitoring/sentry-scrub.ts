@@ -1,3 +1,5 @@
+import { shouldDropSentryEvent } from "@/lib/monitoring/sentry-noise";
+
 const SENSITIVE_KEY =
   /(password|authorization|cookie|otp|secret|api[-_]?key|set-auth-token|token|^code$)/i;
 
@@ -33,8 +35,15 @@ type SentryLike = {
   breadcrumbs?: Crumb[];
 };
 
-/** Retire jetons, mots de passe et OTP avant envoi à Sentry. */
-export function scrubSentryEvent<T extends SentryLike>(event: T): T {
+/**
+ * Retire jetons / OTP, et droppe le bruit (sample updateFrom, NetworkError,
+ * aborted, ChunkLoadError…).
+ * beforeSend : `return scrubSentryEvent(event)` — peut renvoyer null.
+ */
+export function scrubSentryEvent<T extends SentryLike>(
+  event: T,
+): T | null {
+  if (shouldDropSentryEvent(event)) return null;
   if (typeof event.message === "string") {
     event.message = scrubString(event.message);
   }

@@ -9,33 +9,75 @@ import { isPlatformRole, orgAccessControl, orgRoles } from "@/lib/org-access";
 import { looksLikeEmail, normalizeAccountPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 import { ensureMembership } from "@/lib/system-org";
+import {
+    applyTikTokPkceToAuthorizeUrl,
+    isTikTokAuthorizeUrl,
+} from "@/lib/tiktok-pkce";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
+import {
+    APIError,
+    createAuthMiddleware,
+    getOAuthState,
+    isAPIError,
+} from "better-auth/api";
 import { bearer, organization } from "better-auth/plugins";
 
+function isLoopbackOrigin(url: string) {
+  try {
+    const host = new URL(url).hostname;
+    return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * URL publique pour OAuth / cookies.
+ * Sur le VPS l’app écoute souvent `http://127.0.0.1:3011` — ne jamais
+ * exposer ça comme redirect_uri TikTok (sinon error code_challenge / Desktop).
+ */
+function authPublicBaseURL() {
+  const configured = (process.env.BETTER_AUTH_URL ?? "").replace(/\/$/, "");
+  const publicUrl = (
+    process.env.SHIPSHOP_PUBLIC_URL ??
+    process.env.NEXT_PUBLIC_APP_URL ??
+    ""
+  ).replace(/\/$/, "");
+
+  if (configured && !isLoopbackOrigin(configured)) return configured;
+  if (publicUrl.startsWith("https://")) return publicUrl;
+  if (configured) return configured;
+  return "http://localhost:3000";
+}
+
 function trustedOrigins() {
-  const base = (process.env.BETTER_AUTH_URL ?? "http://localhost:3000").replace(
-    /\/$/,
-    "",
-  );
+  const base = authPublicBaseURL();
+  const configured = (process.env.BETTER_AUTH_URL ?? "").replace(/\/$/, "");
   const app = (process.env.NEXT_PUBLIC_APP_URL ?? base).replace(/\/$/, "");
+  const publicUrl = (process.env.SHIPSHOP_PUBLIC_URL ?? "").replace(/\/$/, "");
   const extra = (process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? "")
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean);
   return Array.from(
-    new Set([
-      base,
-      app,
-      "http://localhost:3000",
-      "http://localhost:8081",
-      "shipshop://",
-      "shipshop://app",
-      "exp://",
-      "exp://**",
-      ...extra,
-    ]),
+    new Set(
+      [
+        base,
+        configured,
+        app,
+        publicUrl,
+        "http://localhost:3000",
+        "http://localhost:3011",
+        "http://localhost:8081",
+        "https://shipshop.klambocore.com",
+        "shipshop://",
+        "shipshop://app",
+        "exp://",
+        "exp://**",
+        ...extra,
+      ].filter(Boolean),
+    ),
   );
 }
 
@@ -48,13 +90,136 @@ function signInSubject(body: unknown) {
   return raw;
 }
 
+function googleClientIds() {
+  const web = process.env.GOOGLE_CLIENT_ID?.trim();
+  if (!web) return null;
+  const extras = [
+    process.env.GOOGLE_IOS_CLIENT_ID,
+    process.env.GOOGLE_ANDROID_CLIENT_ID,
+  ]
+    .map((id) => id?.trim())
+    .filter((id): id is string => Boolean(id));
+  return extras.length ? [web, ...extras] : web;
+}
+
+function socialProvidersConfig() {
+  const providers: NonNullable<
+    Parameters<typeof betterAuth>[0]["socialProviders"]
+  > = {};
+
+  const googleId = googleClientIds();
+  const googleSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+  if (googleId && googleSecret) {
+    providers.google = {
+      clientId: googleId,
+      clientSecret: googleSecret,
+    };
+  }
+
+  const facebookId = process.env.FACEBOOK_CLIENT_ID?.trim();
+  const facebookSecret = process.env.FACEBOOK_CLIENT_SECRET?.trim();
+  if (facebookId && facebookSecret) {
+    providers.facebook = {
+      clientId: facebookId,
+      clientSecret: facebookSecret,
+    };
+  }
+
+  const tiktokKey = process.env.TIKTOK_CLIENT_KEY?.trim();
+  const tiktokSecret = process.env.TIKTOK_CLIENT_SECRET?.trim();
+  if (tiktokKey && tiktokSecret) {
+    // TikTok Web Login Kit exige HTTPS. En local (Desktop/loopback), PKCE hex
+    // est injecté via hooks.after — le provider Better Auth l'omet encore.
+    const publicBase = authPublicBaseURL();
+    const redirectURI =
+      process.env.TIKTOK_REDIRECT_URI?.trim() ||
+      (publicBase.startsWith("https://")
+        ? `${publicBase}/api/auth/callback/tiktok`
+        : undefined);
+    providers.tiktok = {
+      clientKey: tiktokKey,
+      clientSecret: tiktokSecret,
+      ...(redirectURI ? { redirectURI } : {}),
+    };
+  }
+
+  return providers;
+}
+
+/** Better Auth tiktok.createAuthorizationURL ignore codeVerifier — PKCE Desktop. */
+async function injectTikTokDesktopPkce(ctx: {
+  path?: string;
+  context: {
+    returned?: unknown;
+    responseHeaders?: Headers | null;
+    logger?: { warn: (msg: string) => void };
+  };
+}) {
+  const path = ctx.path ?? "";
+  if (
+    path !== "/sign-in/social" &&
+    path !== "/link-social" &&
+    !path.startsWith("/sign-in/social")
+  ) {
+    return;
+  }
+
+  const returned = ctx.context.returned;
+  if (
+    !returned ||
+    typeof returned !== "object" ||
+    !("url" in returned) ||
+    typeof (returned as { url?: unknown }).url !== "string"
+  ) {
+    return;
+  }
+
+  const rawUrl = (returned as { url: string }).url;
+  if (!isTikTokAuthorizeUrl(rawUrl)) return;
+
+  const oauthState = await getOAuthState();
+  const codeVerifier =
+    oauthState &&
+    typeof oauthState === "object" &&
+    typeof (oauthState as { codeVerifier?: unknown }).codeVerifier === "string"
+      ? (oauthState as { codeVerifier: string }).codeVerifier
+      : null;
+  if (!codeVerifier) {
+    ctx.context.logger?.warn(
+      "[tiktok] OAuth state sans codeVerifier — PKCE non injecté",
+    );
+    return;
+  }
+
+  const fixed = applyTikTokPkceToAuthorizeUrl(rawUrl, codeVerifier);
+  if (fixed === rawUrl) return;
+
+  ctx.context.returned = { ...(returned as object), url: fixed };
+  const location = ctx.context.responseHeaders?.get("Location");
+  if (location && isTikTokAuthorizeUrl(location)) {
+    ctx.context.responseHeaders?.set("Location", fixed);
+  }
+}
+
 export const auth = betterAuth({
+  baseURL: authPublicBaseURL(),
   trustedOrigins: trustedOrigins(),
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
   emailAndPassword: {
     enabled: true,
+  },
+  socialProviders: socialProvidersConfig(),
+  account: {
+    encryptOAuthTokens: true,
+    accountLinking: {
+      enabled: true,
+      // Ne jamais fusionner deux comptes uniquement parce que l'e-mail match.
+      disableImplicitLinking: true,
+      trustedProviders: ["google", "facebook", "tiktok"],
+      allowDifferentEmails: true,
+    },
   },
   // Better Auth rate-limit (IP/path) — stockage DB pour multi-instances.
   // Docs: https://www.better-auth.com/docs/concepts/rate-limit (v1.7.x)
@@ -72,6 +237,10 @@ export const auth = betterAuth({
       "/sign-up/email": {
         window: 60,
         max: 10,
+      },
+      "/sign-in/social": {
+        window: 60,
+        max: 30,
       },
       "/request-password-reset": {
         window: 60,
@@ -195,6 +364,8 @@ export const auth = betterAuth({
       }
     }),
     after: createAuthMiddleware(async (ctx) => {
+      await injectTikTokDesktopPkce(ctx);
+
       if (ctx.path !== "/sign-in/email") return;
       const subject = signInSubject(ctx.body);
       if (!subject) return;

@@ -76,7 +76,10 @@ export function startVideoFaceTracking(
     if (stopped) return;
     raf = requestAnimationFrame(tick);
     if (!landmarker) return;
-    if (video.readyState < 2) return;
+    // Flux LiveKit / mesh : frame pas encore décodée → éviter crash WASM.
+    if (video.readyState < 2 || video.videoWidth < 2 || video.videoHeight < 2) {
+      return;
+    }
     if (video.currentTime === lastVideoTime) return;
     lastVideoTime = video.currentTime;
     try {

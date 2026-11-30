@@ -134,18 +134,35 @@ function getPrismaClient() {
 
 export const prisma = getPrismaClient();
 
+const TRANSIENT_PRISMA_CODES = new Set([
+  "P1001", // can't reach DB
+  "P1002", // timed out
+  "P1008", // operations timed out
+  "P1017", // server closed connection
+  "P2024", // pool timeout
+  "P2034", // write conflict / deadlock
+  "P2039", // (adapter) transient
+]);
+
 function isTransientDbError(error: unknown): boolean {
   if (
     error instanceof Prisma.PrismaClientKnownRequestError &&
-    (error.code === "P2039" || error.code === "P1017")
+    TRANSIENT_PRISMA_CODES.has(error.code)
   ) {
     return true;
   }
   const message = error instanceof Error ? error.message : String(error);
   return (
     message.includes("08P01") ||
+    message.includes("57P01") ||
+    message.includes("ECONNRESET") ||
+    message.includes("ECONNREFUSED") ||
+    message.includes("Connection terminated") ||
+    message.includes("connection timeout") ||
     message.includes("prepared statement") ||
-    message.includes("bind message")
+    message.includes("bind message") ||
+    message.includes("Client was closed") ||
+    message.includes("too many clients")
   );
 }
 

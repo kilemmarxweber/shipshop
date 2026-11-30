@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
+import { isAPIError } from "better-auth/api";
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { prisma, withDbRetry } from "@/lib/prisma";
 
 const SESSION_COOKIE = "better-auth.session_token";
 
@@ -17,16 +18,40 @@ export function sessionHeaders(incoming: Headers) {
     .split(";")
     .some((part) => part.trim().startsWith(`${name}=`));
   if (already) return incoming;
-  const headers = new Headers(incoming);
+  const next = new Headers(incoming);
   const pair = `${name}=${token}`;
-  headers.set("cookie", current ? `${current}; ${pair}` : pair);
-  return headers;
+  next.set("cookie", current ? `${current}; ${pair}` : pair);
+  return next;
 }
 
+/**
+ * Session optionnelle. Better Auth peut throw APIError (DB / refresh race) —
+ * on renvoie null pour que les routes traitent l’anonyme sans crasher SSR/Sentry.
+ */
 export async function getSession() {
-  return auth.api.getSession({
-    headers: sessionHeaders(await headers()),
-  });
+  const requestHeaders = sessionHeaders(await headers());
+  try {
+    return await withDbRetry(() =>
+      auth.api.getSession({
+        headers: requestHeaders,
+      }),
+    );
+  } catch (error) {
+    if (isAPIError(error)) {
+      console.warn("[getSession]", error.message || error.status);
+      return null;
+    }
+    if (
+      error instanceof Error &&
+      /Failed to get session|ECONNREFUSED|Connection terminated|P1001|P1017|08P01/i.test(
+        error.message,
+      )
+    ) {
+      console.warn("[getSession]", error.message);
+      return null;
+    }
+    throw error;
+  }
 }
 
 export async function requireSession() {

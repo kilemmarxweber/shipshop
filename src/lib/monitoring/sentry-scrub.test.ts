@@ -21,6 +21,7 @@ const event = scrubSentryEvent({
   ],
 });
 
+assert.ok(event);
 assert.equal(
   event.message,
   "MDP temporaire : [Filtered] échec Bearer [Filtered]",
@@ -37,8 +38,46 @@ assert.equal(
   (event.request?.data as { identifier: string }).identifier,
   "user@shipshop.cd",
 );
-assert.equal(event.extra && (event.extra as { temporaryPassword: string }).temporaryPassword, "[Filtered]");
-assert.equal(event.breadcrumbs?.[0]?.data && (event.breadcrumbs[0].data as { token: string }).token, "[Filtered]");
-assert.equal(event.breadcrumbs?.[0]?.data && (event.breadcrumbs[0].data as { ok: boolean }).ok, true);
+assert.equal(
+  event.extra &&
+    (event.extra as { temporaryPassword: string }).temporaryPassword,
+  "[Filtered]",
+);
+assert.equal(
+  event.breadcrumbs?.[0]?.data &&
+    (event.breadcrumbs[0].data as { token: string }).token,
+  "[Filtered]",
+);
+assert.equal(
+  event.breadcrumbs?.[0]?.data &&
+    (event.breadcrumbs[0].data as { ok: boolean }).ok,
+  true,
+);
+
+assert.equal(
+  scrubSentryEvent({
+    message: "TypeError: Object [object Object] has no method 'updateFrom'",
+  }),
+  null,
+);
+assert.equal(
+  scrubSentryEvent({
+    exception: {
+      values: [
+        {
+          type: "TypeError",
+          value: "NetworkError when attempting to fetch resource.",
+        },
+      ],
+    },
+  }),
+  null,
+);
+assert.equal(
+  scrubSentryEvent({
+    exception: { values: [{ type: "Error", value: "aborted" }] },
+  }),
+  null,
+);
 
 console.log("sentry-scrub.test.ts OK");

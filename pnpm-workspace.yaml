@@ -10,6 +10,7 @@ minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - next
 overrides:
+  "@livekit/protocol": 1.52.1
   execa@10.2.0: 10.1.1
   i18next@26.5.2: 26.4.7
   kysely@0.29.7: 0.29.6

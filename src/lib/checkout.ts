@@ -87,6 +87,17 @@ export type PurchaseOpts = {
   attributedCreatorId?: string | null;
   checkoutId?: string;
   paymentRef?: string;
+  /**
+   * Montant produit (ligne) figé côté serveur — ex. ShipDeal.
+   * Ne lit / ne mut jamais Product.priceCents.
+   */
+  productCentsOverride?: number;
+  /** Unités à débiter du stock (défaut 1). */
+  quantity?: number;
+  /** Prix catalogue figé pour compareAt (affichage), sans toucher au produit. */
+  compareAtCentsOverride?: number | null;
+  /** Désactive la copie des promos catalogue sur la commande. */
+  skipCatalogPromo?: boolean;
 };
 
 /** Débite le solde interne (jamais CinetPay) et crée la commande. */
@@ -109,11 +120,19 @@ export async function purchaseProduct(
     throw new Error("Numéro de contact obligatoire");
   }
 
-  if (product.quantity < 1 || product.status !== "ACTIVE") {
+  const buyQty = Math.max(1, Math.floor(opts?.quantity ?? 1));
+  if (product.quantity < buyQty || product.status !== "ACTIVE") {
     throw new Error("Produit indisponible");
   }
   if (product.shop.ownerUserId && product.shop.ownerUserId === buyerId) {
     throw new Error("Auto-achat interdit");
+  }
+  if (
+    opts?.productCentsOverride != null &&
+    (!Number.isFinite(opts.productCentsOverride) ||
+      opts.productCentsOverride < 0)
+  ) {
+    throw new Error("Montant produit invalide");
   }
 
   let shippingCents = 0;
@@ -134,6 +153,10 @@ export async function purchaseProduct(
   let deliveryParcelle = fulfillment.deliveryParcelle?.trim() || null;
   let autoCourierNote: string | null = null;
 
+  if (opts?.skipShippingQuote) {
+    shippingCents = opts.shippingCents ?? 0;
+  }
+
   if (fulfillment.fulfillmentType === "DELIVERY") {
     if (!deliveryCity) {
       throw new Error("Ville de livraison obligatoire");
@@ -145,9 +168,7 @@ export async function purchaseProduct(
       avenue: deliveryAvenue,
       parcelle: deliveryParcelle,
     });
-    if (opts?.skipShippingQuote) {
-      shippingCents = opts.shippingCents ?? 0;
-    } else {
+    if (!opts?.skipShippingQuote) {
       const quote = await quoteShipping({
         shopId: product.shopId,
         city: deliveryCity,
@@ -190,7 +211,10 @@ export async function purchaseProduct(
     initialStatus = "READY_FOR_PICKUP";
   }
 
-  const productCents = product.priceCents;
+  const productCents =
+    opts?.productCentsOverride != null
+      ? Math.floor(opts.productCentsOverride)
+      : product.priceCents * buyQty;
   const totalCents = productCents + shippingCents;
   const currency = parseCurrency(product.currency);
   const shopFx = shopFxRates(product.shop);
@@ -426,10 +450,13 @@ export async function purchaseProduct(
       status: initialStatus,
       paidAt: new Date(),
       attributedCreatorId: opts?.attributedCreatorId || null,
-      promoId: product.activePromoId || null,
-      promoPercent: product.promoPercent ?? 0,
-      promoTier: product.promoTier,
-      compareAtCents: product.compareAtCents,
+      promoId: opts?.skipCatalogPromo ? null : product.activePromoId || null,
+      promoPercent: opts?.skipCatalogPromo ? 0 : (product.promoPercent ?? 0),
+      promoTier: opts?.skipCatalogPromo ? null : product.promoTier,
+      compareAtCents:
+        opts?.compareAtCentsOverride !== undefined
+          ? opts.compareAtCentsOverride
+          : product.compareAtCents,
     },
     include: {
       product: true,
@@ -448,6 +475,7 @@ export async function purchaseProduct(
         shopId: product.shopId,
         productCents,
         shippingCents,
+        quantity: buyQty,
         currency,
         fulfillmentType: fulfillment.fulfillmentType,
         escrow: true,
@@ -458,6 +486,7 @@ export async function purchaseProduct(
         fx: conversions,
         cdfPerUsd: shopFx.cdfPerUsd,
         kwPerUsd: shopFx.kwPerUsd,
+        productCentsOverride: opts?.productCentsOverride != null,
       },
     },
   });
@@ -499,7 +528,7 @@ export async function purchaseProduct(
     source: opts?.attributedCreatorId ? "creator" : "checkout",
   });
 
-  const nextQty = product.quantity - 1;
+  const nextQty = product.quantity - buyQty;
   await tx.product.update({
     where: { id: product.id },
     data: {
