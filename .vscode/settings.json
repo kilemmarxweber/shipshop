@@ -8,5 +8,6 @@
   "css.customData": [
     ".vscode/tailwind.css-data.json"
   ],
-  "kilemIA.provider": "grok"
+  "kilemIA.provider": "grok",
+  "postman.settings.dotenv-detection-notification-visibility": false
 }
