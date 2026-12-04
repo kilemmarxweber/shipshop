@@ -41,6 +41,11 @@ export type InboxComment = {
 
 const POLL_MS = 25_000;
 
+/** Conversation à traiter : messages non lus ou signalement urgent en attente. */
+export function conversationIsUnread(c: Pick<InboxConversation, "unreadCount" | "urgentPending">) {
+  return (c.unreadCount ?? 0) > 0 || Boolean(c.urgentPending);
+}
+
 export function useInboxUnread(userId: string | undefined, pathname?: string) {
   const [conversations, setConversations] = useState<InboxConversation[]>([]);
   const [comments, setComments] = useState<InboxComment[]>([]);
@@ -191,10 +196,9 @@ export function useInboxUnread(userId: string | undefined, pathname?: string) {
     return () => window.clearTimeout(timer);
   }, [pathname, userId, refresh]);
 
-  const unreadMessages = conversations.reduce(
-    (sum, c) => sum + (c.unreadCount ?? 0),
-    0,
-  );
+  // Unité = conversation (comme l'app et la pastille push) : une conversation
+  // avec 5 messages non lus compte pour 1, comme une ligne « Non lus ».
+  const unreadMessages = conversations.filter(conversationIsUnread).length;
   const urgentCount = conversations.filter((c) => c.urgentPending).length;
 
   return {

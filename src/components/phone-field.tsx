@@ -2,10 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronsUpDown, Search } from "lucide-react";
+import { useDeviceCountryIso } from "@/lib/device-country";
 import {
   COUNTRY_DIALS,
+  DEFAULT_DIAL,
   composePhone,
   countryByDial,
+  countryByIso,
   countryMatches,
   flagEmoji,
   looksLikeEmailInput,
@@ -41,9 +44,15 @@ export function PhoneField({
   const emailMode = emailOrPhone && looksLikeEmailInput(value);
   const showDialSelector = !emailMode && numericPhoneMode;
   const parts = splitPhone(showDialSelector ? value : "");
-  const [selectedDial, setSelectedDial] = useState(parts.dial);
-  const activeDial = showDialSelector && !value.trim() ? selectedDial : parts.dial;
-  const country = countryByDial(activeDial);
+  // Pays choisi à la main, sinon pays de l'appareil (fuseau, langue, position
+  // déjà autorisée) : départage aussi les indicatifs partagés (+1 Canada / USA).
+  const deviceIso = useDeviceCountryIso();
+  const [pickedIso, setPickedIso] = useState<string | null>(null);
+  const hintIso = pickedIso ?? deviceIso;
+  const country =
+    showDialSelector && !value.trim()
+      ? (countryByIso(hintIso) ?? countryByDial(DEFAULT_DIAL))
+      : countryByDial(parts.dial, hintIso);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const boxRef = useRef<HTMLDivElement>(null);
@@ -56,11 +65,11 @@ export function PhoneField({
 
   useEffect(() => {
     if (!open) return;
-    const onDoc = (e: MouseEvent) => {
+    const onDoc = (e: PointerEvent) => {
       if (!boxRef.current?.contains(e.target as Node)) setOpen(false);
     };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
+    document.addEventListener("pointerdown", onDoc);
+    return () => document.removeEventListener("pointerdown", onDoc);
   }, [open]);
 
   useEffect(() => {
@@ -69,14 +78,6 @@ export function PhoneField({
     const t = window.setTimeout(() => searchRef.current?.focus(), 0);
     return () => window.clearTimeout(t);
   }, [open]);
-
-  useEffect(() => {
-    if (!showDialSelector) return;
-    const trimmed = value.trim();
-    if (!trimmed) return;
-    const parsed = splitPhone(trimmed);
-    if (parsed.dial !== selectedDial) setSelectedDial(parsed.dial);
-  }, [showDialSelector, value, selectedDial]);
 
   return (
     <div className={cn("space-y-2", className)}>
@@ -128,7 +129,7 @@ export function PhoneField({
             const hasExplicitDial = /^\s*(\+|00)/.test(raw);
             if (showDialSelector && hasExplicitDial) {
               const parsed = splitPhone(raw);
-              setSelectedDial(parsed.dial);
+              setPickedIso(countryByDial(parsed.dial, hintIso).iso);
               onChange(composePhone(parsed.dial, parsed.national));
               return;
             }
@@ -167,13 +168,13 @@ export function PhoneField({
                     <button
                       type="button"
                       onClick={() => {
-                        setSelectedDial(c.dial);
+                        setPickedIso(c.iso);
                         onChange(composePhone(c.dial, parts.national));
                         setOpen(false);
                       }}
                       className={cn(
                         "flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted/60",
-                        c.dial === country.dial && "bg-primary/10",
+                        c.iso === country.iso && "bg-primary/10",
                       )}
                     >
                       <span className="text-base leading-none" aria-hidden>

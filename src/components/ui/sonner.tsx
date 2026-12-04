@@ -4,6 +4,7 @@ import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { InfoIcon } from "lucide-react"
 import { FoxEmoji } from "@/components/fox-emoji"
+import "@/lib/friendly-toast"
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
@@ -37,7 +38,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--border-radius": "var(--radius)",
         } as React.CSSProperties
       }
+      // Comme l'app : pile de 3, fermeture par ✕ ou par glissement.
+      visibleToasts={3}
+      closeButton
       toastOptions={{
+        duration: 4000,
         classNames: {
           toast: "cn-toast",
         },

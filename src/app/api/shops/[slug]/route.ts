@@ -60,6 +60,7 @@ export async function GET(
               name: true,
               phone: true,
               image: true,
+              sellerKyc: { select: { status: true } },
             },
           },
           _count: {
@@ -101,7 +102,12 @@ export async function GET(
       }
     }
 
-    const { products: _p, _count, isActive, ...rest } = shop;
+    const { products: _p, _count, isActive, owner: ownerRow, ...rest } = shop;
+    // « Vérifiée » = identité du vendeur contrôlée (KYC approuvé par ShipShop).
+    const verified = ownerRow?.sellerKyc?.status === "APPROVED";
+    const owner = ownerRow
+      ? { id: ownerRow.id, name: ownerRow.name, phone: ownerRow.phone, image: ownerRow.image }
+      : null;
     const canManage = session
       ? (await assertCanManageShop(session.user.id, shop.id)).ok
       : false;
@@ -127,6 +133,8 @@ export async function GET(
     return NextResponse.json({
       shop: {
         ...rest,
+        owner,
+        verified,
         productsCount: _count.products,
         followersCount: _count.followers,
         followedByMe,

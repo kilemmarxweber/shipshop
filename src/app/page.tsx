@@ -79,9 +79,12 @@ import {
 import { useAppConfig } from "@/lib/use-app-config";
 import { usePaginatedList } from "@/lib/use-paginated-list";
 import { ScrollAdFeedSurface } from "@/lib/use-scroll-ad";
+import { withLikeLock } from "@/lib/like-guard";
+import { FavoriteHeart } from "@/components/motion/favorite-heart";
+import { AnimatedCounter } from "@/components/motion/animated-counter";
 import { cn, formatMoney } from "@/lib/utils";
 import { peekWantedNavigation } from "@/lib/wanted-list-events";
-import { Heart, MessageCircle, Share2, Sparkles } from "lucide-react";
+import { MessageCircle, Share2, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -586,6 +589,10 @@ export default function FeedPage() {
       return;
     }
     if (opts?.forceLike && product.likedByMe) return;
+    await withLikeLock(product.id, () => runToggleLike(product));
+  }
+
+  async function runToggleLike(product: Product) {
     const wasLiked = product.likedByMe;
     const nextLiked = !wasLiked;
     setProducts((prev) =>
@@ -984,6 +991,7 @@ export default function FeedPage() {
                 <button
                   type="button"
                   onClick={() => toggleLike(p)}
+                  aria-pressed={p.likedByMe}
                   className="grid cursor-pointer place-items-center"
                   aria-label={
                     p.likesCount
@@ -999,13 +1007,13 @@ export default function FeedPage() {
                         : "border-white/45 bg-white/20 text-white",
                     )}
                   >
-                    <Heart
-                      className={cn("size-5", p.likedByMe && "fill-current")}
-                    />
+                    <FavoriteHeart liked={p.likedByMe} className="size-5" />
                   </span>
-                  <span className="mt-0.5 text-[10px] font-bold text-white drop-shadow">
-                    {compactCount(p.likesCount || 0, locale)}
-                  </span>
+                  <AnimatedCounter
+                    value={p.likesCount || 0}
+                    format={(n) => compactCount(n, locale)}
+                    className="mt-0.5 text-[10px] font-bold text-white drop-shadow"
+                  />
                 </button>
                 <button
                   type="button"

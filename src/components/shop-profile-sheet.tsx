@@ -27,6 +27,7 @@ import { compactCount } from "@/lib/growth/challenge-look";
 import { useOpenLives } from "@/lib/growth/use-open-lives";
 import type { ShopHoursFields } from "@/lib/shop-hours";
 import { cn, formatMoney } from "@/lib/utils";
+import { copyText } from "@/lib/copy-text";
 
 export type ShopProfileTarget = {
   id: string;
@@ -44,6 +45,7 @@ type ShopDetail = ShopProfileTarget &
     productsCount?: number;
     contactPhone?: string | null;
     addressHint?: string | null;
+    verified?: boolean;
     lat?: number | null;
     lng?: number | null;
     categories?: { id: string; count: number }[];
@@ -333,9 +335,10 @@ export function ShopProfileSheet({
                 size="icon"
                 className="size-9"
                 onClick={() => {
-                  void navigator.clipboard.writeText(shopUrl).then(
-                    () => toast.success(t("shop.linkCopied")),
-                    () => toast.error(t("common.copyImpossible")),
+                  void copyText(shopUrl).then((ok) =>
+                    ok
+                      ? toast.success(t("shop.linkCopied"))
+                      : toast.error(t("common.copyImpossible")),
                   );
                 }}
                 aria-label={t("shop.copyLink")}
@@ -351,7 +354,14 @@ export function ShopProfileSheet({
                 <Share2 className="size-4" aria-hidden />
                 <span className="sr-only">{t("shop.share")}</span>
               </ShareMenu>
-              <ShopQrButton url={shopUrl} name={shop.name} />
+              <ShopQrButton
+                url={shopUrl}
+                name={shop.name}
+                verified={detail?.verified === true}
+                logoUrl={detail?.logoUrl ?? shop.logoUrl}
+                description={detail?.description}
+                location={detail?.addressHint}
+              />
               <Button
                 type="button"
                 size="icon"

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { androidChannel, categoryAllowed, DEFAULT_PREFERENCES } from "./rules";
 import { categoryFromHref, messagePreview, priorityForCategory } from "./routing";
+import { DELIVERY_EVENTS, formatDistance, formatEta, incidentLabel, renderDeliveryMessage } from "../delivery/messages";
+import { dictionaries } from "../i18n/dictionaries";
 
 // Chaque lien envoyé par le serveur tombe dans la bonne catégorie / le bon canal.
 const cases: [string, string, string][] = [
@@ -40,5 +42,27 @@ assert.equal(messagePreview("   "), "Nouveau message");
 const long = messagePreview("a".repeat(400));
 assert.equal(long.length, 140);
 assert.ok(long.endsWith("…"));
+
+assert.equal(messagePreview("", dictionaries.en.push.newMessage), "New message");
+
+// Langues : chaque alerte de livraison existe en fr / en / pt, sans {variable} restante.
+const vars = { courier: "Jean", product: "Robe", shop: "Wax", eta: "5 min", distance: "1 km", reason: "x" };
+for (const locale of ["fr", "en", "pt"]) {
+  for (const type of DELIVERY_EVENTS) {
+    const m = renderDeliveryMessage(type, vars, locale);
+    assert.ok(m.title && m.body, `${locale} ${type}`);
+    assert.ok(!/[{}]/.test(m.title + m.body), `${locale} ${type} variable non remplacée`);
+  }
+  for (const key of Object.keys(dictionaries.fr.push)) {
+    assert.ok((dictionaries as Record<string, { push: Record<string, string> }>)[locale].push[key], `push.${key} ${locale}`);
+  }
+}
+assert.equal(renderDeliveryMessage("DELIVERY_STARTED", vars, "en").title, "Your parcel is on the way");
+assert.equal(renderDeliveryMessage("DELIVERY_STARTED", vars, "pt-PT").title, "A sua encomenda está a caminho");
+assert.equal(renderDeliveryMessage("DELIVERY_STARTED", vars, "de").title, "Votre colis est en route");
+assert.equal(formatEta(null, "en"), "a few minutes");
+assert.equal(formatDistance(1500, "en"), "1.5 km");
+assert.equal(formatDistance(1500, "fr"), "1,5 km");
+assert.equal(incidentLabel("CUSTOMER_ABSENT", "pt"), "cliente ausente");
 
 console.log("notify/routing.test.ts OK");

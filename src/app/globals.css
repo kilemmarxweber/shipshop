@@ -1541,3 +1541,125 @@ html[data-tabbar-open] .feed-actions-rail {
     transform: none;
   }
 }
+
+/* ===================================================================
+ * Motion system (port de ShipShop mobile : src/animations/motion.tokens)
+ * Durées : rapide 160 ms, normale 240 ms, ressort ≈ cubic-bezier(.34,1.56,.64,1)
+ * =================================================================== */
+:root {
+  --ss-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ss-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Appui : léger enfoncement sur tout ce qui est cliquable et marqué */
+.ss-press {
+  transition: transform 160ms var(--ss-ease-spring), opacity 160ms ease;
+}
+.ss-press:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.ss-press-card:active {
+  transform: scale(0.97);
+}
+
+/* Cœur favori : pop + anneau + particules */
+@keyframes ss-heart-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.28); }
+  65% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+@keyframes ss-heart-ring {
+  0% { transform: scale(0.4); opacity: 0.9; border-width: 6px; }
+  100% { transform: scale(1.9); opacity: 0; border-width: 0; }
+}
+@keyframes ss-heart-particle {
+  0% { transform: rotate(var(--a)) translateY(0) scale(1); opacity: 1; }
+  100% { transform: rotate(var(--a)) translateY(calc(-1 * var(--d, 22px))) scale(0.3); opacity: 0; }
+}
+.ss-heart-pop { animation: ss-heart-pop 420ms var(--ss-ease-spring); }
+.ss-heart-ring {
+  position: absolute; inset: 0; margin: auto; width: 100%; height: 100%;
+  border-radius: 9999px; border: 6px solid #ff3863; pointer-events: none;
+  animation: ss-heart-ring 520ms var(--ss-ease-out) forwards;
+}
+.ss-heart-particle {
+  position: absolute; left: 50%; top: 50%; width: 5px; height: 5px;
+  margin: -2.5px 0 0 -2.5px; border-radius: 9999px; pointer-events: none;
+  animation: ss-heart-particle 560ms var(--ss-ease-out) forwards;
+}
+
+/* Compteur / pastille qui rebondit quand la valeur monte */
+@keyframes ss-bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+.ss-bump { animation: ss-bump 360ms var(--ss-ease-spring); }
+
+/* Chiffre qui glisse vers le haut / le bas */
+@keyframes ss-count-up { from { transform: translateY(70%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ss-count-down { from { transform: translateY(-70%); opacity: 0; } to { transform: none; opacity: 1; } }
+.ss-count-up { animation: ss-count-up 240ms var(--ss-ease-out); }
+.ss-count-down { animation: ss-count-down 240ms var(--ss-ease-out); }
+
+/* Entrée en cascade (premier affichage uniquement) */
+@keyframes ss-fade-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.ss-enter { animation: ss-fade-up 360ms var(--ss-ease-out) both; }
+
+/* Bulle de chat */
+@keyframes ss-bubble-in { from { opacity: 0; transform: translateY(10px) scale(0.96); } to { opacity: 1; transform: none; } }
+.ss-bubble-in { animation: ss-bubble-in 280ms var(--ss-ease-spring) both; }
+
+/* Succès (coche « Ajouté ») */
+@keyframes ss-check-in { 0% { transform: scale(0.3) rotate(-20deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.ss-check-in { animation: ss-check-in 300ms var(--ss-ease-spring) both; }
+
+/* Squelettes : reflet balayant */
+@keyframes ss-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.ss-skeleton {
+  position: relative; overflow: hidden; background: var(--surface-2);
+}
+.ss-skeleton::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--foreground) 7%, transparent), transparent);
+  animation: ss-shimmer 1.3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ss-press, .ss-press-card { transition: none; }
+  .ss-press:active:not(:disabled), .ss-press-card:active { transform: none; }
+  .ss-heart-pop, .ss-bump, .ss-count-up, .ss-count-down, .ss-enter,
+  .ss-bubble-in, .ss-check-in { animation: none; }
+  .ss-heart-ring, .ss-heart-particle { display: none; }
+  .ss-skeleton::after { animation: none; }
+}
+
+/* Stories plein écran : barre de progression (info, pas décor : gardée en mouvement réduit). */
+@keyframes ss-story-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.ss-story-fill {
+  transform-origin: left center;
+  animation-name: ss-story-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+  will-change: transform;
+}
+
+/*
+ * iOS Safari zoome la page quand un champ < 16 px reçoit le focus (et ne
+ * dézoome pas). Les classes text-sm / text-xs passent devant la règle de base :
+ * on impose 16 px seulement sur iOS (le reste garde sa taille).
+ */
+@supports (-webkit-touch-callout: none) {
+  @media (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+    textarea,
+    select,
+    [contenteditable="true"] {
+      font-size: max(16px, 1em) !important;
+    }
+  }
+}

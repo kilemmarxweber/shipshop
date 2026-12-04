@@ -106,6 +106,14 @@ export async function GET(
       }),
     );
     const commentsCount = product._count.comments;
+    // Vues de la fiche (même source que la liste /api/products).
+    const views = await withDbRetry(() =>
+      prisma.productDwell.aggregate({
+        where: { productId: id },
+        _sum: { viewCount: true },
+      }),
+    );
+    const viewsCount = views._sum.viewCount ?? 0;
     let likedByMe = false;
     if (session) {
       const like = await withDbRetry(() =>
@@ -128,6 +136,7 @@ export async function GET(
         shop,
         likesCount,
         commentsCount,
+        viewsCount,
         likedByMe,
         ordersCount: _count.orders,
         soldCount,

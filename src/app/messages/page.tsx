@@ -8,7 +8,7 @@ import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/i18n-provider";
-import { PageLoader } from "@/components/page-loader";
+import { ListSkeleton } from "@/components/motion/skeleton";
 import { intlLocaleFromUserLocale } from "@/lib/user-locale";
 
 type Conversation = {
@@ -58,7 +58,7 @@ export default function MessagesPage() {
   }, [session, isPending]);
 
   if (isPending || loading) {
-    return <PageLoader />;
+    return <ListSkeleton rows={7} className="px-4 pt-5" />;
   }
 
   if (!session) {

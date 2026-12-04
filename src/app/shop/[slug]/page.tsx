@@ -8,6 +8,7 @@ import { FeedSoundtrackPlayer } from "@/components/feed-soundtrack-player";
 import { FollowShopButton } from "@/components/follow-shop-button";
 import { useI18n, type MessagePath } from "@/components/i18n-provider";
 import { PageLoader } from "@/components/page-loader";
+import { ProductGridSkeleton, Skeleton } from "@/components/motion/skeleton";
 import { ProductCommentsSheet } from "@/components/product-comments-sheet";
 import { ProductImageCarousel } from "@/components/product-image-carousel";
 import { ShareMenu } from "@/components/share-menu";
@@ -44,9 +45,14 @@ import type { ShopHoursFields } from "@/lib/shop-hours";
 import { disableFeedSound, enableFeedSound } from "@/lib/try-play-media";
 import { useAppConfig } from "@/lib/use-app-config";
 import { cn, formatMoney } from "@/lib/utils";
+import { withLikeLock } from "@/lib/like-guard";
+import { FavoriteHeart } from "@/components/motion/favorite-heart";
+import { VerifiedShopHero } from "@/components/verified-shop-hero";
+import { shopTrust, UNVERIFIED_COLORS, VERIFIED_COLORS } from "@/lib/shop-trust";
 import {
+    AlertCircle,
     Archive,
-    Heart,
+    BadgeCheck,
     Link2,
     MapPin,
     MessageCircle,
@@ -62,6 +68,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { copyText } from "@/lib/copy-text";
 
 type ShopProfile = {
   id: string;
@@ -85,6 +92,8 @@ type ShopProfile = {
   } | null;
   followedByMe?: boolean;
   followersCount?: number;
+  /** KYC du vendeur approuvé par ShipShop. */
+  verified?: boolean;
   canManage?: boolean;
   isActive?: boolean;
   tiktokUrl?: string | null;
@@ -111,6 +120,7 @@ type Product = {
   likesCount: number;
   commentsCount: number;
   likedByMe: boolean;
+  soldCount?: number;
   soundtrackStartMs?: number;
   soundtrack?: { id: string; title: string; audioUrl: string } | null;
   canDelete?: boolean;
@@ -133,6 +143,11 @@ function ShopInner() {
   useFeedOrientation();
   const [shop, setShop] = useState<ShopProfile | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
+  const [trustCatalog, setTrustCatalog] = useState<Product[]>([]);
+  const trust = useMemo(
+    () => shopTrust(shop?.verified === true, trustCatalog),
+    [shop?.verified, trustCatalog],
+  );
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [category, setCategory] = useState<string | null>(null);
@@ -245,7 +260,12 @@ function ShopInner() {
     if (category) params.set("category", category);
     const debounce = setTimeout(() => {
       fetchJson<{ products?: Product[] }>(`/api/products?${params}`)
-        .then(({ data }) => setProducts(data?.products ?? []))
+        .then(({ data }) => {
+          const list = data?.products ?? [];
+          setProducts(list);
+          // Étoiles calculées sur le catalogue complet, pas sur un filtre.
+          if (!params.has("q") && !params.has("category")) setTrustCatalog(list);
+        })
         .catch(() => setProducts([]));
     }, 200);
     return () => clearTimeout(debounce);
@@ -282,35 +302,25 @@ function ShopInner() {
       router.push("/auth/login");
       return;
     }
-    const wasLiked = product.likedByMe;
-    setProducts((prev) =>
-      prev.map((p) =>
-        p.id === product.id
-          ? {
-              ...p,
-              likedByMe: !wasLiked,
-              likesCount: p.likesCount + (wasLiked ? -1 : 1),
-            }
-          : p,
-      ),
-    );
-    const { res } = await fetchJson(`/api/products/${product.id}/like`, {
-      method: "POST",
-    });
-    if (!res.ok) {
-      setProducts((prev) =>
-        prev.map((p) =>
-          p.id === product.id
-            ? {
-                ...p,
-                likedByMe: wasLiked,
-                likesCount: p.likesCount + (wasLiked ? 1 : -1),
-              }
-            : p,
-        ),
+    await withLikeLock(product.id, async () => {
+      const wasLiked = product.likedByMe;
+      const setLike = (likedByMe: boolean, likesCount: number) =>
+        setProducts((prev) =>
+          prev.map((p) => (p.id === product.id ? { ...p, likedByMe, likesCount } : p)),
+        );
+      setLike(!wasLiked, Math.max(0, product.likesCount + (wasLiked ? -1 : 1)));
+      // DELETE pour retirer : avant, un 2e clic renvoyait POST et le like restait.
+      const { res, data } = await fetchJson<{ liked?: boolean; likesCount?: number }>(
+        `/api/products/${product.id}/like`,
+        { method: wasLiked ? "DELETE" : "POST" },
       );
-      toast.error(t("feed.likeFailed"));
-    }
+      if (!res.ok) {
+        setLike(wasLiked, product.likesCount);
+        toast.error(t("feed.likeFailed"));
+        return;
+      }
+      setLike(Boolean(data?.liked), data?.likesCount ?? product.likesCount + (wasLiked ? -1 : 1));
+    });
   }
 
   async function archiveProduct(product: Product) {
@@ -416,13 +426,26 @@ function ShopInner() {
   }
 
   function copyShopLink() {
-    void navigator.clipboard.writeText(shopUrl).then(
-      () => toast.success(t("shop.linkCopied")),
-      () => toast.error(t("common.copyImpossible")),
+    void copyText(shopUrl).then((ok) =>
+      ok ? toast.success(t("shop.linkCopied")) : toast.error(t("common.copyImpossible")),
     );
   }
 
-  if (loading) return <PageLoader />;
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 pt-2" role="status" aria-label="Chargement">
+        <Skeleton className="h-36 w-full rounded-3xl" />
+        <div className="-mt-8 flex items-end gap-3 px-3">
+          <Skeleton className="size-20 shrink-0 rounded-full ring-4 ring-background" />
+          <div className="flex-1 space-y-2 pb-2">
+            <Skeleton className="h-4 w-1/2 rounded-full" />
+            <Skeleton className="h-3 w-1/3 rounded-full" />
+          </div>
+        </div>
+        <ProductGridSkeleton count={6} className="mt-6" />
+      </div>
+    );
+  }
 
   if (!shop) {
     return (
@@ -444,21 +467,23 @@ function ShopInner() {
   return (
     <div className="feed-reel-root flex h-auto min-h-0 flex-col overflow-visible">
       {/* En-tête boutique */}
-      <header className="shrink-0 border-b border-border bg-background/95 px-4 pb-3 pt-1 backdrop-blur">
-        <div className="flex items-start gap-3">
+      <VerifiedShopHero
+        trust={trust}
+        avatar={
+          <>
           {shopLive && !isOwnShop ? (
             <Link href={`/live/${shopLive.id}`} className="shrink-0">
               <ShopLiveAvatar
                 name={shop.name}
                 logoUrl={shop.logoUrl}
                 live
-                className="size-14 text-xl"
+                className="size-20 text-2xl"
               />
             </Link>
           ) : (
             <label
               className={cn(
-                "relative grid size-14 shrink-0 cursor-default place-items-center",
+                "relative grid size-20 shrink-0 cursor-default place-items-center",
                 isOwnShop && "cursor-pointer",
               )}
             >
@@ -466,7 +491,7 @@ function ShopInner() {
                 name={shop.name}
                 logoUrl={shop.logoUrl}
                 live={Boolean(shopLive)}
-                className="size-14 text-xl"
+                className="size-20 text-2xl"
               />
               {isOwnShop && (
                 <input
@@ -483,6 +508,11 @@ function ShopInner() {
               )}
             </label>
           )}
+          </>
+        }
+      />
+      <header className="shrink-0 border-b border-border bg-background/95 px-4 pb-3 pt-3 backdrop-blur">
+        <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <h1 className="truncate font-heading text-lg font-bold">
               <a
@@ -497,6 +527,19 @@ function ShopInner() {
               >
                 {shop.name}
               </a>
+              {shop.verified ? (
+                <BadgeCheck
+                  className="ml-1 inline size-4.5 align-[-3px]"
+                  style={{ color: VERIFIED_COLORS.green }}
+                  aria-label={t("shop.verifiedShort")}
+                />
+              ) : (
+                <AlertCircle
+                  className="ml-1 inline size-4.5 align-[-3px]"
+                  style={{ color: UNVERIFIED_COLORS.orange }}
+                  aria-label={t("shop.unverifiedShort")}
+                />
+              )}
             </h1>
             <p className="text-[11px] text-muted-foreground">
               @{shop.slug} · {t("shop.ref")} {refCode} · {shop.productsCount}{" "}
@@ -609,7 +652,14 @@ function ShopInner() {
             <Share2 className="size-4" aria-hidden />
             <span className="sr-only">{t("shop.share")}</span>
           </ShareMenu>
-          <ShopQrButton url={shopUrl} name={shop.name} />
+          <ShopQrButton
+            url={shopUrl}
+            name={shop.name}
+            verified={shop.verified === true}
+            logoUrl={shop.logoUrl}
+            description={shop.description}
+            location={shop.addressHint}
+          />
           <Button
             type="button"
             size="icon"
@@ -824,11 +874,10 @@ function ShopInner() {
                           : "border-white/15 bg-white/10",
                       )}
                     >
-                      <Heart
-                        className={cn(
-                          "size-5 text-white",
-                          p.likedByMe && "fill-destructive text-destructive",
-                        )}
+                      <FavoriteHeart
+                        liked={p.likedByMe}
+                        className="size-5 text-white"
+                        filledClassName="fill-destructive text-destructive"
                       />
                     </span>
                     <span className="mt-0.5 text-[10px] font-bold text-white drop-shadow">

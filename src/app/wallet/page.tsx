@@ -26,7 +26,7 @@ import type { RailProvider } from "@/lib/payments/provider";
 import { composePhone, isValidContactPhone, splitPhone } from "@/lib/phone";
 import { cn, formatMoney } from "@/lib/utils";
 import { notifyWalletUpdated, WALLET_UPDATED_EVENT } from "@/lib/wallet-events";
-import { Wallet } from "lucide-react";
+import { ArrowDown, ArrowUp, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -81,6 +81,8 @@ export default function WalletPage() {
   const { t } = useI18n();
   usePageBack({ fallbackHref: "/profile" });
   const [balance, setBalance] = useState(0);
+  /** Comme l'app : « Déposer » ou « Retirer », jamais les deux à la fois. */
+  const [walletMode, setWalletMode] = useState<"deposit" | "withdraw">("deposit");
   const [displayCurrency, setDisplayCurrency] = useState<AppCurrency>("USD");
   const [balances, setBalances] = useState({ USD: 0, CDF: 0, KW: 0 });
   const [pots, setPots] = useState({
@@ -606,7 +608,28 @@ export default function WalletPage() {
             <p className="text-[10px] text-amber-300">retrait 5 %</p>
           </button>
         </div>
-        <div className="mt-4 grid grid-cols-3 gap-2">
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-2" role="tablist" aria-label={t("wallet.title")}>
+        <WalletModeTab
+          on={walletMode === "deposit"}
+          kind="deposit"
+          label={t("wallet.modeDeposit")}
+          sub={t("wallet.modeDepositSub")}
+          onClick={() => setWalletMode("deposit")}
+        />
+        <WalletModeTab
+          on={walletMode === "withdraw"}
+          kind="withdraw"
+          label={t("wallet.modeWithdraw")}
+          sub={t("wallet.modeWithdrawSub")}
+          onClick={() => setWalletMode("withdraw")}
+        />
+      </div>
+
+      {walletMode === "withdraw" ? (
+      <div className="ss-enter mt-3 rounded-3xl border border-trust/45 bg-card p-4" role="tabpanel">
+        <div className="grid grid-cols-3 gap-2">
           {PROVIDERS.map((p) => (
             <button
               key={p.id}
@@ -792,8 +815,8 @@ export default function WalletPage() {
           {payoutTo === "other" ? "Transfert" : "Retirer le fond"}
         </Button>
       </div>
-
-      <div className="mt-8 space-y-4">
+      ) : (
+      <div className="ss-enter mt-3 space-y-4 rounded-3xl border border-[#FF7A00]/45 bg-card p-4" role="tabpanel">
         <h2 className="font-heading text-sm font-bold">
           {t("wallet.topUpSimulated")}
         </h2>
@@ -1000,6 +1023,7 @@ export default function WalletPage() {
           </div>
         )}
       </div>
+      )}
 
       <div className="mt-10 space-y-3">
         <h2 className="font-heading text-sm font-bold">
@@ -1083,5 +1107,48 @@ export default function WalletPage() {
         </ul>
       </div>
     </div>
+  );
+}
+
+const WALLET_MODE_COLORS = { deposit: "#FF7A00", withdraw: "#00C853" } as const;
+
+/** Onglet Déposer / Retirer (port de `ModeTab`, app mobile). */
+function WalletModeTab({
+  on,
+  kind,
+  label,
+  sub,
+  onClick,
+}: {
+  on: boolean;
+  kind: "deposit" | "withdraw";
+  label: string;
+  sub: string;
+  onClick: () => void;
+}) {
+  const color = WALLET_MODE_COLORS[kind];
+  const Icon = kind === "deposit" ? ArrowDown : ArrowUp;
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={on}
+      onClick={onClick}
+      className="ss-press flex min-h-14 items-center gap-2.5 rounded-2xl border border-border bg-card px-3 py-2.5 text-left transition-colors"
+      style={on ? { borderColor: color, backgroundColor: `${color}1F` } : undefined}
+    >
+      <span
+        className="grid size-9 shrink-0 place-items-center rounded-full"
+        style={{ backgroundColor: on ? color : "rgba(127,127,127,0.16)" }}
+      >
+        <Icon className="size-[18px]" style={{ color: on ? "#000" : undefined }} aria-hidden />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-sm font-extrabold" style={on ? { color } : undefined}>
+          {label}
+        </span>
+        <span className="block truncate text-[11px] text-muted-foreground">{sub}</span>
+      </span>
+    </button>
   );
 }

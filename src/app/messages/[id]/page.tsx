@@ -12,6 +12,7 @@ import { ISSUE_TYPE_LABELS } from "@/lib/handover";
 import { useI18n } from "@/components/i18n-provider";
 import { usePageBack } from "@/components/back-nav-context";
 import { PageLoader } from "@/components/page-loader";
+import { Skeleton } from "@/components/motion/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -62,6 +63,9 @@ function ChatInner() {
   const [acting, setActing] = useState(false);
   const [loading, setLoading] = useState(true);
   const threadRef = useRef<HTMLDivElement>(null);
+  // Messages déjà affichés sans animation (historique + nos envois confirmés) :
+  // seules les bulles qui arrivent ensuite « entrent » (comme l'app).
+  const [settledIds, setSettledIds] = useState<Set<string> | null>(null);
 
   usePageBack({ fallbackHref: "/messages" });
 
@@ -77,7 +81,9 @@ function ChatInner() {
       return;
     }
     setConversation(data?.conversation ?? null);
-    setMessages(data?.messages ?? []);
+    const list = data?.messages ?? [];
+    setMessages(list);
+    setSettledIds((prev) => prev ?? new Set(list.map((m) => m.id)));
     setOpenIssues(data?.openIssues ?? []);
     notifyInboxSeen({ conversationId: id });
   }
@@ -130,6 +136,8 @@ function ChatInner() {
     setMessages((prev) =>
       prev.map((m) => (m.id === tempId ? data.message! : m)),
     );
+    const confirmedId = data.message.id;
+    setSettledIds((prev) => new Set(prev ?? []).add(confirmedId));
     toast.success("Message envoyé");
     notifyInboxUpdated();
     void load();
@@ -164,7 +172,15 @@ function ChatInner() {
   }
 
   if (isPending || loading) {
-    return <PageLoader />;
+    return (
+      <div className="space-y-3 px-3 py-4" role="status" aria-label="Chargement">
+        {[60, 45, 70, 40, 55].map((w, i) => (
+          <div key={i} className={cn("flex", i % 2 ? "justify-end" : "justify-start")}>
+            <Skeleton className="h-10 rounded-2xl" style={{ width: `${w}%` }} />
+          </div>
+        ))}
+      </div>
+    );
   }
 
   if (!session) {
@@ -279,6 +295,7 @@ function ChatInner() {
               className={cn(
                 "flex min-w-0",
                 mine ? "justify-end" : "justify-start",
+                settledIds && !settledIds.has(m.id) && "ss-bubble-in",
               )}
             >
               <div

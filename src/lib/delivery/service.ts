@@ -6,14 +6,18 @@ import type { Prisma } from "@/generated/prisma/client";
 import { assertChipShopOwner } from "@/lib/kyc";
 import { notifyOrderEvent } from "@/lib/messaging/notify";
 import { enqueueNotificationSafe } from "@/lib/notify/engine";
+import { dictionaries } from "@/lib/i18n/dictionaries";
+import { normalizeUserLocale } from "@/lib/user-locale";
 import type { NotifyPriority } from "@/lib/notify/rules";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { canStaffShop } from "@/lib/shop-access";
 import { GPS_LIMITS, metersBetweenPoints, validateGpsPoint, type GpsPoint } from "./gps";
 import {
   INCIDENT_LABEL_FR,
+  YOUR_SHOP,
   formatDistance,
   formatEta,
+  incidentLabel,
   renderDeliveryMessage,
   type DeliveryEventType,
 } from "./messages";
@@ -42,7 +46,16 @@ const ACTIVE_STATUSES = ["ASSIGNED", "FULFILLING", "OUT_FOR_DELIVERY"] as const;
 
 const orderInclude = {
   product: { select: { title: true, images: true } },
-  shop: { select: { id: true, name: true, ownerUserId: true, lat: true, lng: true } },
+  shop: {
+    select: {
+      id: true,
+      name: true,
+      ownerUserId: true,
+      lat: true,
+      lng: true,
+      owner: { select: { locale: true } },
+    },
+  },
   courier: { select: { id: true, name: true, firstName: true, userId: true, lastLat: true, lastLng: true, lastSeenAt: true } },
   buyer: { select: { id: true, locale: true } },
   pickupReceipt: { select: { scannedAt: true, redeemedAt: true } },
@@ -90,20 +103,24 @@ export async function notifyDelivery(
     distanceM?: number;
     etaMinutes?: number | null;
     reason?: string;
+    /** Code d'incident : le motif est traduit pour chaque destinataire. */
+    incidentType?: string;
     notifyShop?: boolean;
   } = {},
 ) {
   const order = typeof orderOrId === "string" ? await loadOrder(orderOrId) : orderOrId;
   if (!order) return;
-  const vars = {
+  // Textes rendus dans la langue de chaque destinataire (User.locale).
+  const varsFor = (locale: string) => ({
     courier: courierDisplayName(order),
     product: order.product.title,
     shop: order.shop.name,
-    eta: formatEta(opts.etaMinutes ?? order.etaMinutes),
-    distance: opts.distanceM != null ? formatDistance(opts.distanceM) : "",
-    reason: opts.reason ?? "",
-  };
-  const message = renderDeliveryMessage(type, vars, order.buyer.locale ?? "fr");
+    eta: formatEta(opts.etaMinutes ?? order.etaMinutes, locale),
+    distance: opts.distanceM != null ? formatDistance(opts.distanceM, locale) : "",
+    reason: opts.incidentType ? incidentLabel(opts.incidentType, locale) : (opts.reason ?? ""),
+  });
+  const buyerLocale = normalizeUserLocale(order.buyer.locale);
+  const message = renderDeliveryMessage(type, varsFor(buyerLocale), buyerLocale);
   const suffix = opts.suffix ? `:${opts.suffix}` : "";
   const href = `/orders/${order.id}`;
   await enqueueNotificationSafe({
@@ -121,7 +138,12 @@ export async function notifyDelivery(
     push: opts.push ?? true,
   });
   if (opts.notifyShop && order.shop.ownerUserId) {
-    const shopMsg = renderDeliveryMessage(type, { ...vars, shop: "votre boutique" });
+    const shopLocale = normalizeUserLocale(order.shop.owner?.locale);
+    const shopMsg = renderDeliveryMessage(
+      type,
+      { ...varsFor(shopLocale), shop: YOUR_SHOP[shopLocale] },
+      shopLocale,
+    );
     await enqueueNotificationSafe({
       userId: order.shop.ownerUserId,
       eventType: type,
@@ -146,13 +168,14 @@ export async function notifyShopNewOrder(orderId: string) {
   if (!order?.shop.ownerUserId) return;
   if (order.shop.ownerUserId === order.buyerId) return;
   const pickup = order.fulfillmentType === "PICKUP";
+  const text = dictionaries[normalizeUserLocale(order.shop.owner?.locale)].push;
   await enqueueNotificationSafe({
     userId: order.shop.ownerUserId,
     eventType: "ORDER_NEW",
     category: "orders",
     priority: "high",
-    title: "Nouvelle commande",
-    body: `${order.product.title} · ${pickup ? "retrait en boutique" : "à préparer pour la livraison"}`,
+    title: text.newOrderTitle,
+    body: `${order.product.title} · ${pickup ? text.newOrderPickup : text.newOrderDelivery}`,
     href: "/shops/orders",
     data: { orderId: order.id },
     dedupeKey: `order-new:${order.id}`,
@@ -194,10 +217,17 @@ export async function pushForLegacyOrderEvent(orderId: string, eventKey: string)
 export async function notifyCourierNewJob(orderId: string) {
   const order = await loadOrder(orderId);
   if (!order?.courier?.userId) return;
-  const msg = renderDeliveryMessage("COURIER_NEW_JOB", {
-    shop: order.shop.name,
-    product: order.product.title,
-  });
+  const courierUser = await withDbRetry(() =>
+    prisma.user.findUnique({
+      where: { id: order.courier!.userId as string },
+      select: { locale: true },
+    }),
+  );
+  const msg = renderDeliveryMessage(
+    "COURIER_NEW_JOB",
+    { shop: order.shop.name, product: order.product.title },
+    normalizeUserLocale(courierUser?.locale),
+  );
   await enqueueNotificationSafe({
     userId: order.courier.userId,
     eventType: "COURIER_NEW_JOB",
@@ -439,7 +469,7 @@ export async function applyCourierAction(input: CourierActionInput) {
       break;
     case "fail":
       await notifyDelivery(fresh, "DELIVERY_FAILED", {
-        reason: INCIDENT_LABEL_FR[input.incidentType as string],
+        incidentType: input.incidentType as string,
         notifyShop: true,
       });
       break;

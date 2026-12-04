@@ -43,16 +43,18 @@ import type { ShopHoursFields } from "@/lib/shop-hours";
 import { useAppConfig } from "@/lib/use-app-config";
 import { useProductDwell } from "@/lib/use-product-dwell";
 import { cn, formatMoney } from "@/lib/utils";
+import { withLikeLock } from "@/lib/like-guard";
+import { FavoriteHeart } from "@/components/motion/favorite-heart";
+import { AddToCartButton } from "@/components/motion/add-to-cart-button";
+import { ProductStats, ProductStockCard, ShopNovelties } from "@/components/product-insights";
 import { notifyWalletUpdated } from "@/lib/wallet-events";
 import {
   Archive,
-  Heart,
   MapPin,
   MessageCircle,
   Pencil,
   Share2,
   ShieldCheck,
-  ShoppingCart,
   Trash2,
 } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -79,6 +81,7 @@ type Product = {
   status: string;
   likesCount: number;
   commentsCount: number;
+  viewsCount?: number;
   likedByMe: boolean;
   canDelete?: boolean;
   canManage?: boolean;
@@ -209,6 +212,10 @@ function ProductInner() {
       router.push("/auth/login");
       return;
     }
+    await withLikeLock(product.id, () => runToggleLike(product));
+  }
+
+  async function runToggleLike(product: Product) {
     const wasLiked = product.likedByMe;
     const snapshot = product;
     setProduct({
@@ -361,12 +368,12 @@ function ProductInner() {
     router.refresh();
   }
 
-  async function addToCart() {
+  /** Renvoie `true` seulement si le serveur a accepté (coche « Ajouté »). */
+  async function addToCart(): Promise<boolean> {
     if (!session) {
       toast.error(t("buy.loginTitle"));
-      return;
+      return false;
     }
-    setLoading("cart");
     const { res, data: json } = await fetchJson<{
       error?: string;
       count?: number;
@@ -375,14 +382,18 @@ function ProductInner() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ productId: id }),
     });
-    setLoading(null);
     if (!res.ok) {
       toast.error(json?.error ?? "Impossible d'ajouter au panier");
-      return;
+      return false;
     }
-    toast.success("Ajouté au panier");
     notifyCartUpdated(json?.count);
-    router.push("/cart");
+    setInCart(true);
+    // Comme l'app : on reste sur le produit, le panier est à un clic.
+    toast.success("Ajouté au panier", {
+      id: "cart-added",
+      action: { label: t("buy.goCart"), onClick: () => router.push("/cart") },
+    });
+    return true;
   }
 
   async function buyNow() {
@@ -530,12 +541,12 @@ function ProductInner() {
                     : "border-border bg-muted/40",
                 )}
                 aria-label={t("product.likeAria")}
+                aria-pressed={product.likedByMe}
               >
-                <Heart
-                  className={cn(
-                    "size-3.5",
-                    product.likedByMe && "fill-destructive text-destructive",
-                  )}
+                <FavoriteHeart
+                  liked={product.likedByMe}
+                  className="size-3.5"
+                  filledClassName="fill-destructive text-destructive"
                 />
               </button>
               <ShareMenu
@@ -599,25 +610,27 @@ function ProductInner() {
           ) : null}
         </div>
 
+        <ProductStats
+          views={product.viewsCount ?? 0}
+          likes={product.likesCount}
+          liked={product.likedByMe}
+          comments={product.commentsCount ?? 0}
+          sold={product.soldCount ?? 0}
+          onLike={() => void toggleLike()}
+          onComments={() => setCommentsOpen(true)}
+        />
+
+        <ProductStockCard
+          remaining={product.quantity}
+          sold={product.soldCount ?? 0}
+          active={product.status === "ACTIVE"}
+        />
+
         <div className="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-trust/30 bg-trust/10 px-3 py-1 text-trust">
             <ShieldCheck className="size-3.5" />
             {t("product.payFromWallet")}
           </span>
-          {product.likesCount > 0 ? (
-            <span className="rounded-full border border-border bg-surface px-2.5 py-1 text-muted-foreground">
-              {product.likesCount} {t("product.likes")}
-            </span>
-          ) : null}
-          {(product.commentsCount ?? 0) > 0 ? (
-            <button
-              type="button"
-              onClick={() => setCommentsOpen(true)}
-              className="rounded-full border border-border bg-surface px-2.5 py-1 text-muted-foreground transition hover:bg-muted/50"
-            >
-              {product.commentsCount} {t("product.comments")}
-            </button>
-          ) : null}
         </div>
 
         {isOwner && (
@@ -803,19 +816,14 @@ function ProductInner() {
                       {t("buy.payUseCart")}
                     </p>
                   ) : null}
-                  <Button
-                    onClick={addToCart}
+                  <AddToCartButton
+                    onAdd={addToCart}
                     disabled={loading !== null}
-                    variant="secondary"
-                    className="h-11 w-full cursor-pointer gap-2 text-sm font-semibold"
-                  >
-                    <ShoppingCart className="size-4" />
-                    {loading === "cart"
-                      ? t("product.adding")
-                      : inCart
-                        ? `${t("product.addToCart")} +1`
-                        : t("product.addToCart")}
-                  </Button>
+                    className="h-11 w-full cursor-pointer text-sm font-semibold"
+                    label={inCart ? `${t("product.addToCart")} +1` : t("product.addToCart")}
+                    busyLabel={t("product.adding")}
+                    addedLabel={t("product.added")}
+                  />
                 </>
               )}
               <Button
@@ -829,6 +837,14 @@ function ProductInner() {
             </div>
           </section>
         )}
+
+        {product.shop?.id && product.shop.slug ? (
+          <ShopNovelties
+            shopId={product.shop.id}
+            shopSlug={product.shop.slug}
+            currentId={product.id}
+          />
+        ) : null}
       </div>
 
       {editing && (

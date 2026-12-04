@@ -1,12 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import dynamic from "next/dynamic";
 import { useParams, useRouter } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
-  Loader2,
   MapPin,
   QrCode,
   Receipt,
@@ -31,15 +29,10 @@ import { ShopHoursNotice } from "@/components/shop-hours-notice";
 import type { ShopHoursFields } from "@/lib/shop-hours";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { DeliveryTrackingPanel } from "@/components/delivery-tracking-panel";
+import { OrderReceiptButton } from "@/components/order-receipt-button";
+import { receiptAvailable } from "@/lib/receipt";
 
-const CourierLiveMap = dynamic(() => import("@/components/courier-live-map"), {
-  ssr: false,
-  loading: () => (
-    <div className="grid h-[280px] place-items-center rounded-2xl border border-border bg-surface-2">
-      <Loader2 className="size-6 animate-spin text-primary" />
-    </div>
-  ),
-});
 
 type OrderIssue = {
   id: string;
@@ -200,20 +193,27 @@ function OrderInner() {
     order?.status === "AWAITING_CONFIRM" ||
     Boolean(order?.pickupReceipt?.scannedAt && !order.pickupReceipt.redeemedAt);
 
-  // Polling live pendant la course
   const liveTracking =
     order?.fulfillmentType === "DELIVERY" &&
     order.courier &&
     order.status === "OUT_FOR_DELIVERY";
 
+  // La position du livreur est rafraîchie par DeliveryTrackingPanel
+  // (/tracking) ; la commande n'est rechargée qu'au changement d'étape
+  // ou pendant l'attente de confirmation.
+  const reloadOrder = useCallback(() => {
+    void load().catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
   useEffect(() => {
-    if (!session || (!liveTracking && !awaitingConfirm)) return;
+    if (!session || !awaitingConfirm) return;
     const t = setInterval(() => {
       load().catch(() => undefined);
     }, 4000);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, liveTracking, awaitingConfirm, id]);
+  }, [session, awaitingConfirm, id]);
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -451,43 +451,16 @@ function OrderInner() {
         </div>
       </div>
 
-      {order.fulfillmentType === "DELIVERY" && order.courier && (
-        <div className="mt-4 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="font-heading text-sm font-bold">Suivi live 🛵</p>
-              <p className="truncate text-[11px] text-muted-foreground">
-                {order.courier.name}
-                {order.courier.phone ? ` · ${order.courier.phone}` : ""}
-              </p>
-              {order.courier.address && (
-                <p className="truncate text-[11px] text-muted-foreground">
-                  Base: {order.courier.address}
-                </p>
-              )}
-            </div>
-            {liveTracking && (
-              <span className="shrink-0 animate-pulse text-[10px] font-semibold text-trust">
-                ● Temps réel
-              </span>
-            )}
-          </div>
-          <CourierLiveMap
-            onTheWayLabel={t("buy.onTheWay")}
-            courier={
-              order.courier.lastLat != null && order.courier.lastLng != null
-                ? { lat: order.courier.lastLat, lng: order.courier.lastLng }
-                : order.courier.lat != null && order.courier.lng != null
-                  ? { lat: order.courier.lat, lng: order.courier.lng }
-                  : null
-            }
-            destination={
-              order.deliveryLat != null && order.deliveryLng != null
-                ? { lat: order.deliveryLat, lng: order.deliveryLng }
-                : null
-            }
-            etaText={liveEtaText}
-            distanceKm={order.courierDistanceKm}
+      {receiptAvailable(order) && (
+        <OrderReceiptButton order={order} className="mt-4" />
+      )}
+
+      {order.fulfillmentType === "DELIVERY" && order.status !== "PENDING" && (
+        <div className="mt-4">
+          <DeliveryTrackingPanel
+            orderId={order.id}
+            fallbackShopName={order.shop.name}
+            onStageChange={reloadOrder}
           />
         </div>
       )}
@@ -617,6 +590,8 @@ function OrderInner() {
         </div>
       )}
 
+      {/* Livraison : l'historique est dans DeliveryTrackingPanel. */}
+      {(order.fulfillmentType !== "DELIVERY" || order.status === "PENDING") && (
       <div className="mt-6">
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="font-heading text-sm font-bold">Timeline</h2>
@@ -696,6 +671,7 @@ function OrderInner() {
           )}
         </ul>
       </div>
+      )}
 
       {canReport && (
         <div className="mt-6">

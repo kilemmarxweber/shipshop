@@ -1,5 +1,7 @@
 "use client";
 
+import { ProductGridSkeleton } from "@/components/motion/skeleton";
+import { staggerDelay } from "@/lib/motion";
 import { BuyProductSheet } from "@/components/buy-product-sheet";
 import { FeedLoadSentinel } from "@/components/feed-load-trigger";
 import { FeedSoundtrackPlayer } from "@/components/feed-soundtrack-player";
@@ -270,6 +272,25 @@ export default function DiscoverPage() {
     () => placeChallenges("discover", resultEntries, (entry) => entry.key),
     [resultEntries, placeChallenges],
   );
+
+  // Entrée en cascade (comme l'app) : 8 premières tuiles, à l'arrivée d'une
+  // nouvelle liste seulement (1er chargement, nouvelle recherche / filtre).
+  // Fenêtre de 900 ms ; la pagination et les remontages ne s'animent pas.
+  const firstRowKey = resultRows[0]?.key ?? null;
+  const [entranceSource, setEntranceSource] = useState<string | null>(null);
+  const [entrance, setEntrance] = useState<Map<string, number> | null>(null);
+  if (firstRowKey && firstRowKey !== entranceSource) {
+    // Calculé pendant le rendu : la 1re image porte déjà l'animation (pas de flash).
+    setEntranceSource(firstRowKey);
+    setEntrance(
+      new Map(resultRows.slice(0, 8).map((row, index) => [row.key, staggerDelay(index)] as const)),
+    );
+  }
+  useEffect(() => {
+    if (!entrance) return;
+    const stop = setTimeout(() => setEntrance(null), 900);
+    return () => clearTimeout(stop);
+  }, [entrance]);
   orderedAudioRef.current = [
     ...(momentAudioKey ? [momentAudioKey] : []),
     ...featuredEntries,
@@ -822,10 +843,15 @@ export default function DiscoverPage() {
       <div className="discover-results-list">
         {resultRows.map((row) => {
           if (row.kind === "challenge") {
+            const delay = entrance?.get(row.key);
             return (
               <div
                 key={row.key}
-                className="discover-result-snap flex flex-col justify-center bg-[#0e0e16] px-3 md:col-span-3 lg:col-span-4 md:aspect-auto md:h-auto md:min-h-0 md:px-0"
+                className={cn(
+                  "discover-result-snap flex flex-col justify-center bg-[#0e0e16] px-3 md:col-span-3 lg:col-span-4 md:aspect-auto md:h-auto md:min-h-0 md:px-0",
+                  delay != null && "ss-enter",
+                )}
+                style={delay != null ? { animationDelay: `${delay}ms` } : undefined}
               >
                 <ChallengeCard
                   challenge={row.challenge}
@@ -847,6 +873,7 @@ export default function DiscoverPage() {
             <DiscoverTile
               key={cardKey}
               id={cardKey}
+              enterDelay={entrance?.get(row.key)}
               onVisible={onTileVisible}
               soundOn={!soundFor(cardKey).muted}
             >
@@ -933,10 +960,10 @@ export default function DiscoverPage() {
         />
       ) : null}
       {feed.loadingMore ? (
-        <p className="py-4 text-center text-xs text-muted-foreground">...</p>
+        <ProductGridSkeleton count={3} className="py-4" />
       ) : null}
       {feed.loading && products.length === 0 ? (
-        <p className="py-12 text-center text-sm text-muted-foreground">...</p>
+        <ProductGridSkeleton count={6} className="py-2" />
       ) : null}
       {products.length === 0 && !feed.loading && (
         <p className="py-12 text-center text-sm text-muted-foreground">
@@ -1088,9 +1115,12 @@ function DiscoverTile({
   id,
   onVisible,
   soundOn = false,
+  enterDelay,
   children,
 }: {
   id: string;
+  /** Délai de cascade (ms) pendant l'entrée ; absent = pas d'animation. */
+  enterDelay?: number;
   onVisible: (id: string, visible: boolean) => void;
   soundOn?: boolean;
   children: React.ReactNode;
@@ -1124,7 +1154,11 @@ function DiscoverTile({
       data-feed-card
       data-audio-key={id}
       {...(soundOn ? { "data-feed-sound-on": "1" } : {})}
-      className="discover-result-snap group relative overflow-hidden bg-[#121218] [touch-action:pan-y]"
+      className={cn(
+        "discover-result-snap group relative overflow-hidden bg-[#121218] [touch-action:pan-y]",
+        enterDelay != null && "ss-enter",
+      )}
+      style={enterDelay != null ? { animationDelay: `${enterDelay}ms` } : undefined}
     >
       {children}
     </article>

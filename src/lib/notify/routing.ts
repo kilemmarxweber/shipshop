@@ -41,8 +41,9 @@ export function priorityForCategory(category: NotifyCategory): NotifyPriority {
 }
 
 /** Aperçu d'un message : une ligne, 140 caractères au plus. */
-export function messagePreview(body: string) {
+export function messagePreview(body: string, empty = "Nouveau message") {
   const line = body.replace(/\s+/g, " ").trim();
-  if (!line) return "Nouveau message";
+  // `empty` = texte traduit (dictionnaire `push.newMessage`).
+  if (!line) return empty;
   return line.length > 140 ? `${line.slice(0, 139)}…` : line;
 }

@@ -7,11 +7,15 @@
  * - Une notification par conversation sur l'appareil (tag Android /
  *   threadId iOS) : le dernier message remplace le précédent.
  * - Idempotent : `msg:<messageId>:<userId>`.
+ * - Textes de repli dans la langue de chaque destinataire (`User.locale`,
+ *   dictionnaire `push` de lib/i18n/dictionaries.ts).
  */
 import { after } from "next/server";
+import { dictionaries } from "@/lib/i18n/dictionaries";
 import { enqueueNotificationSafe } from "@/lib/notify/engine";
 import { messagePreview } from "@/lib/notify/routing";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { normalizeUserLocale } from "@/lib/user-locale";
 
 async function sellerRecipients(ownerUserId: string | null) {
   if (!ownerUserId) return [];
@@ -49,7 +53,7 @@ export async function notifyNewMessage(input: {
       select: {
         id: true,
         buyerId: true,
-        buyer: { select: { name: true } },
+        buyer: { select: { name: true, locale: true } },
         shop: { select: { name: true, ownerUserId: true } },
         product: { select: { title: true } },
       },
@@ -63,14 +67,25 @@ export async function notifyNewMessage(input: {
   ).filter((id) => id !== input.senderId);
   if (!recipients.length) return 0;
 
-  const buyerName = conversation.buyer.name?.trim() || "Un client";
-  const title = fromBuyer
-    ? `${buyerName} · ${conversation.shop.name}`
-    : conversation.shop.name;
-  const body = messagePreview(input.body);
+  const locales = new Map<string, string | null>([
+    [conversation.buyerId, conversation.buyer.locale ?? null],
+  ]);
+  const missing = recipients.filter((id) => !locales.has(id));
+  if (missing.length) {
+    const users = await withDbRetry(() =>
+      prisma.user.findMany({ where: { id: { in: missing } }, select: { id: true, locale: true } }),
+    );
+    for (const u of users) locales.set(u.id, u.locale ?? null);
+  }
 
   let created = 0;
   for (const userId of recipients) {
+    const text = dictionaries[normalizeUserLocale(locales.get(userId))].push;
+    const buyerName = conversation.buyer.name?.trim() || text.someClient;
+    const title = fromBuyer
+      ? `${buyerName} · ${conversation.shop.name}`
+      : conversation.shop.name;
+    const body = messagePreview(input.body, text.newMessage);
     const res = await enqueueNotificationSafe({
       userId,
       eventType: input.urgent ? "MESSAGE_URGENT" : "MESSAGE_NEW",

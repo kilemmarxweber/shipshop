@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useI18n } from "@/components/i18n-provider";
+import { copyText } from "@/lib/copy-text";
 
 function BrandIcon({
   children,
@@ -132,11 +133,10 @@ export function ShareMenu({
   ] as const;
 
   async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
+    if (await copyText(shareUrl)) {
       recordProductShare(productId, shareUrl);
       toast.success(t("share.copied"));
-    } catch {
+    } else {
       toast.error(t("share.copyFailed"));
     }
   }

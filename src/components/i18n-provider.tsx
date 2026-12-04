@@ -35,6 +35,7 @@ export type MessagePath =
   | `categories.${keyof Messages["categories"]}`
   | `messages.${keyof Messages["messages"]}`
   | `notifications.${keyof Messages["notifications"]}`
+  | `notifPrefs.${keyof Messages["notifPrefs"]}`
   | `wallet.${keyof Messages["wallet"]}`
   | `shopExtra.${keyof Messages["shopExtra"]}`
   | `wanted.${keyof Messages["wanted"]}`

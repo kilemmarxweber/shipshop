@@ -1,47 +1,72 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
+import { categoryFromHref } from "@/lib/notify/routing";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
-export async function GET() {
+const PAGE = 30;
+
+/**
+ * Centre de notifications (cloche).
+ * - `GET ?cursor=<id>` : page suivante des alertes enregistrées.
+ * - Chaque alerte porte sa `category` (messages, orders, delivery, shops,
+ *   promotions, sponsored, recommendations, shopstreak, security).
+ * - Les commandes en cours sont ajoutées en tête (1re page seulement).
+ */
+export async function GET(req: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
+  const cursor = new URL(req.url).searchParams.get("cursor");
 
-  const stored =
+  const rows =
     typeof prisma.appNotice?.findMany === "function"
       ? await withDbRetry(() =>
           prisma.appNotice.findMany({
-            where: { userId: session.user.id },
-            orderBy: { createdAt: "desc" },
-            take: 30,
+            where: { userId: session.user.id, deletedAt: null },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            take: PAGE + 1,
+            ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
           }),
         )
       : [];
+  const hasMore = rows.length > PAGE;
+  const stored = rows.slice(0, PAGE).map((n) => ({
+    id: n.id,
+    title: n.title,
+    body: n.body,
+    href: n.href,
+    readAt: n.readAt,
+    createdAt: n.createdAt,
+    category: n.category ?? categoryFromHref(n.href),
+  }));
 
-  const pending = await withDbRetry(() =>
-    prisma.order.findMany({
-      where: {
-        buyerId: session.user.id,
-        status: {
-          in: [
-            "PAID",
-            "ASSIGNED",
-            "FULFILLING",
-            "OUT_FOR_DELIVERY",
-            "READY_FOR_PICKUP",
-            "AWAITING_CONFIRM",
-          ],
-        },
-      },
-      include: {
-        product: { select: { title: true, images: true } },
-        shop: { select: { name: true } },
-      },
-      orderBy: { createdAt: "desc" },
-      take: 20,
-    }),
-  );
+  const pending = cursor
+    ? []
+    : await withDbRetry(() =>
+        prisma.order.findMany({
+          where: {
+            buyerId: session.user.id,
+            status: {
+              in: [
+                "PAID",
+                "ASSIGNED",
+                "FULFILLING",
+                "OUT_FOR_DELIVERY",
+                "READY_FOR_PICKUP",
+                "AWAITING_CONFIRM",
+              ],
+            },
+          },
+          include: {
+            product: { select: { title: true, images: true } },
+            shop: { select: { name: true } },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 20,
+        }),
+      );
 
   const pendingNotices = pending.map((order) => ({
     id: `order-${order.id}`,
@@ -57,6 +82,9 @@ export async function GET() {
     href: `/orders/${order.id}`,
     readAt: null as Date | null,
     createdAt: order.createdAt,
+    category: order.status === "OUT_FOR_DELIVERY" ? "delivery" : "orders",
+    /** Rappel permanent tant que la commande est en cours (non supprimable). */
+    pinned: true,
     orderId: order.id,
     status: order.status,
     product: order.product,
@@ -68,22 +96,72 @@ export async function GET() {
     ...pendingNotices,
     ...stored.filter((n) => !n.href || !seen.has(n.href)),
   ];
-  const unread = notices.filter((n) => !n.readAt).length;
-  return NextResponse.json({ notices, unread });
+  // Pastille : alertes enregistrées non lues (les rappels de commandes en
+  // cours sont affichés à part et ne comptent pas).
+  const unread =
+    typeof prisma.appNotice?.count === "function"
+      ? await withDbRetry(() =>
+          prisma.appNotice.count({
+            where: { userId: session.user.id, deletedAt: null, readAt: null },
+          }),
+        )
+      : stored.filter((n) => !n.readAt).length;
+  return NextResponse.json({
+    notices,
+    unread,
+    nextCursor: hasMore ? stored[stored.length - 1]?.id ?? null : null,
+  });
 }
 
+const idsSchema = z.object({
+  ids: z.array(z.string().min(1).max(64)).max(200).optional(),
+  all: z.boolean().optional(),
+});
+
+/** Marque comme lu : `{ ids }` ou `{ all: true }`. */
 export async function POST(req: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
-  const body = (await req.json().catch(() => ({}))) as { ids?: string[] };
-  const ids = Array.isArray(body.ids) ? body.ids : [];
-  if (ids.length) {
+  const parsed = idsSchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Requête invalide" }, { status: 400 });
+  }
+  const { ids = [], all } = parsed.data;
+  const realIds = ids.filter((id) => !id.startsWith("order-"));
+  if (all || realIds.length) {
     await withDbRetry(() =>
       prisma.appNotice.updateMany({
-        where: { userId: session.user.id, id: { in: ids } },
+        where: {
+          userId: session.user.id,
+          readAt: null,
+          ...(all ? {} : { id: { in: realIds } }),
+        },
         data: { readAt: new Date() },
+      }),
+    );
+  }
+  return NextResponse.json({ ok: true });
+}
+
+/** Supprime (masque) des alertes : `{ ids }`. L'historique est conservé. */
+export async function DELETE(req: Request) {
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  }
+  const parsed = idsSchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Requête invalide" }, { status: 400 });
+  }
+  const realIds = (parsed.data.ids ?? []).filter((id) => !id.startsWith("order-"));
+  if (realIds.length) {
+    const now = new Date();
+    await withDbRetry(() =>
+      prisma.appNotice.updateMany({
+        where: { userId: session.user.id, id: { in: realIds } },
+        data: { deletedAt: now, readAt: now },
       }),
     );
   }

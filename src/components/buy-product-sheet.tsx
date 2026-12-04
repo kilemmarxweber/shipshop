@@ -25,6 +25,7 @@ import { WalletInlineTopUp } from "@/components/wallet-inline-topup";
 import { FoxDispatchOverlay } from "@/components/fox-dispatch-overlay";
 import { useI18n } from "@/components/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { AddToCartButton } from "@/components/motion/add-to-cart-button";
 import {
   Sheet,
   SheetContent,
@@ -95,7 +96,6 @@ export function BuyProductSheet({ product, open, onOpenChange }: Props) {
     qrPayload?: string;
     handoverId?: string;
   } | null>(null);
-  const [cartBusy, setCartBusy] = useState(false);
   const [foxOpen, setFoxOpen] = useState(false);
   const paidAfterFox = useRef<{
     orderId: string;
@@ -326,9 +326,9 @@ export function BuyProductSheet({ product, open, onOpenChange }: Props) {
     }
   }
 
-  async function addToCart() {
-    if (!product || !session) return;
-    setCartBusy(true);
+  /** `true` seulement si le serveur a accepté : le bouton montre alors la coche. */
+  async function addToCart(): Promise<boolean> {
+    if (!product || !session) return false;
     const { res, data } = await fetchJson<{
       error?: string;
       count?: number;
@@ -338,10 +338,9 @@ export function BuyProductSheet({ product, open, onOpenChange }: Props) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ productId: product.id }),
     });
-    setCartBusy(false);
     if (!res.ok) {
       toast.error(data?.error ?? t("buy.payFailed"));
-      return;
+      return false;
     }
     const qty =
       data?.items?.find((item) => item.productId === product.id)?.quantity ?? 1;
@@ -349,7 +348,8 @@ export function BuyProductSheet({ product, open, onOpenChange }: Props) {
     setInCart(true);
     setCartHasItems(true);
     setCartQty(qty);
-    setAfterCart(true);
+    // L'écran « ajouté » s'affiche après la coche (onSettled du bouton).
+    return true;
   }
 
   return (
@@ -579,20 +579,16 @@ export function BuyProductSheet({ product, open, onOpenChange }: Props) {
                 ) : (
                   <>
                     <div className="grid w-full grid-cols-2 gap-2">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        disabled={cartBusy}
-                        onClick={() => void addToCart()}
+                      <AddToCartButton
+                        onAdd={addToCart}
+                        onSettled={() => setAfterCart(true)}
+                        holdMs={900}
                         className="h-12 gap-1.5 font-semibold"
-                      >
-                        <CalendarCheck className="size-4" />
-                        {cartBusy
-                          ? t("product.adding")
-                          : inCart
-                            ? `${t("buy.reserve")} +1`
-                            : t("buy.reserve")}
-                      </Button>
+                        icon={<CalendarCheck className="size-4" />}
+                        label={inCart ? `${t("buy.reserve")} +1` : t("buy.reserve")}
+                        busyLabel={t("product.adding")}
+                        addedLabel={t("product.added")}
+                      />
                       <Button
                         type="button"
                         disabled={loading || cartHasItems}

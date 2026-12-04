@@ -102,6 +102,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { copyText } from "@/lib/copy-text";
 
 type LiveDetail = {
   id: string;
@@ -314,12 +315,8 @@ export default function LiveRoomPage({
     } catch {
       return;
     }
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success("Lien copié");
-    } catch {
-      toast.error("Impossible de partager");
-    }
+    if (await copyText(url)) toast.success("Lien copié");
+    else toast.error("Impossible de partager");
   }, [id, live?.title, live?.user?.name]);
 
   function stopStream(stream: MediaStream | null | undefined) {

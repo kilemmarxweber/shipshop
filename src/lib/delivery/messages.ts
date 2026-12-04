@@ -1,8 +1,10 @@
 /**
- * Modèles de notifications de livraison. Français par défaut ; ajouter une
- * langue = ajouter une entrée dans DICTIONARY (la clé `locale` de l'utilisateur
- * est lue sur `User.locale`).
+ * Modèles de notifications de livraison en français, anglais et portugais
+ * (les langues de l'app). La langue vient de `User.locale` du destinataire ;
+ * toute autre valeur retombe sur le français.
  */
+
+import { normalizeUserLocale, type UserLocale } from "@/lib/user-locale";
 
 export const DELIVERY_EVENTS = [
   "DELIVERY_ASSIGNED",
@@ -98,8 +100,91 @@ const FR: Record<DeliveryEventType, Template> = {
   },
 };
 
-const DICTIONARY: Record<string, Record<DeliveryEventType, Template>> = {
+const EN: Record<DeliveryEventType, Template> = {
+  DELIVERY_ASSIGNED: { title: "Courier assigned", body: "{courier} will deliver {product}." },
+  DELIVERY_COURIER_AT_STORE: {
+    title: "Courier at the shop",
+    body: "{courier} is at {shop} to pick up your parcel.",
+  },
+  DELIVERY_PICKED_UP: { title: "Parcel picked up", body: "{courier} picked up your parcel at {shop}." },
+  DELIVERY_STARTED: {
+    title: "Your parcel is on the way",
+    body: "{courier} is on the way. Estimated arrival: ~{eta}.",
+  },
+  DELIVERY_NEAR_DESTINATION: {
+    title: "Your courier is close",
+    body: "{courier} is {distance} away. Arriving in ~{eta}.",
+  },
+  DELIVERY_ARRIVED: { title: "Your courier is here", body: "{courier} has arrived. Show your handover QR." },
+  DELIVERY_COMPLETED: {
+    title: "Parcel delivered",
+    body: "Confirm you received {product} to close the order.",
+  },
+  DELIVERY_DELAYED: { title: "Slight delay", body: "New estimated arrival: ~{eta}. Thanks for your patience." },
+  DELIVERY_FAILED: {
+    title: "Delivery not completed",
+    body: "{product} could not be delivered: {reason}. The shop will contact you.",
+  },
+  DELIVERY_CANCELLED: { title: "Delivery cancelled", body: "The delivery of {product} was cancelled." },
+  DELIVERY_RETURNED: { title: "Parcel returned", body: "{product} was returned to {shop}." },
+  COURIER_NEW_JOB: { title: "New delivery job", body: "{shop} · {product}" },
+  ORDER_PICKUP_READY: { title: "Ready for pickup", body: "{product} is waiting for you at {shop}." },
+  ORDER_PICKED_UP: { title: "Parcel collected", body: "{product} was collected at {shop}." },
+  ORDER_CONFIRM_RECEIPT: {
+    title: "Confirm receipt",
+    body: "The QR for {product} was scanned. Confirm you received it.",
+  },
+};
+
+const PT: Record<DeliveryEventType, Template> = {
+  DELIVERY_ASSIGNED: { title: "Estafeta atribuído", body: "{courier} vai entregar {product}." },
+  DELIVERY_COURIER_AT_STORE: {
+    title: "Estafeta na loja",
+    body: "{courier} está em {shop} para recolher a sua encomenda.",
+  },
+  DELIVERY_PICKED_UP: {
+    title: "Encomenda recolhida",
+    body: "{courier} recolheu a sua encomenda em {shop}.",
+  },
+  DELIVERY_STARTED: {
+    title: "A sua encomenda está a caminho",
+    body: "{courier} está a caminho. Chegada prevista: ~{eta}.",
+  },
+  DELIVERY_NEAR_DESTINATION: {
+    title: "O seu estafeta está perto",
+    body: "{courier} está a {distance}. Chega dentro de ~{eta}.",
+  },
+  DELIVERY_ARRIVED: {
+    title: "O seu estafeta chegou",
+    body: "{courier} chegou. Mostre o seu QR de entrega.",
+  },
+  DELIVERY_COMPLETED: {
+    title: "Encomenda entregue",
+    body: "Confirme a receção de {product} para fechar a encomenda.",
+  },
+  DELIVERY_DELAYED: {
+    title: "Pequeno atraso",
+    body: "Nova chegada prevista: ~{eta}. Obrigado pela paciência.",
+  },
+  DELIVERY_FAILED: {
+    title: "Entrega não concluída",
+    body: "Não foi possível entregar {product}: {reason}. A loja vai contactá-lo.",
+  },
+  DELIVERY_CANCELLED: { title: "Entrega cancelada", body: "A entrega de {product} foi cancelada." },
+  DELIVERY_RETURNED: { title: "Encomenda devolvida", body: "{product} foi devolvido a {shop}." },
+  COURIER_NEW_JOB: { title: "Nova entrega", body: "{shop} · {product}" },
+  ORDER_PICKUP_READY: { title: "Pronto para levantar", body: "{product} espera por si em {shop}." },
+  ORDER_PICKED_UP: { title: "Encomenda levantada", body: "{product} foi levantado em {shop}." },
+  ORDER_CONFIRM_RECEIPT: {
+    title: "Confirmar a receção",
+    body: "O QR de {product} foi lido. Confirme a receção.",
+  },
+};
+
+const DICTIONARY: Record<UserLocale, Record<DeliveryEventType, Template>> = {
   fr: FR,
+  en: EN,
+  pt: PT,
 };
 
 export function renderDeliveryMessage(
@@ -107,7 +192,7 @@ export function renderDeliveryMessage(
   vars: Partial<DeliveryVars>,
   locale = "fr",
 ) {
-  const lang = DICTIONARY[locale.slice(0, 2)] ?? FR;
+  const lang = DICTIONARY[normalizeUserLocale(locale)] ?? FR;
   const tpl = lang[type] ?? FR[type];
   const fill = (text: string) =>
     text
@@ -118,15 +203,57 @@ export function renderDeliveryMessage(
   return { title: fill(tpl.title), body: fill(tpl.body) };
 }
 
-export function formatDistance(meters: number) {
+export function formatDistance(meters: number, locale = "fr") {
   if (meters < 1000) return `${Math.max(10, Math.round(meters / 10) * 10)} m`;
-  return `${(meters / 1000).toFixed(1).replace(".", ",")} km`;
+  const km = (meters / 1000).toFixed(1);
+  return `${normalizeUserLocale(locale) === "en" ? km : km.replace(".", ",")} km`;
 }
 
-export function formatEta(minutes: number | null | undefined) {
-  if (minutes == null) return "quelques minutes";
+const FEW_MINUTES: Record<UserLocale, string> = {
+  fr: "quelques minutes",
+  en: "a few minutes",
+  pt: "alguns minutos",
+};
+
+export function formatEta(minutes: number | null | undefined, locale = "fr") {
+  if (minutes == null) return FEW_MINUTES[normalizeUserLocale(locale)];
   if (minutes < 60) return `${Math.max(1, minutes)} min`;
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+/** « votre boutique » quand le message s'adresse au vendeur lui-même. */
+export const YOUR_SHOP: Record<UserLocale, string> = {
+  fr: "votre boutique",
+  en: "your shop",
+  pt: "a sua loja",
+};
+
+const INCIDENT_LABEL_EN: Record<string, string> = {
+  CUSTOMER_ABSENT: "customer absent",
+  WRONG_ADDRESS: "address not found",
+  PACKAGE_DAMAGED: "damaged parcel",
+  VEHICLE: "vehicle breakdown",
+  SAFETY: "safety issue",
+  REFUSED: "parcel refused",
+  OTHER: "incident",
+};
+
+const INCIDENT_LABEL_PT: Record<string, string> = {
+  CUSTOMER_ABSENT: "cliente ausente",
+  WRONG_ADDRESS: "morada não encontrada",
+  PACKAGE_DAMAGED: "encomenda danificada",
+  VEHICLE: "avaria do veículo",
+  SAFETY: "problema de segurança",
+  REFUSED: "encomenda recusada",
+  OTHER: "incidente",
+};
+
+/** Motif d'échec dans la langue du destinataire. */
+export function incidentLabel(type: string | null | undefined, locale = "fr") {
+  if (!type) return "";
+  const lang = normalizeUserLocale(locale);
+  const table = lang === "en" ? INCIDENT_LABEL_EN : lang === "pt" ? INCIDENT_LABEL_PT : INCIDENT_LABEL_FR;
+  return table[type] ?? INCIDENT_LABEL_FR[type] ?? "";
 }
 
 export const INCIDENT_LABEL_FR: Record<string, string> = {

@@ -35,6 +35,7 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { copyText } from "@/lib/copy-text";
 
 type LinkedProduct = {
   id: string;
@@ -306,12 +307,8 @@ export default function ChallengesAdminPage() {
     ]
       .filter((line) => line !== null)
       .join("\n");
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success("Rapport copié — à partager au demandeur");
-    } catch {
-      toast.error("Copie impossible");
-    }
+    if (await copyText(text)) toast.success("Rapport copié — à partager au demandeur");
+    else toast.error("Copie impossible");
   }
 
   async function load() {

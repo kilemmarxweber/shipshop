@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Heart, Play, Sparkles } from "lucide-react";
 import { fetchJson } from "@/lib/fetch-json";
 import { cn } from "@/lib/utils";
@@ -11,7 +11,7 @@ import { useGrowthSurface } from "@/lib/growth/use-growth-surface";
 import { ChallengeCard } from "@/components/growth/challenge-card";
 import { Face } from "@/components/growth/cover-image";
 import { templateFor } from "@/lib/growth/challenge-place";
-import { resolvePartnerStoryHref } from "@/lib/growth/story-href";
+import { StoryViewer } from "@/components/growth/story-viewer";
 import type { GrowthSurface } from "@/lib/growth/use-growth-surface";
 import { PartnerStoryFrame } from "@/components/growth/partner-story-frame";
 import { HScroll } from "@/components/h-scroll";
@@ -24,45 +24,30 @@ import {
 
 type PartnerStory = NonNullable<GrowthSurface["stories"]>[number];
 
-function PartnerStoryCard({ story }: { story: PartnerStory }) {
-  const { href, external } = resolvePartnerStoryHref(story);
-
-  const trackClick = () => {
-    void fetchJson(`/api/growth/campaigns/${story.id}/event`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "click" }),
-    });
-  };
-
-  const frame = (
-    <PartnerStoryFrame
-      title={story.title}
-      body={story.body}
-      mediaUrl={story.mediaUrl}
-      category={story.category}
-      className="w-36 shrink-0"
-    />
-  );
-
-  if (external) {
-    return (
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={trackClick}
-        className="block w-36 shrink-0"
-      >
-        {frame}
-      </a>
-    );
-  }
-
+function PartnerStoryCard({
+  story,
+  onOpen,
+  label,
+}: {
+  story: PartnerStory;
+  onOpen: () => void;
+  label: string;
+}) {
   return (
-    <Link href={href} onClick={trackClick} className="block w-36 shrink-0">
-      {frame}
-    </Link>
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`${label} · ${story.title}`}
+      className="ss-press-card block w-36 shrink-0 cursor-pointer rounded-2xl text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+    >
+      <PartnerStoryFrame
+        title={story.title}
+        body={story.body}
+        mediaUrl={story.mediaUrl}
+        category={story.category}
+        className="w-36 shrink-0"
+      />
+    </button>
   );
 }
 
@@ -96,6 +81,7 @@ export function GrowthFeedFormats({
   const highlights = surface?.highlights ?? [];
   const lead = challenges.find((row) => !row.done) ?? null;
   const storyIds = stories.map((story) => story.id).join(",");
+  const [storyIndex, setStoryIndex] = useState<number | null>(null);
 
   useEffect(() => {
     for (const story of stories.slice(0, 4)) {
@@ -254,10 +240,20 @@ export function GrowthFeedFormats({
             <Sparkles className="size-3.5" /> {t("discover.storiesHeading")}
           </p>
           <HScroll className="gap-2.5">
-            {stories.map((story) => (
-              <PartnerStoryCard key={story.id} story={story} />
+            {stories.map((story, index) => (
+              <PartnerStoryCard
+                key={story.id}
+                story={story}
+                label={t("discover.storyOpen")}
+                onOpen={() => setStoryIndex(index)}
+              />
             ))}
           </HScroll>
+          <StoryViewer
+            stories={stories}
+            startIndex={storyIndex}
+            onClose={() => setStoryIndex(null)}
+          />
         </section>
       ) : null}
     </div>

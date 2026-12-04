@@ -160,6 +160,22 @@ export type Messages = {
     challengeMission: string;
     challengePulse: string;
     storiesHeading: string;
+    storySponsored: string;
+    storyClose: string;
+    storyNext: string;
+    storyAuto: string;
+    storyPaused: string;
+    storyHelp: string;
+    storyHelpDesktop: string;
+    storyNoticeTitle: string;
+    storyNoticeText: string;
+    storyNoticeOk: string;
+    storyCtaProduct: string;
+    storyCtaDiscover: string;
+    storyCtaLink: string;
+    storySoundOn: string;
+    storySoundOff: string;
+    storyOpen: string;
     challengeJoin: string;
     challengeJoinPlus: string;
     challengeJoined: string;
@@ -184,6 +200,29 @@ export type Messages = {
     qr: string;
     qrHint: string;
     shareQr: string;
+    verifiedTitle: string;
+    unverifiedTitle: string;
+    unverifiedWarn: string;
+    topBadge: string;
+    salesOne: string;
+    salesOther: string;
+    promoOne: string;
+    promoOther: string;
+    starsAria: string;
+    verifiedShort: string;
+    unverifiedShort: string;
+    posterScan: string;
+    posterBadgeVerified: string;
+    posterBadge: string;
+    posterPitch: string;
+    posterStep1: string;
+    posterStep2: string;
+    posterStep3: string;
+    posterSlogan: string;
+    posterPrint: string;
+    posterPdf: string;
+    posterImage: string;
+    posterHint: string;
     message: string;
     logo: string;
     logoHint: string;
@@ -217,6 +256,21 @@ export type Messages = {
     unavailable: string;
     addToCart: string;
     adding: string;
+    added: string;
+    statViews: string;
+    statLikes: string;
+    statReviews: string;
+    statSold: string;
+    inStock: string;
+    outOfStock: string;
+    stockLeftOne: string;
+    stockLeftOther: string;
+    soldProtectedOne: string;
+    soldProtectedOther: string;
+    protectedUntil: string;
+    shopNews: string;
+    seeAll: string;
+    newBadge: string;
     payNow: string;
     processing: string;
     contactSeller: string;
@@ -260,6 +314,8 @@ export type Messages = {
     onTheWay: string;
     readyPickup: string;
     sellerPaid: string;
+    receipt: string;
+    receiptHint: string;
     firstSaleHint: string;
     zoomHint: string;
     zoomOpen: string;
@@ -337,11 +393,67 @@ export type Messages = {
     tabComments: string;
     commentsEmpty: string;
     commentsHint: string;
+    tabAlerts: string;
+    inProgress: string;
+    all: string;
+    unread: string;
+    markAllRead: string;
+    remove: string;
+    alertsEmpty: string;
+    unreadEmpty: string;
+    settings: string;
+    loadMore: string;
+    catOrders: string;
+    catMessages: string;
+    catShops: string;
+    catPromotions: string;
+    catReco: string;
+    catSecurity: string;
+  };
+  notifPrefs: {
+    title: string;
+    intro: string;
+    sectionCategories: string;
+    messages: string;
+    messagesHint: string;
+    orders: string;
+    ordersHint: string;
+    delivery: string;
+    deliveryHint: string;
+    followedShops: string;
+    followedShopsHint: string;
+    promotions: string;
+    promotionsHint: string;
+    sponsored: string;
+    sponsoredHint: string;
+    recommendations: string;
+    recommendationsHint: string;
+    shopStreak: string;
+    shopStreakHint: string;
+    security: string;
+    securityHint: string;
+    sectionPrivacy: string;
+    messagePreview: string;
+    messagePreviewHint: string;
+    sectionQuiet: string;
+    quietHours: string;
+    quietHint: string;
+    from: string;
+    to: string;
+    dailyLimit: string;
+    dailyLimitHint: string;
+    saved: string;
+    saveError: string;
+    appHint: string;
   };
   wallet: {
     title: string;
     guestHint: string;
     topUpSimulated: string;
+    modeDeposit: string;
+    modeDepositSub: string;
+    modeWithdraw: string;
+    modeWithdrawSub: string;
     history: string;
     emptyHistory: string;
     currency: string;
@@ -506,6 +618,14 @@ export type Messages = {
     requestRefund: string;
     showQr: string;
     access: string;
+  };
+  /** Notifications push envoyées par le serveur (langue du destinataire). */
+  push: {
+    newOrderTitle: string;
+    newOrderPickup: string;
+    newOrderDelivery: string;
+    someClient: string;
+    newMessage: string;
   };
 };
 
@@ -672,6 +792,22 @@ const fr: Messages = {
     challengeMission: "Mission",
     challengePulse: "En ce moment",
     storiesHeading: "Stories partenaires",
+    storySponsored: "Sponsorisé",
+    storyClose: "Fermer les stories",
+    storyNext: "Story suivante",
+    storyAuto: "Lecture auto",
+    storyPaused: "En pause",
+    storyHelp: "Glisse ← → pour changer · maintiens pour mettre en pause",
+    storyHelpDesktop: "← → pour changer · maintiens le clic pour mettre en pause · Échap pour fermer",
+    storyNoticeTitle: "Lecture automatique",
+    storyNoticeText: "Les stories partenaires défilent toutes seules et en boucle, comme les statuts WhatsApp ou les stories Facebook. Le son des vidéos est activé.",
+    storyNoticeOk: "J’ai compris",
+    storyCtaProduct: "Voir le produit",
+    storyCtaDiscover: "Découvrir",
+    storyCtaLink: "Ouvrir le lien",
+    storySoundOn: "Activer le son",
+    storySoundOff: "Couper le son",
+    storyOpen: "Voir la story",
     challengeJoin: "Je relève",
     challengeJoinPlus: "+1 Je relève",
     challengeJoined: "Relevé",
@@ -696,6 +832,29 @@ const fr: Messages = {
     qr: "Code QR",
     qrHint: "Colle ce code au mur. Un scan ouvre la boutique et son catalogue.",
     shareQr: "Partager le code",
+    verifiedTitle: "BOUTIQUE VÉRIFIÉE",
+    unverifiedTitle: "BOUTIQUE NON VÉRIFIÉE",
+    unverifiedWarn: "Cette boutique n’a pas encore été vérifiée par ShipShop. Restez prudent avant de payer.",
+    topBadge: "Top ventes · Super réductions",
+    salesOne: "vente",
+    salesOther: "ventes",
+    promoOne: "article en promo",
+    promoOther: "articles en promo",
+    starsAria: "étoiles sur 5",
+    verifiedShort: "Identité du vendeur vérifiée par ShipShop",
+    unverifiedShort: "Boutique non vérifiée",
+    posterScan: "Scanne-moi !",
+    posterBadgeVerified: "BOUTIQUE VÉRIFIÉE PAR SHIPSHOP",
+    posterBadge: "BOUTIQUE SUR SHIPSHOP",
+    posterPitch: "Découvre la boutique, les prix et les nouveautés en vidéo.",
+    posterStep1: "Ouvre la caméra",
+    posterStep2: "Vise le code",
+    posterStep3: "Commande sur ShipShop",
+    posterSlogan: "« La créativité devient une opportunité. »",
+    posterPrint: "Imprimer / PDF",
+    posterPdf: "Télécharger PDF",
+    posterImage: "Image",
+    posterHint: "Affiche A4 à coller en boutique : un scan ouvre le catalogue.",
     message: "Message",
     logo: "Logo boutique",
     logoHint: "Image carrée — visible partout avec le nom de la boutique",
@@ -729,6 +888,21 @@ const fr: Messages = {
     unavailable: "Indisponible",
     addToCart: "Ajouter au panier",
     adding: "Ajout…",
+    added: "Ajouté",
+    statViews: "vues",
+    statLikes: "j’aime",
+    statReviews: "avis",
+    statSold: "vendus",
+    inStock: "En stock",
+    outOfStock: "Rupture de stock",
+    stockLeftOne: "{n} restant",
+    stockLeftOther: "{n} restants",
+    soldProtectedOne: "{n} déjà vendu · paiement protégé par ShipShop",
+    soldProtectedOther: "{n} déjà vendus · paiement protégé par ShipShop",
+    protectedUntil: "Paiement protégé par ShipShop jusqu’à la réception",
+    shopNews: "Nouveautés de la boutique",
+    seeAll: "Tout voir",
+    newBadge: "Nouveau",
     payNow: "Payer maintenant",
     processing: "Traitement…",
     contactSeller: "Contacter le vendeur",
@@ -772,6 +946,8 @@ const fr: Messages = {
     onTheWay: "En route",
     readyPickup: "Prêt au retrait",
     sellerPaid: "Reçu, vendeur payé",
+    receipt: "Reçu de la commande",
+    receiptHint: "À garder ou à partager : PDF A4 ou image.",
     firstSaleHint: "Première vente : scanne le QR et remets le colis.",
     zoomHint: "Pince ou double-tape pour zoomer",
     zoomOpen: "Agrandir la photo",
@@ -852,11 +1028,67 @@ const fr: Messages = {
     tabComments: "Commentaires",
     commentsEmpty: "Aucun commentaire sur vos produits",
     commentsHint: "Messages et commentaires non lus",
+    tabAlerts: "Alertes",
+    inProgress: "En cours",
+    all: "Toutes",
+    unread: "Non lues",
+    markAllRead: "Tout marquer comme lu",
+    remove: "Supprimer",
+    alertsEmpty: "Aucune alerte pour le moment",
+    unreadEmpty: "Rien de non lu",
+    settings: "Réglages des notifications",
+    loadMore: "Voir plus",
+    catOrders: "Commandes",
+    catMessages: "Messages",
+    catShops: "Boutiques",
+    catPromotions: "Promotions",
+    catReco: "Pour vous",
+    catSecurity: "Sécurité",
+  },
+  notifPrefs: {
+    title: "Notifications",
+    intro: "Choisissez ce qui vous est envoyé sur le téléphone. Les alertes restent visibles dans la cloche.",
+    sectionCategories: "Catégories",
+    messages: "Messages",
+    messagesHint: "Nouveaux messages, négociations et ShipDeal",
+    orders: "Commandes et paiements",
+    ordersHint: "Nouvelle commande, paiement, remboursement",
+    delivery: "Livraison",
+    deliveryHint: "Livreur assigné, en route, à proximité, arrivé",
+    followedShops: "Boutiques suivies",
+    followedShopsHint: "Nouveaux produits, lives et événements",
+    promotions: "Promotions",
+    promotionsHint: "Baisses de prix et offres des boutiques",
+    sponsored: "Contenus sponsorisés",
+    sponsoredHint: "Campagnes Boost des boutiques (toujours signalées « Sponsorisé »)",
+    recommendations: "Recommandations",
+    recommendationsHint: "Produits et boutiques susceptibles de vous plaire",
+    shopStreak: "ShopStreak",
+    shopStreakHint: "Rappels de série et missions",
+    security: "Sécurité",
+    securityHint: "Connexions et changements de compte : toujours envoyées",
+    sectionPrivacy: "Confidentialité",
+    messagePreview: "Aperçu des messages",
+    messagePreviewHint: "Afficher le texte du message dans la notification",
+    sectionQuiet: "Rythme",
+    quietHours: "Heures silencieuses",
+    quietHint: "Les alertes non urgentes attendent la fin de la plage. Messages, commandes, livraison et sécurité passent toujours.",
+    from: "De",
+    to: "À",
+    dailyLimit: "Limite par jour",
+    dailyLimitHint: "Nombre maximum d’alertes non urgentes par 24 h",
+    saved: "Préférences enregistrées",
+    saveError: "Enregistrement impossible",
+    appHint: "Les notifications push arrivent sur l’app ShipShop (Android / iOS).",
   },
   wallet: {
     title: "Mon portefeuille",
     guestHint: "Connectez-vous pour gérer votre solde",
     topUpSimulated: "Recharger",
+    modeDeposit: "Déposer",
+    modeDepositSub: "Ajouter de l’argent",
+    modeWithdraw: "Retirer",
+    modeWithdrawSub: "Vers Mobile Money",
     history: "Historique",
     emptyHistory: "Aucune transaction",
     currency: "Monnaie",
@@ -1033,6 +1265,13 @@ const fr: Messages = {
     showQr: "QR d’accès",
     access: "Présente ce QR à l’entrée",
   },
+  push: {
+    newOrderTitle: "Nouvelle commande",
+    newOrderPickup: "retrait en boutique",
+    newOrderDelivery: "à préparer pour la livraison",
+    someClient: "Un client",
+    newMessage: "Nouveau message",
+  },
 };
 
 const en: Messages = {
@@ -1197,6 +1436,22 @@ const en: Messages = {
     challengeMission: "Mission",
     challengePulse: "Right now",
     storiesHeading: "Partner stories",
+    storySponsored: "Sponsored",
+    storyClose: "Close stories",
+    storyNext: "Next story",
+    storyAuto: "Autoplay",
+    storyPaused: "Paused",
+    storyHelp: "Swipe ← → to change · hold to pause",
+    storyHelpDesktop: "← → to change · hold click to pause · Esc to close",
+    storyNoticeTitle: "Autoplay",
+    storyNoticeText: "Partner stories play on their own and loop, like WhatsApp statuses or Facebook stories. Video sound is on.",
+    storyNoticeOk: "Got it",
+    storyCtaProduct: "View product",
+    storyCtaDiscover: "Discover",
+    storyCtaLink: "Open link",
+    storySoundOn: "Turn sound on",
+    storySoundOff: "Mute",
+    storyOpen: "View story",
     challengeJoin: "I take it on",
     challengeJoinPlus: "+1 I take it on",
     challengeJoined: "Joined",
@@ -1221,6 +1476,29 @@ const en: Messages = {
     qr: "QR code",
     qrHint: "Stick it on the wall. A scan opens the shop and its catalog.",
     shareQr: "Share the code",
+    verifiedTitle: "VERIFIED SHOP",
+    unverifiedTitle: "UNVERIFIED SHOP",
+    unverifiedWarn: "This shop has not been verified by ShipShop yet. Be careful before paying.",
+    topBadge: "Top sales · Great discounts",
+    salesOne: "sale",
+    salesOther: "sales",
+    promoOne: "item on sale",
+    promoOther: "items on sale",
+    starsAria: "stars out of 5",
+    verifiedShort: "Seller identity verified by ShipShop",
+    unverifiedShort: "Unverified shop",
+    posterScan: "Scan me!",
+    posterBadgeVerified: "SHOP VERIFIED BY SHIPSHOP",
+    posterBadge: "SHOP ON SHIPSHOP",
+    posterPitch: "Discover the shop, its prices and new arrivals on video.",
+    posterStep1: "Open the camera",
+    posterStep2: "Point at the code",
+    posterStep3: "Order on ShipShop",
+    posterSlogan: "“Creativity becomes opportunity.”",
+    posterPrint: "Print / PDF",
+    posterPdf: "Download PDF",
+    posterImage: "Image",
+    posterHint: "A4 poster for your shop: one scan opens the catalog.",
     message: "Message",
     logo: "Shop logo",
     logoHint: "Square image — shown wherever the shop name appears",
@@ -1254,6 +1532,21 @@ const en: Messages = {
     unavailable: "Unavailable",
     addToCart: "Add to cart",
     adding: "Adding…",
+    added: "Added",
+    statViews: "views",
+    statLikes: "likes",
+    statReviews: "reviews",
+    statSold: "sold",
+    inStock: "In stock",
+    outOfStock: "Out of stock",
+    stockLeftOne: "{n} left",
+    stockLeftOther: "{n} left",
+    soldProtectedOne: "{n} already sold · payment protected by ShipShop",
+    soldProtectedOther: "{n} already sold · payment protected by ShipShop",
+    protectedUntil: "Payment protected by ShipShop until delivery",
+    shopNews: "New in this shop",
+    seeAll: "See all",
+    newBadge: "New",
     payNow: "Pay now",
     processing: "Processing…",
     contactSeller: "Contact seller",
@@ -1297,6 +1590,8 @@ const en: Messages = {
     onTheWay: "On the way",
     readyPickup: "Ready for pickup",
     sellerPaid: "Received, seller paid",
+    receipt: "Order receipt",
+    receiptHint: "Keep it or share it: A4 PDF or image.",
     firstSaleHint: "First sale: scan the QR and hand over the parcel.",
     zoomHint: "Pinch or double-tap to zoom",
     zoomOpen: "Enlarge photo",
@@ -1376,11 +1671,67 @@ const en: Messages = {
     tabComments: "Comments",
     commentsEmpty: "No comments on your products",
     commentsHint: "Unread messages and comments",
+    tabAlerts: "Alerts",
+    inProgress: "In progress",
+    all: "All",
+    unread: "Unread",
+    markAllRead: "Mark all as read",
+    remove: "Delete",
+    alertsEmpty: "No alerts yet",
+    unreadEmpty: "Nothing unread",
+    settings: "Notification settings",
+    loadMore: "Show more",
+    catOrders: "Orders",
+    catMessages: "Messages",
+    catShops: "Shops",
+    catPromotions: "Deals",
+    catReco: "For you",
+    catSecurity: "Security",
+  },
+  notifPrefs: {
+    title: "Notifications",
+    intro: "Choose what is sent to your phone. Alerts always stay in the bell.",
+    sectionCategories: "Categories",
+    messages: "Messages",
+    messagesHint: "New messages, negotiations and ShipDeal",
+    orders: "Orders & payments",
+    ordersHint: "New order, payment, refund",
+    delivery: "Delivery",
+    deliveryHint: "Courier assigned, on the way, nearby, arrived",
+    followedShops: "Followed shops",
+    followedShopsHint: "New products, lives and events",
+    promotions: "Promotions",
+    promotionsHint: "Price drops and shop offers",
+    sponsored: "Sponsored content",
+    sponsoredHint: "Shop Boost campaigns (always labelled “Sponsored”)",
+    recommendations: "Recommendations",
+    recommendationsHint: "Products and shops you may like",
+    shopStreak: "ShopStreak",
+    shopStreakHint: "Streak reminders and missions",
+    security: "Security",
+    securityHint: "Sign-ins and account changes: always sent",
+    sectionPrivacy: "Privacy",
+    messagePreview: "Message preview",
+    messagePreviewHint: "Show the message text in the notification",
+    sectionQuiet: "Pace",
+    quietHours: "Quiet hours",
+    quietHint: "Non-urgent alerts wait until the end of this window. Messages, orders, delivery and security always go through.",
+    from: "From",
+    to: "To",
+    dailyLimit: "Daily limit",
+    dailyLimitHint: "Maximum non-urgent alerts per 24 h",
+    saved: "Preferences saved",
+    saveError: "Could not save",
+    appHint: "Push notifications arrive in the ShipShop app (Android / iOS).",
   },
   wallet: {
     title: "My wallet",
     guestHint: "Sign in to manage your balance",
     topUpSimulated: "Top up",
+    modeDeposit: "Deposit",
+    modeDepositSub: "Add money",
+    modeWithdraw: "Withdraw",
+    modeWithdrawSub: "To Mobile Money",
     history: "History",
     emptyHistory: "No transactions",
     currency: "Currency",
@@ -1555,6 +1906,13 @@ const en: Messages = {
     showQr: "Access QR",
     access: "Show this QR at the door",
   },
+  push: {
+    newOrderTitle: "New order",
+    newOrderPickup: "in-store pickup",
+    newOrderDelivery: "to prepare for delivery",
+    someClient: "A customer",
+    newMessage: "New message",
+  },
 };
 
 const pt: Messages = {
@@ -1719,6 +2077,22 @@ const pt: Messages = {
     challengeMission: "Missão",
     challengePulse: "Agora",
     storiesHeading: "Stories de parceiros",
+    storySponsored: "Patrocinado",
+    storyClose: "Fechar stories",
+    storyNext: "Story seguinte",
+    storyAuto: "Reprodução auto",
+    storyPaused: "Em pausa",
+    storyHelp: "Desliza ← → para mudar · mantém para pausar",
+    storyHelpDesktop: "← → para mudar · mantém o clique para pausar · Esc para fechar",
+    storyNoticeTitle: "Reprodução automática",
+    storyNoticeText: "As stories de parceiros passam sozinhas e em ciclo, como os estados do WhatsApp ou as stories do Facebook. O som dos vídeos está ativado.",
+    storyNoticeOk: "Entendi",
+    storyCtaProduct: "Ver produto",
+    storyCtaDiscover: "Descobrir",
+    storyCtaLink: "Abrir link",
+    storySoundOn: "Ativar som",
+    storySoundOff: "Silenciar",
+    storyOpen: "Ver story",
     challengeJoin: "Eu topo",
     challengeJoinPlus: "+1 Eu topo",
     challengeJoined: "Feito",
@@ -1743,6 +2117,29 @@ const pt: Messages = {
     qr: "Código QR",
     qrHint: "Cola-o na parede. Um scan abre a loja e o catálogo.",
     shareQr: "Partilhar o código",
+    verifiedTitle: "LOJA VERIFICADA",
+    unverifiedTitle: "LOJA NÃO VERIFICADA",
+    unverifiedWarn: "Esta loja ainda não foi verificada pela ShipShop. Tenha cuidado antes de pagar.",
+    topBadge: "Top vendas · Grandes descontos",
+    salesOne: "venda",
+    salesOther: "vendas",
+    promoOne: "artigo em promoção",
+    promoOther: "artigos em promoção",
+    starsAria: "estrelas em 5",
+    verifiedShort: "Identidade do vendedor verificada pela ShipShop",
+    unverifiedShort: "Loja não verificada",
+    posterScan: "Digitaliza-me!",
+    posterBadgeVerified: "LOJA VERIFICADA PELA SHIPSHOP",
+    posterBadge: "LOJA NA SHIPSHOP",
+    posterPitch: "Descobre a loja, os preços e as novidades em vídeo.",
+    posterStep1: "Abre a câmara",
+    posterStep2: "Aponta para o código",
+    posterStep3: "Encomenda na ShipShop",
+    posterSlogan: "«A criatividade torna-se oportunidade.»",
+    posterPrint: "Imprimir / PDF",
+    posterPdf: "Transferir PDF",
+    posterImage: "Imagem",
+    posterHint: "Cartaz A4 para a loja: um scan abre o catálogo.",
     message: "Mensagem",
     logo: "Logótipo da loja",
     logoHint: "Imagem quadrada — visível com o nome da loja",
@@ -1776,6 +2173,21 @@ const pt: Messages = {
     unavailable: "Indisponível",
     addToCart: "Adicionar ao carrinho",
     adding: "A adicionar…",
+    added: "Adicionado",
+    statViews: "visualizações",
+    statLikes: "gostos",
+    statReviews: "avaliações",
+    statSold: "vendidos",
+    inStock: "Em stock",
+    outOfStock: "Esgotado",
+    stockLeftOne: "{n} restante",
+    stockLeftOther: "{n} restantes",
+    soldProtectedOne: "{n} já vendido · pagamento protegido pela ShipShop",
+    soldProtectedOther: "{n} já vendidos · pagamento protegido pela ShipShop",
+    protectedUntil: "Pagamento protegido pela ShipShop até à receção",
+    shopNews: "Novidades da loja",
+    seeAll: "Ver tudo",
+    newBadge: "Novo",
     payNow: "Pagar agora",
     processing: "A processar…",
     contactSeller: "Contactar o vendedor",
@@ -1819,6 +2231,8 @@ const pt: Messages = {
     onTheWay: "A caminho",
     readyPickup: "Pronto para retirar",
     sellerPaid: "Recebido, vendedor pago",
+    receipt: "Recibo da encomenda",
+    receiptHint: "Para guardar ou partilhar: PDF A4 ou imagem.",
     firstSaleHint: "Primeira venda: lê o QR e entrega o pacote.",
     zoomHint: "Aperta ou toca duas vezes para ampliar",
     zoomOpen: "Ampliar a foto",
@@ -1897,11 +2311,67 @@ const pt: Messages = {
     tabComments: "Comentários",
     commentsEmpty: "Sem comentários nos seus produtos",
     commentsHint: "Mensagens e comentários não lidos",
+    tabAlerts: "Alertas",
+    inProgress: "Em curso",
+    all: "Todas",
+    unread: "Não lidas",
+    markAllRead: "Marcar tudo como lido",
+    remove: "Eliminar",
+    alertsEmpty: "Ainda sem alertas",
+    unreadEmpty: "Nada por ler",
+    settings: "Definições de notificações",
+    loadMore: "Ver mais",
+    catOrders: "Encomendas",
+    catMessages: "Mensagens",
+    catShops: "Lojas",
+    catPromotions: "Promoções",
+    catReco: "Para si",
+    catSecurity: "Segurança",
+  },
+  notifPrefs: {
+    title: "Notificações",
+    intro: "Escolha o que é enviado para o telemóvel. Os alertas ficam sempre no sino.",
+    sectionCategories: "Categorias",
+    messages: "Mensagens",
+    messagesHint: "Novas mensagens, negociações e ShipDeal",
+    orders: "Encomendas e pagamentos",
+    ordersHint: "Nova encomenda, pagamento, reembolso",
+    delivery: "Entrega",
+    deliveryHint: "Estafeta atribuído, a caminho, perto, chegou",
+    followedShops: "Lojas seguidas",
+    followedShopsHint: "Novos produtos, lives e eventos",
+    promotions: "Promoções",
+    promotionsHint: "Descidas de preço e ofertas das lojas",
+    sponsored: "Conteúdo patrocinado",
+    sponsoredHint: "Campanhas Boost das lojas (sempre marcadas «Patrocinado»)",
+    recommendations: "Recomendações",
+    recommendationsHint: "Produtos e lojas de que pode gostar",
+    shopStreak: "ShopStreak",
+    shopStreakHint: "Lembretes de série e missões",
+    security: "Segurança",
+    securityHint: "Inícios de sessão e alterações de conta: sempre enviados",
+    sectionPrivacy: "Privacidade",
+    messagePreview: "Pré-visualização das mensagens",
+    messagePreviewHint: "Mostrar o texto da mensagem na notificação",
+    sectionQuiet: "Ritmo",
+    quietHours: "Horas de silêncio",
+    quietHint: "Os alertas não urgentes esperam pelo fim deste período. Mensagens, encomendas, entrega e segurança passam sempre.",
+    from: "De",
+    to: "Até",
+    dailyLimit: "Limite diário",
+    dailyLimitHint: "Máximo de alertas não urgentes por 24 h",
+    saved: "Preferências guardadas",
+    saveError: "Não foi possível guardar",
+    appHint: "As notificações push chegam à app ShipShop (Android / iOS).",
   },
   wallet: {
     title: "A minha carteira",
     guestHint: "Entre para gerir o seu saldo",
     topUpSimulated: "Carregar",
+    modeDeposit: "Depositar",
+    modeDepositSub: "Adicionar dinheiro",
+    modeWithdraw: "Levantar",
+    modeWithdrawSub: "Para Mobile Money",
     history: "Histórico",
     emptyHistory: "Sem transações",
     currency: "Moeda",
@@ -2076,6 +2546,13 @@ const pt: Messages = {
     requestRefund: "Pedir reembolso",
     showQr: "QR de acesso",
     access: "Mostra este QR à entrada",
+  },
+  push: {
+    newOrderTitle: "Nova encomenda",
+    newOrderPickup: "levantamento na loja",
+    newOrderDelivery: "a preparar para entrega",
+    someClient: "Um cliente",
+    newMessage: "Nova mensagem",
   },
 };
 

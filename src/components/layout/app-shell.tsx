@@ -11,6 +11,7 @@ import { PullToRefresh } from "@/components/pull-to-refresh";
 import { useInboxUnread } from "@/hooks/use-inbox-unread";
 import { useVisualViewportLock } from "@/hooks/use-visual-viewport";
 import { authClient } from "@/lib/auth-client";
+import { useBumpOnIncrease } from "@/components/motion/animated-counter";
 import { CART_UPDATED_EVENT, cartCountFromEvent } from "@/lib/cart-events";
 import { fetchJson } from "@/lib/fetch-json";
 import { useBindPageMediaSession } from "@/lib/page-media-session";
@@ -146,6 +147,9 @@ export function AppShell({
   }, [hideChrome]);
 
   const { urgentCount, unreadMessages } = inbox;
+  // Pastilles qui rebondissent quand le compte monte (comme l'app).
+  const cartBump = useBumpOnIncrease(cartCount);
+  const messagesBump = useBumpOnIncrease(unreadMessages);
   const feedLayout = pathname === "/" || pathname.startsWith("/shop/");
 
   function onChromeNav(
@@ -320,20 +324,31 @@ export function AppShell({
                         ) : (
                           <span className="relative">
                             <Icon
-                              className="size-6"
+                              className={cn(
+                                "size-6 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none",
+                                active && "-translate-y-[1.5px] scale-[1.08]",
+                              )}
                               strokeWidth={active ? 2.35 : 1.9}
                               fill="none"
                             />
                             {item.href === "/cart" && cartCount > 0 && (
-                              <span className="absolute -top-1 -right-2.5 grid min-w-4 place-items-center rounded-full bg-[#FF7A00] px-0.5 text-[10px] font-extrabold text-white">
+                              <span
+                                key={cartBump.key}
+                                className={cn(
+                                  "absolute -top-1 -right-2.5 grid min-w-4 place-items-center rounded-full bg-[#FF7A00] px-0.5 text-[10px] font-extrabold text-white",
+                                  cartBump.className,
+                                )}
+                              >
                                 {compactCount(cartCount)}
                               </span>
                             )}
                             {item.href === "/messages" &&
                               (urgentCount > 0 || unreadMessages > 0) && (
                                 <span
+                                  key={messagesBump.key}
                                   className={cn(
                                     "absolute -top-1.5 -right-2.5 grid min-w-4 place-items-center rounded-full px-0.5 text-[10px] font-extrabold shadow",
+                                    messagesBump.className,
                                     urgentCount > 0
                                       ? "size-4 bg-amber-500 text-black"
                                       : "bg-[#FF7A00] text-white",
