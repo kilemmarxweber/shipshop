@@ -293,6 +293,13 @@ export async function notifyOrderEvent(
   orderId: string,
   eventKey: DeliveryEventKey,
 ) {
+  // Push Android / iOS + cloche, via le moteur central (idempotent).
+  // Import dynamique : le moteur de livraison importe aussi ce module.
+  void import("@/lib/delivery/service")
+    .then(({ pushForLegacyOrderEvent }) =>
+      pushForLegacyOrderEvent(orderId, eventKey),
+    )
+    .catch((error) => console.error("[notify] push", eventKey, error));
   const vars = await buildOrderNotifyVars(orderId);
   return notifyContact({
     eventKey,
@@ -330,12 +337,11 @@ export async function notifyCourierJob(orderId: string) {
     courier_url: courierUrl,
   };
   if (order.courier.userId) {
-    await createAppNotice({
-      userId: order.courier.userId,
-      title: "Nouvelle course",
-      body: `${order.shop.name} · ${order.product.title} · ${formatMoney(net, order.product.currency)}`,
-      href: "/courier",
-    });
+    // Cloche + push « Nouvelle course » (dédupliqué par commande et livreur)
+    const { notifyCourierNewJob } = await import("@/lib/delivery/service");
+    await notifyCourierNewJob(orderId).catch((error) =>
+      console.error("[notify] courier job push", error),
+    );
   }
   return notifyContact({
     eventKey: "COURIER_JOB",
@@ -360,6 +366,8 @@ export async function notifyBuyerConfirmInApp(orderId: string) {
   await createAppNotice({
     userId: order.buyerId,
     title: "Confirmer la réception",
+    // Push déjà envoyé par le moteur de livraison (pushForLegacyOrderEvent).
+    push: false,
     body: `${order.shop.name} · ${order.product.title} a été scanné. Confirmez la réception pour clôturer la commande.`,
     href: `/orders/${order.id}`,
   });
@@ -380,6 +388,8 @@ export async function notifyBuyerProximityInApp(orderId: string) {
   await createAppNotice({
     userId: order.buyerId,
     title: "Livreur à moins de 100 m",
+    // Push déjà envoyé par le moteur de livraison (pushForLegacyOrderEvent).
+    push: false,
     body: `Votre livreur ${order.courier?.name ?? ""} est proche. Préparez-vous à réceptionner ${order.product.title}.`,
     href: `/orders/${order.id}`,
   });

@@ -13,9 +13,18 @@ export const MIN_CASH_MOVE_CENTS = 500;
 export const MIN_WITHDRAWAL_USD_CENTS = MIN_CASH_MOVE_CENTS;
 export const FEE_BPS_MAX = 5000;
 
+/**
+ * Minimum de dépôt / retrait selon la devise (pas de conversion) :
+ * 5 $US, 5 000 CDF, 5 000 KW.
+ */
+export function minCashMoveCents(currency?: string | null) {
+  if (currency === "CDF" || currency === "KW") return 500_000;
+  return MIN_CASH_MOVE_CENTS;
+}
+
 export function minCashMoveLabel(currency?: string | null) {
-  if (currency === "CDF") return "Minimum 5 CDF";
-  if (currency === "KW") return "Minimum 5 KW";
+  if (currency === "CDF") return "Minimum 5 000 CDF";
+  if (currency === "KW") return "Minimum 5 000 KW";
   return "Minimum 5 $US";
 }
 

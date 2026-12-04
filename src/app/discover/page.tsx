@@ -13,7 +13,6 @@ import { HScroll } from "@/components/h-scroll";
 import { useI18n, type MessagePath } from "@/components/i18n-provider";
 import { ProductImageCarousel } from "@/components/product-image-carousel";
 import { ProductPriceTag } from "@/components/product-price-tag";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
     DEFAULT_VIDEO_SOUND,
@@ -23,12 +22,10 @@ import {
 } from "@/components/video-sound-button";
 import { CATEGORIES, type CategoryId } from "@/lib/categories";
 import {
-    getPinnedFeedAudioId,
     requestFeedAudioFocus,
     resetFeedAudioFocus,
     unpinFeedAudio,
     useFeedAudioFocus,
-    useResumeFeedSoundWhenVisible,
 } from "@/lib/feed-audio-focus";
 import { applyExclusiveVideoSound } from "@/lib/feed-video-sound";
 import { fetchJson } from "@/lib/fetch-json";
@@ -40,11 +37,12 @@ import { eventPosterUrl } from "@/lib/tickets/posters";
 import {
     disableFeedSound,
     enableFeedSound,
-    playFirstVisibleFeedSound,
+    suspendFeedAutoSound,
 } from "@/lib/try-play-media";
 import { useAppConfig } from "@/lib/use-app-config";
 import { usePaginatedList } from "@/lib/use-paginated-list";
 import { ScrollAdFeedSurface } from "@/lib/use-scroll-ad";
+import type { UserLocale } from "@/lib/user-locale";
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -59,6 +57,7 @@ import {
     Play,
     Search,
     Shirt,
+    ShoppingBag,
     Sparkles,
 } from "lucide-react";
 import Link from "next/link";
@@ -147,7 +146,6 @@ export default function DiscoverPage() {
   const [userPinned, setUserPinned] = useState<string | null>(null);
   const [audioOff, setAudioOff] = useState(false);
   const audioFocusId = useFeedAudioFocus();
-  useResumeFeedSoundWhenVisible();
   const prevAudioFocus = useRef<string | null>(null);
   const audioFocusRef = useRef<string | null>(null);
   const userPinnedRef = useRef<string | null>(null);
@@ -288,11 +286,11 @@ export default function DiscoverPage() {
   audioOffRef.current = audioOff;
   audioFocusRef.current = audioFocusId;
 
-  const assignVisibleAudio = useCallback(() => {
-    if (audioOffRef.current || userPinnedRef.current) return;
-    const id = playFirstVisibleFeedSound();
-    if (!id) return;
-    requestFeedAudioFocus(id);
+  /* Découvrir : aucun son automatique — seul le bouton volume active le son. */
+  useEffect(() => {
+    suspendFeedAutoSound(true);
+    resetFeedAudioFocus();
+    return () => suspendFeedAutoSound(false);
   }, []);
 
   useEffect(() => {
@@ -329,17 +327,13 @@ export default function DiscoverPage() {
     visibleRef.current.clear();
   }, [debouncedQ, category]);
 
-  useEffect(() => {
-    const timer = window.setTimeout(assignVisibleAudio, 120);
-    return () => window.clearTimeout(timer);
-  }, [products, category, debouncedQ, assignVisibleAudio]);
+  function soundOn(cardKey: string) {
+    return !audioOff && userPinned === cardKey && audioFocusId === cardKey;
+  }
 
   function mediaSound(cardKey: string): VideoSoundState {
     const volume = soundById[cardKey]?.volume ?? DEFAULT_VIDEO_SOUND.volume;
-    return {
-      volume,
-      muted: audioOff || audioFocusId !== cardKey,
-    };
+    return { volume, muted: !soundOn(cardKey) };
   }
 
   function soundFor(cardKey: string): VideoSoundState {
@@ -356,38 +350,6 @@ export default function DiscoverPage() {
       }),
     );
   }
-
-  function syncVisibleSoundIcon() {
-    const pin = getPinnedFeedAudioId();
-    const id = pin ?? playFirstVisibleFeedSound();
-    if (!id) return;
-    requestFeedAudioFocus(id);
-    setSoundById((prev) =>
-      applyExclusiveVideoSound(prev, id, {
-        muted: false,
-        volume: 1,
-      }),
-    );
-  }
-
-  const productSoundKey = `${products.length}:${products[0]?.id ?? ""}:${products.at(-1)?.id ?? ""}:${momentAudioKey ?? ""}`;
-
-  useEffect(() => {
-    const id = window.setTimeout(() => {
-      enableFeedSound(false);
-      syncVisibleSoundIcon();
-    }, 160);
-    return () => window.clearTimeout(id);
-  }, [productSoundKey]);
-
-  useEffect(() => {
-    const onDiscover = () => {
-      enableFeedSound();
-      syncVisibleSoundIcon();
-    };
-    window.addEventListener("ss:discover-feed", onDiscover);
-    return () => window.removeEventListener("ss:discover-feed", onDiscover);
-  }, []);
 
   const playNext = useCallback((fromCardKey: string) => {
     if (userPinnedRef.current || audioOffRef.current) return;
@@ -406,9 +368,8 @@ export default function DiscoverPage() {
     (cardKey: string, visible: boolean) => {
       if (visible) visibleRef.current.add(cardKey);
       else visibleRef.current.delete(cardKey);
-      assignVisibleAudio();
     },
-    [assignVisibleAudio],
+    [],
   );
 
   function onTileActivate(cardKey: string) {
@@ -436,7 +397,7 @@ export default function DiscoverPage() {
         playback={{
           clipMs: appConfig.clipMs,
           soundFor,
-          focused: (key) => audioFocusId === key && !audioOff,
+          focused: (key) => soundOn(key),
           onVisible: onTileVisible,
           onActivateSound: onTileActivate,
           onPlaybackEnded: playNext,
@@ -640,8 +601,7 @@ export default function DiscoverPage() {
                     onVisible={onTileVisible}
                     appClipMs={appConfig.clipMs}
                     sound={soundFor(entry.key)}
-                    focused={audioFocusId === entry.key && !audioOff}
-                    onActivateSound={() => onTileActivate(entry.key)}
+                    focused={soundOn(entry.key)}
                     onPlaybackEnded={
                       entry.product.soundtrack?.audioUrl
                         ? undefined
@@ -686,8 +646,7 @@ export default function DiscoverPage() {
                     onVisible={onTileVisible}
                     appClipMs={appConfig.clipMs}
                     sound={soundFor(entry.key)}
-                    focused={audioFocusId === entry.key && !audioOff}
-                    onActivateSound={() => onTileActivate(entry.key)}
+                    focused={soundOn(entry.key)}
                     onPlaybackEnded={
                       entry.product.soundtrack?.audioUrl
                         ? undefined
@@ -731,8 +690,7 @@ export default function DiscoverPage() {
                     onVisible={onTileVisible}
                     appClipMs={appConfig.clipMs}
                     sound={soundFor(entry.key)}
-                    focused={audioFocusId === entry.key && !audioOff}
-                    onActivateSound={() => onTileActivate(entry.key)}
+                    focused={soundOn(entry.key)}
                     onPlaybackEnded={
                       entry.product.soundtrack?.audioUrl
                         ? undefined
@@ -776,8 +734,7 @@ export default function DiscoverPage() {
                     onVisible={onTileVisible}
                     appClipMs={appConfig.clipMs}
                     sound={soundFor(entry.key)}
-                    focused={audioFocusId === entry.key && !audioOff}
-                    onActivateSound={() => onTileActivate(entry.key)}
+                    focused={soundOn(entry.key)}
                     onPlaybackEnded={
                       entry.product.soundtrack?.audioUrl
                         ? undefined
@@ -885,7 +842,7 @@ export default function DiscoverPage() {
           const p = entry.product;
           const cardKey = entry.key;
           const audio = hasAudio(p);
-          const focused = audioFocusId === cardKey && !audioOff;
+          const focused = soundOn(cardKey);
           return (
             <DiscoverTile
               key={cardKey}
@@ -908,9 +865,7 @@ export default function DiscoverPage() {
                 audioKey={audio ? cardKey : undefined}
                 forcePlay={focused}
                 loop={userPinned === cardKey}
-                onActivateSound={
-                  audio ? () => onTileActivate(cardKey) : undefined
-                }
+                onActivateSound={() => setBuyProduct(p)}
                 onPlaybackEnded={
                   p.soundtrack?.audioUrl ? undefined : () => playNext(cardKey)
                 }
@@ -957,50 +912,14 @@ export default function DiscoverPage() {
                 </div>
               ) : null}
               <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/35 to-transparent px-3.5 pb-4 pt-16 sm:p-3">
-                <Link
-                  href={`/product/${p.id}`}
-                  className="pointer-events-auto block cursor-pointer"
-                >
-                  <p className="line-clamp-2 text-[15px] font-extrabold leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] sm:text-[13px]">
-                    {p.title}
-                  </p>
-                  <div className="mt-1.5">
-                    <SellerMeta
-                      name={p.shop?.name ?? "?"}
-                      image={p.shop?.logoUrl ?? null}
-                      views={p.viewsCount || p.likesCount || 0}
-                      locale={locale}
-                      viewsLabel={t("discover.views")}
-                      likes={p.likesCount ?? 0}
-                    />
-                  </div>
-                </Link>
-                {p.shop ? (
-                  <div className="pointer-events-auto mt-2.5 flex items-center justify-between gap-2 sm:mt-2">
-                    <div className="text-[13px] sm:text-[11px]">
-                      <ProductPriceTag
-                        priceCents={p.priceCents}
-                        currency={p.currency}
-                        compareAtCents={p.compareAtCents}
-                        promoPercent={p.promoPercent}
-                      />
-                    </div>
-                    {p.status === "SOLD" || (p.quantity ?? 1) <= 0 ? (
-                      <span className="rounded-full bg-white/15 px-3 py-2 text-[11px] font-bold text-white/80">
-                        Épuisé
-                      </span>
-                    ) : (
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => setBuyProduct(p)}
-                        className="h-9 cursor-pointer rounded-full px-4 text-[12px] font-bold sm:h-7 sm:px-3 sm:text-[10px]"
-                      >
-                        {t("buy.cta")}
-                      </Button>
-                    )}
-                  </div>
-                ) : null}
+                <DiscoverCardInfo
+                  product={p}
+                  onOpen={() => setBuyProduct(p)}
+                  buyLabel={t("buy.cta")}
+                  viewsLabel={t("discover.views")}
+                  locale={locale}
+                  showTitle
+                />
               </div>
             </DiscoverTile>
           );
@@ -1058,7 +977,6 @@ function DiscoverStripCard({
   appClipMs,
   sound,
   focused,
-  onActivateSound,
   onPlaybackEnded,
   onSoundChange,
   buyLabel,
@@ -1071,7 +989,6 @@ function DiscoverStripCard({
   appClipMs: number;
   sound: VideoSoundState;
   focused: boolean;
-  onActivateSound?: () => void;
   onPlaybackEnded?: () => void;
   onSoundChange: (next: VideoSoundState) => void;
   buyLabel: string;
@@ -1103,9 +1020,6 @@ function DiscoverStripCard({
 
   const { t, locale } = useI18n();
   const duration = clipLabel(product.soundtrack?.durationMs);
-  const likes = product.likesCount ?? 0;
-  const views = product.viewsCount || likes;
-
   return (
     <article
       ref={ref}
@@ -1128,7 +1042,7 @@ function DiscoverStripCard({
           clipMs={product.soundtrack?.audioUrl ? appClipMs : undefined}
           audioKey={audio ? cardKey : undefined}
           forcePlay={focused}
-          onActivateSound={audio ? onActivateSound : undefined}
+          onActivateSound={onBuy}
           onPlaybackEnded={onPlaybackEnded}
         />
         {product.soundtrack?.audioUrl ? (
@@ -1157,40 +1071,13 @@ function DiscoverStripCard({
           </div>
         ) : null}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/30 to-transparent px-2.5 pb-2.5 pt-14">
-          <Link
-            href={`/product/${product.id}`}
-            className="pointer-events-auto block"
-          >
-            <SellerMeta
-              name={product.shop?.name ?? product.title}
-              image={product.shop?.logoUrl ?? null}
-              views={views}
-              locale={locale}
-              viewsLabel={t("discover.views")}
-              likes={likes}
-            />
-          </Link>
-          {product.shop ? (
-            <div className="pointer-events-auto mt-2 flex items-center justify-between gap-2">
-              <div className="min-w-0 truncate">
-                <ProductPriceTag
-                  size="sm"
-                  priceCents={product.priceCents}
-                  currency={product.currency}
-                  compareAtCents={product.compareAtCents}
-                  promoPercent={product.promoPercent}
-                />
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                onClick={onBuy}
-                className="h-7 cursor-pointer rounded-full px-3 text-[10px] font-bold"
-              >
-                {buyLabel}
-              </Button>
-            </div>
-          ) : null}
+          <DiscoverCardInfo
+            product={product}
+            onOpen={onBuy}
+            buyLabel={buyLabel}
+            viewsLabel={t("discover.views")}
+            locale={locale}
+          />
         </div>
       </div>
     </article>
@@ -1241,5 +1128,86 @@ function DiscoverTile({
     >
       {children}
     </article>
+  );
+}
+
+function isSoldOut(p: Product) {
+  return p.status === "SOLD" || (p.quantity ?? 1) <= 0;
+}
+
+/** Bas de carte : titre + vendeur, puis prix et « Acheter » sur la même ligne.
+ *  Tout le bloc ouvre la fiche (voir · acheter · discuter · réserver). */
+function DiscoverCardInfo({
+  product,
+  onOpen,
+  buyLabel,
+  viewsLabel,
+  locale,
+  showTitle = false,
+}: {
+  product: Product;
+  onOpen: () => void;
+  buyLabel: string;
+  viewsLabel: string;
+  locale: UserLocale;
+  showTitle?: boolean;
+}) {
+  const likes = product.likesCount ?? 0;
+  const soldOut = isSoldOut(product);
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+      className="pointer-events-auto block cursor-pointer"
+    >
+      {showTitle ? (
+        <p className="mb-1.5 line-clamp-2 text-[15px] font-extrabold leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] sm:text-[13px]">
+          {product.title}
+        </p>
+      ) : null}
+      <SellerMeta
+        name={product.shop?.name ?? product.title}
+        image={product.shop?.logoUrl ?? null}
+        views={product.viewsCount || likes}
+        locale={locale}
+        viewsLabel={viewsLabel}
+        likes={likes}
+      />
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <div className="min-w-0 truncate">
+          <ProductPriceTag
+            size="sm"
+            priceCents={product.priceCents}
+            currency={product.currency}
+            compareAtCents={product.compareAtCents}
+            promoPercent={product.promoPercent}
+          />
+        </div>
+        {soldOut ? (
+          <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold text-white/80">
+            Épuisé
+          </span>
+        ) : product.shop ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpen();
+            }}
+            className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-primary px-2.5 text-[11px] font-bold text-white transition active:scale-95"
+          >
+            <ShoppingBag className="size-3" strokeWidth={2.4} />
+            {buyLabel}
+          </button>
+        ) : null}
+      </div>
+    </div>
   );
 }

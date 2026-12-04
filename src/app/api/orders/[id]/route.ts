@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { cancelOrder } from "@/lib/checkout";
+import { TRACKED_STAGES, currentStage } from "@/lib/delivery/stages";
 import { canStaffShop } from "@/lib/shop-access";
 import { ensureOrderItemQr } from "@/lib/shop-handover";
 import { prisma, withDbRetry } from "@/lib/prisma";
@@ -12,7 +13,22 @@ async function canViewOrder(userId: string, orderId: string) {
       include: {
         product: true,
         shop: true,
-        courier: true,
+        // Jamais les pièces d'identité, l'e-mail ni la société du livreur.
+        courier: {
+          select: {
+            id: true,
+            name: true,
+            firstName: true,
+            phone: true,
+            address: true,
+            lat: true,
+            lng: true,
+            lastLat: true,
+            lastLng: true,
+            lastSeenAt: true,
+            userId: true,
+          },
+        },
         pickupReceipt: true,
         handover: {
           include: {
@@ -62,8 +78,27 @@ export async function GET(
     shopId: order.shopId,
     pickupReceipt: order.pickupReceipt,
   });
+  // L'acheteur ne voit la position du livreur que pendant la course active.
+  const isBuyer =
+    order.buyerId === session.user.id &&
+    order.courier?.userId !== session.user.id;
+  const tracked =
+    TRACKED_STAGES.has(currentStage(order)) && !order.trackingEndedAt;
+  const courier =
+    order.courier && isBuyer
+      ? {
+          ...order.courier,
+          address: null,
+          userId: null,
+          lat: tracked ? order.courier.lat : null,
+          lng: tracked ? order.courier.lng : null,
+          lastLat: tracked ? order.courier.lastLat : null,
+          lastLng: tracked ? order.courier.lastLng : null,
+        }
+      : order.courier;
+  const safe = { ...order, courier };
   return NextResponse.json({
-    order: receipt ? { ...order, pickupReceipt: receipt } : order,
+    order: receipt ? { ...safe, pickupReceipt: receipt } : safe,
   });
 }
 

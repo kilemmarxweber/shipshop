@@ -161,7 +161,7 @@ export function AppShell({
     ) {
       return;
     }
-    const unlockSound = href === "/" || href === "/discover";
+    const unlockSound = href === "/";
     if (unlockSound) enableFeedSound();
     if (pathname === href) {
       event.preventDefault();

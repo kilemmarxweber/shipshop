@@ -1,0 +1,309 @@
+import type { AssistLink } from "@/lib/ai/catalog-chat";
+import {
+  getPlatformFeeSettings,
+  minCashMoveLabel,
+} from "@/lib/platform-fees";
+
+/**
+ * Base de connaissances de l'assistant : ce que l'app ShipShop fait vraiment.
+ * Chaque sujet = mots-clés (sans accents) + réponse courte + liens + relances.
+ * Règle : ne jamais promettre une fonction qui n'existe pas (ex. pas de
+ * paiement à la livraison : le client paie d'abord, le vendeur est crédité
+ * à la confirmation de réception).
+ */
+export type KnowledgeTopic = {
+  id: string;
+  /** Expressions (texte normalisé, sans accents). */
+  keys: RegExp[];
+  answer: (fees: FeeFacts) => string;
+  links: AssistLink[];
+  followUps: string[];
+};
+
+export type FeeFacts = {
+  depositPct: number;
+  withdrawPct: number;
+  externalPct: number;
+  internalPct: number;
+  salePct: number;
+};
+
+const route = (id: string, title: string, href: string, subtitle?: string) =>
+  ({ id, kind: "route", title, href, subtitle }) satisfies AssistLink;
+
+export function normalizeText(text: string) {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[’']/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export const TOPICS: KnowledgeTopic[] = [
+  {
+    id: "about",
+    keys: [
+      /c est quoi shipshop|qu est ce que shipshop|shipshop c est|que fait (l app|shipshop)|a quoi sert|comment (ca|ça) marche|comment fonctionne|presente|explique(-| )moi shipshop|tu sers a quoi|qui es[- ]tu/,
+    ],
+    answer: () =>
+      "ShipShop est un réseau social de commerce : tu découvres des produits en vidéo, tu achètes en quelques touches et tu suis la livraison jusqu’à chez toi.\n\n" +
+      "• Acheteurs : Pour toi, Découvrir, Je cherche (publie ton besoin, les vendeurs te répondent).\n" +
+      "• Vendeurs : boutique, catalogue, commandes, lives.\n" +
+      "• Créateurs & artistes : vidéos, lives, billets de concerts.\n" +
+      "Le paiement se fait dans l’app (Mobile Money ou solde ShipShop).",
+    links: [
+      route("discover", "Découvrir", "/(tabs)/boutique", "Boutiques et produits"),
+      route("wanted", "Je cherche", "/(tabs)/publish?mode=wanted", "Publier un besoin"),
+    ],
+    followUps: [
+      "Comment acheter un produit ?",
+      "Comment ouvrir ma boutique ?",
+      "Comment fonctionne Je cherche ?",
+    ],
+  },
+  {
+    id: "buy",
+    keys: [
+      /comment (acheter|commander|passer (une )?commande)|acheter (un|ce) produit|faire un achat|ajouter au panier|panier/,
+    ],
+    answer: () =>
+      "Pour acheter :\n" +
+      "1. Ouvre le produit (depuis Pour toi, Découvrir ou une boutique).\n" +
+      "2. Touche Acheter ou ajoute-le au panier.\n" +
+      "3. Choisis livraison ou retrait en boutique, puis indique ton adresse et ton téléphone.\n" +
+      "4. Paie par Mobile Money ou avec ton solde ShipShop.\n" +
+      "Tu suis ensuite la commande en temps réel dans Commandes.",
+    links: [
+      route("cart", "Mon panier", "/cart"),
+      route("orders", "Mes commandes", "/orders"),
+    ],
+    followUps: [
+      "Quels moyens de paiement ?",
+      "Comment se passe la livraison ?",
+      "Puis-je négocier le prix ?",
+    ],
+  },
+  {
+    id: "pay",
+    keys: [
+      /paiement|payer|moyen(s)? de paiement|mobile money|m-?pesa|orange money|airtel|carte bancaire|cash|espece|a la livraison/,
+    ],
+    answer: () =>
+      "Le paiement se fait dans l’app, avant l’envoi :\n" +
+      "• Mobile Money (M-Pesa, Orange Money, Airtel Money) via CinetPay ;\n" +
+      "• ou ton solde ShipShop (Portefeuille).\n" +
+      "Ton argent est protégé : le vendeur n’est payé qu’après ta confirmation de réception. " +
+      "Le paiement en espèces à la livraison n’est pas proposé.",
+    links: [route("wallet", "Mon portefeuille", "/wallet")],
+    followUps: [
+      "Comment recharger mon solde ?",
+      "Comment se passe la livraison ?",
+      "Et si j’ai un problème avec ma commande ?",
+    ],
+  },
+  {
+    id: "delivery",
+    keys: [
+      /livraison|livrer|livreur|delai|suivi|suivre (ma|la) commande|colis|qr|retrait en boutique|recuperer/,
+    ],
+    answer: () =>
+      "Livraison :\n" +
+      "• Choisis livraison à domicile ou retrait en boutique au moment de payer ; les frais de livraison s’affichent avant le paiement.\n" +
+      "• Tu suis le livreur sur la carte dans Commandes.\n" +
+      "• À la remise, un QR code confirme la réception : c’est ce qui débloque le paiement du vendeur.",
+    links: [route("orders", "Suivre mes commandes", "/orders")],
+    followUps: [
+      "Et si j’ai un problème avec ma commande ?",
+      "Comment devenir livreur ?",
+    ],
+  },
+  {
+    id: "wallet",
+    keys: [
+      /portefeuille|wallet|solde|recharg|deposer|depot|retirer|retrait|minimum|frais/,
+    ],
+    answer: (fees) =>
+      "Portefeuille ShipShop :\n" +
+      `• Déposer : par Mobile Money (frais ${fees.depositPct} %). L’argent arrive dans tes Recharges, prêt pour tes achats.\n` +
+      `• Retirer : vers ton numéro Mobile Money — Ventes sans frais, Recharges et Livraisons ${fees.withdrawPct} %.\n` +
+      `• Envoyer à un autre compte ShipShop : ${fees.internalPct > 0 ? `${fees.internalPct} %` : "gratuit"}.\n` +
+      `• Minimum : ${minCashMoveLabel("USD").replace("Minimum ", "")}, ${minCashMoveLabel("CDF").replace("Minimum ", "")} ou ${minCashMoveLabel("KW").replace("Minimum ", "")}.`,
+    links: [route("wallet", "Ouvrir le portefeuille", "/wallet")],
+    followUps: [
+      "Quels moyens de paiement ?",
+      "Comment vendre sur ShipShop ?",
+    ],
+  },
+  {
+    id: "sell",
+    keys: [
+      /vendre|ouvrir (ma|une) boutique|creer (ma|une) boutique|devenir vendeu|publier (un )?produit|mettre en vente|commission/,
+    ],
+    answer: (fees) =>
+      "Vendre sur ShipShop :\n" +
+      "1. Crée ta boutique depuis Publier.\n" +
+      "2. Ajoute tes produits (photos, vidéo, prix, stock).\n" +
+      "3. Vérifie ton identité (KYC) pour obtenir le badge Boutique vérifiée : plus de confiance, plus de ventes.\n" +
+      `Le client paie d’abord ; tu es crédité à la confirmation de réception (commission ${fees.salePct} % par vente). Tes gains arrivent dans Ventes et se retirent sans frais.`,
+    links: [
+      route("publish", "Publier un produit", "/(tabs)/publish?mode=sell"),
+      route("kyc", "Vérifier mon identité", "/kyc"),
+    ],
+    followUps: [
+      "C’est quoi une boutique vérifiée ?",
+      "Comment faire un live ?",
+      "Comment retirer mes gains ?",
+    ],
+  },
+  {
+    id: "verified",
+    keys: [
+      /verifie|badge|kyc|confiance|fiable|serieux|arnaque|escroc|securite|vrai vendeur/,
+    ],
+    answer: () =>
+      "Une boutique vérifiée a un vendeur dont l’identité a été contrôlée par ShipShop (KYC). Son badge et ses étoiles apparaissent sur sa page.\n\n" +
+      "Pour acheter sans risque : paie toujours dans l’app (jamais en dehors), et ne confirme la réception qu’une fois le colis en main.",
+    links: [route("kyc", "Faire vérifier ma boutique", "/kyc")],
+    followUps: [
+      "Cette boutique est-elle vérifiée ?",
+      "Quels moyens de paiement ?",
+    ],
+  },
+  {
+    id: "wanted",
+    keys: [/je cherche|besoin|demande|wanted|shipneeds|introuvable|je ne trouve pas/],
+    answer: () =>
+      "Je cherche : tu publies ce que tu veux (photo, budget, quartier) et les vendeurs te font des offres. Tu compares, tu discutes, puis tu acceptes la meilleure — le paiement reste protégé dans l’app.",
+    links: [route("wanted", "Publier un besoin", "/(tabs)/publish?mode=wanted")],
+    followUps: [
+      "Comment acheter un produit ?",
+      "Puis-je négocier le prix ?",
+    ],
+  },
+  {
+    id: "deal",
+    keys: [/negoci|reduction|baisser (le )?prix|promo|shipdeal|remise|moins cher/],
+    answer: () =>
+      "Oui ! Écris au vendeur depuis la page du produit : il peut t’envoyer un ShipDeal, une offre à prix spécial que tu acceptes en un geste. Les promos en cours sont aussi signalées sur les produits.",
+    links: [route("inbox", "Mes messages", "/(tabs)/messages")],
+    followUps: ["Comment contacter un vendeur ?", "Comment acheter un produit ?"],
+  },
+  {
+    id: "contact",
+    keys: [/contacter|ecrire (au|a un) vendeur|message|discuter|parler (au|a un) vendeur|whatsapp|numero du vendeur/],
+    answer: () =>
+      "Pour parler à un vendeur, ouvre son produit ou sa boutique et touche Message. La conversation reste dans ShipShop (plus sûr), et le vendeur peut t’y envoyer un ShipDeal.",
+    links: [route("inbox", "Mes messages", "/(tabs)/messages")],
+    followUps: ["Puis-je négocier le prix ?", "Cette boutique est-elle vérifiée ?"],
+  },
+  {
+    id: "problem",
+    keys: [/rembours|annul|probleme|pas recu|jamais recu|litige|abime|defectueux|retourner|reclamation|support|service client|besoin d aide/],
+    answer: () =>
+      "Désolé pour le souci. Je ne peux pas annuler ni rembourser moi-même, mais voici quoi faire :\n" +
+      "1. Ne confirme pas la réception si le colis n’est pas conforme : le vendeur n’est pas encore payé.\n" +
+      "2. Écris au vendeur depuis la commande.\n" +
+      "3. Sans solution, contacte le support depuis Aide.",
+    links: [
+      route("orders", "Mes commandes", "/orders"),
+      route("aide", "Aide / support", "/legal/aide"),
+    ],
+    followUps: ["Comment se passe la livraison ?", "Comment contacter un vendeur ?"],
+  },
+  {
+    id: "live",
+    keys: [/live|direct|stream/],
+    answer: () =>
+      "Les lives ShipShop : les vendeurs et créateurs présentent leurs produits en direct, tu poses tes questions et tu achètes sans quitter le live.",
+    links: [route("lives", "Voir les lives", "/live")],
+    followUps: ["Comment faire un live ?", "Comment vendre sur ShipShop ?"],
+  },
+  {
+    id: "creator",
+    keys: [/createur|influenceu|artiste|gagner de l argent|monetis|abonnes|flash pub/],
+    answer: () =>
+      "Créateurs et artistes : publie des vidéos, fais des lives et gagne des abonnés. Avec le badge Influenceur, tu reçois des cadeaux et de la pub rémunérée ; les artistes peuvent aussi vendre des billets de concert.",
+    links: [route("creator", "Studio créateur", "/creator")],
+    followUps: ["Comment faire un live ?", "Comment acheter un billet ?"],
+  },
+  {
+    id: "events",
+    keys: [/billet|ticket|concert|evenement|spectacle/],
+    answer: () =>
+      "Billets : achète ta place dans l’app, ton billet (QR) est dans ton profil et il est scanné à l’entrée.",
+    links: [route("tickets", "Billets / concerts", "/tickets")],
+    followUps: ["Quels moyens de paiement ?"],
+  },
+  {
+    id: "courier",
+    keys: [/devenir livreur|livreur partenaire|faire des livraisons|courses/],
+    answer: () =>
+      "Les boutiques travaillent avec leurs livreurs ShipShop. Tes gains de livraison arrivent dans Livraisons, dans ton portefeuille, et se retirent vers Mobile Money.",
+    links: [route("courier", "Espace livreur", "/courier")],
+    followUps: ["Comment retirer mes gains ?"],
+  },
+  {
+    id: "account",
+    keys: [/mot de passe|compte|connexion|connecter|inscri|supprimer mon compte|profil|notification/],
+    answer: () =>
+      "Ton compte se gère dans Profil → Réglages : infos, sécurité, notifications et confidentialité. La connexion se fait par téléphone, e-mail ou compte Google/Facebook.",
+    links: [route("profile", "Mon profil", "/profile")],
+    followUps: ["C’est quoi ShipShop ?"],
+  },
+];
+
+const GREETING = /^(salut|bonjour|bonsoir|hello|hi|coucou|yo|mbote|slt|bjr)\b/;
+const THANKS = /^(merci|thanks|super|top|parfait|ok merci|cool)\b/;
+
+export async function feeFacts(): Promise<FeeFacts> {
+  const s = await getPlatformFeeSettings();
+  const pct = (bps: number) => Math.round(bps) / 100;
+  return {
+    depositPct: pct(s.depositFeeBps),
+    withdrawPct: pct(s.withdrawFeeBps),
+    externalPct: pct(s.transferExternalFeeBps),
+    internalPct: pct(s.transferInternalFeeBps),
+    salePct: pct(s.saleFeeBpsDefault),
+  };
+}
+
+export function smallTalk(message: string) {
+  const text = normalizeText(message);
+  if (GREETING.test(text) && text.split(" ").length <= 3) {
+    return {
+      reply:
+        "Bonjour ! 👋 Je suis l’assistant ShipShop. Je peux trouver un produit, te parler d’une boutique, ou t’expliquer comment acheter, payer, vendre ou te faire livrer.",
+      followUps: [
+        "C’est quoi ShipShop ?",
+        "Trouve-moi un smartphone",
+        "Comment acheter un produit ?",
+      ],
+    };
+  }
+  if (THANKS.test(text) && text.split(" ").length <= 4) {
+    return {
+      reply: "Avec plaisir ! Autre chose ?",
+      followUps: ["Trouve-moi un produit", "Comment se passe la livraison ?"],
+    };
+  }
+  return null;
+}
+
+/** Meilleur sujet pour la question (ou null si c'est une recherche produit). */
+export function matchTopic(message: string) {
+  const text = normalizeText(message);
+  let best: { topic: KnowledgeTopic; score: number } | null = null;
+  for (const topic of TOPICS) {
+    let score = 0;
+    for (const key of topic.keys) {
+      // Toutes les occurrences comptent (« payer à la livraison » = paiement).
+      for (const m of text.matchAll(new RegExp(key.source, "g"))) {
+        score += m[0].length;
+      }
+    }
+    if (score > 0 && (!best || score > best.score)) best = { topic, score };
+  }
+  return best?.topic ?? null;
+}

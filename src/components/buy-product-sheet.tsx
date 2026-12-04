@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Eye, MessageCircle, ShoppingBag, CalendarCheck } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
@@ -77,7 +79,9 @@ const emptyFulfillment = (): FulfillmentState => ({
 
 export function BuyProductSheet({ product, open, onOpenChange }: Props) {
   const { t } = useI18n();
+  const router = useRouter();
   const { data: session } = authClient.useSession();
+  const [chatBusy, setChatBusy] = useState(false);
   const [fulfillment, setFulfillment] = useState(emptyFulfillment);
   const [color, setColor] = useState<string | null>(null);
   const [size, setSize] = useState<string | null>(null);
@@ -288,6 +292,40 @@ export function BuyProductSheet({ product, open, onOpenChange }: Props) {
     setFoxOpen(true);
   }
 
+  async function startChat() {
+    if (!product || chatBusy) return;
+    if (!session) {
+      toast.error(t("buy.loginTitle"));
+      return;
+    }
+    setChatBusy(true);
+    try {
+      const { res, data } = await fetchJson<{
+        conversation?: { id: string };
+        error?: string;
+      }>("/api/conversations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shopId: product.shop.id,
+          productId: product.id,
+          message: `${t("shop.interestedIn")} ${product.title}.`,
+        }),
+      });
+      if (!res.ok || !data?.conversation?.id) {
+        throw new Error(data?.error ?? t("feed.conversationFailed"));
+      }
+      onOpenChange(false);
+      router.push(`/messages/${data.conversation.id}`);
+    } catch (cause) {
+      toast.error(
+        cause instanceof Error ? cause.message : t("feed.conversationFailed"),
+      );
+    } finally {
+      setChatBusy(false);
+    }
+  }
+
   async function addToCart() {
     if (!product || !session) return;
     setCartBusy(true);
@@ -367,6 +405,32 @@ export function BuyProductSheet({ product, open, onOpenChange }: Props) {
                     className="mt-1 text-[11px] leading-snug text-muted-foreground"
                   />
                   <ShopHoursNotice hours={shopHours ?? product.shop} className="mt-1" />
+                  {!paid ? (
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <Link
+                        href={`/product/${product.id}`}
+                        onClick={() => onOpenChange(false)}
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" }),
+                          "h-9 gap-1.5 text-xs font-semibold",
+                        )}
+                      >
+                        <Eye className="size-3.5" />
+                        {t("buy.viewProduct")}
+                      </Link>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={chatBusy}
+                        onClick={() => void startChat()}
+                        className="h-9 gap-1.5 text-xs font-semibold"
+                      >
+                        <MessageCircle className="size-3.5" />
+                        {t("buy.chat")}
+                      </Button>
+                    </div>
+                  ) : null}
                 </SheetHeader>
                 <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 pb-3">
                 {paid ? (
@@ -514,27 +578,31 @@ export function BuyProductSheet({ product, open, onOpenChange }: Props) {
                   </>
                 ) : (
                   <>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      disabled={cartBusy}
-                      onClick={() => void addToCart()}
-                      className="h-11 w-full font-semibold"
-                    >
-                      {cartBusy
-                        ? t("product.adding")
-                        : inCart
-                          ? `${t("buy.addCart")} +1`
-                          : t("buy.addCart")}
-                    </Button>
-                    <Button
-                      type="button"
-                      disabled={loading || cartHasItems}
-                      onClick={() => void pay()}
-                      className="h-12 w-full text-base font-bold"
-                    >
-                      {loading ? t("product.processing") : t("buy.payPhone")}
-                    </Button>
+                    <div className="grid w-full grid-cols-2 gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={cartBusy}
+                        onClick={() => void addToCart()}
+                        className="h-12 gap-1.5 font-semibold"
+                      >
+                        <CalendarCheck className="size-4" />
+                        {cartBusy
+                          ? t("product.adding")
+                          : inCart
+                            ? `${t("buy.reserve")} +1`
+                            : t("buy.reserve")}
+                      </Button>
+                      <Button
+                        type="button"
+                        disabled={loading || cartHasItems}
+                        onClick={() => void pay()}
+                        className="h-12 gap-1.5 text-base font-bold"
+                      >
+                        <ShoppingBag className="size-4" />
+                        {loading ? t("product.processing") : t("buy.cta")}
+                      </Button>
+                    </div>
                     {cartHasItems ? (
                       <>
                         <p className="text-center text-[11px] text-muted-foreground">

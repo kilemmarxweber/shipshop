@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { conversationInboxWhere } from "@/lib/conversation-access";
+import { scheduleNewMessagePush } from "@/lib/notify/message-push";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
@@ -160,15 +161,22 @@ export async function POST(req: Request) {
 
     const opener = body.message?.trim();
     if (opener) {
-      await withDbRetry(() =>
+      const openerMessage = await withDbRetry(() =>
         prisma.message.create({
           data: {
             conversationId: conversation!.id,
             senderId: session.user.id,
             body: opener,
           },
+          select: { id: true },
         }),
       );
+      scheduleNewMessagePush({
+        conversationId: conversation!.id,
+        messageId: openerMessage.id,
+        senderId: session.user.id,
+        body: opener,
+      });
       await withDbRetry(() =>
         prisma.conversation.update({
           where: { id: conversation!.id },

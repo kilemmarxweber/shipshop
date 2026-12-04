@@ -1,5 +1,6 @@
 "use client";
 
+import { minCashMoveCents, minCashMoveLabel } from "@/lib/platform-fee-math";
 import { usePageBack } from "@/components/back-nav-context";
 import { CurrencyPicker } from "@/components/currency-picker";
 import { useI18n, type MessagePath } from "@/components/i18n-provider";
@@ -331,14 +332,8 @@ export default function WalletPage() {
       return;
     }
     const cents = Math.round(parseFloat(amount) * 100);
-    if (!Number.isFinite(cents) || cents < 500) {
-      toast.error(
-        currency === "CDF"
-          ? "Minimum 5 CDF"
-          : currency === "KW"
-            ? "Minimum 5 KW"
-            : "Minimum 5 $US",
-      );
+    if (!Number.isFinite(cents) || cents < minCashMoveCents(currency)) {
+      toast.error(minCashMoveLabel(currency));
       return;
     }
     const key = paymentIdempotencyKey(payIntent);
@@ -572,7 +567,7 @@ export default function WalletPage() {
                 : "border-border",
             )}
           >
-            <p className="text-muted-foreground">À dépenser</p>
+            <p className="text-muted-foreground">Recharges</p>
             <p className="font-bold">
               {formatMoney(pots.BUYER, displayCurrency)}
             </p>
@@ -604,7 +599,7 @@ export default function WalletPage() {
                 : "border-border",
             )}
           >
-            <p className="text-muted-foreground">Courses</p>
+            <p className="text-muted-foreground">Livraisons</p>
             <p className="font-bold">
               {formatMoney(pots.COURIER, displayCurrency)}
             </p>
@@ -734,10 +729,8 @@ export default function WalletPage() {
               toast.error("Cette somme dépasse le fond");
               return;
             }
-            if (gross < 500) {
-              toast.error(
-                displayCurrency === "CDF" ? "Minimum 5 CDF" : "Minimum 5 $US",
-              );
+            if (gross < minCashMoveCents(displayCurrency)) {
+              toast.error(minCashMoveLabel(displayCurrency));
               return;
             }
             setWithdrawing(true);

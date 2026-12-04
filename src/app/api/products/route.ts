@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { loadBuyerTaste } from "@/lib/buyer-taste";
 import { hasActiveCisConsent } from "@/lib/cis/consent";
 import { isCisRankingEnabled } from "@/lib/cis/flags";
@@ -252,17 +253,82 @@ export async function GET(req: Request) {
           }),
         );
       }
-      const fetched = await withDbRetry(() =>
-        prisma.product.findMany({
-          where: {
-            shop: {
-              ...shopWhere,
-              ...(shopId ? { id: shopId } : {}),
-            },
+      const scopeShop = { ...shopWhere, ...(shopId ? { id: shopId } : {}) };
+
+      // Catalogue du profil (`filter=`) : filtre + tri côté serveur, page par
+      // page — jamais tout le catalogue d'un coup, et des compteurs exacts.
+      // Sans `filter` : comportement historique (tous statuts, plus récents).
+      const filterRaw = searchParams.get("filter");
+      const catalogFilter = (
+        ["all", "active", "promo", "low", "out"] as const
+      ).find((id) => id === filterRaw);
+      const sortRaw = searchParams.get("sort");
+      const catalogSort =
+        (["recent", "likes", "priceAsc", "priceDesc"] as const).find(
+          (id) => id === sortRaw,
+        ) ?? "recent";
+      const visibleWhere: Prisma.ProductWhereInput = {
+        shop: scopeShop,
+        status: { notIn: ["HIDDEN", "DRAFT"] },
+      };
+      const filterWhere = (
+        id: "all" | "active" | "promo" | "low" | "out",
+      ): Prisma.ProductWhereInput => {
+        switch (id) {
+          case "active":
+            return { ...visibleWhere, status: "ACTIVE", quantity: { gt: 0 } };
+          case "promo":
+            return {
+              ...visibleWhere,
+              OR: [
+                { promoPercent: { gt: 0 } },
+                { compareAtCents: { not: null } },
+              ],
+            };
+          case "low":
+            return {
+              ...visibleWhere,
+              status: "ACTIVE",
+              quantity: { gte: 1, lte: 3 },
+            };
+          case "out":
+            return {
+              ...visibleWhere,
+              OR: [{ status: "SOLD" }, { quantity: { lte: 0 } }],
+            };
+          default:
+            return visibleWhere;
+        }
+      };
+      const baseWhere: Prisma.ProductWhereInput = catalogFilter
+        ? filterWhere(catalogFilter)
+        : {
+            shop: scopeShop,
             ...(status
               ? { status: status as "ACTIVE" | "DRAFT" | "SOLD" | "HIDDEN" }
               : {}),
-            ...(cursor ? timeIdCursorWhere(cursor) : {}),
+          };
+      // Tri « Récents » : curseur temps/id. Autres tris : décalage `o:N`.
+      const byRecent = catalogSort === "recent";
+      const offset = (() => {
+        const m = /^o:(\d+)$/.exec(cursorRaw ?? "");
+        return m ? Math.min(Number(m[1]), 100_000) : 0;
+      })();
+      const orderBy: Prisma.ProductOrderByWithRelationInput[] =
+        catalogSort === "likes"
+          ? [{ likes: { _count: "desc" } }, { id: "desc" }]
+          : catalogSort === "priceAsc"
+            ? [{ priceCents: "asc" }, { id: "asc" }]
+            : catalogSort === "priceDesc"
+              ? [{ priceCents: "desc" }, { id: "desc" }]
+              : [{ createdAt: "desc" }, { id: "desc" }];
+      const firstPage = byRecent ? !cursor : offset === 0;
+
+      const fetched = await withDbRetry(() =>
+        prisma.product.findMany({
+          where: {
+            ...baseWhere,
+            ...(byRecent && cursor ? timeIdCursorWhere(cursor) : {}),
           },
           select: {
             id: true,
@@ -278,6 +344,10 @@ export async function GET(req: Request) {
             sizes: true,
             location: true,
             createdAt: true,
+            // Badges promo du catalogue vendeur (filtre « Promo »).
+            compareAtCents: true,
+            promoPercent: true,
+            promoTier: true,
             shop: {
               select: {
                 id: true,
@@ -287,14 +357,52 @@ export async function GET(req: Request) {
                 ownerUserId: true,
               },
             },
-            _count: { select: { orders: true } },
+            _count: {
+              select: { orders: true, likes: true, comments: true },
+            },
           },
-          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          orderBy,
+          ...(byRecent ? {} : { skip: offset }),
           take: limit + 1,
         }),
       );
       const sliced = pageFromRows(fetched, limit);
       const page = sliced.page;
+      const nextCursor = byRecent
+        ? sliced.nextCursor
+        : fetched.length > limit
+          ? `o:${offset + limit}`
+          : null;
+      const ownViewRows = page.length
+        ? await withDbRetry(() =>
+            prisma.productDwell.groupBy({
+              by: ["productId"],
+              where: { productId: { in: page.map((p) => p.id) } },
+              _sum: { viewCount: true },
+            }),
+          )
+        : [];
+      const ownViews = new Map(
+        ownViewRows.map((row) => [row.productId, row._sum.viewCount ?? 0]),
+      );
+      // 1re page seulement : totaux exacts du profil (tout le catalogue
+      // visible, pas seulement la page chargée) + compteurs par filtre.
+      const totals = firstPage
+        ? await withDbRetry(() =>
+            Promise.all([
+              prisma.productLike.count({ where: { product: visibleWhere } }),
+              prisma.shop.count({ where: scopeShop }),
+              prisma.shopFollow.count({ where: { shop: scopeShop } }),
+              catalogFilter
+                ? Promise.all(
+                    (["all", "active", "promo", "low", "out"] as const).map(
+                      (id) => prisma.product.count({ where: filterWhere(id) }),
+                    ),
+                  )
+                : Promise.resolve(null),
+            ]),
+          )
+        : null;
       const soldRows = page.length
         ? await withDbRetry(() =>
             prisma.order.groupBy({
@@ -315,10 +423,34 @@ export async function GET(req: Request) {
           ...rest,
           ordersCount: _count.orders,
           soldCount: soldMap.get(rest.id) ?? 0,
+          likesCount: _count.likes,
+          commentsCount: _count.comments,
+          viewsCount: ownViews.get(rest.id) ?? 0,
           canDelete: _count.orders === 0,
           likedByMe: false,
         })),
-        nextCursor: sliced.nextCursor,
+        ...(totals
+          ? {
+              likesTotal: totals[0],
+              stats: {
+                likes: totals[0],
+                shops: totals[1],
+                followers: totals[2],
+              },
+              ...(totals[3]
+                ? {
+                    counts: {
+                      all: totals[3][0],
+                      active: totals[3][1],
+                      promo: totals[3][2],
+                      low: totals[3][3],
+                      out: totals[3][4],
+                    },
+                  }
+                : {}),
+            }
+          : {}),
+        nextCursor,
       });
     }
 

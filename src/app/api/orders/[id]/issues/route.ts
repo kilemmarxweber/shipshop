@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ISSUE_TYPE_LABELS, ISSUE_WINDOW_MS } from "@/lib/handover";
+import { scheduleNewMessagePush } from "@/lib/notify/message-push";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
@@ -170,6 +171,14 @@ export async function POST(
         return { issue, message, conversationId: conversation.id };
       }),
     );
+
+    scheduleNewMessagePush({
+      conversationId: result.conversationId,
+      messageId: result.message.id,
+      senderId: session.user.id,
+      body: result.message.body,
+      urgent: true,
+    });
 
     return NextResponse.json(result, { status: 201 });
   } catch (error) {

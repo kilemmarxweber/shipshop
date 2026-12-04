@@ -3,7 +3,7 @@ import { getAppName } from "@/lib/app-name";
 import { parseCurrency, walletCents, type AppCurrency } from "@/lib/money";
 import {
     getPlatformFeeSettings,
-    MIN_CASH_MOVE_CENTS,
+    minCashMoveCents,
     minCashMoveLabel,
     splitCashMoveFee,
 } from "@/lib/platform-fees";
@@ -211,7 +211,7 @@ export async function initiateDeposit(input: DepositInput) {
   await expireStaleMovements();
   const key = parseIdempotencyKey(input.idempotencyKey);
   const currency = parseCurrency(input.currency);
-  if (input.amountCents < MIN_CASH_MOVE_CENTS) {
+  if (input.amountCents < minCashMoveCents(currency)) {
     throw new Error(minCashMoveLabel(currency));
   }
   const live = isCinetPayConfigured();

@@ -19,6 +19,12 @@ let userMutedSound = false;
 /** Un play() unmuted a vraiment réussi. */
 let unmutedPlayOk = false;
 let lastNotifiedLive: boolean | null = null;
+/** Découvrir : jamais de son automatique (seulement bouton volume). */
+let autoSoundSuspended = false;
+
+export function suspendFeedAutoSound(on: boolean) {
+  autoSoundSuspended = on;
+}
 let notifyQueued = false;
 
 export function isIosDevice() {
@@ -222,6 +228,7 @@ export function pickFrontRowLeft<T extends { top: number; left: number; score: n
 /** 1re card vraiment à l’écran (gauche de la rangée). Sinon on attend. */
 export function playFirstVisibleFeedSound(): string | null {
   if (typeof document === "undefined") return null;
+  if (autoSoundSuspended) return null;
   const vh = window.innerHeight;
   const cards = [
     ...document.querySelectorAll<HTMLElement>(

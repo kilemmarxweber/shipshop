@@ -1,0 +1,30 @@
+import { timingSafeEqual } from "node:crypto";
+import { NextResponse } from "next/server";
+import { purgeOldLocations } from "@/lib/delivery/service";
+import { checkPushReceipts, processDueJobs } from "@/lib/notify/engine";
+
+function authorized(req: Request) {
+  const secret = process.env.NOTIFY_WORKER_SECRET?.trim();
+  if (!secret || secret.length < 16) return false;
+  const given = req.headers.get("x-notify-secret")?.trim() ?? "";
+  const a = Buffer.from(given);
+  const b = Buffer.from(secret);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * Secours pour un cron externe si le worker dédié (scripts/notify-worker.mts)
+ * n'est pas lancé. Protégé par NOTIFY_WORKER_SECRET (en-tête x-notify-secret).
+ */
+export async function POST(req: Request) {
+  if (!authorized(req)) {
+    return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
+  }
+  const jobs = await processDueJobs({ limit: 300 });
+  const receipts = await checkPushReceipts().catch((error) => ({
+    error: error instanceof Error ? error.message : "receipts",
+  }));
+  const url = new URL(req.url);
+  const purged = url.searchParams.get("purge") === "1" ? await purgeOldLocations() : null;
+  return NextResponse.json({ jobs, receipts, purged });
+}

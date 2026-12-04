@@ -4,6 +4,7 @@ import {
   canAccessConversation,
   conversationAccessRole,
 } from "@/lib/conversation-access";
+import { scheduleNewMessagePush } from "@/lib/notify/message-push";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
@@ -186,6 +187,13 @@ export async function POST(
         return created;
       }),
     );
+
+    scheduleNewMessagePush({
+      conversationId: id,
+      messageId: message.id,
+      senderId: session.user.id,
+      body: message.body,
+    });
 
     return NextResponse.json({ message }, { status: 201 });
   } catch (error) {

@@ -98,6 +98,9 @@ model User {
   externalConnections  ExternalConnection[]
   importJobs           ImportJob[]
   syncJobs             SyncJob[]
+  pushDevices          PushDevice[]
+  notificationJobs     NotificationJob[]
+  notificationPreference NotificationPreference?
 
   @@unique([email])
   @@map("user")
@@ -844,7 +847,8 @@ model Courier {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  orders Order[]
+  orders    Order[]
+  locations DeliveryLocation[]
 
   @@index([isAvailable])
   @@index([shopId, isAvailable])
@@ -1162,6 +1166,25 @@ model Order {
   promoPercent       Int             @default(0)
   promoTier          String?
   compareAtCents     Int?
+  /// Étape fine de livraison (machine d'états serveur, `src/lib/delivery/stages.ts`).
+  /// PENDING | ASSIGNED | COURIER_ARRIVING_AT_STORE | PICKED_UP | IN_TRANSIT |
+  /// NEAR_DESTINATION | ARRIVED | DELIVERED | DELIVERY_FAILED | RETURNED | CANCELLED
+  /// Null = commande antérieure au moteur : l'étape est déduite de `status`.
+  deliveryStage      String?
+  deliveryStageAt    DateTime?
+  courierAcceptedAt  DateTime?
+  courierAtStoreAt   DateTime?
+  courierPickedUpAt  DateTime?
+  courierArrivedAt   DateTime?
+  deliveredAt        DateTime?
+  returnedAt         DateTime?
+  /// Fin du suivi GPS (livrée, échouée, annulée, retournée)
+  trackingEndedAt    DateTime?
+  /// Rang du plus petit seuil de proximité déjà notifié (0 = aucun)
+  proximityLevel     Int             @default(0)
+  /// ETA annoncée au départ — sert à détecter les retards
+  etaPromisedAt      DateTime?
+  delayNotifiedCount Int             @default(0)
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
 
@@ -1171,6 +1194,9 @@ model Order {
   issues         OrderIssue[]
   platformFees   PlatformFee[]
   shipDeal       ShipDeal?
+  deliveryLocations DeliveryLocation[]
+  deliveryProofs    DeliveryProof[]
+  deliveryIncidents DeliveryIncident[]
 
   @@index([buyerId, createdAt])
   @@index([buyerId, status, createdAt])
@@ -1567,10 +1593,192 @@ model DeliveryEvent {
   note        String?
   actorUserId String?
   actor       User?       @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  /// Étape fine (voir Order.deliveryStage). Null pour l'historique antérieur.
+  stage       String?
+  /// Étape précédente (traçabilité des transitions)
+  fromStage   String?
+  lat         Float?
+  lng         Float?
+  meta        Json?
   createdAt   DateTime    @default(now())
 
   @@index([orderId, createdAt])
   @@map("delivery_event")
+}
+
+/// Points GPS du livreur pendant une course active. Purgés après la durée
+/// de conservation (DELIVERY_GPS_RETENTION_DAYS, 30 j par défaut).
+model DeliveryLocation {
+  id         String   @id @default(cuid())
+  courierId  String
+  courier    Courier  @relation(fields: [courierId], references: [id], onDelete: Cascade)
+  orderId    String?
+  order      Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  lat        Float
+  lng        Float
+  accuracyM  Float?
+  speedMps   Float?
+  heading    Float?
+  recordedAt DateTime
+  receivedAt DateTime @default(now())
+  /// Null = accepté ; sinon motif du rejet (accuracy, speed, future, stale, mocked)
+  rejected   String?
+
+  @@index([courierId, recordedAt])
+  @@index([orderId, recordedAt])
+  @@index([receivedAt])
+  @@map("delivery_location")
+}
+
+/// Preuve de livraison (photo, code de remise). Lisible seulement par
+/// l'acheteur, le livreur, la boutique et l'admin.
+model DeliveryProof {
+  id              String   @id @default(cuid())
+  orderId         String
+  order           Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// PHOTO | CODE | QR
+  kind            String
+  url             String?
+  note            String?
+  lat             Float?
+  lng             Float?
+  createdByUserId String
+  createdAt       DateTime @default(now())
+
+  @@index([orderId, createdAt])
+  @@map("delivery_proof")
+}
+
+model DeliveryIncident {
+  id             String    @id @default(cuid())
+  orderId        String
+  order          Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  courierId      String?
+  reporterUserId String
+  /// CUSTOMER_ABSENT | WRONG_ADDRESS | PACKAGE_DAMAGED | VEHICLE | SAFETY | REFUSED | OTHER
+  type           String
+  note           String?
+  photoUrl       String?
+  lat            Float?
+  lng            Float?
+  /// OPEN | RESOLVED
+  status         String    @default("OPEN")
+  createdAt      DateTime  @default(now())
+  resolvedAt     DateTime?
+
+  @@index([orderId, createdAt])
+  @@index([status, createdAt])
+  @@map("delivery_incident")
+}
+
+// ─── Notification engine (push + cloche) ──────────────────────────
+
+/// Jeton Expo Push d'un appareil. Un utilisateur peut en avoir plusieurs.
+model PushDevice {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token          String    @unique
+  /// ios | android
+  platform       String
+  deviceName     String?
+  appVersion     String?
+  locale         String?
+  timezone       String?
+  /// granted | denied | provisional | undetermined
+  permission     String    @default("granted")
+  enabled        Boolean   @default(true)
+  lastSeenAt     DateTime  @default(now())
+  disabledAt     DateTime?
+  disabledReason String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  deliveries PushDelivery[]
+
+  @@index([userId, enabled])
+  @@map("push_device")
+}
+
+/// Un envoi (cloche + push) pour un destinataire. File traitée par le worker.
+model NotificationJob {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventType     String
+  /// messages | orders | delivery | shops | promotions | recommendations | shopstreak | security
+  category      String
+  /// critical | high | normal | low
+  priority      String    @default("normal")
+  title         String
+  body          String
+  href          String?
+  data          Json      @default("{}")
+  /// Clé unique : un même événement ne produit jamais deux envois
+  dedupeKey     String    @unique
+  appNoticeId   String?
+  /// QUEUED | DEFERRED | SENDING | SENT | SKIPPED | FAILED | DEAD
+  status        String    @default("QUEUED")
+  skipReason    String?
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  expiresAt     DateTime?
+  lastError     String?
+  sentAt        DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  deliveries PushDelivery[]
+
+  @@index([status, nextAttemptAt])
+  @@index([userId, createdAt])
+  @@index([eventType, createdAt])
+  @@map("notification_job")
+}
+
+/// Suivi par appareil : ACCEPTED (ticket Expo) n'est pas une livraison.
+model PushDelivery {
+  id               String          @id @default(cuid())
+  jobId            String
+  job              NotificationJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  deviceId         String
+  device           PushDevice      @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  ticketId         String?
+  /// ACCEPTED | DELIVERED_TO_PROVIDER | FAILED | OPENED
+  status           String
+  errorCode        String?
+  receiptCheckedAt DateTime?
+  openedAt         DateTime?
+  createdAt        DateTime        @default(now())
+
+  @@index([status, createdAt])
+  @@index([ticketId])
+  @@index([jobId])
+  @@map("push_delivery")
+}
+
+model NotificationPreference {
+  userId          String   @id
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages        Boolean  @default(true)
+  orders          Boolean  @default(true)
+  delivery        Boolean  @default(true)
+  followedShops   Boolean  @default(true)
+  promotions      Boolean  @default(true)
+  /// Push sponsorisés : opt-in explicite
+  sponsored       Boolean  @default(false)
+  recommendations Boolean  @default(true)
+  shopStreak      Boolean  @default(true)
+  messagePreview  Boolean  @default(true)
+  /// HH:mm, heure locale de `timezone`
+  quietStart      String?
+  quietEnd        String?
+  timezone        String   @default("Africa/Kinshasa")
+  dailyLimit      Int      @default(8)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("notification_preference")
 }
 
 // ─── Messaging plateforme (config owner Chip Shop) ─────────────────
@@ -1804,6 +2012,13 @@ model AppNotice {
   body      String
   href      String?
   readAt    DateTime?
+  /// Catégorie du centre de notifications (messages, delivery, orders…)
+  category  String?
+  eventType String?
+  data      Json?
+  /// Déduplication : un même événement n'apparaît qu'une fois dans la cloche
+  dedupeKey String?   @unique
+  deletedAt DateTime?
   createdAt DateTime  @default(now())
 
   @@index([userId, readAt, createdAt])

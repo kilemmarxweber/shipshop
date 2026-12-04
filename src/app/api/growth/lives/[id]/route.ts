@@ -1020,6 +1020,7 @@ export async function POST(
           await promoteGuestOnStage(existing.id, id, { cameraOn: true });
           invitedCount += 1;
           void createAppNotice({
+            push: false,
             userId: uid,
             title: "Vous êtes sur scène",
             body: "Le diffuseur vous a fait monter au live.",
@@ -1113,6 +1114,7 @@ export async function POST(
           }),
         );
         void createAppNotice({
+          push: false,
           userId: live.userId,
           title: "Invitation refusée",
           body: `${session.user.name ?? "Un viewer"} a décliné l’invitation sur scène.`,
@@ -1132,6 +1134,7 @@ export async function POST(
       }
       await promoteGuestOnStage(row.id, id, { cameraOn: true });
       void createAppNotice({
+        push: false,
         userId: live.userId,
         title: "Invité sur scène",
         body: `${session.user.name ?? "Un viewer"} a accepté et monte au live.`,
@@ -1433,6 +1436,7 @@ export async function POST(
           }),
         );
         void createAppNotice({
+          push: false,
           userId: live.userId,
           title: "Main levée",
           body: `${session.user.name ?? "Un invité"} demande la parole.`,
@@ -1490,6 +1494,7 @@ export async function POST(
       if (json.action === "guest_grant_floor") {
         await grantGuestFloor(id, row.id);
         void createAppNotice({
+          push: false,
           userId: row.userId,
           title: "Parole accordée",
           body: "Le diffuseur vous donne la parole — vous pouvez parler.",
@@ -1499,6 +1504,7 @@ export async function POST(
         await revokeGuestFloor(row.id);
         await reconcileSoloFloor(id);
         void createAppNotice({
+          push: false,
           userId: row.userId,
           title: "Parole retirée",
           body: "Le diffuseur a repris la parole — levez la main pour redemander.",
@@ -1619,6 +1625,7 @@ export async function POST(
           cameraOn: true,
         });
         void createAppNotice({
+          push: false,
           userId: row.userId,
           title: "Vous êtes sur scène",
           body: promoted.hasFloor
@@ -1644,6 +1651,7 @@ export async function POST(
           }),
         );
         void createAppNotice({
+          push: false,
           userId: row.userId,
           title: "Demande refusée",
           body: "Le diffuseur n’a pas accepté votre montée au live.",

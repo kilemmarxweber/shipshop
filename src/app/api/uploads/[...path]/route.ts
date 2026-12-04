@@ -4,8 +4,51 @@ import {
 } from "@/lib/upload-file.server";
 import { toPublicUploadPath } from "@/lib/upload-url";
 import { createReadStream, type ReadStream } from "fs";
-import { stat } from "fs/promises";
+import { mkdir, readFile, rename, stat, writeFile } from "fs/promises";
 import path from "path";
+import sharp from "sharp";
+
+/**
+ * Miniatures pour les murs (grilles) : `?w=240|360|480|720`.
+ * Une case de grille n'a pas besoin de la photo 1080 px : télécharger et
+ * décoder 4 à 10× moins de pixels rend le défilement fluide. Générée une
+ * fois, gardée sur disque (.thumbs/<w>/), servie en WebP immuable.
+ */
+const THUMB_WIDTHS = new Set([240, 360, 480, 720]);
+const THUMB_SOURCE = new Set([".jpg", ".jpeg", ".png", ".webp", ".avif"]);
+
+async function thumbResponse(filePath: string, width: number) {
+  const dir = path.join(path.dirname(filePath), ".thumbs", String(width));
+  const out = path.join(dir, `${path.basename(filePath)}.webp`);
+  let body: Buffer;
+  try {
+    body = await readFile(/*turbopackIgnore: true*/ out);
+  } catch {
+    body = await sharp(filePath, { failOn: "none" })
+      .rotate()
+      .resize({ width, withoutEnlargement: true })
+      .webp({ quality: 72 })
+      .toBuffer();
+    // Écriture atomique : deux requêtes simultanées ne lisent jamais un
+    // fichier à moitié écrit.
+    const tmp = `${out}.${process.pid}.${Date.now()}.tmp`;
+    await mkdir(dir, { recursive: true })
+      .then(() => writeFile(tmp, body))
+      .then(() => rename(tmp, out))
+      .catch(() => undefined);
+  }
+  return new Response(new Uint8Array(body), {
+    status: 200,
+    headers: {
+      "Content-Type": "image/webp",
+      "Content-Length": String(body.length),
+      "Cache-Control": "public, max-age=31536000, immutable",
+      "Content-Disposition": "inline",
+      "Access-Control-Allow-Origin": "*",
+      "Cross-Origin-Resource-Policy": "cross-origin",
+    },
+  });
+}
 
 const CONTENT_TYPES: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -149,6 +192,7 @@ async function fileResponse(
   includeBody: boolean,
   rangeHeader: string | null,
   signal?: AbortSignal | null,
+  thumbWidth?: number | null,
 ): Promise<Response> {
   if (!relativePath) {
     return Response.json({ error: "Nom de fichier invalide" }, { status: 400 });
@@ -157,6 +201,19 @@ async function fileResponse(
   const filePath = await findUploadedFilePath(relativePath);
   if (!filePath) {
     return Response.json({ error: "Fichier introuvable" }, { status: 404 });
+  }
+
+  if (
+    includeBody &&
+    thumbWidth &&
+    THUMB_WIDTHS.has(thumbWidth) &&
+    THUMB_SOURCE.has(path.extname(filePath).toLowerCase())
+  ) {
+    try {
+      return await thumbResponse(filePath, thumbWidth);
+    } catch {
+      // Image illisible par sharp : on sert l'original.
+    }
   }
 
   const fileStat = await stat(/*turbopackIgnore: true*/ filePath);
@@ -218,11 +275,13 @@ export async function GET(
   const relativePath = relativeUploadPathFromUrl(
     toPublicUploadPath((segments ?? []).join("/")),
   );
+  const w = Number(new URL(request.url).searchParams.get("w"));
   return fileResponse(
     relativePath,
     true,
     request.headers.get("range"),
     request.signal,
+    Number.isFinite(w) ? w : null,
   );
 }
 

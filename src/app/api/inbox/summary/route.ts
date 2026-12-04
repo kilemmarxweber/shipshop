@@ -16,39 +16,59 @@ export async function GET() {
       userId: { not: session.user.id },
       reads: { none: { userId: session.user.id } },
     };
+    const select = {
+      id: true,
+      body: true,
+      createdAt: true,
+      user: { select: { id: true, name: true, image: true } },
+      product: {
+        select: {
+          id: true,
+          title: true,
+          images: true,
+          shop: { select: { id: true, name: true, logoUrl: true } },
+        },
+      },
+      reads: {
+        where: { userId: session.user.id },
+        select: { id: true },
+      },
+    } as const;
 
-    const [unreadComments, comments] = await Promise.all([
+    // Liste = tous les non lus (jusqu'à 50) + les 20 plus récents.
+    // L'app calcule le compteur de la cloche sur cette liste : un non-lu plus
+    // ancien n'est plus compté sans jamais apparaître (ni pouvoir être lu).
+    const [unreadComments, unreadRows, recentRows] = await Promise.all([
       shopIds.length
         ? withDbRetry(() => prisma.productComment.count({ where: unreadWhere }))
         : Promise.resolve(0),
       shopIds.length
         ? withDbRetry(() =>
             prisma.productComment.findMany({
+              where: unreadWhere,
+              orderBy: { createdAt: "desc" },
+              take: 50,
+              select,
+            }),
+          )
+        : Promise.resolve([]),
+      shopIds.length
+        ? withDbRetry(() =>
+            prisma.productComment.findMany({
               where: { product: { shopId: { in: shopIds } } },
               orderBy: { createdAt: "desc" },
               take: 20,
-              select: {
-                id: true,
-                body: true,
-                createdAt: true,
-                user: { select: { id: true, name: true, image: true } },
-                product: {
-                  select: {
-                    id: true,
-                    title: true,
-                    images: true,
-                    shop: { select: { id: true, name: true, logoUrl: true } },
-                  },
-                },
-                reads: {
-                  where: { userId: session.user.id },
-                  select: { id: true },
-                },
-              },
+              select,
             }),
           )
         : Promise.resolve([]),
     ]);
+    const byId = new Map(
+      [...unreadRows, ...recentRows].map((row) => [row.id, row]),
+    );
+    const comments = [...byId.values()].sort(
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+    );
 
     return NextResponse.json({
       unreadComments,

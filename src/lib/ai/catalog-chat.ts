@@ -71,7 +71,35 @@ const STOP = new Set([
   "tous",
   "toute",
   "toutes",
+  "trouve",
+  "trouves",
+  "veux",
+  "voudrais",
+  "besoin",
+  "faut",
+  "svp",
+  "stp",
+  "propose",
+  "conseille",
+  "peux",
+  "bon",
+  "bonne",
+  "pas",
+  "cher",
+  "chere",
 ]);
+
+function plain(text: string) {
+  return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+/** Mots-clés tels que tapés (sans synonymes) : servent au classement. */
+export function coreTerms(message: string) {
+  return plain(message)
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !STOP.has(w));
+}
 
 /** Synonymes / racines pour coller au catalogue réel (robe ≠ robes, iPhone ≠ smartphone). */
 const SYNONYMS: Record<string, string[]> = {
@@ -140,6 +168,10 @@ export function extractSearchTerms(message: string) {
     .filter((w) => w.length >= 2 && !STOP.has(w));
 
   const expanded = new Set<string>();
+  // Mots tels qu'écrits (avec accents) : « écouteurs » doit trouver « Écouteurs ».
+  for (const word of message.toLowerCase().split(/[^\p{L}\p{N}]+/u)) {
+    if (word.length >= 3 && /[^a-z0-9]/.test(word) && !STOP.has(word)) expanded.add(word);
+  }
   for (const term of raw) {
     expanded.add(term);
     const extras = SYNONYMS[term];
@@ -207,6 +239,7 @@ export async function searchCatalogProducts(message: string, take = 6) {
     shop: { select: { id: true, name: true, slug: true, logoUrl: true } },
   } as const;
 
+  const core = coreTerms(message);
   let products = await withDbRetry(() =>
     prisma.product.findMany({
       where: {
@@ -231,10 +264,34 @@ export async function searchCatalogProducts(message: string, take = 6) {
             ],
       },
       orderBy: { createdAt: "desc" },
-      take,
+      // Large ensemble de candidats, classés ensuite par pertinence.
+      take: Math.max(take * 8, 48),
       select: productSelect,
     }),
   );
+
+  // Pertinence : mot tapé dans le titre ≫ catégorie > boutique ; un
+  // synonyme seul (« mode » pour « robe ») compte peu.
+  const score = (p: (typeof products)[number]) => {
+    const title = plain(p.title);
+    const cat = plain(p.category);
+    const shop = plain(p.shop.name);
+    let total = 0;
+    for (const w of core) {
+      const stem = w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w;
+      if (title.includes(stem)) total += 10;
+      else if (cat.includes(stem)) total += 3;
+      else if (shop.includes(stem)) total += 2;
+    }
+    for (const t of terms) if (title.includes(plain(t))) total += 1;
+    return total;
+  };
+  products = products
+    .map((p) => ({ p, s: score(p) }))
+    .filter((row) => !core.length || row.s > 0)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, take)
+    .map((row) => row.p);
 
   let usedFallback = false;
   // Fallback : suggestions vitrine si aucun match (évite le message mort).
@@ -250,7 +307,7 @@ export async function searchCatalogProducts(message: string, take = 6) {
     );
   }
 
-  return { terms, products, usedFallback };
+  return { terms: core.length ? [core.join(" ")] : terms, products, usedFallback };
 }
 
 /** @deprecated — utilitaire tests / rétrocompat */

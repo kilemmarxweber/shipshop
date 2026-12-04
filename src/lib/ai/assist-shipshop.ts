@@ -2,13 +2,21 @@ import {
   type AssistLink,
   type AssistProduct,
   containsOr,
+  coreTerms,
   detectIntent,
   extractSearchTerms,
   searchCatalogProducts,
 } from "@/lib/ai/catalog-chat";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import {
+  feeFacts,
+  matchTopic,
+  normalizeText,
+  smallTalk,
+} from "@/lib/ai/shipshop-knowledge";
+import { answerProductQuestion, answerShopQuestion } from "@/lib/ai/shop-answers";
 
-export async function assistShipShop(
+export async function searchEverything(
   message: string,
   opts: { userId?: string | null; take?: number } = {},
 ) {
@@ -16,29 +24,6 @@ export async function assistShipShop(
   const intent = detectIntent(message);
   const terms = extractSearchTerms(message);
   const lower = message.toLowerCase();
-
-  if (/rembours|annul|payer|virement|cinetpay|wallet/i.test(lower)) {
-    return {
-      reply:
-        "Je ne peux pas effectuer de paiement, remboursement ou annulation. Ouvrez Commandes ou Aide pour le support humain.",
-      products: [] as AssistProduct[],
-      links: [
-        {
-          id: "orders",
-          kind: "route" as const,
-          title: "Mes commandes",
-          href: "/orders",
-        },
-        {
-          id: "aide",
-          kind: "route" as const,
-          title: "Aide / support",
-          href: "/legal/aide",
-        },
-      ] satisfies AssistLink[],
-      provider: "catalog",
-    };
-  }
 
   const links: AssistLink[] = [];
   let products: AssistProduct[] = [];
@@ -87,7 +72,7 @@ export async function assistShipShop(
     if (products.length) {
       bits.push(
         found.usedFallback
-          ? "Pas de match exact — voici des idées :"
+          ? "Pas de correspondance exacte — voici des idées proches :"
           : found.terms.length
             ? `${products.length} résultat${products.length > 1 ? "s" : ""} pour « ${found.terms[0]} »`
             : "Voici ce que j’ai trouvé :",
@@ -342,7 +327,7 @@ export async function assistShipShop(
       kind: "route",
       title: "Je cherche",
       subtitle: "Créer ou suivre une demande",
-      href: "/(tabs)",
+      href: "/(tabs)/publish?mode=wanted",
     });
   }
 
@@ -357,7 +342,7 @@ export async function assistShipShop(
   if (!products.length && !uniqueLinks.length) {
     return {
       reply:
-        "Rien trouvé. Essayez un autre mot-clé, ou ouvrez Découvrir / Je cherche.",
+        "Je n’ai rien trouvé pour ça. Essaie un autre mot (ex. « robe wax », « écouteurs »), ou publie un « Je cherche » : les vendeurs te répondront.",
       products: [],
       links: [
         {
@@ -370,7 +355,8 @@ export async function assistShipShop(
           id: "wanted",
           kind: "route" as const,
           title: "Je cherche",
-          href: "/(tabs)",
+          subtitle: "Publie ton besoin, les vendeurs répondent",
+          href: "/(tabs)/publish?mode=wanted",
         },
       ] satisfies AssistLink[],
       provider: "catalog",
@@ -384,5 +370,134 @@ export async function assistShipShop(
     products,
     links: uniqueLinks.slice(0, 12),
     provider: "catalog",
+  };
+}
+
+
+export type AssistFocus = {
+  shopSlug?: string | null;
+  productId?: string | null;
+  /** Dernière recherche produit (pour « moins cher », « d'autres »). */
+  lastQuery?: string | null;
+};
+
+/** « Trouve-moi des écouteurs » → « écouteurs » (pour les relances). */
+function cleanQuery(message: string) {
+  return (
+    message
+      .replace(/^\s*(trouve|montre|cherche|donne|propose)[- ]?(moi|nous)?\s*/i, "")
+      .replace(/^\s*(je (veux|cherche|voudrais)|il me faut)\s*/i, "")
+      .replace(/^\s*(des|du|de la|de l'|un|une|les|le|la)\s+/i, "")
+      .replace(/[?!.]+$/, "")
+      .trim() || message
+  );
+}
+
+const CHEAPER = /moins cher|pas cher|petit prix|plus abordable|budget serre|bon marche/;
+const MORE = /^(d autres|autres|encore|plus de choix|autre chose|montre-moi d autres)/;
+
+const SEARCH_FOLLOW_UPS = [
+  "Montre-moi moins cher",
+  "Comment acheter un produit ?",
+  "La boutique est-elle vérifiée ?",
+];
+
+/**
+ * Assistant ShipShop : 1) politesse, 2) question sur la boutique / le produit
+ * ouvert, 3) fonctionnement de l'app (base de connaissances), 4) recherche
+ * catalogue, boutiques, lives, billets, commandes.
+ */
+export async function assistShipShop(
+  message: string,
+  opts: { userId?: string | null; take?: number; focus?: AssistFocus } = {},
+) {
+  const focus = opts.focus ?? {};
+  const talk = smallTalk(message);
+  if (talk) {
+    return {
+      reply: talk.reply,
+      products: [] as AssistProduct[],
+      links: [] as AssistLink[],
+      followUps: talk.followUps,
+      focus,
+      provider: "knowledge",
+    };
+  }
+
+  const product = await answerProductQuestion(message, focus.productId);
+  if (product) {
+    return { ...product, focus: { ...focus, ...product.focus }, provider: "knowledge" };
+  }
+
+  const shop = await answerShopQuestion(message, focus.shopSlug);
+  if (shop) {
+    return { ...shop, focus: { ...focus, ...shop.focus }, provider: "knowledge" };
+  }
+
+  // Relances sur la dernière recherche : « moins cher », « d'autres ».
+  const plain = normalizeText(message);
+  if (focus.lastQuery && (CHEAPER.test(plain) || MORE.test(plain))) {
+    const cheaper = CHEAPER.test(plain);
+    const wide = await searchEverything(focus.lastQuery, { ...opts, take: 24 });
+    const sorted = cheaper
+      ? [...wide.products].sort((a, b) => a.priceCents - b.priceCents)
+      : wide.products.slice(6);
+    const picked = sorted.slice(0, 6);
+    if (picked.length) {
+      return {
+        reply: cheaper
+          ? `Les prix les plus bas pour « ${focus.lastQuery} » :`
+          : `D’autres idées pour « ${focus.lastQuery} » :`,
+        products: picked,
+        links: wide.links.filter(
+          (l) => l.kind !== "product" || picked.some((p) => p.id === l.id),
+        ),
+        followUps: ["Comment acheter un produit ?", "La boutique est-elle vérifiée ?"],
+        focus,
+        provider: "catalog",
+      };
+    }
+  }
+
+  const topic = matchTopic(message);
+  if (topic) {
+    const fees = await feeFacts();
+    return {
+      reply: topic.answer(fees),
+      products: [] as AssistProduct[],
+      links: topic.links,
+      followUps: topic.followUps,
+      focus,
+      provider: "knowledge",
+    };
+  }
+
+  // Demande de recherche sans aucun mot-clé (« aide-moi à trouver un
+  // produit ») : on guide au lieu d'afficher des articles au hasard.
+  if (!coreTerms(message).length && !detectIntent(message).live && !detectIntent(message).event) {
+    return {
+      reply:
+        "Avec plaisir ! Dis-moi ce que tu cherches : un type d’article, une marque, une couleur ou ton budget (ex. « robe wax moins de 30 $ »).",
+      products: [] as AssistProduct[],
+      links: [] as AssistLink[],
+      followUps: ["Smartphone", "Robe wax", "Écouteurs", "Parfum"],
+      focus,
+      provider: "knowledge",
+    };
+  }
+
+  // « moins cher » après une recherche : même recherche, tri prix croissant.
+  const result = await searchEverything(message, opts);
+  const firstShop = result.links.find((l) => l.kind === "shop");
+  return {
+    ...result,
+    followUps: result.products.length
+      ? SEARCH_FOLLOW_UPS
+      : ["C’est quoi ShipShop ?", "Comment fonctionne Je cherche ?"],
+    focus: {
+      ...focus,
+      shopSlug: firstShop ? firstShop.href.replace("/shop/", "") : focus.shopSlug,
+      lastQuery: result.products.length ? cleanQuery(message) : focus.lastQuery,
+    },
   };
 }

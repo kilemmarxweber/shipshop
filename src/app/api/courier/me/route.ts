@@ -1,4 +1,9 @@
 import { NextResponse } from "next/server";
+import {
+  GPS_ACTIVE_STAGES,
+  STAGE_LABEL_FR,
+  currentStage,
+} from "@/lib/delivery/stages";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getOrCreateWallet, getSession } from "@/lib/session";
 import { getBucketCents } from "@/lib/wallet-buckets";
@@ -28,7 +33,7 @@ export async function GET() {
       },
       include: {
         product: { select: { title: true, images: true, currency: true } },
-        shop: { select: { name: true, slug: true } },
+        shop: { select: { name: true, slug: true, logoUrl: true, lat: true, lng: true } },
         buyer: { select: { name: true, phone: true } },
       },
       orderBy: { createdAt: "desc" },
@@ -44,9 +49,21 @@ export async function GET() {
   );
 
   const currency = parseCurrency(wallet.currency);
+  const withStage = jobs.map((job) => {
+    const stage = currentStage(job);
+    return {
+      ...job,
+      stage,
+      stageLabel: STAGE_LABEL_FR[stage],
+      gpsActive:
+        job.fulfillmentType === "DELIVERY" &&
+        !job.trackingEndedAt &&
+        GPS_ACTIVE_STAGES.has(stage),
+    };
+  });
   return NextResponse.json({
     courier,
-    jobs,
+    jobs: withStage,
     payouts,
     wallet: {
       currency,

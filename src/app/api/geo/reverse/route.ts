@@ -90,6 +90,7 @@ async function offlineFallback(lat: number, lng: number) {
     avenue: "",
     houseNumber: "",
     displayName: [commune, city].filter(Boolean).join(", "),
+    countryCode: inKinBox ? "CD" : "",
     offline: true as const,
   };
 }
@@ -169,5 +170,7 @@ export async function GET(req: Request) {
     };
   }
 
-  return NextResponse.json(parsed);
+  // Code pays ISO (ex. « CD ») : sert à pré-choisir l'indicatif téléphonique.
+  const countryCode = (streetLevel.address?.country_code ?? "").toUpperCase();
+  return NextResponse.json({ ...parsed, countryCode });
 }

@@ -5,6 +5,14 @@ import { z } from "zod";
 
 const bodySchema = z.object({
   message: z.string().min(1).max(500),
+  /** Contexte de conversation : boutique / produit ouverts, dernière recherche. */
+  focus: z
+    .object({
+      shopSlug: z.string().max(120).nullish(),
+      productId: z.string().max(64).nullish(),
+      lastQuery: z.string().max(500).nullish(),
+    })
+    .optional(),
 });
 
 export async function POST(req: Request) {
@@ -24,6 +32,7 @@ export async function POST(req: Request) {
     const result = await assistShipShop(body.message, {
       userId: session.user?.id ?? null,
       take: 6,
+      focus: body.focus,
     });
 
     return NextResponse.json({
@@ -38,6 +47,8 @@ export async function POST(req: Request) {
         quantity: p.quantity,
       })),
       links: result.links,
+      followUps: result.followUps,
+      focus: result.focus,
       provider: result.provider,
     });
   } catch (cause) {

@@ -247,6 +247,9 @@ export async function POST(req: Request) {
           ).order
         : undefined;
     if (order) {
+      void import("@/lib/delivery/service")
+        .then(({ notifyShopNewOrder }) => notifyShopNewOrder(order.id))
+        .catch(console.error);
       const eventKey =
         order.fulfillmentType === "PICKUP"
           ? "PICKUP_READY"

@@ -266,6 +266,9 @@ export type Messages = {
     zoomClose: string;
     stock: string;
     addCart: string;
+    viewProduct: string;
+    chat: string;
+    reserve: string;
     addedCart: string;
     keepScrolling: string;
     shopQr: string;
@@ -775,6 +778,9 @@ const fr: Messages = {
     zoomClose: "Fermer le zoom",
     stock: "Stock",
     addCart: "Ajouter au panier",
+    viewProduct: "Voir le produit",
+    chat: "Discuter",
+    reserve: "Réserver",
     addedCart: "Dans le panier — tu paies en 1 clic",
     keepScrolling: "Continuer à scroller",
     shopQr: "QR de cette boutique",
@@ -1297,6 +1303,9 @@ const en: Messages = {
     zoomClose: "Close zoom",
     stock: "Stock",
     addCart: "Add to cart",
+    viewProduct: "View product",
+    chat: "Chat",
+    reserve: "Reserve",
     addedCart: "In your cart — pay in 1 tap",
     keepScrolling: "Keep scrolling",
     shopQr: "This shop’s QR",
@@ -1816,6 +1825,9 @@ const pt: Messages = {
     zoomClose: "Fechar o zoom",
     stock: "Stock",
     addCart: "Adicionar ao carrinho",
+    viewProduct: "Ver produto",
+    chat: "Conversar",
+    reserve: "Reservar",
     addedCart: "No carrinho — pagas num toque",
     keepScrolling: "Continuar a ver",
     shopQr: "QR desta loja",

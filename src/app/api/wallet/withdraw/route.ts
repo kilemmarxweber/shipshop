@@ -14,6 +14,7 @@ import { revertUnsentWithdrawal } from "@/lib/payments/revert-withdrawal";
 import {
     getPlatformFeeSettings,
     MIN_CASH_MOVE_CENTS,
+    minCashMoveCents,
     minCashMoveLabel,
     splitCashMoveFee,
     withdrawalFeeCents,
@@ -77,7 +78,7 @@ export async function POST(req: Request) {
         { status: 400 },
       );
     }
-    if (body.amountCents < MIN_CASH_MOVE_CENTS) {
+    if (body.amountCents < minCashMoveCents(currency)) {
       return NextResponse.json(
         { error: minCashMoveLabel(currency) },
         { status: 400 },

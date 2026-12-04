@@ -1,23 +1,33 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { metersBetween, estimateCourierEta } from "@/lib/delivery-eta";
 import {
-  notifyBuyerProximityInApp,
-  notifyOrderEvent,
-} from "@/lib/messaging/notify";
-import { prisma, withDbRetry } from "@/lib/prisma";
+  DeliveryError,
+  ingestCourierLocations,
+} from "@/lib/delivery/service";
 import { getSession } from "@/lib/session";
 
-const schema = z.object({
+const point = z.object({
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
+  accuracy: z.number().min(0).max(100_000).optional().nullable(),
+  speed: z.number().min(-1).max(500).optional().nullable(),
+  heading: z.number().min(-1).max(360).optional().nullable(),
+  /** ms depuis epoch (horodatage de l'appareil) */
+  timestamp: z.number().int().positive().optional(),
+  mocked: z.boolean().optional().nullable(),
 });
 
-const PROXIMITY_METERS = 100;
+/** Ancien format `{ lat, lng }` accepté, nouveau format `{ points: [...] }` (lot hors ligne). */
+const schema = z.union([
+  z.object({ points: z.array(point).min(1).max(50) }),
+  point,
+]);
 
 /**
- * MAJ GPS livreur → recalcule ETA des courses actives
- * + notifie le client si ≤ 100 m (une seule fois).
+ * Position GPS du livreur. Seul le compte du livreur peut l'envoyer.
+ * Le serveur valide chaque point (précision, vitesse, horodatage, falsification),
+ * recalcule l'ETA, et déclenche une seule alerte par seuil de proximité.
+ * Réponse `tracking: false` = aucune course active : l'app arrête le suivi.
  */
 export async function POST(
   req: Request,
@@ -27,121 +37,35 @@ export async function POST(
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
+  const parsed = schema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Position invalide" }, { status: 400 });
+  }
+  const raw = "points" in parsed.data ? parsed.data.points : [parsed.data];
+  const now = Date.now();
+  const points = raw.map((p) => ({
+    lat: p.lat,
+    lng: p.lng,
+    accuracyM: p.accuracy ?? null,
+    speedMps: p.speed != null && p.speed >= 0 ? p.speed : null,
+    heading: p.heading != null && p.heading >= 0 ? p.heading : null,
+    recordedAt: p.timestamp ?? now,
+    mocked: p.mocked ?? null,
+  }));
 
   try {
     const { id } = await params;
-    const body = schema.parse(await req.json());
-
-    const courier = await withDbRetry(() =>
-      prisma.courier.findUnique({ where: { id } }),
-    );
-    if (!courier) {
-      return NextResponse.json({ error: "Livreur introuvable" }, { status: 404 });
-    }
-    if (courier.userId && courier.userId !== session.user.id) {
-      return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-    }
-
-    await withDbRetry(() =>
-      prisma.courier.update({
-        where: { id },
-        data: {
-          lat: body.lat,
-          lng: body.lng,
-          lastLat: body.lat,
-          lastLng: body.lng,
-          lastSeenAt: new Date(),
-        },
-      }),
-    );
-
-    const activeOrders = await withDbRetry(() =>
-      prisma.order.findMany({
-        where: {
-          courierId: id,
-          status: { in: ["ASSIGNED", "FULFILLING", "OUT_FOR_DELIVERY"] },
-          fulfillmentType: "DELIVERY",
-        },
-        include: { zone: true },
-      }),
-    );
-
-    const updates: {
-      orderId: string;
-      distanceM: number;
-      etaMinutes: number;
-      proximity: boolean;
-    }[] = [];
-
-    for (const order of activeOrders) {
-      if (order.deliveryLat == null || order.deliveryLng == null) continue;
-
-      const distanceM = metersBetween(
-        body.lat,
-        body.lng,
-        order.deliveryLat,
-        order.deliveryLng,
-      );
-      const eta = estimateCourierEta(
-        body.lat,
-        body.lng,
-        order.deliveryLat,
-        order.deliveryLng,
-        { remoteZone: order.zone?.kind === "REMOTE" },
-      );
-
-      await withDbRetry(() =>
-        prisma.order.update({
-          where: { id: order.id },
-          data: {
-            courierDistanceKm: eta.distanceKm,
-            etaMinutes: eta.etaMinutes,
-            etaAt: eta.etaAt,
-          },
-        }),
-      );
-
-      let proximity = false;
-      if (
-        distanceM <= PROXIMITY_METERS &&
-        !order.proximityNotifiedAt &&
-        order.status === "OUT_FOR_DELIVERY"
-      ) {
-        await withDbRetry(() =>
-          prisma.order.update({
-            where: { id: order.id },
-            data: { proximityNotifiedAt: new Date() },
-          }),
-        );
-        await withDbRetry(() =>
-          prisma.deliveryEvent.create({
-            data: {
-              orderId: order.id,
-              status: "OUT_FOR_DELIVERY",
-              note: `Livreur à ~${Math.round(distanceM)} m du client`,
-              actorUserId: session.user.id,
-            },
-          }),
-        );
-        void Promise.allSettled([
-          notifyOrderEvent(order.id, "COURIER_NEAR_100M"),
-          notifyBuyerProximityInApp(order.id),
-        ]);
-        proximity = true;
-      }
-
-      updates.push({
-        orderId: order.id,
-        distanceM: Math.round(distanceM),
-        etaMinutes: eta.etaMinutes,
-        proximity,
-      });
-    }
-
-    return NextResponse.json({ ok: true, updates });
+    const result = await ingestCourierLocations({
+      userId: session.user.id,
+      courierId: id,
+      points,
+    });
+    return NextResponse.json({ ok: true, ...result });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "MAJ position impossible";
-    return NextResponse.json({ error: message }, { status: 400 });
+    if (error instanceof DeliveryError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    console.error("[courier location]", error);
+    return NextResponse.json({ error: "MAJ position impossible" }, { status: 500 });
   }
 }
