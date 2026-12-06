@@ -267,13 +267,31 @@ async function fileResponse(
   });
 }
 
+/**
+ * Segments d'URL → nom de fichier sur disque. Les fichiers importés gardent
+ * leur nom d'origine (« WhatsApp Image … (1).jpeg ») et sont référencés en
+ * base sous forme encodée (%20, %28…) : on décode si la rewrite ne l'a pas fait.
+ */
+function decodeSegments(segments: string[] | undefined): string {
+  return (segments ?? [])
+    .map((segment) => {
+      if (!/%[0-9A-Fa-f]{2}/.test(segment)) return segment;
+      try {
+        return decodeURIComponent(segment);
+      } catch {
+        return segment;
+      }
+    })
+    .join("/");
+}
+
 export async function GET(
   request: Request,
   ctx: { params: Promise<{ path: string[] }> },
 ) {
   const { path: segments } = await ctx.params;
   const relativePath = relativeUploadPathFromUrl(
-    toPublicUploadPath((segments ?? []).join("/")),
+    toPublicUploadPath(decodeSegments(segments)),
   );
   const w = Number(new URL(request.url).searchParams.get("w"));
   return fileResponse(
@@ -291,7 +309,7 @@ export async function HEAD(
 ) {
   const { path: segments } = await ctx.params;
   const relativePath = relativeUploadPathFromUrl(
-    toPublicUploadPath((segments ?? []).join("/")),
+    toPublicUploadPath(decodeSegments(segments)),
   );
   return fileResponse(
     relativePath,
