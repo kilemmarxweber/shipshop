@@ -59,8 +59,11 @@ export async function POST(
     await notifyShipDealParties({
       buyerUserId: deal.buyerUserId,
       sellerUserId: deal.sellerUserId,
-      title: isBuyer ? "Contre-proposition reçue" : "Nouvelle offre ShipDeal",
-      body: `Proposition à ${money}`,
+      text: {
+        title: isBuyer ? "shipdealCounterTitle" : "shipdealNewOfferTitle",
+        body: "shipdealProposalBody",
+        vars: { money },
+      },
       href: isBuyer ? `/shops/shipdeals` : shipDealPaymentUrl(deal.token),
       to: isBuyer ? "seller" : "buyer",
     });

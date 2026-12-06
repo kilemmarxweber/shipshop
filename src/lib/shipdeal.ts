@@ -5,7 +5,7 @@ import type {
     ShipDealEventType,
     ShipDealStatus,
 } from "@/generated/prisma/client";
-import { createAppNotice } from "@/lib/app-notice";
+import { createAppNotice, type NoticeText } from "@/lib/app-notice";
 import { isInsufficientFunds, purchaseProduct } from "@/lib/checkout";
 import { formatMoney, parseCurrency } from "@/lib/money";
 import { createShopHandover } from "@/lib/shop-handover";
@@ -291,8 +291,8 @@ export function serializeShipDeal(deal: ShipDealWithRelations) {
 export async function notifyShipDealParties(input: {
   buyerUserId: string;
   sellerUserId: string;
-  title: string;
-  body: string;
+  /** Clés du dictionnaire `notices` : rendues dans la langue de chacun. */
+  text: NoticeText;
   href?: string | null;
   to?: "buyer" | "seller" | "both";
 }) {
@@ -306,8 +306,7 @@ export async function notifyShipDealParties(input: {
     targets.map((userId) =>
       createAppNotice({
         userId,
-        title: input.title,
-        body: input.body,
+        text: input.text,
         href: input.href,
       }),
     ),
@@ -668,7 +667,7 @@ export async function cancelShipDeal(
   tx: Tx,
   input: { dealId: string; sellerUserId: string },
 ) {
-  let deal = await tx.shipDeal.findUnique({
+  const deal = await tx.shipDeal.findUnique({
     where: { id: input.dealId },
     include: { shop: { select: { ownerUserId: true } } },
   });

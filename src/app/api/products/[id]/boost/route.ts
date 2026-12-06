@@ -3,10 +3,25 @@ import { z } from "zod";
 import { assertCanManageShop } from "@/lib/shop-access";
 import { PRISMA_FEATURES, prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { boostPack } from "@/lib/shop-boost";
+import {
+  BOOST_PACKS,
+  boostPack,
+  boostPackPriceCents,
+  boostZoneKey,
+  boostZoneLabel,
+  type BoostZoneTarget,
+} from "@/lib/shop-boost";
 import { lockWallet } from "@/lib/payments/ledger";
 import { drainBucketsData } from "@/lib/wallet-buckets";
-import { parseCurrency, walletCents } from "@/lib/money";
+import { parseCurrency, shopFxRates, walletCents } from "@/lib/money";
+
+const zoneSchema = z.object({
+  country: z.string().max(80).optional().nullable(),
+  city: z.string().max(80).optional().nullable(),
+  commune: z.string().max(80).optional().nullable(),
+  quartier: z.string().max(80).optional().nullable(),
+  avenue: z.string().max(120).optional().nullable(),
+});
 
 const schema = z.object({
   days: z.union([
@@ -17,27 +32,13 @@ const schema = z.object({
     z.literal(180),
     z.literal(365),
   ]),
-  zone: z
-    .object({
-      country: z.string().max(80).optional().nullable(),
-      city: z.string().max(80).optional().nullable(),
-      commune: z.string().max(80).optional().nullable(),
-      quartier: z.string().max(80).optional().nullable(),
-      avenue: z.string().max(120).optional().nullable(),
-    })
-    .optional(),
-  zones: z
-    .array(
-      z.object({
-        country: z.string().max(80).optional().nullable(),
-        city: z.string().max(80).optional().nullable(),
-        commune: z.string().max(80).optional().nullable(),
-        quartier: z.string().max(80).optional().nullable(),
-        avenue: z.string().max(120).optional().nullable(),
-      }),
-    )
-    .max(50)
-    .optional(),
+  zone: zoneSchema.optional(),
+  zones: z.array(zoneSchema).max(50).optional(),
+  /**
+   * Total affiché au vendeur dans la confirmation : si le prix a changé entre
+   * l'affichage et le paiement (taux, zones), on refuse au lieu de débiter.
+   */
+  expectedTotalCents: z.number().int().min(0).optional(),
 });
 
 function cleanPart(value?: string | null) {
@@ -45,70 +46,151 @@ function cleanPart(value?: string | null) {
   return v ? v : null;
 }
 
-function isUnknownTargetCityError(error: unknown) {
-  const message = error instanceof Error ? error.message : String(error);
-  return message.includes("Unknown argument `targetCity`");
-}
-
 function isInsufficientBoostBalance(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   return (
     message.includes("Solde insuffisant") ||
-    message.includes("Solde du pot insuffisant")
+    message.includes("Solde du pot insuffisant") ||
+    message.includes("Solde vendeur insuffisant")
   );
 }
 
-type ZoneTarget = {
-  targetCity: string | null;
-  targetCommune: string | null;
-  targetQuartier: string | null;
-  targetAvenue: string | null;
-};
-
-function normalizeZones(body: z.infer<typeof schema>): ZoneTarget[] {
+function normalizeZones(body: z.infer<typeof schema>): BoostZoneTarget[] {
   const raw = body.zones?.length ? body.zones : body.zone ? [body.zone] : [];
-  const mapped = raw.map((z) => {
+  const unique = new Map<string, BoostZoneTarget>();
+  for (const z of raw) {
     const country = cleanPart(z.country);
-    const targetCity = cleanPart(z.city);
-    const targetCommune = cleanPart(z.commune);
-    const targetQuartier = cleanPart(z.quartier);
-    const targetAvenue = cleanPart(z.avenue);
+    const zone: BoostZoneTarget = {
+      targetCity: cleanPart(z.city),
+      targetCommune: cleanPart(z.commune),
+      targetQuartier: cleanPart(z.quartier),
+      targetAvenue: cleanPart(z.avenue),
+    };
     const hasAny =
       Boolean(country) ||
-      Boolean(targetCity) ||
-      Boolean(targetCommune) ||
-      Boolean(targetQuartier) ||
-      Boolean(targetAvenue);
-    if (!hasAny) return null;
-    if (!country || !targetCity) {
+      Boolean(zone.targetCity) ||
+      Boolean(zone.targetCommune) ||
+      Boolean(zone.targetQuartier) ||
+      Boolean(zone.targetAvenue);
+    if (!hasAny) continue;
+    if (!country || !zone.targetCity) {
       throw new Error("Pays et ville sont obligatoires pour chaque zone boost");
     }
-    return {
-      country,
-      targetCity,
-      targetCommune,
-      targetQuartier,
-      targetAvenue,
-    };
-  });
-  const onlyFilled = mapped.filter((row) => row !== null);
-  const unique = new Map<string, ZoneTarget>();
-  for (const zone of onlyFilled) {
-    const key = [
-      zone.country?.toLowerCase() ?? "",
-      zone.targetCity?.toLowerCase() ?? "",
-      zone.targetCommune?.toLowerCase() ?? "",
-      zone.targetQuartier?.toLowerCase() ?? "",
-      zone.targetAvenue?.toLowerCase() ?? "",
-    ].join("|");
-    unique.set(key, {
-      targetCity: zone.targetCity,
-      targetCommune: zone.targetCommune,
-      targetQuartier: zone.targetQuartier,
-      targetAvenue: zone.targetAvenue,
-    });
+    unique.set(boostZoneKey(zone), zone);
   }
   return [...unique.values()];
+}
+
+const ALL_ZONES: BoostZoneTarget = {
+  targetCity: null,
+  targetCommune: null,
+  targetQuartier: null,
+  targetAvenue: null,
+};
+
+async function loadContext(productId: string, userId: string) {
+  const product = await withDbRetry(() =>
+    prisma.product.findUnique({
+      where: { id: productId },
+      select: {
+        id: true,
+        shopId: true,
+        shop: {
+          select: {
+            ownerUserId: true,
+            currency: true,
+            fxCdfPerUsd: true,
+            fxKwPerUsd: true,
+          },
+        },
+      },
+    }),
+  );
+  if (!product) {
+    return { error: NextResponse.json({ error: "Introuvable" }, { status: 404 }) };
+  }
+  const access = await assertCanManageShop(userId, product.shopId);
+  if (!access.ok) {
+    return { error: NextResponse.json({ error: "Accès refusé" }, { status: 403 }) };
+  }
+  const currency = parseCurrency(product.shop.currency);
+  const fx = shopFxRates(product.shop);
+  return { product, currency, fx };
+}
+
+function rowZone(row: Record<string, unknown>): BoostZoneTarget {
+  const s = (v: unknown) => (typeof v === "string" ? v : null);
+  return {
+    targetCity: s(row.targetCity),
+    targetCommune: s(row.targetCommune),
+    targetQuartier: s(row.targetQuartier),
+    targetAvenue: s(row.targetAvenue),
+  };
+}
+
+/** Boosts actifs + stats + tarifs dans la devise de la boutique. */
+export async function GET(
+  _req: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  }
+  const { id } = await params;
+  const ctx = await loadContext(id, session.user.id);
+  if ("error" in ctx) return ctx.error;
+  const { product, currency, fx } = ctx;
+
+  const now = new Date();
+  const [rows, wallet, totals] = await Promise.all([
+    withDbRetry(() =>
+      prisma.shopBoost.findMany({
+        where: { productId: id, endsAt: { gt: now } },
+        orderBy: { endsAt: "desc" },
+      }),
+    ),
+    // Solde visible uniquement par le propriétaire (pas par l'équipe).
+    product.shop.ownerUserId === session.user.id
+      ? withDbRetry(() =>
+          prisma.wallet.findUnique({ where: { userId: product.shop.ownerUserId! } }),
+        )
+      : Promise.resolve(null),
+    withDbRetry(() =>
+      prisma.shopBoost.aggregate({
+        where: { productId: id },
+        _sum: { impressions: true, clicks: true, budgetCents: true },
+        _count: { _all: true },
+      }),
+    ),
+  ]);
+
+  return NextResponse.json({
+    currency,
+    walletCents: wallet ? walletCents(wallet, currency) : null,
+    packs: BOOST_PACKS.map((p) => ({
+      days: p.days,
+      priceCents: boostPackPriceCents(p.usdCents, currency, fx),
+    })),
+    active: rows.map((row) => {
+      const zone = rowZone(row as unknown as Record<string, unknown>);
+      return {
+        id: row.id,
+        zoneLabel: boostZoneLabel(zone),
+        startsAt: row.startsAt.toISOString(),
+        endsAt: row.endsAt.toISOString(),
+        days: row.days,
+        impressions: row.impressions,
+        clicks: row.clicks,
+        source: row.source,
+      };
+    }),
+    lifetime: {
+      boosts: totals._count._all,
+      impressions: totals._sum.impressions ?? 0,
+      clicks: totals._sum.clicks ?? 0,
+    },
+  });
 }
 
 export async function POST(
@@ -131,28 +213,15 @@ export async function POST(
     return NextResponse.json({ error: "Pack invalide" }, { status: 400 });
   }
 
-  const product = await withDbRetry(() =>
-    prisma.product.findUnique({
-      where: { id },
-      select: { id: true, shopId: true, shop: { select: { ownerUserId: true, currency: true } } },
-    }),
-  );
-  if (!product) {
-    return NextResponse.json({ error: "Introuvable" }, { status: 404 });
-  }
-  const access = await assertCanManageShop(session.user.id, product.shopId);
-  if (!access.ok) {
-    return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-  }
+  const ctx = await loadContext(id, session.user.id);
+  if ("error" in ctx) return ctx.error;
+  const { product, currency, fx } = ctx;
   const sellerId = product.shop.ownerUserId;
   if (!sellerId) {
     return NextResponse.json({ error: "Boutique sans vendeur" }, { status: 400 });
   }
 
-  const currency = parseCurrency(product.shop.currency);
-  const endsAt = new Date(Date.now() + pack.days * 86_400_000);
-
-  let targetZones: ZoneTarget[];
+  let targetZones: BoostZoneTarget[];
   try {
     targetZones = normalizeZones(body);
   } catch (error) {
@@ -160,11 +229,24 @@ export async function POST(
       error instanceof Error ? error.message : "Zones de boost invalides";
     return NextResponse.json({ error: message }, { status: 400 });
   }
-  const boostCount = targetZones.length || 1;
-  const totalCents = pack.usdCents * boostCount;
+  const rows = targetZones.length ? targetZones : [ALL_ZONES];
+  // Le pack est facturé dans la devise de la boutique (avant : USD cents
+  // débités tels quels en CDF → 3 CDF au lieu de 3 $).
+  const unitCents = boostPackPriceCents(pack.usdCents, currency, fx);
+  const totalCents = unitCents * rows.length;
+  if (
+    body.expectedTotalCents !== undefined &&
+    body.expectedTotalCents !== totalCents
+  ) {
+    return NextResponse.json(
+      { error: "Le prix a changé : vérifie le récapitulatif et confirme à nouveau." },
+      { status: 409 },
+    );
+  }
+  const addMs = pack.days * 86_400_000;
 
   try {
-    const boosts = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       const wallet = await tx.wallet.upsert({
         where: { userId: sellerId },
         create: { userId: sellerId, balanceCents: 0, currency: "USD" },
@@ -198,65 +280,75 @@ export async function POST(
           metadata: {
             productId: id,
             days: pack.days,
-            boostCount,
+            boostCount: rows.length,
             zones: targetZones,
           },
         },
       });
 
-      const rows = targetZones.length
-        ? targetZones
-        : [
-            {
-              targetCity: null,
-              targetCommune: null,
-              targetQuartier: null,
-              targetAvenue: null,
-            },
-          ];
-      try {
-        return await Promise.all(
-          rows.map((row) =>
-            tx.shopBoost.create({
-              data: {
-                shopId: product.shopId,
-                productId: id,
-                budgetCents: pack.usdCents,
-                currency,
-                days: pack.days,
-                ...(PRISMA_FEATURES.shopBoostZoneTargeting
-                  ? {
-                      targetCity: row.targetCity,
-                      targetCommune: row.targetCommune,
-                      targetQuartier: row.targetQuartier,
-                      targetAvenue: row.targetAvenue,
-                    }
-                  : {}),
-                endsAt,
-              },
-            }),
-          ),
-        );
-      } catch (error) {
-        if (!isUnknownTargetCityError(error)) throw error;
-        return await Promise.all(
-          rows.map(() =>
-            tx.shopBoost.create({
-              data: {
-                shopId: product.shopId,
-                productId: id,
-                budgetCents: pack.usdCents,
-                currency,
-                days: pack.days,
-                endsAt,
-              },
-            }),
-          ),
-        );
+      // Même zone déjà boostée → on prolonge (stats conservées).
+      const now = new Date();
+      const active = await tx.shopBoost.findMany({
+        where: { productId: id, endsAt: { gt: now }, source: "PAID" },
+        orderBy: { endsAt: "desc" },
+      });
+      const activeByZone = new Map<string, (typeof active)[number]>();
+      for (const row of active) {
+        const key = PRISMA_FEATURES.shopBoostZoneTargeting
+          ? boostZoneKey(rowZone(row as unknown as Record<string, unknown>))
+          : boostZoneKey(ALL_ZONES);
+        if (!activeByZone.has(key)) activeByZone.set(key, row);
       }
+
+      let extended = 0;
+      let created = 0;
+      const out: Array<{ zoneLabel: string; endsAt: string; extended: boolean }> = [];
+      for (const zone of rows) {
+        const existing = activeByZone.get(boostZoneKey(zone));
+        if (existing) {
+          const updated = await tx.shopBoost.update({
+            where: { id: existing.id },
+            data: {
+              endsAt: new Date(existing.endsAt.getTime() + addMs),
+              days: { increment: pack.days },
+              budgetCents: { increment: unitCents },
+            },
+          });
+          extended += 1;
+          out.push({
+            zoneLabel: boostZoneLabel(zone),
+            endsAt: updated.endsAt.toISOString(),
+            extended: true,
+          });
+          continue;
+        }
+        const row = await tx.shopBoost.create({
+          data: {
+            shopId: product.shopId,
+            productId: id,
+            budgetCents: unitCents,
+            currency,
+            days: pack.days,
+            ...(PRISMA_FEATURES.shopBoostZoneTargeting ? zone : {}),
+            endsAt: new Date(now.getTime() + addMs),
+          },
+        });
+        created += 1;
+        out.push({
+          zoneLabel: boostZoneLabel(zone),
+          endsAt: row.endsAt.toISOString(),
+          extended: false,
+        });
+      }
+      return { boosts: out, extended, created, balanceAfterCents: next };
     });
 
-    return NextResponse.json({ boosts, boostCount, totalCents });
+    return NextResponse.json({
+      ...result,
+      boostCount: rows.length,
+      totalCents,
+      currency,
+    });
   } catch (error) {
     if (isInsufficientBoostBalance(error)) {
       return NextResponse.json(

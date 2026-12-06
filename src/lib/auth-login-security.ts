@@ -1,6 +1,8 @@
 import { Prisma } from "@/generated/prisma/client";
 import { createAppNotice } from "@/lib/app-notice";
 import { deliverMail, isSmtpConfigured } from "@/lib/email/smtp";
+import { dictionaries } from "@/lib/i18n/dictionaries";
+import { intlLocaleFromUserLocale, normalizeUserLocale } from "@/lib/user-locale";
 import { prisma } from "@/lib/prisma";
 import { createHash, randomUUID } from "crypto";
 
@@ -141,8 +143,8 @@ async function upsertFail(input: {
     now.getTime() - existing.windowStart.getTime() > IP_FAIL_WINDOW_MS;
   const resetWindow = windowExpired || existing.failCount === 0;
 
-  let failCount = resetWindow ? 1 : existing.failCount + 1;
-  let windowStart = resetWindow ? now : existing.windowStart;
+  const failCount = resetWindow ? 1 : existing.failCount + 1;
+  const windowStart = resetWindow ? now : existing.windowStart;
   let lockLevel = existing.lockLevel;
   let lockUntil = existing.lockUntil;
   let episodeId = existing.episodeId;
@@ -215,6 +217,7 @@ async function maybeSendSecurityAlert(input: {
           email: true,
           emailVerified: true,
           name: true,
+          locale: true,
         },
       })
     : await prisma.user.findFirst({
@@ -229,6 +232,7 @@ async function maybeSendSecurityAlert(input: {
           email: true,
           emailVerified: true,
           name: true,
+          locale: true,
         },
       });
 
@@ -240,20 +244,25 @@ async function maybeSendSecurityAlert(input: {
     return;
   }
 
-  const when = new Date().toLocaleString("fr-FR", {
+  // Alerte (cloche, push, e-mail) dans la langue du compte.
+  const locale = normalizeUserLocale(user.locale);
+  const t = dictionaries[locale].notices;
+  const when = new Date().toLocaleString(intlLocaleFromUserLocale(locale), {
     timeZone: "Africa/Kinshasa",
   });
-  const title = "Alerte de sécurité — tentatives de connexion";
+  const title = t.securityTitle;
   const body = [
-    "Nous avons détecté plusieurs tentatives de connexion avec un mot de passe incorrect sur votre compte.",
+    t.securityIntro,
     "",
-    `Date et heure : ${when} (Africa/Kinshasa)`,
-    input.userAgent ? `Appareil : ${input.userAgent.slice(0, 160)}` : null,
-    input.ip && input.ip !== "unknown" ? `Adresse IP : ${input.ip}` : null,
+    t.securityWhen.replace("{when}", when),
+    input.userAgent
+      ? t.securityDevice.replace("{device}", input.userAgent.slice(0, 160))
+      : null,
+    input.ip && input.ip !== "unknown" ? t.securityIp.replace("{ip}", input.ip) : null,
     "",
-    "Par mesure de sécurité, les connexions par mot de passe ont été temporairement limitées.",
+    t.securityLimited,
     "",
-    "Si vous n'êtes pas à l'origine de ces tentatives, changez votre mot de passe depuis ShipShop. Ne communiquez jamais votre mot de passe ni vos codes.",
+    t.securityAdvice,
   ]
     .filter(Boolean)
     .join("\n");
@@ -269,8 +278,7 @@ async function maybeSendSecurityAlert(input: {
     try {
       await deliverMail({
         to: user.email,
-        subject:
-          "Alerte de sécurité — tentative de connexion à votre compte ShipShop",
+        subject: t.securityEmailSubject,
         text: body,
       });
     } catch (error) {

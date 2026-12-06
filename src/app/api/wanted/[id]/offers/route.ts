@@ -160,8 +160,12 @@ export async function POST(
     try {
       await createAppNotice({
         userId: request.buyerId,
-        title: "Nouvelle offre sur votre recherche",
-        body: `${session.user.name ?? "Un membre"} a répondu à « ${request.title} ».`,
+        text: {
+          title: "wantedOfferTitle",
+          body: "wantedOfferBody",
+          vars: { name: session.user.name, title: request.title },
+          fallbacks: { name: "memberFallback" },
+        },
         href: `/wanted/${id}`,
       });
     } catch (noticeError) {

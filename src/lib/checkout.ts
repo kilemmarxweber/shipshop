@@ -145,12 +145,12 @@ export async function purchaseProduct(
   let etaMinutes: number | null = null;
   let etaAt: Date | null = null;
   let initialStatus: "PAID" | "ASSIGNED" | "READY_FOR_PICKUP" = "PAID";
-  let deliveryCity = fulfillment.deliveryCity?.trim() || null;
+  const deliveryCity = fulfillment.deliveryCity?.trim() || null;
   let deliveryAddress = fulfillment.deliveryAddress?.trim() || null;
   let deliveryCommune = fulfillment.deliveryCommune?.trim() || null;
-  let deliveryQuartier = fulfillment.deliveryQuartier?.trim() || null;
-  let deliveryAvenue = fulfillment.deliveryAvenue?.trim() || null;
-  let deliveryParcelle = fulfillment.deliveryParcelle?.trim() || null;
+  const deliveryQuartier = fulfillment.deliveryQuartier?.trim() || null;
+  const deliveryAvenue = fulfillment.deliveryAvenue?.trim() || null;
+  const deliveryParcelle = fulfillment.deliveryParcelle?.trim() || null;
   let autoCourierNote: string | null = null;
 
   if (opts?.skipShippingQuote) {

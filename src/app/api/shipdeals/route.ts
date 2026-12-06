@@ -109,16 +109,14 @@ export async function POST(req: Request) {
     await notifyShipDealParties({
       buyerUserId: deal.buyerUserId,
       sellerUserId: deal.sellerUserId,
-      title: "ShipDeal privé",
-      body: `Offre personnalisée à ${money}. Lien réservé à cet acheteur.`,
+      text: { title: "shipdealPrivateTitle", body: "shipdealPrivateBody", vars: { money } },
       href: shipDealPaymentUrl(deal.token),
       to: "buyer",
     });
     await notifyShipDealParties({
       buyerUserId: deal.buyerUserId,
       sellerUserId: deal.sellerUserId,
-      title: "ShipDeal envoyé",
-      body: `Votre offre à ${money} a été envoyée.`,
+      text: { title: "shipdealSentTitle", body: "shipdealSentBody", vars: { money } },
       href: `/shops/shipdeals`,
       to: "seller",
     });

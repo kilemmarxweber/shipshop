@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Zap } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -15,18 +15,21 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
+  ShipBoostCheckout,
+  ShipBoostStatus,
+  useShipBoostInfo,
+} from "@/components/shipboost-panel";
+import {
   KinshasaAddressForm,
   type AddressState,
 } from "@/components/kinshasa-address-form";
 import { cn, formatMoney } from "@/lib/utils";
-import { BOOST_PACKS } from "@/lib/shop-boost";
 import {
   clampPercent,
   discountedPriceCents,
   promoTierForPercent,
 } from "@/lib/shiprewards/tiers";
 
-type BoostDays = (typeof BOOST_PACKS)[number]["days"];
 type BoostZone = {
   country: string;
   city: string;
@@ -97,13 +100,6 @@ const COUNTRY_CENTER: Record<string, { lat: number; lng: number; zoom: number }>
   Rwanda: { lat: -1.95, lng: 30.0588, zoom: 11 },
   Uganda: { lat: 0.3476, lng: 32.5825, zoom: 10 },
 };
-
-function packLabel(days: number) {
-  if (days === 30) return "1 mois";
-  if (days === 180) return "6 mois";
-  if (days === 365) return "1 an";
-  return `${days} j`;
-}
 
 function mergeUniqueStrings(values: string[]) {
   const seen = new Set<string>();
@@ -295,6 +291,7 @@ export function ProductCommerceTools({
   const [promoMode, setPromoMode] = useState<"period" | "permanent">("period");
   const [promoEnds, setPromoEnds] = useState("");
   const activePromo = Boolean(compareAtCents && promoPercent);
+  const boostInfo = useShipBoostInfo(productId, canManage);
 
   useEffect(() => {
     void fetchJson<GeoCatalogResponse>("/api/geo/kinshasa").then(({ data }) => {
@@ -553,37 +550,7 @@ export function ProductCommerceTools({
     setZones((prev) => [...prev, ...toAppend]);
   }
 
-  async function boost(days: BoostDays) {
-    setBusy(true);
-    const payloadZones = zones.map(cleanZone).filter(hasCountryAndCity);
-    if (zones.length > 0 && payloadZones.length !== zones.length) {
-      setBusy(false);
-      toast.error("Chaque zone doit contenir au moins un pays et une ville.");
-      return;
-    }
-    const { res, data } = await fetchJson<{ error?: string }>(
-      `/api/products/${productId}/boost`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ days, zones: payloadZones }),
-      },
-    );
-    setBusy(false);
-    if (!res.ok) {
-      toast.error(data?.error ?? "Boost impossible");
-      return;
-    }
-    if (payloadZones.length === 0) {
-      toast.success("ShipBoost active (toutes zones)");
-      return;
-    }
-    toast.success(
-      payloadZones.length === 1
-        ? `ShipBoost active (${zoneLabel(payloadZones[0]!)})`
-        : `ShipBoost active sur ${payloadZones.length} zones`,
-    );
-  }
+  const boostZonesPayload = zones.map(cleanZone).filter(hasCountryAndCity);
 
   async function saveCreatorBps() {
     setBusy(true);
@@ -723,9 +690,15 @@ export function ProductCommerceTools({
               </Button>
             </div>
           )}
-          <p className="text-[11px] font-semibold">ShipBoost</p>
+          <div className="flex items-center gap-1.5 pt-2">
+            <Zap className="size-3.5 fill-amber-400 text-amber-400" />
+            <p className="text-[12px] font-extrabold">ShipBoost</p>
+          </div>
+          <ShipBoostStatus info={boostInfo.info} loading={boostInfo.loading} />
+          <p className="text-[11px] font-semibold">Où le montrer ?</p>
           <p className="text-[11px] text-muted-foreground">
-            Ciblage local: commence par le pays, puis ville, commune, quartier.
+            Sans zone, le boost couvre tout le monde. Sinon : pays, puis ville, commune,
+            quartier (chaque zone est facturée séparément).
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -941,19 +914,13 @@ export function ProductCommerceTools({
               ))
             )}
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {BOOST_PACKS.map((pack) => (
-              <Button
-                key={pack.days}
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => void boost(pack.days)}
-              >
-                {packLabel(pack.days)} · ${(pack.usdCents / 100).toFixed(0)}
-              </Button>
-            ))}
-          </div>
+          <ShipBoostCheckout
+            productId={productId}
+            info={boostInfo.info}
+            zones={boostZonesPayload}
+            disabled={busy}
+            onBoosted={boostInfo.reload}
+          />
           <p className="text-[11px] font-semibold">ShipCreator (bps, 1000 = 10 %)</p>
           <div className="flex gap-2">
             <input

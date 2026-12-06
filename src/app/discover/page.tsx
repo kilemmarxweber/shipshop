@@ -4,6 +4,7 @@ import { ProductGridSkeleton } from "@/components/motion/skeleton";
 import { staggerDelay } from "@/lib/motion";
 import { BuyProductSheet } from "@/components/buy-product-sheet";
 import { FeedLoadSentinel } from "@/components/feed-load-trigger";
+import { SponsoredMark } from "@/components/sponsored-mark";
 import { FeedSoundtrackPlayer } from "@/components/feed-soundtrack-player";
 import { ChallengeCard } from "@/components/growth/challenge-card";
 import { SellerMeta } from "@/components/growth/cover-image";
@@ -87,6 +88,7 @@ type Product = {
   soundtrack?: { audioUrl: string; durationMs?: number } | null;
   shop?: { id: string; name: string; logoUrl?: string | null };
   boosted?: boolean;
+  sponsored?: boolean;
 };
 
 const CATEGORY_ICON: Record<string, LucideIcon> = {
@@ -1205,6 +1207,9 @@ function DiscoverCardInfo({
         <p className="mb-1.5 line-clamp-2 text-[15px] font-extrabold leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] sm:text-[13px]">
           {product.title}
         </p>
+      ) : null}
+      {product.sponsored ? (
+        <SponsoredMark productId={product.id} className="mb-1.5" />
       ) : null}
       <SellerMeta
         name={product.shop?.name ?? product.title}

@@ -4,6 +4,7 @@ import { AuthInline } from "@/components/auth-inline";
 import { BuyProductSheet } from "@/components/buy-product-sheet";
 import { DwellArticle } from "@/components/dwell-article";
 import { FeedBuyCard } from "@/components/feed-buy-card";
+import { SponsoredMark } from "@/components/sponsored-mark";
 import {
   FeedGoLiveCluster,
   matchOpenLive,
@@ -92,6 +93,8 @@ import { toast } from "sonner";
 
 type Product = {
   id: string;
+  /** ShipBoost : mis en avant dans le fil. */
+  sponsored?: boolean;
   title: string;
   description: string | null;
   priceCents: number;
@@ -1047,6 +1050,9 @@ export default function FeedPage() {
               </div>
 
               <div className="feed-buy-pad relative z-10 mt-auto px-3 pt-3 pr-14 text-white sm:px-4 sm:pr-16">
+                {p.sponsored ? (
+                  <SponsoredMark productId={p.id} className="mb-2" />
+                ) : null}
                 <div className="mb-2 flex items-center gap-2">
                   <div className="min-w-0 flex-1">
                     <ShopBrand

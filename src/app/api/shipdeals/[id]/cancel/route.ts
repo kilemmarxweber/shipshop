@@ -36,8 +36,7 @@ export async function POST(
     await notifyShipDealParties({
       buyerUserId: deal.buyerUserId,
       sellerUserId: deal.sellerUserId,
-      title: "ShipDeal annulé",
-      body: "Le vendeur a annulé l’offre. Le lien n’est plus valide.",
+      text: { title: "shipdealCancelledTitle", body: "shipdealCancelledBody" },
       to: "buyer",
     });
 

@@ -1022,8 +1022,7 @@ export async function POST(
           void createAppNotice({
             push: false,
             userId: uid,
-            title: "Vous êtes sur scène",
-            body: "Le diffuseur vous a fait monter au live.",
+            text: { title: "liveOnStageTitle", body: "liveOnStageBody" },
             href: `/live/${id}`,
           });
           continue;
@@ -1056,8 +1055,12 @@ export async function POST(
         invitedCount += 1;
         void createAppNotice({
           userId: uid,
-          title: "Invitation sur scène",
-          body: `${session.user.name ?? "Le diffuseur"} vous invite à monter au live — acceptez dans la room.`,
+          text: {
+            title: "liveInviteTitle",
+            body: "liveInviteBody",
+            vars: { name: session.user.name },
+            fallbacks: { name: "hostFallback" },
+          },
           href: `/live/${id}`,
         });
       }
@@ -1116,8 +1119,12 @@ export async function POST(
         void createAppNotice({
           push: false,
           userId: live.userId,
-          title: "Invitation refusée",
-          body: `${session.user.name ?? "Un viewer"} a décliné l’invitation sur scène.`,
+          text: {
+            title: "liveInviteDeclinedTitle",
+            body: "liveInviteDeclinedBody",
+            vars: { name: session.user.name },
+            fallbacks: { name: "viewerFallback" },
+          },
           href: `/live/${id}`,
         });
         return NextResponse.json({
@@ -1136,8 +1143,12 @@ export async function POST(
       void createAppNotice({
         push: false,
         userId: live.userId,
-        title: "Invité sur scène",
-        body: `${session.user.name ?? "Un viewer"} a accepté et monte au live.`,
+        text: {
+          title: "liveGuestAcceptedTitle",
+          body: "liveGuestAcceptedBody",
+          vars: { name: session.user.name },
+          fallbacks: { name: "viewerFallback" },
+        },
         href: `/live/${id}`,
       });
       return NextResponse.json({
@@ -1325,8 +1336,12 @@ export async function POST(
           );
       void createAppNotice({
         userId: live.userId,
-        title: "Demande de monter au live",
-        body: `${session.user.name ?? "Un abonné"} veut rejoindre votre scène`,
+        text: {
+          title: "liveJoinRequestTitle",
+          body: "liveJoinRequestBody",
+          vars: { name: session.user.name },
+          fallbacks: { name: "followerFallback" },
+        },
         href: `/live/${id}`,
       });
       return NextResponse.json({
@@ -1438,8 +1453,12 @@ export async function POST(
         void createAppNotice({
           push: false,
           userId: live.userId,
-          title: "Main levée",
-          body: `${session.user.name ?? "Un invité"} demande la parole.`,
+          text: {
+            title: "liveHandRaisedTitle",
+            body: "liveHandRaisedBody",
+            vars: { name: session.user.name },
+            fallbacks: { name: "guestFallback" },
+          },
           href: `/live/${id}`,
         });
         return NextResponse.json({
@@ -1496,8 +1515,7 @@ export async function POST(
         void createAppNotice({
           push: false,
           userId: row.userId,
-          title: "Parole accordée",
-          body: "Le diffuseur vous donne la parole — vous pouvez parler.",
+          text: { title: "liveFloorGrantedTitle", body: "liveFloorGrantedBody" },
           href: `/live/${id}`,
         });
       } else {
@@ -1506,8 +1524,7 @@ export async function POST(
         void createAppNotice({
           push: false,
           userId: row.userId,
-          title: "Parole retirée",
-          body: "Le diffuseur a repris la parole — levez la main pour redemander.",
+          text: { title: "liveFloorRevokedTitle", body: "liveFloorRevokedBody" },
           href: `/live/${id}`,
         });
       }
@@ -1627,10 +1644,10 @@ export async function POST(
         void createAppNotice({
           push: false,
           userId: row.userId,
-          title: "Vous êtes sur scène",
-          body: promoted.hasFloor
-            ? "Le diffuseur a accepté votre montée — caméra et micro activés."
-            : "Sur scène — levez la main pour demander la parole.",
+          text: {
+            title: "liveOnStageTitle",
+            body: promoted.hasFloor ? "liveStageAcceptedBody" : "liveStageNoFloorBody",
+          },
           href: `/live/${id}`,
         });
         return NextResponse.json({ guests: await guestsPayload() });
@@ -1653,8 +1670,7 @@ export async function POST(
         void createAppNotice({
           push: false,
           userId: row.userId,
-          title: "Demande refusée",
-          body: "Le diffuseur n’a pas accepté votre montée au live.",
+          text: { title: "liveRequestDeclinedTitle", body: "liveRequestDeclinedBody" },
           href: `/live/${id}`,
         });
         return NextResponse.json({ guests: await guestsPayload() });

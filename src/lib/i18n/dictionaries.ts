@@ -627,6 +627,66 @@ export type Messages = {
     someClient: string;
     newMessage: string;
   };
+  /** Cloche + push des routes serveur (langue du destinataire). */
+  notices: {
+    hostFallback: string;
+    viewerFallback: string;
+    followerFallback: string;
+    guestFallback: string;
+    creatorFallback: string;
+    memberFallback: string;
+    liveOnStageTitle: string;
+    liveOnStageBody: string;
+    liveStageAcceptedBody: string;
+    liveStageNoFloorBody: string;
+    liveInviteTitle: string;
+    liveInviteBody: string;
+    liveInviteDeclinedTitle: string;
+    liveInviteDeclinedBody: string;
+    liveGuestAcceptedTitle: string;
+    liveGuestAcceptedBody: string;
+    liveJoinRequestTitle: string;
+    liveJoinRequestBody: string;
+    liveHandRaisedTitle: string;
+    liveHandRaisedBody: string;
+    liveFloorGrantedTitle: string;
+    liveFloorGrantedBody: string;
+    liveFloorRevokedTitle: string;
+    liveFloorRevokedBody: string;
+    liveRequestDeclinedTitle: string;
+    liveRequestDeclinedBody: string;
+    liveStartedTitle: string;
+    liveStartedBody: string;
+    /** Titre du live écrit par le créateur (non traduit). */
+    liveCustomBody: string;
+    wantedOfferTitle: string;
+    wantedOfferBody: string;
+    receiptConfirmTitle: string;
+    receiptConfirmBody: string;
+    courierNearTitle: string;
+    courierNearBody: string;
+    shipdealPrivateTitle: string;
+    shipdealPrivateBody: string;
+    shipdealSentTitle: string;
+    shipdealSentBody: string;
+    shipdealPaidTitle: string;
+    shipdealPaidBody: string;
+    shipdealCancelledTitle: string;
+    shipdealCancelledBody: string;
+    shipdealCounterTitle: string;
+    shipdealNewOfferTitle: string;
+    shipdealProposalBody: string;
+    shipdealRejectedTitle: string;
+    shipdealRejectedBody: string;
+    securityTitle: string;
+    securityEmailSubject: string;
+    securityIntro: string;
+    securityWhen: string;
+    securityDevice: string;
+    securityIp: string;
+    securityLimited: string;
+    securityAdvice: string;
+  };
 };
 
 const fr: Messages = {
@@ -1272,6 +1332,64 @@ const fr: Messages = {
     someClient: "Un client",
     newMessage: "Nouveau message",
   },
+  notices: {
+    hostFallback: "Le diffuseur",
+    viewerFallback: "Un spectateur",
+    followerFallback: "Un abonné",
+    guestFallback: "Un invité",
+    creatorFallback: "Un créateur",
+    memberFallback: "Un membre",
+    liveOnStageTitle: "Vous êtes sur scène",
+    liveOnStageBody: "Le diffuseur vous a fait monter au live.",
+    liveStageAcceptedBody: "Le diffuseur a accepté votre montée — caméra et micro activés.",
+    liveStageNoFloorBody: "Sur scène — levez la main pour demander la parole.",
+    liveInviteTitle: "Invitation sur scène",
+    liveInviteBody: "{name} vous invite à monter au live — acceptez dans la room.",
+    liveInviteDeclinedTitle: "Invitation refusée",
+    liveInviteDeclinedBody: "{name} a décliné l’invitation sur scène.",
+    liveGuestAcceptedTitle: "Invité sur scène",
+    liveGuestAcceptedBody: "{name} a accepté et monte au live.",
+    liveJoinRequestTitle: "Demande de monter au live",
+    liveJoinRequestBody: "{name} veut rejoindre votre scène",
+    liveHandRaisedTitle: "Main levée",
+    liveHandRaisedBody: "{name} demande la parole.",
+    liveFloorGrantedTitle: "Parole accordée",
+    liveFloorGrantedBody: "Le diffuseur vous donne la parole — vous pouvez parler.",
+    liveFloorRevokedTitle: "Parole retirée",
+    liveFloorRevokedBody: "Le diffuseur a repris la parole — levez la main pour redemander.",
+    liveRequestDeclinedTitle: "Demande refusée",
+    liveRequestDeclinedBody: "Le diffuseur n’a pas accepté votre montée au live.",
+    liveStartedTitle: "{name} est en live",
+    liveStartedBody: "Rejoins le live shopping maintenant.",
+    liveCustomBody: "{title}",
+    wantedOfferTitle: "Nouvelle offre sur votre recherche",
+    wantedOfferBody: "{name} a répondu à « {title} ».",
+    receiptConfirmTitle: "Confirmer la réception",
+    receiptConfirmBody: "{shop} · {product} a été scanné. Confirmez la réception pour clôturer la commande.",
+    courierNearTitle: "Livreur à moins de 100 m",
+    courierNearBody: "Votre livreur {courier} est proche. Préparez-vous à réceptionner {product}.",
+    shipdealPrivateTitle: "ShipDeal privé",
+    shipdealPrivateBody: "Offre personnalisée à {money}. Lien réservé à cet acheteur.",
+    shipdealSentTitle: "ShipDeal envoyé",
+    shipdealSentBody: "Votre offre à {money} a été envoyée.",
+    shipdealPaidTitle: "ShipDeal payé",
+    shipdealPaidBody: "Paiement confirmé · {money}",
+    shipdealCancelledTitle: "ShipDeal annulé",
+    shipdealCancelledBody: "Le vendeur a annulé l’offre. Le lien n’est plus valide.",
+    shipdealCounterTitle: "Contre-proposition reçue",
+    shipdealNewOfferTitle: "Nouvelle offre ShipDeal",
+    shipdealProposalBody: "Proposition à {money}",
+    shipdealRejectedTitle: "ShipDeal refusé",
+    shipdealRejectedBody: "L’offre privée a été refusée.",
+    securityTitle: "Alerte de sécurité — tentatives de connexion",
+    securityEmailSubject: "Alerte de sécurité — tentative de connexion à votre compte ShipShop",
+    securityIntro: "Nous avons détecté plusieurs tentatives de connexion avec un mot de passe incorrect sur votre compte.",
+    securityWhen: "Date et heure : {when} (Africa/Kinshasa)",
+    securityDevice: "Appareil : {device}",
+    securityIp: "Adresse IP : {ip}",
+    securityLimited: "Par mesure de sécurité, les connexions par mot de passe ont été temporairement limitées.",
+    securityAdvice: "Si vous n'êtes pas à l'origine de ces tentatives, changez votre mot de passe depuis ShipShop. Ne communiquez jamais votre mot de passe ni vos codes.",
+  },
 };
 
 const en: Messages = {
@@ -1913,6 +2031,64 @@ const en: Messages = {
     someClient: "A customer",
     newMessage: "New message",
   },
+  notices: {
+    hostFallback: "The host",
+    viewerFallback: "A viewer",
+    followerFallback: "A follower",
+    guestFallback: "A guest",
+    creatorFallback: "A creator",
+    memberFallback: "A member",
+    liveOnStageTitle: "You’re on stage",
+    liveOnStageBody: "The host brought you on stage.",
+    liveStageAcceptedBody: "The host accepted your request — camera and mic are on.",
+    liveStageNoFloorBody: "On stage — raise your hand to ask to speak.",
+    liveInviteTitle: "Stage invitation",
+    liveInviteBody: "{name} invites you on stage — accept in the room.",
+    liveInviteDeclinedTitle: "Invitation declined",
+    liveInviteDeclinedBody: "{name} declined the stage invitation.",
+    liveGuestAcceptedTitle: "Guest on stage",
+    liveGuestAcceptedBody: "{name} accepted and is joining the live.",
+    liveJoinRequestTitle: "Request to join the live",
+    liveJoinRequestBody: "{name} wants to join your stage",
+    liveHandRaisedTitle: "Hand raised",
+    liveHandRaisedBody: "{name} is asking to speak.",
+    liveFloorGrantedTitle: "You can speak",
+    liveFloorGrantedBody: "The host gave you the floor — you can speak now.",
+    liveFloorRevokedTitle: "Floor taken back",
+    liveFloorRevokedBody: "The host took the floor back — raise your hand to ask again.",
+    liveRequestDeclinedTitle: "Request declined",
+    liveRequestDeclinedBody: "The host didn’t accept your request to join.",
+    liveStartedTitle: "{name} is live",
+    liveStartedBody: "Join the live shopping now.",
+    liveCustomBody: "{title}",
+    wantedOfferTitle: "New offer on your request",
+    wantedOfferBody: "{name} replied to “{title}”.",
+    receiptConfirmTitle: "Confirm receipt",
+    receiptConfirmBody: "{shop} · {product} was scanned. Confirm receipt to close the order.",
+    courierNearTitle: "Courier less than 100 m away",
+    courierNearBody: "Your courier {courier} is nearby. Get ready to receive {product}.",
+    shipdealPrivateTitle: "Private ShipDeal",
+    shipdealPrivateBody: "Personal offer at {money}. This link is reserved for you.",
+    shipdealSentTitle: "ShipDeal sent",
+    shipdealSentBody: "Your offer at {money} has been sent.",
+    shipdealPaidTitle: "ShipDeal paid",
+    shipdealPaidBody: "Payment confirmed · {money}",
+    shipdealCancelledTitle: "ShipDeal cancelled",
+    shipdealCancelledBody: "The seller cancelled the offer. The link is no longer valid.",
+    shipdealCounterTitle: "Counter-offer received",
+    shipdealNewOfferTitle: "New ShipDeal offer",
+    shipdealProposalBody: "Offer at {money}",
+    shipdealRejectedTitle: "ShipDeal declined",
+    shipdealRejectedBody: "The private offer was declined.",
+    securityTitle: "Security alert — sign-in attempts",
+    securityEmailSubject: "Security alert — sign-in attempt on your ShipShop account",
+    securityIntro: "We detected several sign-in attempts with a wrong password on your account.",
+    securityWhen: "Date and time: {when} (Africa/Kinshasa)",
+    securityDevice: "Device: {device}",
+    securityIp: "IP address: {ip}",
+    securityLimited: "For your safety, password sign-ins have been temporarily limited.",
+    securityAdvice: "If this wasn’t you, change your password in ShipShop. Never share your password or your codes.",
+  },
 };
 
 const pt: Messages = {
@@ -2553,6 +2729,64 @@ const pt: Messages = {
     newOrderDelivery: "a preparar para entrega",
     someClient: "Um cliente",
     newMessage: "Nova mensagem",
+  },
+  notices: {
+    hostFallback: "O anfitrião",
+    viewerFallback: "Um espectador",
+    followerFallback: "Um seguidor",
+    guestFallback: "Um convidado",
+    creatorFallback: "Um criador",
+    memberFallback: "Um membro",
+    liveOnStageTitle: "Está em palco",
+    liveOnStageBody: "O anfitrião levou-o ao palco do live.",
+    liveStageAcceptedBody: "O anfitrião aceitou o seu pedido — câmara e microfone ativados.",
+    liveStageNoFloorBody: "Em palco — levante a mão para pedir a palavra.",
+    liveInviteTitle: "Convite para o palco",
+    liveInviteBody: "{name} convida-o para o palco — aceite na sala.",
+    liveInviteDeclinedTitle: "Convite recusado",
+    liveInviteDeclinedBody: "{name} recusou o convite para o palco.",
+    liveGuestAcceptedTitle: "Convidado em palco",
+    liveGuestAcceptedBody: "{name} aceitou e está a entrar no live.",
+    liveJoinRequestTitle: "Pedido para entrar no live",
+    liveJoinRequestBody: "{name} quer entrar no seu palco",
+    liveHandRaisedTitle: "Mão levantada",
+    liveHandRaisedBody: "{name} pede a palavra.",
+    liveFloorGrantedTitle: "Palavra concedida",
+    liveFloorGrantedBody: "O anfitrião deu-lhe a palavra — já pode falar.",
+    liveFloorRevokedTitle: "Palavra retirada",
+    liveFloorRevokedBody: "O anfitrião retomou a palavra — levante a mão para pedir de novo.",
+    liveRequestDeclinedTitle: "Pedido recusado",
+    liveRequestDeclinedBody: "O anfitrião não aceitou o seu pedido para entrar.",
+    liveStartedTitle: "{name} está em direto",
+    liveStartedBody: "Junte-se ao live shopping agora.",
+    liveCustomBody: "{title}",
+    wantedOfferTitle: "Nova oferta no seu pedido",
+    wantedOfferBody: "{name} respondeu a «{title}».",
+    receiptConfirmTitle: "Confirmar receção",
+    receiptConfirmBody: "{shop} · {product} foi digitalizado. Confirme a receção para fechar a encomenda.",
+    courierNearTitle: "Estafeta a menos de 100 m",
+    courierNearBody: "O seu estafeta {courier} está perto. Prepare-se para receber {product}.",
+    shipdealPrivateTitle: "ShipDeal privado",
+    shipdealPrivateBody: "Oferta personalizada a {money}. Link reservado a este comprador.",
+    shipdealSentTitle: "ShipDeal enviado",
+    shipdealSentBody: "A sua oferta a {money} foi enviada.",
+    shipdealPaidTitle: "ShipDeal pago",
+    shipdealPaidBody: "Pagamento confirmado · {money}",
+    shipdealCancelledTitle: "ShipDeal cancelado",
+    shipdealCancelledBody: "O vendedor cancelou a oferta. O link já não é válido.",
+    shipdealCounterTitle: "Contraproposta recebida",
+    shipdealNewOfferTitle: "Nova oferta ShipDeal",
+    shipdealProposalBody: "Proposta a {money}",
+    shipdealRejectedTitle: "ShipDeal recusado",
+    shipdealRejectedBody: "A oferta privada foi recusada.",
+    securityTitle: "Alerta de segurança — tentativas de início de sessão",
+    securityEmailSubject: "Alerta de segurança — tentativa de início de sessão na sua conta ShipShop",
+    securityIntro: "Detetámos várias tentativas de início de sessão com uma palavra-passe incorreta na sua conta.",
+    securityWhen: "Data e hora: {when} (Africa/Kinshasa)",
+    securityDevice: "Dispositivo: {device}",
+    securityIp: "Endereço IP: {ip}",
+    securityLimited: "Por segurança, os inícios de sessão com palavra-passe foram temporariamente limitados.",
+    securityAdvice: "Se não foi você, altere a sua palavra-passe no ShipShop. Nunca partilhe a sua palavra-passe nem os seus códigos.",
   },
 };
 

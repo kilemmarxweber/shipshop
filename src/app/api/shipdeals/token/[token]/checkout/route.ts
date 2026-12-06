@@ -132,8 +132,11 @@ export async function POST(
       await notifyShipDealParties({
         buyerUserId: deal.buyerUserId,
         sellerUserId: deal.sellerUserId,
-        title: "ShipDeal payé",
-        body: `Paiement confirmé · ${formatMoney(deal.totalCents, parseCurrency(deal.currency))}`,
+        text: {
+          title: "shipdealPaidTitle",
+          body: "shipdealPaidBody",
+          vars: { money: formatMoney(deal.totalCents, parseCurrency(deal.currency)) },
+        },
         href: orderId ? `/orders/${orderId}` : undefined,
         to: "both",
       });

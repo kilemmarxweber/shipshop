@@ -1312,7 +1312,7 @@ export function PublishMontage({
     }
   }
 
-  async function useOnlineHit(hit: OnlineHit) {
+  async function applyOnlineHit(hit: OnlineHit) {
     setFetchingId(hit.identifier);
     try {
       const res = await fetch(
@@ -1382,34 +1382,6 @@ export function PublishMontage({
           width: `${(brushRadius() / canvas.width) * 200}%`,
         }
       : null;
-
-  function IconBtn({
-    title,
-    active,
-    disabled,
-    onClick,
-    children,
-  }: {
-    title: string;
-    active?: boolean;
-    disabled?: boolean;
-    onClick: () => void;
-    children: ReactNode;
-  }) {
-    return (
-      <Button
-        type="button"
-        size="icon-sm"
-        variant={active ? "default" : "outline"}
-        disabled={disabled}
-        title={title}
-        aria-label={title}
-        onClick={onClick}
-      >
-        {children}
-      </Button>
-    );
-  }
 
   return (
     <div
@@ -1491,7 +1463,7 @@ export function PublishMontage({
                   <button
                     type="button"
                     disabled={fetchingId === hit.identifier}
-                    onClick={() => void useOnlineHit(hit)}
+                    onClick={() => void applyOnlineHit(hit)}
                     className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-surface-2"
                   >
                     <span className="min-w-0">
@@ -1958,5 +1930,33 @@ export function PublishMontage({
         </div>
       )}
     </div>
+  );
+}
+
+function IconBtn({
+  title,
+  active,
+  disabled,
+  onClick,
+  children,
+}: {
+  title: string;
+  active?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Button
+      type="button"
+      size="icon-sm"
+      variant={active ? "default" : "outline"}
+      disabled={disabled}
+      title={title}
+      aria-label={title}
+      onClick={onClick}
+    >
+      {children}
+    </Button>
   );
 }

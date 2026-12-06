@@ -25,6 +25,7 @@ import { prisma, PRISMA_FEATURES, withDbRetry } from "@/lib/prisma";
 import { enforceApiSecurity, PUBLIC_CATALOG_HARD_MAX } from "@/lib/security";
 import { getSession } from "@/lib/session";
 import { expireDuePromos } from "@/lib/shiprewards/grant";
+import { BOOST_FEED_EVERY } from "@/lib/shop-boost";
 import { assertCanManageShop, managedShopsWhere } from "@/lib/shop-access";
 import { SOLD_ORDER_STATUS_FILTER, soldOrdersCount } from "@/lib/sold-orders";
 import { relativeUploadPathFromUrl } from "@/lib/upload-file.server";
@@ -150,6 +151,65 @@ async function loadActiveBoosts(productIds: string[]): Promise<ZoneBoostRow[]> {
       targetAvenue: null,
     }));
   }
+}
+
+/**
+ * Produits boostés éligibles pour ce viewer (zone + catégorie), les moins
+ * vus d'abord : rotation équitable entre vendeurs, un peu d'aléa entre pairs.
+ */
+async function pickSponsoredProductIds(input: {
+  exclude: string[];
+  category: string | null;
+  viewer: Parameters<typeof isBoostInViewerZone>[1];
+  viewerUserId: string | null;
+  take: number;
+}): Promise<string[]> {
+  const rows = await withDbRetry(() =>
+    prisma.shopBoost.findMany({
+      where: {
+        endsAt: { gt: new Date() },
+        productId: { notIn: input.exclude },
+        product: {
+          status: "ACTIVE",
+          quantity: { gt: 0 },
+          wantedRequestId: null,
+          ...(input.category ? { category: input.category } : {}),
+        },
+        ...(input.viewerUserId
+          ? { shop: { NOT: { ownerUserId: input.viewerUserId } } }
+          : {}),
+      },
+      select: PRISMA_FEATURES.shopBoostZoneTargeting
+        ? {
+            productId: true,
+            impressions: true,
+            targetCity: true,
+            targetCommune: true,
+            targetQuartier: true,
+            targetAvenue: true,
+          }
+        : { productId: true, impressions: true },
+      take: 300,
+    }),
+  );
+  const best = new Map<string, number>();
+  for (const row of rows) {
+    const record = row as Record<string, unknown>;
+    const zone = {
+      targetCity: nullableString(record.targetCity),
+      targetCommune: nullableString(record.targetCommune),
+      targetQuartier: nullableString(record.targetQuartier),
+      targetAvenue: nullableString(record.targetAvenue),
+    };
+    if (!isBoostInViewerZone(zone, input.viewer)) continue;
+    const score = row.impressions + Math.random() * 25;
+    const prev = best.get(row.productId);
+    if (prev === undefined || score < prev) best.set(row.productId, score);
+  }
+  return [...best.entries()]
+    .sort((a, b) => a[1] - b[1])
+    .slice(0, input.take)
+    .map(([id]) => id);
 }
 
 const createSchema = z.object({
@@ -519,39 +579,41 @@ export async function GET(req: Request) {
     }
     if (cursor) and.push(timeIdCursorWhere(cursor));
 
+    const feedInclude = {
+      shop: {
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          logoUrl: true,
+          ownerUserId: true,
+          lat: true,
+          lng: true,
+          _count: { select: { followers: true } },
+        },
+      },
+      _count: {
+        select: {
+          likes: true,
+          comments: true,
+          shares: true,
+          orders: soldOrdersCount,
+        },
+      },
+      soundtrack: {
+        select: {
+          id: true,
+          title: true,
+          audioUrl: true,
+          durationMs: true,
+        },
+      },
+    };
+
     const fetched = await withDbRetry(() =>
       prisma.product.findMany({
         where: (and.length === 1 ? and[0] : { AND: and }) as never,
-        include: {
-          shop: {
-            select: {
-              id: true,
-              name: true,
-              slug: true,
-              logoUrl: true,
-              ownerUserId: true,
-              lat: true,
-              lng: true,
-              _count: { select: { followers: true } },
-            },
-          },
-          _count: {
-            select: {
-              likes: true,
-              comments: true,
-              shares: true,
-              orders: soldOrdersCount,
-            },
-          },
-          soundtrack: {
-            select: {
-              id: true,
-              title: true,
-              audioUrl: true,
-              durationMs: true,
-            },
-          },
-        },
+        include: feedInclude,
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: limit + 1,
       }),
@@ -626,6 +688,56 @@ export async function GET(req: Request) {
       );
     }
 
+    // ShipBoost : un produit sponsorisé de la zone toutes les N cartes, même
+    // s'il est ancien (avant, le boost ne réordonnait que la page chargée).
+    const sponsoredIds = new Set<string>();
+    if (
+      !following &&
+      !searching &&
+      !shopId &&
+      !deals &&
+      (status ?? "ACTIVE") === "ACTIVE" &&
+      products.length >= 3
+    ) {
+      try {
+        const slots = Math.max(1, Math.floor(products.length / BOOST_FEED_EVERY));
+        const pickedIds = await pickSponsoredProductIds({
+          exclude: products.map((p) => p.id),
+          category,
+          viewer: nearZone,
+          viewerUserId: session?.user.id ?? null,
+          take: slots,
+        });
+        if (pickedIds.length) {
+          const extra = await withDbRetry(() =>
+            prisma.product.findMany({
+              where: {
+                id: { in: pickedIds },
+                status: "ACTIVE",
+                quantity: { gt: 0 },
+                wantedRequestId: null,
+              },
+              include: feedInclude,
+            }),
+          );
+          const byId = new Map(extra.map((p) => [p.id, p]));
+          const ordered = pickedIds
+            .map((pid) => byId.get(pid))
+            .filter((p): p is (typeof extra)[number] => Boolean(p));
+          const merged = [...products];
+          ordered.forEach((p, index) => {
+            const at = Math.min(merged.length, 2 + index * BOOST_FEED_EVERY);
+            merged.splice(at, 0, p);
+            sponsoredIds.add(p.id);
+          });
+          products = merged;
+        }
+      } catch (error) {
+        // Le sponsoring ne doit jamais casser le fil.
+        console.error("[products] sponsored injection skipped", error);
+      }
+    }
+
     if (following) {
       const followed = new Set(followedShopIds);
       products = [...products].sort((a, b) => {
@@ -693,6 +805,7 @@ export async function GET(req: Request) {
         soldCount: _count.orders,
         viewsCount: viewsMap.get(p.id) ?? 0,
         likedByMe: likedIds.has(p.id),
+        sponsored: sponsoredIds.has(p.id) || boostedIds.has(p.id),
         shop: {
           ...shopRest,
           followersCount: shopCount.followers,
@@ -746,7 +859,7 @@ export async function POST(req: Request) {
     }
 
     let soundtrackStartMs = body.soundtrackStartMs ?? 0;
-    let soundtrackId = body.soundtrackId ?? null;
+    const soundtrackId = body.soundtrackId ?? null;
     if (soundtrackId === LOCAL_SOUNDTRACK_ID) {
       return NextResponse.json(
         { error: "Importez le son avant de publier" },

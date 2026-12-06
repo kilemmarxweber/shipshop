@@ -11,10 +11,15 @@ export async function notifySubscribersLiveStarted(input: {
   try {
     const subscriberIds = await listCreatorSubscriberIds(input.hostUserId);
     if (!subscriberIds.length) return 0;
-    const name = input.hostName.trim() || "Un créateur";
+    const liveTitle = input.liveTitle.trim();
     return await createAppNoticesMany(subscriberIds, {
-      title: `${name} est en live`,
-      body: input.liveTitle.trim() || "Rejoins le live shopping maintenant.",
+      text: {
+        title: "liveStartedTitle",
+        // Titre du live tel qu'écrit par le créateur, sinon phrase traduite.
+        body: liveTitle ? "liveCustomBody" : "liveStartedBody",
+        vars: { name: input.hostName, title: liveTitle },
+        fallbacks: { name: "creatorFallback" },
+      },
       href: `/live/${input.liveId}`,
       category: "shops",
       // Un même live ne notifie chaque abonné qu’une fois ; inutile après 3 h.

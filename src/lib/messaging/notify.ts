@@ -365,10 +365,13 @@ export async function notifyBuyerConfirmInApp(orderId: string) {
   if (!order) return;
   await createAppNotice({
     userId: order.buyerId,
-    title: "Confirmer la réception",
+    text: {
+      title: "receiptConfirmTitle",
+      body: "receiptConfirmBody",
+      vars: { shop: order.shop.name, product: order.product.title },
+    },
     // Push déjà envoyé par le moteur de livraison (pushForLegacyOrderEvent).
     push: false,
-    body: `${order.shop.name} · ${order.product.title} a été scanné. Confirmez la réception pour clôturer la commande.`,
     href: `/orders/${order.id}`,
   });
 }
@@ -387,10 +390,13 @@ export async function notifyBuyerProximityInApp(orderId: string) {
   if (!order) return;
   await createAppNotice({
     userId: order.buyerId,
-    title: "Livreur à moins de 100 m",
+    text: {
+      title: "courierNearTitle",
+      body: "courierNearBody",
+      vars: { courier: order.courier?.name, product: order.product.title },
+    },
     // Push déjà envoyé par le moteur de livraison (pushForLegacyOrderEvent).
     push: false,
-    body: `Votre livreur ${order.courier?.name ?? ""} est proche. Préparez-vous à réceptionner ${order.product.title}.`,
     href: `/orders/${order.id}`,
   });
 }

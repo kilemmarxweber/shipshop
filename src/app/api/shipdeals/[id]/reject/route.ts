@@ -37,8 +37,7 @@ export async function POST(
     await notifyShipDealParties({
       buyerUserId: deal.buyerUserId,
       sellerUserId: deal.sellerUserId,
-      title: "ShipDeal refusé",
-      body: "L’offre privée a été refusée.",
+      text: { title: "shipdealRejectedTitle", body: "shipdealRejectedBody" },
       href: isBuyer ? `/shops/shipdeals` : undefined,
       to: isBuyer ? "seller" : "buyer",
     });

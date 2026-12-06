@@ -3,6 +3,7 @@ import { androidChannel, categoryAllowed, DEFAULT_PREFERENCES } from "./rules";
 import { categoryFromHref, messagePreview, priorityForCategory } from "./routing";
 import { DELIVERY_EVENTS, formatDistance, formatEta, incidentLabel, renderDeliveryMessage } from "../delivery/messages";
 import { dictionaries } from "../i18n/dictionaries";
+import { renderNotice } from "./notice-text";
 
 // Chaque lien envoyé par le serveur tombe dans la bonne catégorie / le bon canal.
 const cases: [string, string, string][] = [
@@ -64,5 +65,19 @@ assert.equal(formatEta(null, "en"), "a few minutes");
 assert.equal(formatDistance(1500, "en"), "1.5 km");
 assert.equal(formatDistance(1500, "fr"), "1,5 km");
 assert.equal(incidentLabel("CUSTOMER_ABSENT", "pt"), "cliente ausente");
+
+// Cloche / push serveur : mêmes clés et mêmes {variables} en fr / en / pt.
+const varsOf = (t: string) => (t.match(/\{\w+\}/g) ?? []).sort().join();
+for (const locale of ["en", "pt"] as const) {
+  for (const [key, fr] of Object.entries(dictionaries.fr.notices)) {
+    const v = (dictionaries[locale].notices as Record<string, string>)[key];
+    assert.ok(v?.trim(), `notices.${key} ${locale}`);
+    assert.equal(varsOf(v), varsOf(fr), `notices.${key} ${locale} variables`);
+  }
+}
+const invite = { title: "liveInviteTitle", body: "liveInviteBody", vars: { name: null }, fallbacks: { name: "hostFallback" } } as const;
+assert.equal(renderNotice("fr", invite).body, "Le diffuseur vous invite à monter au live — acceptez dans la room.");
+assert.equal(renderNotice("en", invite).title, "Stage invitation");
+assert.equal(renderNotice("pt", { title: "shipdealPaidTitle", body: "shipdealPaidBody", vars: { money: "10 $" } }).body, "Pagamento confirmado · 10 $");
 
 console.log("notify/routing.test.ts OK");

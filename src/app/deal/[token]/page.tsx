@@ -14,7 +14,7 @@ import { cn, formatMoney } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 type ShipDealPayload = {
@@ -110,10 +110,17 @@ export default function ShipDealPayPage() {
     void load();
   }, [isPending, session?.user, load]);
 
-  const expired = useMemo(() => {
-    if (!deal?.expiresAt) return false;
-    return new Date(deal.expiresAt).getTime() <= Date.now();
-  }, [deal?.expiresAt]);
+  // `now` avance au moment de l'expiration : l'offre bascule en « expirée »
+  // même si la page reste ouverte (sinon le bouton de paiement reste actif).
+  const [now, setNow] = useState(() => Date.now());
+  const expiresAtMs = deal?.expiresAt ? new Date(deal.expiresAt).getTime() : null;
+  useEffect(() => {
+    if (expiresAtMs === null) return;
+    const delay = Math.min(Math.max(0, expiresAtMs - Date.now()) + 50, 2 ** 31 - 1);
+    const timer = window.setTimeout(() => setNow(Date.now()), delay);
+    return () => window.clearTimeout(timer);
+  }, [expiresAtMs]);
+  const expired = expiresAtMs !== null && expiresAtMs <= now;
 
   const payable =
     deal &&

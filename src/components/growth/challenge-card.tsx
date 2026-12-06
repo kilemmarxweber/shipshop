@@ -230,7 +230,7 @@ export function ChallengeCard({
   const count = challenge.completions;
   const feed = size === "feed";
   const videoSpot = challenge.spotlight?.kind === "video";
-  const Spot = ({ className }: { className?: string }) => (
+  const spot = (className?: string) => (
     <ChallengeSpotlightMedia
       spotlight={challenge.spotlight}
       fallbackCandidates={covers}
@@ -265,7 +265,7 @@ export function ChallengeCard({
           className,
         )}
       >
-        <Spot className="absolute inset-0 size-full object-cover object-[center_20%] saturate-[1.08]" />
+        {spot("absolute inset-0 size-full object-cover object-[center_20%] saturate-[1.08]")}
         <div className="absolute inset-0 bg-gradient-to-r from-[#0e0e16] via-[#0e0e16]/75 to-[#0e0e16]/20" />
         <div className="relative z-10 flex h-full flex-col justify-between p-4 sm:p-5">
           <div>
@@ -326,7 +326,7 @@ export function ChallengeCard({
             feed ? "min-h-[42%] flex-[1.15]" : "h-[140px] sm:h-[160px]",
           )}
         >
-          <Spot className="absolute inset-0 size-full object-cover object-[center_18%]" />
+          {spot("absolute inset-0 size-full object-cover object-[center_18%]")}
           <div className="absolute inset-0 bg-gradient-to-t from-[#0e0e16] via-transparent to-black/20" />
           <p className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold text-[#201820]">
             <Trophy className="size-3 text-[#e0b21a]" />
@@ -390,7 +390,7 @@ export function ChallengeCard({
         )}
       >
         <div className="absolute inset-y-6 right-[-18px] w-[46%] overflow-hidden rounded-[2rem] bg-[#f4d0c2] shadow-[-18px_0_40px_rgba(0,0,0,0.28)] sm:right-[-12px] sm:w-[42%]">
-          <Spot className="absolute inset-0 size-full object-cover object-[center_18%] saturate-[1.08]" />
+          {spot("absolute inset-0 size-full object-cover object-[center_18%] saturate-[1.08]")}
           <div className="absolute inset-0 bg-gradient-to-l from-transparent via-transparent to-[#1a1220]/35" />
         </div>
         <div className="relative z-10 flex h-full w-[58%] flex-col justify-between px-4 py-4 sm:w-[56%] sm:px-5 sm:py-5">
@@ -457,7 +457,7 @@ export function ChallengeCard({
               : "rounded-l-[1.5rem] rounded-r-[1.1rem] sm:rounded-l-[1.75rem]",
           )}
         >
-          <Spot className="absolute inset-0 size-full object-cover object-[center_18%]" />
+          {spot("absolute inset-0 size-full object-cover object-[center_18%]")}
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-between px-3 py-3 sm:px-4">
           <div>
@@ -534,12 +534,10 @@ export function ChallengeCard({
               }
         }
       >
-        <Spot
-          className={cn(
+        {spot(cn(
             "absolute inset-0 size-full object-cover object-[center_18%]",
             !videoSpot && "saturate-[1.08] contrast-[1.02]",
-          )}
-        />
+          ))}
         {!videoSpot ? (
           <div className="absolute inset-0 bg-gradient-to-tr from-[#f6c8b8]/30 via-transparent to-white/20" />
         ) : null}
