@@ -2,7 +2,8 @@
  * Fil « Pour toi » : classement sur un vivier large, pas seulement les 16
  * derniers articles publiés (sinon tout le monde voit les mêmes produits).
  *
- * Vivier = récents + proches de l'utilisateur + meilleures ventes + promos.
+ * Vivier = récents + proches de l'utilisateur + meilleures ventes + promos
+ *        + ses goûts (catégories / boutiques aimées ou regardées ≥ 30 s).
  * Score = signaux de `feedRankScore` (vidéo, proximité, boost, goûts…)
  *       + ventes, promo, boutique vérifiée
  *       − déjà vus récemment
@@ -15,6 +16,7 @@
  */
 import { feedRankScore, type GeoPoint } from "@/lib/feed-rank";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { haversineKm } from "@/lib/shipping";
 import { soldOrdersCount } from "@/lib/sold-orders";
 import type { BuyerTaste } from "@/lib/taste-tokens";
 
@@ -22,6 +24,9 @@ const RECENT_POOL = 160;
 const NEAR_POOL = 160;
 const BEST_SELLERS_POOL = 100;
 const PROMO_POOL = 80;
+const TASTE_POOL = 140;
+/** Boutique aimée à moins de N km : bonus « près de chez toi ». */
+const LIKED_NEAR_KM = 6;
 /** ~25 km autour de l'utilisateur. */
 const NEAR_BOX_DEG = 0.22;
 /** Pas deux articles de la même boutique parmi les N dernières cartes. */
@@ -114,8 +119,23 @@ function seededUnit(seed: string, id: string) {
 export async function loadForYouPool(input: {
   base: object;
   near: GeoPoint | null;
+  taste?: BuyerTaste | null;
 }): Promise<PoolRow[]> {
-  const { base, near } = input;
+  const { base, near, taste } = input;
+  const topKeys = (map: Map<string, number> | undefined, n: number) =>
+    map
+      ? [...map.entries()]
+          .filter(([, w]) => w >= 0.2)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, n)
+          .map(([k]) => k)
+      : [];
+  const tasteCategories = topKeys(taste?.categories, 4);
+  const tasteShops = topKeys(taste?.shopIds, 8);
+  const tasteOr = [
+    ...(tasteCategories.length ? [{ category: { in: tasteCategories } }] : []),
+    ...(tasteShops.length ? [{ shopId: { in: tasteShops } }] : []),
+  ];
   const promoWhere = {
     AND: [
       base,
@@ -158,6 +178,15 @@ export async function loadForYouPool(input: {
       BEST_SELLERS_POOL,
     ),
     loadPoolRows(promoWhere, [{ updatedAt: "desc" }, { id: "desc" }], PROMO_POOL),
+    // Ce que l'acheteur aime : sans ça, ses catégories préférées peuvent
+    // manquer du vivier (récents / promos d'autres rayons).
+    tasteOr.length
+      ? loadPoolRows(
+          { AND: [base, { OR: tasteOr }] },
+          [{ updatedAt: "desc" }, { id: "desc" }],
+          TASTE_POOL,
+        )
+      : Promise.resolve([] as PoolRow[]),
   ]);
   const byId = new Map<string, PoolRow>();
   for (const list of lists) for (const row of list) byId.set(row.id, row);
@@ -232,8 +261,15 @@ export function forYouScore(
     (s.seen?.get(row.id) ?? 0) * 9,
     (seenTitles?.get(titleKey(row)) ?? 0) * 6,
   );
+  // Boutique que l'acheteur aime, tout près de lui : on la met en avant.
+  let likedNear = 0;
+  const shopTaste = s.taste?.shopIds.get(row.shopId) ?? 0;
+  if (shopTaste > 0 && s.near && row.shop.lat != null && row.shop.lng != null) {
+    const km = haversineKm(s.near.lat, s.near.lng, row.shop.lat, row.shop.lng);
+    if (km <= LIKED_NEAR_KM) likedNear = 2.2 * shopTaste * (1 - km / LIKED_NEAR_KM);
+  }
   const jitter = seededUnit(s.seed, row.id) * JITTER;
-  return base + sold + promo + verified - seen + jitter;
+  return base + sold + promo + verified + likedNear - seen + jitter;
 }
 
 /** Classe le vivier puis espace les boutiques. Renvoie les ids ordonnés. */

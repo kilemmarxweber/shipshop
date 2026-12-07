@@ -80,6 +80,7 @@ model User {
   liveViewerPresence LiveViewerPresence[]
   challengeDone     ChallengeCompletion[]
   campaignInfluencer BrandCampaign[]      @relation("CampaignInfluencer")
+  shopStories       ShopStory[]           @relation("ShopStoryAuthor")
   eventsCreated      Event[]              @relation("EventCreator")
   eventsOrganized    Event[]              @relation("EventOrganizer")
   ticketsBought      Ticket[]             @relation("TicketBuyer")
@@ -300,6 +301,7 @@ model Shop {
   rewardState   ShopRewardState?
   priceHistory  ProductPriceHistory[]
   shipDeals     ShipDeal[]
+  stories       ShopStory[]
 
   @@unique([organizationId, slug])
   /// Deux boutiques ne peuvent pas porter le même nom (plateforme)
@@ -307,6 +309,23 @@ model Shop {
   @@index([organizationId])
   @@index([ownerUserId])
   @@map("shop")
+}
+
+/// Story vendeur (24 h) : lancée au toucher de l’avatar boutique sur le mur.
+model ShopStory {
+  id           String   @id @default(cuid())
+  shopId       String
+  shop         Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  authorUserId String?
+  author       User?    @relation("ShopStoryAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+  mediaUrl     String
+  caption      String?
+  productId    String?
+  createdAt    DateTime @default(now())
+  expiresAt    DateTime
+
+  @@index([shopId, expiresAt])
+  @@map("shop_story")
 }
 
 model ShopFollow {

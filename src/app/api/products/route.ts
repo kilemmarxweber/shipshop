@@ -423,6 +423,12 @@ export async function GET(req: Request) {
             sizes: true,
             location: true,
             createdAt: true,
+            // Son attaché : modifiable depuis « Éditer » (app vendeur).
+            soundtrackStartMs: true,
+            imageMotions: true,
+            soundtrack: {
+              select: { id: true, title: true, audioUrl: true, durationMs: true },
+            },
             // Badges promo du catalogue vendeur (filtre « Promo »).
             compareAtCents: true,
             promoPercent: true,
@@ -643,7 +649,7 @@ export async function GET(req: Request) {
     const skipIds = (searchParams.get("skip") ?? "")
       .split(",")
       .filter((id) => /^[A-Za-z0-9_-]{1,40}$/.test(id))
-      .slice(0, 60);
+      .slice(0, 100);
     let products: Awaited<ReturnType<typeof loadFeedProducts>>;
     let nextCursor: string | null;
     function loadFeedProducts(where: object, take: number) {
@@ -658,9 +664,13 @@ export async function GET(req: Request) {
     }
     if (forYou) {
       const fy = parseForYouCursor(cursorRaw, searchParams.get("seed"));
-      const pool = await loadForYouPool({ base: forYouBase, near });
+      // Goûts d'abord : ils élargissent le vivier (catégories / boutiques aimées).
+      const taste = session
+        ? await loadBuyerTaste(session.user.id).catch(() => null)
+        : null;
+      const pool = await loadForYouPool({ base: forYouBase, near, taste });
       const poolIds = pool.map((p) => p.id);
-      const [poolBoosts, follows, taste, seen, cisBoost] = await Promise.all([
+      const [poolBoosts, follows, seen, cisBoost] = await Promise.all([
         loadActiveBoosts(poolIds),
         session
           ? withDbRetry(() =>
@@ -670,7 +680,6 @@ export async function GET(req: Request) {
               }),
             )
           : Promise.resolve([]),
-        session ? loadBuyerTaste(session.user.id) : Promise.resolve(null),
         session
           ? loadRecentlySeen(session.user.id).catch(() => null)
           : Promise.resolve(null),

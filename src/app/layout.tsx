@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import localFont from "next/font/local";
 import { AppShell } from "@/components/layout/app-shell";
+import { LaunchSplash } from "@/components/launch-splash";
 import { PageLoader } from "@/components/page-loader";
 import { Providers } from "@/components/providers";
 import { getAppName } from "@/lib/app-name";
@@ -78,6 +79,7 @@ export default function RootLayout({
       className={`${dmSans.variable} ${spaceGrotesk.variable} dark`}
     >
       <body className="overflow-hidden font-sans antialiased">
+        <LaunchSplash />
         <Suspense fallback={<PageLoader fullScreen />}>
           <LocaleProviders>{children}</LocaleProviders>
         </Suspense>

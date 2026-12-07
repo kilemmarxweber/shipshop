@@ -75,7 +75,7 @@ export function feedRankScore(
     recency * 1.6 +
     engagement * 0.5 +
     following * 0.8 +
-    personal * 1.15 +
+    personal * 1.6 +
     boosted * 4.2 +
     promoBoost * 2.4 +
     cis * 1.1

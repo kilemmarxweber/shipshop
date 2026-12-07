@@ -70,6 +70,25 @@ export function addTasteWeight(
   map.set(key, (map.get(key) ?? 0) + weight);
 }
 
+/**
+ * Ramène chaque goût entre 0 et 1 (1 = ce que l'acheteur aime le plus) :
+ * le score reste comparable aux autres signaux (proximité, vidéo, boost)
+ * quel que soit le nombre de likes.
+ */
+export function normalizeTaste(taste: BuyerTaste): BuyerTaste {
+  const scale = (map: Map<string, number>) => {
+    let max = 0;
+    for (const v of map.values()) if (v > max) max = v;
+    if (max <= 0) return new Map<string, number>();
+    return new Map([...map].map(([k, v]) => [k, v / max] as [string, number]));
+  };
+  return {
+    categories: scale(taste.categories),
+    shopIds: scale(taste.shopIds),
+    tokens: scale(taste.tokens),
+  };
+}
+
 export function tasteMatchScore(
   product: { title: string; category: string; shopId: string },
   taste: BuyerTaste | null | undefined,

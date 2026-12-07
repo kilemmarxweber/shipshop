@@ -2,6 +2,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import {
   addTasteWeight,
   emptyTaste,
+  normalizeTaste,
   tasteTokens,
   type BuyerTaste,
 } from "@/lib/taste-tokens";
@@ -10,6 +11,15 @@ const LIKE_W = 3;
 const COMMENT_W = 3.5;
 const WANTED_W = 5;
 const DWELL_W = 2.2;
+/** Regardé au moins 30 s : vrai intérêt (signal fort, ≈ un like). */
+const DWELL_STRONG_MS = 30_000;
+/** Un signal récent compte plus qu'un vieux (demi-vie ~3 semaines). */
+const RECENCY_DAYS = 30;
+
+function recencyFactor(at: Date, now: number) {
+  const days = Math.max(0, (now - at.getTime()) / 86_400_000);
+  return 0.35 + 0.65 * Math.exp(-days / RECENCY_DAYS);
+}
 const ORDER_W = 2.5;
 
 function addProductSignals(
@@ -35,6 +45,7 @@ export async function loadBuyerTaste(userId: string): Promise<BuyerTaste> {
         orderBy: { createdAt: "desc" },
         take: 80,
         select: {
+          createdAt: true,
           product: { select: { title: true, category: true, shopId: true } },
         },
       }),
@@ -64,6 +75,7 @@ export async function loadBuyerTaste(userId: string): Promise<BuyerTaste> {
         take: 60,
         select: {
           dwellMs: true,
+          lastSeenAt: true,
           product: { select: { title: true, category: true, shopId: true } },
         },
       }),
@@ -83,7 +95,10 @@ export async function loadBuyerTaste(userId: string): Promise<BuyerTaste> {
     ),
   ]);
 
-  for (const row of likes) addProductSignals(taste, row.product, LIKE_W);
+  const now = Date.now();
+  for (const row of likes) {
+    addProductSignals(taste, row.product, LIKE_W * recencyFactor(row.createdAt, now));
+  }
   for (const row of comments) addProductSignals(taste, row.product, COMMENT_W);
   for (const row of wanted) {
     addTasteWeight(taste.categories, row.category, WANTED_W);
@@ -93,11 +108,18 @@ export async function loadBuyerTaste(userId: string): Promise<BuyerTaste> {
   }
   for (const row of dwells) {
     const minutes = Math.min(12, row.dwellMs / 60_000);
-    addProductSignals(taste, row.product, DWELL_W * Math.log1p(minutes * 4));
+    // < 30 s : simple curiosité (faible) ; ≥ 30 s : intérêt réel (fort).
+    const strength = row.dwellMs >= DWELL_STRONG_MS ? 1.6 : 0.35;
+    addProductSignals(
+      taste,
+      row.product,
+      DWELL_W * strength * Math.log1p(minutes * 4) *
+        recencyFactor(row.lastSeenAt, now),
+    );
   }
   for (const row of orders) addProductSignals(taste, row.product, ORDER_W);
 
-  return taste;
+  return normalizeTaste(taste);
 }
 
 export function topTasteKeys(map: Map<string, number>, n: number) {
