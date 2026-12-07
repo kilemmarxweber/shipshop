@@ -1,0 +1,293 @@
+/**
+ * Fil « Pour toi » : classement sur un vivier large, pas seulement les 16
+ * derniers articles publiés (sinon tout le monde voit les mêmes produits).
+ *
+ * Vivier = récents + proches de l'utilisateur + meilleures ventes + promos.
+ * Score = signaux de `feedRankScore` (vidéo, proximité, boost, goûts…)
+ *       + ventes, promo, boutique vérifiée
+ *       − déjà vus récemment
+ *       + petite part de hasard propre à la session (graine) pour varier.
+ * Puis mélange : jamais deux fois la même boutique ni le même article (photos
+ * identiques chez deux vendeurs) dans une fenêtre courte.
+ *
+ * Pagination : curseur `fy:<graine>:<offset>`. Même graine → même ordre,
+ * donc pas de doublon entre les pages d'une même session.
+ */
+import { feedRankScore, type GeoPoint } from "@/lib/feed-rank";
+import { prisma, withDbRetry } from "@/lib/prisma";
+import { soldOrdersCount } from "@/lib/sold-orders";
+import type { BuyerTaste } from "@/lib/taste-tokens";
+
+const RECENT_POOL = 160;
+const NEAR_POOL = 160;
+const BEST_SELLERS_POOL = 100;
+const PROMO_POOL = 80;
+/** ~25 km autour de l'utilisateur. */
+const NEAR_BOX_DEG = 0.22;
+/** Pas deux articles de la même boutique parmi les N dernières cartes. */
+const SHOP_SPACING = 6;
+/** Pas deux fois le même article (même titre, autre boutique) sur N cartes. */
+const TITLE_SPACING = 24;
+/** Fenêtre de recherche pour respecter l'espacement. */
+const SPREAD_LOOKAHEAD = 40;
+/** Amplitude du hasard de session (en points de score). */
+const JITTER = 4;
+const SEEN_WINDOW_MS = 3 * 86_400_000;
+/**
+ * Tête du fil : tirage pondéré parmi les N meilleurs, propre à chaque
+ * ouverture. Les meilleurs restent favoris, mais le 1er produit change.
+ */
+const HEAD_WINDOW = 48;
+/** Écart de score qui divise par ~e les chances d'être tiré devant. */
+const HEAD_TEMPERATURE = 2.5;
+
+const POOL_SELECT = {
+  id: true,
+  shopId: true,
+  title: true,
+  category: true,
+  createdAt: true,
+  images: true,
+  priceCents: true,
+  compareAtCents: true,
+  promoPercent: true,
+  promoTier: true,
+  shop: {
+    select: {
+      lat: true,
+      lng: true,
+      owner: { select: { sellerKyc: { select: { status: true } } } },
+    },
+  },
+  _count: { select: { likes: true, comments: true, orders: soldOrdersCount } },
+} as const;
+
+type PoolRow = Awaited<ReturnType<typeof loadPoolRows>>[number];
+
+function loadPoolRows(where: object, orderBy: object, take: number) {
+  return withDbRetry(() =>
+    prisma.product.findMany({
+      where: where as never,
+      orderBy: orderBy as never,
+      take,
+      select: POOL_SELECT,
+    }),
+  );
+}
+
+export type ForYouCursor = { seed: string; offset: number };
+
+/** `fy:<graine>:<offset>` ; sinon nouvelle session (graine fournie ou tirée). */
+export function parseForYouCursor(
+  raw: string | null,
+  seedParam: string | null,
+): ForYouCursor {
+  const m = /^fy:([A-Za-z0-9_-]{1,32}):(\d{1,5})$/.exec(raw ?? "");
+  if (m) return { seed: m[1]!, offset: Number(m[2]) };
+  const seed =
+    seedParam && /^[A-Za-z0-9_-]{1,32}$/.test(seedParam)
+      ? seedParam
+      : Math.random().toString(36).slice(2, 10);
+  return { seed, offset: 0 };
+}
+
+export function forYouCursor(seed: string, offset: number) {
+  return `fy:${seed}:${offset}`;
+}
+
+export function isForYouCursor(raw: string | null) {
+  return Boolean(raw?.startsWith("fy:"));
+}
+
+/** Hasard déterministe 0..1 pour (graine, article). */
+function seededUnit(seed: string, id: string) {
+  let h = 2166136261;
+  const s = `${seed}:${id}`;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 10_000) / 10_000;
+}
+
+/** Vivier de candidats, sans doublon. */
+export async function loadForYouPool(input: {
+  base: object;
+  near: GeoPoint | null;
+}): Promise<PoolRow[]> {
+  const { base, near } = input;
+  const promoWhere = {
+    AND: [
+      base,
+      {
+        OR: [
+          { promoPercent: { gt: 0 } },
+          { promoTier: { in: ["FORTE", "FLASH"] } },
+        ],
+      },
+    ],
+  };
+  const lists = await Promise.all([
+    loadPoolRows(base, [{ createdAt: "desc" }, { id: "desc" }], RECENT_POOL),
+    near
+      ? loadPoolRows(
+          {
+            AND: [
+              base,
+              {
+                shop: {
+                  lat: {
+                    gte: near.lat - NEAR_BOX_DEG,
+                    lte: near.lat + NEAR_BOX_DEG,
+                  },
+                  lng: {
+                    gte: near.lng - NEAR_BOX_DEG,
+                    lte: near.lng + NEAR_BOX_DEG,
+                  },
+                },
+              },
+            ],
+          },
+          [{ updatedAt: "desc" }, { id: "desc" }],
+          NEAR_POOL,
+        )
+      : Promise.resolve([] as PoolRow[]),
+    loadPoolRows(
+      base,
+      [{ orders: { _count: "desc" } }, { id: "desc" }],
+      BEST_SELLERS_POOL,
+    ),
+    loadPoolRows(promoWhere, [{ updatedAt: "desc" }, { id: "desc" }], PROMO_POOL),
+  ]);
+  const byId = new Map<string, PoolRow>();
+  for (const list of lists) for (const row of list) byId.set(row.id, row);
+  return [...byId.values()];
+}
+
+/** Articles vus récemment par l'utilisateur (0..1 : 1 = vu à l'instant). */
+export async function loadRecentlySeen(userId: string, now = Date.now()) {
+  const rows = await withDbRetry(() =>
+    prisma.productDwell.findMany({
+      where: { userId, lastSeenAt: { gte: new Date(now - SEEN_WINDOW_MS) } },
+      select: { productId: true, lastSeenAt: true },
+      take: 600,
+    }),
+  );
+  return new Map(
+    rows.map((r) => [
+      r.productId,
+      1 - (now - r.lastSeenAt.getTime()) / SEEN_WINDOW_MS,
+    ]),
+  );
+}
+
+export type ForYouSignals = {
+  seed: string;
+  near: GeoPoint | null;
+  boosted: Set<string>;
+  followedShopIds: Set<string> | null;
+  taste: BuyerTaste | null;
+  cisBoost: Map<string, number> | null;
+  seen: Map<string, number> | null;
+};
+
+const titleKey = (row: { title: string }) => row.title.trim().toLowerCase();
+
+export function forYouScore(
+  row: PoolRow,
+  s: ForYouSignals,
+  now: number,
+  seenTitles?: Map<string, number>,
+) {
+  const base = feedRankScore(
+    {
+      id: row.id,
+      shopId: row.shopId,
+      title: row.title,
+      category: row.category,
+      createdAt: row.createdAt,
+      images: row.images,
+      likesCount: row._count.likes,
+      commentsCount: row._count.comments,
+      boosted: s.boosted.has(row.id),
+      promoBoost: row.promoTier === "FLASH" || row.promoTier === "FORTE",
+      shop: row.shop,
+    },
+    s.near,
+    now,
+    s.followedShopIds,
+    s.taste,
+    s.cisBoost?.get(row.id) ?? 0,
+  );
+  const sold = Math.log1p(row._count.orders) * 0.9;
+  const promo =
+    (row.promoPercent ?? 0) > 0 ||
+    (row.compareAtCents != null && row.compareAtCents > row.priceCents)
+      ? 1
+      : 0;
+  const verified = row.shop.owner?.sellerKyc?.status === "APPROVED" ? 0.8 : 0;
+  // Déjà vu : fortement repoussé. Même article chez un autre vendeur (même
+  // titre, mêmes photos) : repoussé aussi, sinon l'utilisateur le revoit.
+  const seen = Math.max(
+    (s.seen?.get(row.id) ?? 0) * 9,
+    (seenTitles?.get(titleKey(row)) ?? 0) * 6,
+  );
+  const jitter = seededUnit(s.seed, row.id) * JITTER;
+  return base + sold + promo + verified - seen + jitter;
+}
+
+/** Classe le vivier puis espace les boutiques. Renvoie les ids ordonnés. */
+export function rankForYou(pool: PoolRow[], s: ForYouSignals) {
+  const now = Date.now();
+  const seenTitles = new Map<string, number>();
+  if (s.seen?.size) {
+    for (const row of pool) {
+      const w = s.seen.get(row.id);
+      if (w && w > (seenTitles.get(titleKey(row)) ?? 0)) {
+        seenTitles.set(titleKey(row), w);
+      }
+    }
+  }
+  const scored = pool
+    .map((row) => ({ row, score: forYouScore(row, s, now, seenTitles) }))
+    .sort((a, b) => b.score - a.score || a.row.id.localeCompare(b.row.id));
+
+  // Tirage pondéré (Efraimidis–Spirakis) de la tête : clé = u^(1/poids).
+  const head = scored.slice(0, HEAD_WINDOW);
+  const top = head[0]?.score ?? 0;
+  const drawn = head
+    .map((x) => {
+      const weight = Math.exp((x.score - top) / HEAD_TEMPERATURE);
+      const u = Math.max(1e-6, seededUnit(`${s.seed}:head`, x.row.id));
+      return { ...x, key: Math.pow(u, 1 / weight) };
+    })
+    .sort((a, b) => b.key - a.key);
+  const ordered = [...drawn, ...scored.slice(HEAD_WINDOW)];
+
+  const out: string[] = [];
+  const lastShops: string[] = [];
+  const lastTitles: string[] = [];
+  const rest = ordered.map((x) => x.row);
+  while (rest.length) {
+    const limit = Math.min(rest.length, SPREAD_LOOKAHEAD);
+    let pick = -1;
+    let fallback = -1;
+    for (let i = 0; i < limit; i++) {
+      const row = rest[i]!;
+      if (lastShops.includes(row.shopId)) continue;
+      if (fallback < 0) fallback = i;
+      if (!lastTitles.includes(titleKey(row))) {
+        pick = i;
+        break;
+      }
+    }
+    if (pick < 0) pick = fallback < 0 ? 0 : fallback;
+    const [row] = rest.splice(pick, 1);
+    out.push(row!.id);
+    lastShops.push(row!.shopId);
+    if (lastShops.length > SHOP_SPACING) lastShops.shift();
+    lastTitles.push(titleKey(row!));
+    if (lastTitles.length > TITLE_SPACING) lastTitles.shift();
+  }
+  return out;
+}

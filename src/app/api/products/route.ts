@@ -4,6 +4,14 @@ import { hasActiveCisConsent } from "@/lib/cis/consent";
 import { isCisRankingEnabled } from "@/lib/cis/flags";
 import { cisMatchScore, loadCisPreferenceBoost } from "@/lib/cis/profile";
 import { getAppConfig } from "@/lib/content-source";
+import {
+    forYouCursor,
+    isForYouCursor,
+    loadForYouPool,
+    loadRecentlySeen,
+    parseForYouCursor,
+    rankForYou,
+} from "@/lib/feed-foryou";
 import { sortByFeedRank } from "@/lib/feed-rank";
 import { collectFollowingProductIds } from "@/lib/following-feed";
 import {
@@ -202,14 +210,25 @@ async function pickSponsoredProductIds(input: {
       targetAvenue: nullableString(record.targetAvenue),
     };
     if (!isBoostInViewerZone(zone, input.viewer)) continue;
-    const score = row.impressions + Math.random() * 25;
+    // Moins vus d'abord, avec assez d'aléa pour faire tourner les vendeurs.
+    const score = Math.log1p(row.impressions) + Math.random() * 1.5;
     const prev = best.get(row.productId);
     if (prev === undefined || score < prev) best.set(row.productId, score);
   }
-  return [...best.entries()]
+  const picked = [...best.entries()]
     .sort((a, b) => a[1] - b[1])
     .slice(0, input.take)
     .map(([id]) => id);
+  if (picked.length) {
+    // Compte l'affichage : la rotation avance réellement (sans bloquer).
+    void prisma.shopBoost
+      .updateMany({
+        where: { productId: { in: picked }, endsAt: { gt: new Date() } },
+        data: { impressions: { increment: 1 } },
+      })
+      .catch(() => undefined);
+  }
+  return picked;
 }
 
 const createSchema = z.object({
@@ -577,7 +596,17 @@ export async function GET(req: Request) {
         ],
       });
     }
-    if (cursor) and.push(timeIdCursorWhere(cursor));
+    // Pour toi (sans filtre) : classement sur un vivier large, voir feed-foryou.
+    const forYou =
+      !following &&
+      !searching &&
+      !shopId &&
+      !deals &&
+      (status ?? "ACTIVE") === "ACTIVE" &&
+      paginated &&
+      (!cursorRaw || isForYouCursor(cursorRaw));
+    const forYouBase = and.length === 1 ? and[0]! : { AND: [...and] };
+    if (cursor && !forYou) and.push(timeIdCursorWhere(cursor));
 
     const feedInclude = {
       shop: {
@@ -610,16 +639,103 @@ export async function GET(req: Request) {
       },
     };
 
-    const fetched = await withDbRetry(() =>
-      prisma.product.findMany({
-        where: (and.length === 1 ? and[0] : { AND: and }) as never,
-        include: feedInclude,
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        take: limit + 1,
-      }),
-    );
-    const sliced = pageFromRows(fetched, limit);
-    let products = sliced.page;
+    // Produits déjà vus sur cet appareil (envoyés par l'app, même invité).
+    const skipIds = (searchParams.get("skip") ?? "")
+      .split(",")
+      .filter((id) => /^[A-Za-z0-9_-]{1,40}$/.test(id))
+      .slice(0, 60);
+    let products: Awaited<ReturnType<typeof loadFeedProducts>>;
+    let nextCursor: string | null;
+    function loadFeedProducts(where: object, take: number) {
+      return withDbRetry(() =>
+        prisma.product.findMany({
+          where: where as never,
+          include: feedInclude,
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take,
+        }),
+      );
+    }
+    if (forYou) {
+      const fy = parseForYouCursor(cursorRaw, searchParams.get("seed"));
+      const pool = await loadForYouPool({ base: forYouBase, near });
+      const poolIds = pool.map((p) => p.id);
+      const [poolBoosts, follows, taste, seen, cisBoost] = await Promise.all([
+        loadActiveBoosts(poolIds),
+        session
+          ? withDbRetry(() =>
+              prisma.shopFollow.findMany({
+                where: { userId: session.user.id },
+                select: { shopId: true },
+              }),
+            )
+          : Promise.resolve([]),
+        session ? loadBuyerTaste(session.user.id) : Promise.resolve(null),
+        session
+          ? loadRecentlySeen(session.user.id).catch(() => null)
+          : Promise.resolve(null),
+        (async () => {
+          if (!session) return null;
+          try {
+            const [rankingOn, consented] = await Promise.all([
+              isCisRankingEnabled(),
+              hasActiveCisConsent(session.user.id),
+            ]);
+            if (!rankingOn || !consented) return null;
+            const prefs = await loadCisPreferenceBoost(session.user.id);
+            const map = new Map<string, number>();
+            for (const p of pool) {
+              const { score } = cisMatchScore(
+                { category: p.category, shopId: p.shopId },
+                prefs,
+              );
+              if (score > 0) map.set(p.id, score);
+            }
+            return map;
+          } catch (error) {
+            console.error("[products] CIS ranking skipped", error);
+            return null;
+          }
+        })(),
+      ]);
+      const ranked = rankForYou(pool, {
+        seed: fy.seed,
+        near,
+        boosted: new Set(
+          poolBoosts
+            .filter((b) => isBoostInViewerZone(b, nearZone))
+            .map((b) => b.productId),
+        ),
+        followedShopIds: new Set(follows.map((f) => f.shopId)),
+        taste,
+        cisBoost,
+        seen: skipIds.length
+          ? new Map([
+              ...(seen ?? new Map<string, number>()),
+              ...skipIds.map((id) => [id, 1] as [string, number]),
+            ])
+          : seen,
+      });
+      const pageIds = ranked.slice(fy.offset, fy.offset + limit);
+      const rows = pageIds.length
+        ? await loadFeedProducts({ id: { in: pageIds } }, pageIds.length)
+        : [];
+      const byId = new Map(rows.map((p) => [p.id, p]));
+      products = pageIds
+        .map((pid) => byId.get(pid))
+        .filter((p): p is (typeof rows)[number] => Boolean(p));
+      const nextOffset = fy.offset + limit;
+      nextCursor =
+        nextOffset < ranked.length ? forYouCursor(fy.seed, nextOffset) : null;
+    } else {
+      const fetched = await loadFeedProducts(
+        and.length === 1 ? and[0]! : { AND: and },
+        limit + 1,
+      );
+      const sliced = pageFromRows(fetched, limit);
+      products = sliced.page;
+      nextCursor = sliced.nextCursor;
+    }
 
     const taste =
       session && !following && !mine
@@ -633,7 +749,7 @@ export async function GET(req: Request) {
         .map((b) => b.productId),
     );
 
-    if (!following) {
+    if (!following && !forYou) {
       let followedShopIds: Set<string> | null = null;
       if (session) {
         const follows = await withDbRetry(() =>
@@ -702,7 +818,7 @@ export async function GET(req: Request) {
       try {
         const slots = Math.max(1, Math.floor(products.length / BOOST_FEED_EVERY));
         const pickedIds = await pickSponsoredProductIds({
-          exclude: products.map((p) => p.id),
+          exclude: [...products.map((p) => p.id), ...skipIds],
           category,
           viewer: nearZone,
           viewerUserId: session?.user.id ?? null,
@@ -721,9 +837,14 @@ export async function GET(req: Request) {
             }),
           );
           const byId = new Map(extra.map((p) => [p.id, p]));
+          // Pas de doublon visuel : même titre déjà sur la page → ignoré.
+          const pageTitles = new Set(
+            products.map((p) => p.title.trim().toLowerCase()),
+          );
           const ordered = pickedIds
             .map((pid) => byId.get(pid))
-            .filter((p): p is (typeof extra)[number] => Boolean(p));
+            .filter((p): p is (typeof extra)[number] => Boolean(p))
+            .filter((p) => !pageTitles.has(p.title.trim().toLowerCase()));
           const merged = [...products];
           ordered.forEach((p, index) => {
             const at = Math.min(merged.length, 2 + index * BOOST_FEED_EVERY);
@@ -816,7 +937,7 @@ export async function GET(req: Request) {
 
     return NextResponse.json({
       products: mapped,
-      nextCursor: sliced.nextCursor,
+      nextCursor,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erreur produits";
