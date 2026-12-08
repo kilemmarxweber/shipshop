@@ -31,6 +31,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { compactCount } from "@/lib/growth/challenge-look";
 
 const NAV = [
   { href: "/", key: "home" as const, icon: Home },
@@ -40,12 +41,6 @@ const NAV = [
   { href: "/cart", key: "cart" as const, icon: ShoppingCart },
 ] as const;
 
-function compactCount(n: number) {
-  if (n >= 1_000_000)
-    return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
-  return String(n);
-}
 
 function PublishFab() {
   return (

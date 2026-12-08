@@ -3,6 +3,7 @@
  * `ShipShop/src/shop-poster.ts`). Rendu en HTML autonome : aperçu dans une
  * iframe et impression / PDF par le navigateur.
  */
+import { escapeHtml } from "@/lib/html-escape";
 import { shopPosterQrUrl } from "@/lib/shop-qr";
 
 export const A4 = { width: 794, height: 1123 } as const;
@@ -33,14 +34,6 @@ export type ShopPosterText = {
   slogan: string;
 };
 
-function escapeHtml(value: string) {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 function absolute(url: string | null | undefined, origin: string) {
   if (!url) return null;

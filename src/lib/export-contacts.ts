@@ -1,3 +1,4 @@
+import { escapeHtml } from "@/lib/html-escape";
 /** Export CSV (Excel) + PDF (impression navigateur) pour listes de contacts. */
 
 export type ExportContact = {
@@ -50,13 +51,6 @@ export function downloadContactsPdf(
   title: string,
   rows: ExportContact[],
 ) {
-  const escapeHtml = (s: string) =>
-    s
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-
   const body = rows
     .map(
       (r) => `

@@ -298,3 +298,8 @@ export async function deleteUploadByPublicUrl(
     return false;
   }
 }
+
+/** Média produit accepté : fichier uploadé chez nous (ou image de démo picsum). */
+export function isAllowedProductMediaUrl(url: string) {
+  return Boolean(relativeUploadPathFromUrl(url)) || url.includes("picsum.photos");
+}

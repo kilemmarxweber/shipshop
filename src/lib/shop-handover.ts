@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { buildHandoverQrPayload, parseHandoverQrPayload } from "@/lib/handover";
 import { prisma } from "@/lib/prisma";
+import { isUniqueConflict } from "@/lib/payments/idempotent-op";
 
 type Tx = Prisma.TransactionClient;
 
@@ -17,14 +18,6 @@ function pickupCode() {
   return `CS-${part}`;
 }
 
-function isUniqueConflict(error: unknown) {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code: unknown }).code === "P2002"
-  );
-}
 
 export async function createShopHandover(
   tx: Tx,

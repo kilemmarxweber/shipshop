@@ -12,6 +12,7 @@ import {
     GrowthFeedFormats,
     highlightAudioKey,
 } from "@/components/growth/feed-formats";
+import { EventCarousel } from "@/components/event-carousel";
 import { HScroll } from "@/components/h-scroll";
 import { useI18n, type MessagePath } from "@/components/i18n-provider";
 import { ProductImageCarousel } from "@/components/product-image-carousel";
@@ -509,7 +510,7 @@ export default function DiscoverPage() {
           <h2 className="mb-3.5 font-heading text-[1.05rem] font-bold tracking-tight">
             {t("tickets.events")}
           </h2>
-          <HScroll className="gap-2.5">
+          <EventCarousel>
             {liveEvents.map((event) => {
               const poster = eventPosterUrl(event.imageUrl, event.id);
               return (
@@ -538,7 +539,7 @@ export default function DiscoverPage() {
                 </Link>
               );
             })}
-          </HScroll>
+          </EventCarousel>
         </section>
       ) : null}
 

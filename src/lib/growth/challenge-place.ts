@@ -13,6 +13,9 @@ export type ChallengeCardModel = {
   title: string;
   body: string;
   category: string | null;
+  city?: string | null;
+  /** Fin du challenge (ISO). */
+  endsAt?: string | null;
   completions: number;
   done: boolean;
   coverUrl?: string | null;
@@ -48,6 +51,9 @@ export type ChallengeCardModel = {
     fromPriceCents?: number | null;
     organizerName?: string;
     status?: string;
+    /** Date de l'événement (ISO) et ville. */
+    startsAt?: string | null;
+    city?: string | null;
   } | null;
 };
 

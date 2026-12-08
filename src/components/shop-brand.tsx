@@ -5,18 +5,25 @@ export function ShopLiveAvatar({
   name,
   logoUrl,
   live = false,
+  story = false,
   className,
 }: {
   name: string;
   logoUrl?: string | null;
   live?: boolean;
+  /** Story active : anneau orange (le live reste prioritaire). */
+  story?: boolean;
   className?: string;
 }) {
   return (
     <span
       className={cn(
         "relative grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-[#222] text-xs font-bold text-white ring-2",
-        live ? "ss-shop-live ring-[#FF453A]" : "ring-white",
+        live
+          ? "ss-shop-live ring-[#FF453A]"
+          : story
+            ? "ring-[2.5px] ring-[#FF7A1A]"
+            : "ring-white",
         className,
       )}
       data-live={live ? "1" : undefined}

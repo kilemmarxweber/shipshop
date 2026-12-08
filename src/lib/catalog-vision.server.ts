@@ -6,6 +6,7 @@ import {
   styleForCategory,
   type PixelStats,
 } from "@/lib/catalog-category";
+import { getRekognition, hasAwsCredentials } from "@/lib/aws-rekognition.server";
 import { isFfmpegAvailable, runFfmpeg } from "@/lib/ffmpeg.server";
 import {
   findUploadedFilePath,
@@ -14,7 +15,6 @@ import {
 } from "@/lib/upload-file.server";
 import {
   DetectLabelsCommand,
-  RekognitionClient,
 } from "@aws-sdk/client-rekognition";
 import { randomUUID } from "crypto";
 import fs from "fs/promises";
@@ -32,21 +32,8 @@ export type CatalogRead = {
 
 const EXTRA_FILE = "catalog-categories.json";
 
-function hasAwsCredentials() {
-  return Boolean(
-    process.env.AWS_ACCESS_KEY_ID?.trim() &&
-      process.env.AWS_SECRET_ACCESS_KEY?.trim(),
-  );
-}
 
-let rekognition: RekognitionClient | null = null;
 
-function getRekognition() {
-  rekognition ??= new RekognitionClient({
-    region: process.env.AWS_REGION?.trim() || "eu-west-1",
-  });
-  return rekognition;
-}
 
 function extraPath() {
   return path.join(getUploadDirectory(), EXTRA_FILE);

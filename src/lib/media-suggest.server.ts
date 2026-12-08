@@ -1,8 +1,9 @@
 import {
   DetectLabelsCommand,
   DetectTextCommand,
-  RekognitionClient,
 } from "@aws-sdk/client-rekognition";
+
+import { getRekognition, hasAwsCredentials } from "@/lib/aws-rekognition.server";
 
 export type CleanupSuggestion = {
   id: string;
@@ -14,21 +15,8 @@ export type CleanupSuggestion = {
   height: number;
 };
 
-function hasAwsCredentials() {
-  return Boolean(
-    process.env.AWS_ACCESS_KEY_ID?.trim() &&
-      process.env.AWS_SECRET_ACCESS_KEY?.trim(),
-  );
-}
 
-let rekognition: RekognitionClient | null = null;
 
-function getRekognition() {
-  rekognition ??= new RekognitionClient({
-    region: process.env.AWS_REGION?.trim() || "eu-west-1",
-  });
-  return rekognition;
-}
 
 function boxFrom(
   box:

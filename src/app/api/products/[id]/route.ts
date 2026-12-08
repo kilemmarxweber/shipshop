@@ -9,7 +9,7 @@ import { APP_CURRENCIES } from "@/lib/money";
 import { normalizeMotions, SOUNDTRACK_START_MAX_MS } from "@/lib/montage";
 import { SOLD_ORDER_STATUS_FILTER } from "@/lib/sold-orders";
 import { SHOP_HOURS_SELECT } from "@/lib/shop-hours";
-import { relativeUploadPathFromUrl } from "@/lib/upload-file.server";
+import { isAllowedProductMediaUrl } from "@/lib/upload-file.server";
 import { endProductPromo } from "@/lib/shiprewards/grant";
 
 const updateSchema = z.object({
@@ -30,9 +30,6 @@ const updateSchema = z.object({
   creatorCommissionBps: z.number().int().min(0).max(5000).optional(),
 });
 
-function isAllowedProductMediaUrl(url: string) {
-  return Boolean(relativeUploadPathFromUrl(url)) || url.includes("picsum.photos");
-}
 
 async function assertCanEdit(userId: string, shopId: string) {
   const access = await assertCanManageShop(userId, shopId);

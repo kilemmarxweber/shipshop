@@ -1,9 +1,9 @@
 import { createHash } from "crypto";
 import {
   DetectModerationLabelsCommand,
-  RekognitionClient,
 } from "@aws-sdk/client-rekognition";
 import type { MediaModerationDecision, Prisma } from "@/generated/prisma/client";
+import { getRekognition, hasAwsCredentials } from "@/lib/aws-rekognition.server";
 import { assertChipShopOwner } from "@/lib/kyc";
 import { extractVideoJpegFrames } from "@/lib/moderation-frames.server";
 import { getAppConfig } from "@/lib/content-source";
@@ -45,12 +45,6 @@ function provider() {
   return (process.env.MODERATION_PROVIDER ?? "rekognition").toLowerCase();
 }
 
-function hasAwsCredentials() {
-  return Boolean(
-    process.env.AWS_ACCESS_KEY_ID?.trim() &&
-      process.env.AWS_SECRET_ACCESS_KEY?.trim(),
-  );
-}
 
 /** Sans clés AWS : pas d'appel Rekognition / ffmpeg. */
 function catalogModerationActive() {
@@ -99,14 +93,7 @@ function classifyLabels(labels: ModerationLabel[]): Omit<ScanResult, "labels"> {
   return { category: "clean", score: 0 };
 }
 
-let rekognition: RekognitionClient | null = null;
 
-function getRekognition() {
-  rekognition ??= new RekognitionClient({
-    region: process.env.AWS_REGION?.trim() || "eu-west-1",
-  });
-  return rekognition;
-}
 
 async function detectImageLabels(buffer: Buffer): Promise<ModerationLabel[]> {
   const out = await getRekognition().send(

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, ChevronLeft, Megaphone, Pause, PlayCircle, Play, Volume2, VolumeX } from "lucide-react";
+import { ArrowRight, ChevronLeft, Megaphone, Pause, PlayCircle, Play, Plus, Trash2, Volume2, VolumeX } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
@@ -12,7 +12,29 @@ import type { GrowthSurface } from "@/lib/growth/use-growth-surface";
 import { isVideoUrl } from "@/lib/media";
 import { cn } from "@/lib/utils";
 
-export type ViewerStory = NonNullable<GrowthSurface["stories"]>[number];
+export type ViewerStory = NonNullable<GrowthSurface["stories"]>[number] & {
+  createdAt?: string;
+};
+
+/** Auteur affiché en en-tête (stories vendeur). Absent = stories partenaires. */
+export type StoryAuthor = {
+  name: string;
+  logoUrl?: string | null;
+  /** Vendeur connecté : peut retirer ou ajouter des stories. */
+  canManage?: boolean;
+  onAdd?: () => void;
+  onDelete?: (storyId: string) => void;
+};
+
+function timeAgo(iso: string | null | undefined) {
+  if (!iso) return null;
+  const ms = Date.now() - new Date(iso).getTime();
+  if (!Number.isFinite(ms)) return null;
+  const minutes = Math.max(0, Math.round(ms / 60000));
+  if (minutes < 1) return "à l’instant";
+  if (minutes < 60) return `il y a ${minutes} min`;
+  return `il y a ${Math.round(minutes / 60)} h`;
+}
 
 /** Durée d'une story photo (comme un statut WhatsApp). */
 const PHOTO_MS = 6000;
@@ -49,11 +71,13 @@ export function StoryViewer({
   stories,
   startIndex,
   onClose,
+  author,
 }: {
   stories: ViewerStory[];
   /** null = fermé. */
   startIndex: number | null;
   onClose: () => void;
+  author?: StoryAuthor;
 }) {
   if (startIndex === null || stories.length === 0 || typeof document === "undefined") return null;
   return createPortal(
@@ -62,6 +86,7 @@ export function StoryViewer({
       stories={stories}
       startIndex={Math.min(startIndex, stories.length - 1)}
       onClose={onClose}
+      author={author}
     />,
     document.body,
   );
@@ -71,14 +96,18 @@ function StoryPlayer({
   stories,
   startIndex,
   onClose,
+  author,
 }: {
   stories: ViewerStory[];
   startIndex: number;
   onClose: () => void;
+  author?: StoryAuthor;
 }) {
   const { t } = useI18n();
   const router = useRouter();
-  const [{ index, cycle }, setPos] = useState({ index: startIndex, cycle: 0 });
+  const [{ index: rawIndex, cycle }, setPos] = useState({ index: startIndex, cycle: 0 });
+  // Une story retirée raccourcit la liste : rester dans les bornes.
+  const index = Math.min(rawIndex, Math.max(0, stories.length - 1));
   const [held, setHeld] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [notice, setNotice] = useState(() => !readNoticeSeen());
@@ -222,7 +251,7 @@ function StoryPlayer({
       : t("discover.storyCtaDiscover");
 
   function runCta() {
-    trackClick(story.id);
+    if (!author) trackClick(story.id);
     if (external) {
       window.open(href, "_blank", "noopener,noreferrer");
       return;
@@ -314,15 +343,49 @@ function StoryPlayer({
           >
             <ChevronLeft className="size-6" />
           </button>
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#00C853]">
-            <Megaphone className="size-4" aria-hidden />
-          </span>
+          {author ? (
+            <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-white bg-[#222] text-sm font-black">
+              {author.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={author.logoUrl} alt="" className="size-full object-cover" />
+              ) : (
+                author.name.trim().slice(0, 1).toUpperCase() || "S"
+              )}
+            </span>
+          ) : (
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#00C853]">
+              <Megaphone className="size-4" aria-hidden />
+            </span>
+          )}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-extrabold">{t("discover.storiesHeading")}</p>
+            <p className="truncate text-sm font-extrabold">
+              {author ? author.name : t("discover.storiesHeading")}
+            </p>
             <p className="truncate text-xs text-white/75">
-              {t("discover.storySponsored")} · {index + 1}/{stories.length}
+              {author ? (timeAgo(story.createdAt) ?? "Story") : t("discover.storySponsored")} · {index + 1}/
+              {stories.length}
             </p>
           </div>
+          {author?.canManage && author.onAdd ? (
+            <button
+              type="button"
+              onClick={author.onAdd}
+              aria-label="Ajouter une story"
+              className="pointer-events-auto grid size-9 place-items-center rounded-full bg-black/35 active:bg-white/15"
+            >
+              <Plus className="size-5" />
+            </button>
+          ) : null}
+          {author?.canManage && author.onDelete ? (
+            <button
+              type="button"
+              onClick={() => author.onDelete?.(story.id)}
+              aria-label="Retirer cette story"
+              className="pointer-events-auto grid size-9 place-items-center rounded-full bg-black/35 active:bg-white/15"
+            >
+              <Trash2 className="size-[18px]" />
+            </button>
+          ) : null}
           {isVideo ? (
             <button
               type="button"
@@ -347,9 +410,11 @@ function StoryPlayer({
             {story.category}
           </span>
         ) : null}
-        <h2 className="mt-2 line-clamp-3 text-2xl font-black leading-tight text-balance drop-shadow">
-          {story.title}
-        </h2>
+        {story.title ? (
+          <h2 className="mt-2 line-clamp-3 text-2xl font-black leading-tight text-balance drop-shadow">
+            {story.title}
+          </h2>
+        ) : null}
         {story.body ? (
           <p className="mt-1.5 line-clamp-4 text-sm leading-snug text-white/90">{story.body}</p>
         ) : null}
@@ -375,7 +440,11 @@ function StoryPlayer({
               <PlayCircle className="size-8 text-[#0F8A5F]" aria-hidden />
             </span>
             <h3 className="mt-3 text-lg font-black">{t("discover.storyNoticeTitle")}</h3>
-            <p className="mt-1.5 text-sm leading-snug text-[#4A5A52]">{t("discover.storyNoticeText")}</p>
+            <p className="mt-1.5 text-sm leading-snug text-[#4A5A52]">
+              {author
+                ? "Les stories défilent toutes seules et en boucle, comme les statuts WhatsApp ou les stories Facebook. Le son des vidéos est activé."
+                : t("discover.storyNoticeText")}
+            </p>
             <button
               type="button"
               onClick={closeNotice}

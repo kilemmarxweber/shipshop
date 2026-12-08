@@ -1,3 +1,5 @@
+import { escapeHtml } from "@/lib/html-escape";
+
 export const ANDROID_PACKAGE = "com.kilemmarxweber.ShipShop";
 
 export const PLAY_STORE_URL = `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}`;
@@ -53,13 +55,6 @@ export function androidShareDecision(visit: ShareVisit): ShareDecision {
   return "open-app";
 }
 
-function escapeHtml(value: string) {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
 
 export function installPageHtml(path: string) {
   const intent = escapeHtml(androidIntentUrl(path));

@@ -54,3 +54,6 @@ next-env.d.ts
 
 /src/generated/prisma
 backups/
+
+# Dépôt externe local (pas un sous-module du projet)
+/ECC/

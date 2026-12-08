@@ -275,3 +275,15 @@ export function refundProductCents(order: { productCents: number }) {
 export function parseCurrencyCode(currency?: string | null) {
   return parseCurrency(currency);
 }
+
+/** Frais de vente d'une commande : montant figé s'il existe, sinon calculé au taux (bps). */
+export function resolveSaleFeeCents(
+  productCents: number,
+  saleFeeCents?: number,
+  saleFeeBps?: number,
+) {
+  if (saleFeeCents != null) return saleFeeCents;
+  return Math.floor(
+    (Math.max(0, productCents) * (saleFeeBps ?? SALE_FEE_BPS_DEFAULT)) / 10_000,
+  );
+}

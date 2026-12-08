@@ -11,6 +11,7 @@ import { PageLoader } from "@/components/page-loader";
 import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { centsToUsd, usdToCents } from "@/lib/amount-input";
 
 type PricingMode = "PER_KM" | "FLAT_ZONE" | "COMMUNE" | "BUS_STOP";
 
@@ -58,15 +59,7 @@ const MODES: { value: PricingMode; label: string }[] = [
   { value: "BUS_STOP", label: "Arrêt de bus" },
 ];
 
-function centsToUsd(cents: number) {
-  return (cents / 100).toFixed(2);
-}
 
-function usdToCents(v: string) {
-  const n = Number(v.replace(",", "."));
-  if (!Number.isFinite(n)) return 0;
-  return Math.round(n * 100);
-}
 
 export default function AdminDeliveryPage() {
   const { data: session } = authClient.useSession();

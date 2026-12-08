@@ -103,6 +103,7 @@ import { useRouter } from "next/navigation";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { copyText } from "@/lib/copy-text";
+import { compactCount } from "@/lib/growth/challenge-look";
 
 type LiveDetail = {
   id: string;
@@ -2823,12 +2824,6 @@ function nameColor(id: string) {
   return NAME_COLORS[hash] ?? NAME_COLORS[0];
 }
 
-function compactCount(n: number) {
-  if (n >= 1_000_000)
-    return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
-  return String(n);
-}
 
 type LiveChatRow = {
   id: string;

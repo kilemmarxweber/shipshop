@@ -8,7 +8,7 @@ import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { QrScanCamera } from "@/components/qr-scan-camera";
 import { parseHandoverQrPayload } from "@/lib/handover";
-import { SALE_FEE_BPS_DEFAULT } from "@/lib/platform-fee-math";
+import { resolveSaleFeeCents } from "@/lib/platform-fee-math";
 import {
   CANCEL_REASONS,
   type CancelReasonCode,
@@ -71,16 +71,6 @@ type Order = {
   } | null;
 };
 
-function resolveSaleFeeCents(
-  productCents: number,
-  saleFeeCents?: number,
-  saleFeeBps?: number,
-) {
-  if (saleFeeCents != null) return saleFeeCents;
-  return Math.floor(
-    (Math.max(0, productCents) * (saleFeeBps ?? SALE_FEE_BPS_DEFAULT)) / 10_000,
-  );
-}
 
 export default function VendorOrdersPage() {
   const { t } = useI18n();

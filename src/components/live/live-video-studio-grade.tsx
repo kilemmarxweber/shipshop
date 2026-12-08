@@ -14,10 +14,8 @@ import {
 } from "@/lib/growth/live-video-filters";
 import { cn } from "@/lib/utils";
 import type { CSSProperties } from "react";
+import { clamp } from "@/lib/clamp";
 
-function clamp(n: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, n));
-}
 
 function stickerStyle(
   pose: FacePose,

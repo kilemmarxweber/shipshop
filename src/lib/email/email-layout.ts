@@ -1,12 +1,8 @@
 import { getEmailLogoSrc } from "./email-logo";
 
-export function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
+import { escapeHtml } from "@/lib/html-escape";
+
+export { escapeHtml };
 
 export function appDisplayName() {
   return (

@@ -32,14 +32,7 @@ export function safeFileName(value: string) {
   );
 }
 
-export function escapeHtml(value: string | null | undefined) {
-  return (value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+export { escapeHtml } from "@/lib/html-escape";
 
 function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T) {
   return Promise.race([promise, new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms))]);

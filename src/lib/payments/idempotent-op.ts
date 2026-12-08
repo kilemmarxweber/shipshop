@@ -26,10 +26,13 @@ export function snapshotJson(value: unknown): Prisma.InputJsonValue {
   ) as Prisma.InputJsonValue;
 }
 
+/** Violation d'unicité Prisma (P2002), même si l'erreur a été enveloppée. */
 export function isUniqueConflict(error: unknown) {
   return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === "P2002"
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code: unknown }).code === "P2002"
   );
 }
 

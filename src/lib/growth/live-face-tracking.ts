@@ -1,3 +1,5 @@
+import { clamp } from "@/lib/clamp";
+
 /**
  * Tracking visage pour filtres Live / Studio AR.
  * Coordonnées normalisées 0–1 (origine haut-gauche de la frame vidéo).
@@ -89,9 +91,6 @@ export function defaultFacePose(now = Date.now()): FacePose {
   });
 }
 
-function clamp(n: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, n));
-}
 
 function lerp(a: number, b: number, t: number) {
   return a + (b - a) * t;

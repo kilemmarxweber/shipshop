@@ -5,6 +5,7 @@ import { cn, formatMoney } from "@/lib/utils";
 import { X } from "lucide-react";
 import Link from "next/link";
 import { useRef } from "react";
+import { clamp } from "@/lib/clamp";
 
 type Props = {
   overlays: LiveOverlay[];
@@ -17,9 +18,6 @@ type Props = {
   onCommit?: (next: LiveOverlay[]) => void;
 };
 
-function clamp(n: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, n));
-}
 
 export function LiveStageOverlays({
   overlays,

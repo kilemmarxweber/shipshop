@@ -36,7 +36,7 @@ import { expireDuePromos } from "@/lib/shiprewards/grant";
 import { BOOST_FEED_EVERY } from "@/lib/shop-boost";
 import { assertCanManageShop, managedShopsWhere } from "@/lib/shop-access";
 import { SOLD_ORDER_STATUS_FILTER, soldOrdersCount } from "@/lib/sold-orders";
-import { relativeUploadPathFromUrl } from "@/lib/upload-file.server";
+import { isAllowedProductMediaUrl } from "@/lib/upload-file.server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -254,11 +254,6 @@ const createSchema = z.object({
   status: z.enum(["DRAFT", "ACTIVE"]).default("DRAFT"),
 });
 
-function isAllowedProductMediaUrl(url: string) {
-  return (
-    Boolean(relativeUploadPathFromUrl(url)) || url.includes("picsum.photos")
-  );
-}
 
 export async function GET(req: Request) {
   try {

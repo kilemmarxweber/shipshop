@@ -26,9 +26,6 @@ importers:
       '@mediapipe/tasks-vision':
         specifier: 0.10.21
         version: 0.10.21
-      '@portabletext/react':
-        specifier: ^8.0.1
-        version: 8.0.1(react@19.3.0)
       '@prisma/adapter-pg':
         specifier: ^7.10.0
         version: 7.10.1
@@ -50,9 +47,6 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
-      cn:
-        specifier: ^0.4.0
-        version: 0.4.0
       html2canvas-pro:
         specifier: ^2.6.6
         version: 2.6.6
@@ -4327,11 +4321,6 @@ packages:
 
   cn@0.2.6:
     resolution: {integrity: sha512-+i4L0zUGgRcEnhsxueVrP7iBGxBx5iD0WOTYg1MwFEu2ZyCmH5Ov2V1cul2Ht5UchRQQgftCf4be/RxspuW6QQ==}
-    engines: {node: '>=20'}
-    hasBin: true
-
-  cn@0.4.0:
-    resolution: {integrity: sha512-qOAeUhPwPzBxx6jaeQdo646XIKliKHc2j1ZF7Ngb1o0pJZKH5gq8FkA0aVdUdPFUDXNXyUCXpCtoJISo6dhizg==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -12784,8 +12773,6 @@ snapshots:
   clsx@2.1.1: {}
 
   cn@0.2.6: {}
-
-  cn@0.4.0: {}
 
   code-block-writer@13.0.3: {}
 

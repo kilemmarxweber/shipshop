@@ -6,6 +6,7 @@ import {
     mediaUploadToastMessage,
     uploadCompressedMedia,
 } from "@/lib/compress-media";
+import { canFilterPhoto, PhotoFilterSheet } from "@/components/photo-filter-sheet";
 import { iosInlineVideo } from "@/lib/ios-inline-video";
 import {
     isVideoUrl,
@@ -29,6 +30,7 @@ import {
     Loader2,
     Plus,
     Scan,
+    Sparkles,
     Star,
     X,
 } from "lucide-react";
@@ -73,6 +75,8 @@ export function MediaUploader({
   const [uploading, setUploading] = useState(false);
   const [probes, setProbes] = useState<Record<string, ImageProbe>>({});
   const [active, setActive] = useState<string | null>(null);
+  /** Photo ouverte dans les filtres beauté. */
+  const [filtering, setFiltering] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const cameraSupported = useMemo(() => {
     if (typeof window === "undefined") return false;
@@ -443,6 +447,20 @@ export function MediaUploader({
             </p>
           ) : null}
           <p className="text-[11px] text-muted-foreground">{activeProbe.tip}</p>
+          {canFilterPhoto(active) ? (
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => {
+                setFiltering(active);
+                setActive(null);
+              }}
+              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-primary/12 text-xs font-bold text-primary disabled:opacity-50"
+            >
+              <Sparkles className="size-4" />
+              Filtres beauté
+            </button>
+          ) : null}
           <div className="flex h-36 items-center justify-center overflow-hidden rounded-xl bg-black/80">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -452,6 +470,18 @@ export function MediaUploader({
             />
           </div>
         </div>
+      ) : null}
+
+      {filtering ? (
+        <PhotoFilterSheet
+          key={filtering}
+          url={filtering}
+          onClose={() => setFiltering(null)}
+          onApplied={(nextUrl) => {
+            const target = filtering;
+            onChange(urls.map((item) => (item === target ? nextUrl : item)));
+          }}
+        />
       ) : null}
     </div>
   );

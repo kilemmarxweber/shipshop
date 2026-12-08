@@ -38,16 +38,19 @@ import { useRequireSession } from "@/lib/use-require-session";
 import { cn, formatMoney } from "@/lib/utils";
 import { notifyWalletUpdated, WALLET_UPDATED_EVENT } from "@/lib/wallet-events";
 import {
-    BadgeCheck,
-    Camera,
-    LogOut,
-    Pencil,
-    Phone,
-    ShoppingCart,
-    Store,
-    Trash2,
-    Trophy,
-    Wallet,
+  BadgeCheck,
+  Bell,
+  Camera,
+  ChevronRight,
+  Heart,
+  LogOut,
+  Pencil,
+  Phone,
+  ShoppingCart,
+  Store,
+  Trash2,
+  Trophy,
+  Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -660,6 +663,25 @@ export default function ProfilePage() {
             {mode === "seller" ? "Boutique" : "Commandes"}
           </p>
         </Link>
+      </div>
+
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        {(
+          [
+            ["/profile/liked", "J’aime", Heart],
+            ["/notifications/settings", "Notifications", Bell],
+          ] as const
+        ).map(([href, label, Icon]) => (
+          <Link
+            key={href}
+            href={href}
+            className="flex items-center gap-2 rounded-2xl border border-border bg-surface px-3 py-2.5 text-sm font-semibold"
+          >
+            <Icon className="size-4 text-primary" />
+            <span className="flex-1">{label}</span>
+            <ChevronRight className="size-4 text-muted-foreground" />
+          </Link>
+        ))}
       </div>
 
       {mode === "buyer" ? (

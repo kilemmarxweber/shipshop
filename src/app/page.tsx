@@ -20,7 +20,7 @@ import {
 } from "@/components/feed-load-trigger";
 import { FeedSoundtrackPlayer } from "@/components/feed-soundtrack-player";
 import { FollowShopButton } from "@/components/follow-shop-button";
-import { ChallengeCard } from "@/components/growth/challenge-card";
+import { ChallengesBoardCard } from "@/components/growth/challenges-board-card";
 import { GrowthFeedFormats } from "@/components/growth/feed-formats";
 import type { MessagePath } from "@/components/i18n-provider";
 import { useI18n } from "@/components/i18n-provider";
@@ -30,6 +30,12 @@ import { ProductCommentsSheet } from "@/components/product-comments-sheet";
 import { ProductImageCarousel } from "@/components/product-image-carousel";
 import { ShareMenu } from "@/components/share-menu";
 import { ShopBrand, ShopLiveAvatar } from "@/components/shop-brand";
+import { ShopStoryViewer } from "@/components/shop-story-viewer";
+import {
+  NearbyShopsCard,
+  useNearbyShops,
+  type NearbyShop,
+} from "@/components/nearby-shops-card";
 import {
     Sheet,
     SheetContent,
@@ -83,12 +89,13 @@ import { ScrollAdFeedSurface } from "@/lib/use-scroll-ad";
 import { withLikeLock } from "@/lib/like-guard";
 import { FavoriteHeart } from "@/components/motion/favorite-heart";
 import { AnimatedCounter } from "@/components/motion/animated-counter";
+import { useStoryShops } from "@/lib/shop-stories";
 import { cn, formatMoney } from "@/lib/utils";
 import { peekWantedNavigation } from "@/lib/wanted-list-events";
 import { MessageCircle, Share2, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 type Product = {
@@ -129,6 +136,10 @@ type Product = {
 };
 
 type FeedTab = "foryou" | "following" | "wanted";
+
+/** Carte « Boutiques près de toi » : après le 5e produit, puis tous les 30. */
+const NEARBY_FIRST = 5;
+const NEARBY_EVERY = 30;
 
 function resetHomeFeedScroll(snapEl?: HTMLElement | null) {
   if (typeof document === "undefined") return;
@@ -272,18 +283,54 @@ export default function FeedPage() {
     surface,
   } = useGrowthSurface();
   const openLives = useOpenLives();
-  const feedRows = useMemo(
-    () =>
+  /** Boutique dont on regarde les stories (avatar du mur). */
+  const [storyShop, setStoryShop] = useState<Product["shop"] | null>(null);
+  const storyShopIds = useStoryShops(
+    tab === "foryou" || tab === "following"
+      ? products.map((item) => item.shop.id)
+      : [],
+  );
+  const nearbyShops = useNearbyShops(near, tab === "foryou");
+  const feedRows = useMemo(() => {
+    const woven =
       tab === "foryou"
         ? placeChallenges("feed", products, (item) => item.id)
         : products.map((item) => ({
             kind: "item" as const,
             item,
             key: item.id,
-          })),
-    [tab, products, placeChallenges],
-  );
+          }));
+    type Row =
+      | (typeof woven)[number]
+      | { kind: "nearby"; key: string; shops: NearbyShop[] };
+    if (tab !== "foryou" || !nearbyShops || nearbyShops.length < 2) {
+      return woven as Row[];
+    }
+    // Chaque carte met d'autres boutiques en tête.
+    const out: Row[] = [];
+    let items = 0;
+    let shown = 0;
+    for (const row of woven) {
+      out.push(row);
+      if (row.kind !== "item") continue;
+      items += 1;
+      if (
+        items === NEARBY_FIRST ||
+        (items > NEARBY_FIRST && (items - NEARBY_FIRST) % NEARBY_EVERY === 0)
+      ) {
+        const shift = (shown * 3) % nearbyShops.length;
+        out.push({
+          kind: "nearby",
+          key: `nearby:${items}`,
+          shops: [...nearbyShops.slice(shift), ...nearbyShops.slice(0, shift)],
+        });
+        shown += 1;
+      }
+    }
+    return out;
+  }, [tab, products, placeChallenges, nearbyShops]);
   const wanted = wantedFeed.items;
+  const closeStory = useCallback(() => setStoryShop(null), []);
   const loading = tab === "wanted" ? wantedFeed.loading : productFeed.loading;
   // Pour toi : attendre surface + 1ʳᵉ page pour peindre challenge/produit d’un coup (pas de flash)
   const holdFirstPaint =
@@ -396,6 +443,19 @@ export default function FeedPage() {
       }),
     );
   }
+
+  // Story fermée : le son revient sur la carte visible.
+  const storyWasOpen = useRef(false);
+  useEffect(() => {
+    if (storyShop) {
+      storyWasOpen.current = true;
+      return;
+    }
+    if (!storyWasOpen.current) return;
+    storyWasOpen.current = false;
+    syncVisibleSoundIcon();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storyShop]);
 
   const productSoundKey = `${products.length}:${products[0]?.id ?? ""}:${products.at(-1)?.id ?? ""}`;
 
@@ -840,19 +900,34 @@ export default function FeedPage() {
       >
         {feedRows.map((row, index) => {
           if (row.kind === "challenge") {
+            // Tableau « Challenges du moment » : celui de cet emplacement
+            // en avant, puis les autres encore ouverts.
+            const board = [
+              row.challenge,
+              ...(surface?.challenges ?? []).filter(
+                (other) => other.id !== row.challenge.id && !other.done,
+              ),
+            ];
             return (
               <article
                 key={`${tab}:${row.key}`}
                 className="feed-snap-item feed-challenge-item relative col-span-2 flex h-full min-h-full w-full shrink-0 flex-col overflow-hidden md:px-0"
               >
-                <ChallengeCard
-                  challenge={row.challenge}
-                  template={row.template}
-                  busy={busyId === row.challenge.id}
-                  onJoin={() => void joinChallenge(row.challenge.id)}
-                  size="feed"
-                  className="h-full min-h-0 w-full flex-1 rounded-none rounded-b-[1.15rem] sm:rounded-[1.5rem]"
+                <ChallengesBoardCard
+                  challenges={board}
+                  busyId={busyId}
+                  onJoin={(challenge) => void joinChallenge(challenge.id)}
                 />
+              </article>
+            );
+          }
+          if (row.kind === "nearby") {
+            return (
+              <article
+                key={`${tab}:${row.key}`}
+                className="feed-snap-item relative flex h-full min-h-full w-full shrink-0 flex-col overflow-hidden"
+              >
+                <NearbyShopsCard shops={row.shops} />
               </article>
             );
           }
@@ -977,6 +1052,12 @@ export default function FeedPage() {
                           router.push(`/live/${liveId}`);
                           return;
                         }
+                        // Avatar : stories de cette boutique, sinon sa page.
+                        if (storyShopIds.has(p.shop.id)) {
+                          resetFeedAudioFocus();
+                          setStoryShop(p.shop);
+                          return;
+                        }
                         router.push(`/shop/${p.shop.slug}`);
                       }}
                       className="grid place-items-center"
@@ -986,6 +1067,7 @@ export default function FeedPage() {
                         name={p.shop.name}
                         logoUrl={p.shop.logoUrl}
                         live={Boolean(liveId)}
+                        story={storyShopIds.has(p.shop.id)}
                         className="size-11"
                       />
                     </button>
@@ -1130,6 +1212,12 @@ export default function FeedPage() {
             prev.map((p) => (p.id === id ? { ...p, commentsCount: count } : p)),
           )
         }
+      />
+      <ShopStoryViewer
+        shopId={storyShop?.id ?? null}
+        fallbackName={storyShop?.name}
+        fallbackLogoUrl={storyShop?.logoUrl}
+        onClose={closeStory}
       />
       <BuyProductSheet
         product={buyProduct}

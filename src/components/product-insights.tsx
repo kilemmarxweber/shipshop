@@ -11,6 +11,7 @@ import { fetchJson } from "@/lib/fetch-json";
 import { isVideoUrl, videoPosterUrl } from "@/lib/media";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { compactCount } from "@/lib/growth/challenge-look";
 
 /**
  * Blocs de la fiche produit de l'app mobile : statistiques (vues, j'aime,
@@ -21,11 +22,6 @@ const TONE = { green: "#00C853", orange: "#E8890C", red: "#D92D20" } as const;
 /** Un article publié il y a moins de 14 jours est « Nouveau ». */
 const NEW_DAYS = 14;
 
-function compactCount(value: number) {
-  if (value < 1000) return String(value);
-  if (value < 1_000_000) return `${(value / 1000).toFixed(value < 10_000 ? 1 : 0).replace(/\.0$/, "")} k`;
-  return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, "")} M`;
-}
 
 export function ProductStats({
   views,

@@ -4,6 +4,7 @@ import { usePageBack } from "@/components/back-nav-context";
 import { useI18n, type MessagePath } from "@/components/i18n-provider";
 import { type AddressState } from "@/components/kinshasa-address-form";
 import { MediaUploader } from "@/components/media-uploader";
+import { MyStorySheet } from "@/components/my-story-sheet";
 import { PageLoader } from "@/components/page-loader";
 import {
     PublishMontage,
@@ -62,6 +63,7 @@ import {
     Search,
     Shirt,
     Sparkles,
+  CircleDashed,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -137,6 +139,7 @@ function PublishInner() {
   const [soundtrackStartMs, setSoundtrackStartMs] = useState(0);
   const [localClip, setLocalClip] = useState<LocalMontageClip | null>(null);
   const [montageOpen, setMontageOpen] = useState(false);
+  const [storyOpen, setStoryOpen] = useState(false);
   const [imageMotions, setImageMotions] = useState<string[]>([]);
   const localClipRef = useRef<LocalMontageClip | null>(null);
   const [loading, setLoading] = useState(false);
@@ -633,6 +636,40 @@ function PublishInner() {
               </div>
             </SheetContent>
           </Sheet>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (!shopId) {
+                toast.message("Choisis d’abord une boutique");
+                return;
+              }
+              setStoryOpen(true);
+            }}
+            className="flex w-full items-center gap-3 rounded-2xl border border-border bg-surface px-3.5 py-3 text-left transition hover:border-primary/40 hover:bg-surface-2 active:scale-[0.99]"
+          >
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#FF7A1A]/15 text-[#FF7A1A]">
+              <CircleDashed className="size-5" strokeWidth={1.75} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="text-sm font-semibold text-foreground">Ma story</span>
+              <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">
+                Publier ces médias en story (72 h) ou voir la story active
+              </span>
+            </span>
+            <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+          </button>
+          {activeShop ? (
+            <MyStorySheet
+              open={storyOpen}
+              onClose={() => setStoryOpen(false)}
+              shopId={activeShop.id}
+              shopName={activeShop.name}
+              shopLogoUrl={activeShop.logoUrl ?? null}
+              media={images}
+              mediaBusy={mediaBusy}
+            />
+          ) : null}
 
           <Button
             className="h-12 w-full font-bold"
