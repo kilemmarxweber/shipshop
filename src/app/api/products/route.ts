@@ -273,6 +273,8 @@ export async function GET(req: Request) {
     const mine = searchParams.get("mine") === "1";
     const following = searchParams.get("following") === "1";
     const deals = searchParams.get("deals") === "1";
+    /** Produits aimés par l'utilisateur connecté (page « J'aime »). */
+    const liked = searchParams.get("liked") === "1";
     const status = searchParams.get("status");
     const cursorRaw = searchParams.get("cursor");
     const nearLat = Number.parseFloat(searchParams.get("nearLat") ?? "");
@@ -594,6 +596,12 @@ export async function GET(req: Request) {
     }
     if (category) and.push({ category });
     if (shopId && !following) and.push({ shopId });
+    if (liked) {
+      if (!session) {
+        return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+      }
+      and.push({ likes: { some: { userId: session.user.id } } });
+    }
     if (q) {
       and.push({
         OR: [
@@ -605,6 +613,7 @@ export async function GET(req: Request) {
     // Pour toi (sans filtre) : classement sur un vivier large, voir feed-foryou.
     const forYou =
       !following &&
+      !liked &&
       !searching &&
       !shopId &&
       !deals &&
@@ -818,6 +827,7 @@ export async function GET(req: Request) {
     const sponsoredIds = new Set<string>();
     if (
       !following &&
+      !liked &&
       !searching &&
       !shopId &&
       !deals &&

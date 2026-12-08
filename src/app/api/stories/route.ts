@@ -5,10 +5,12 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { enforceApiSecurity } from "@/lib/security";
 import { getSession } from "@/lib/session";
 import { assertCanManageShop } from "@/lib/shop-access";
+import {
+  schedulePurgeExpiredStories,
+  STORY_TTL_MS,
+} from "@/lib/shop-stories.server";
 import { relativeUploadPathFromUrl } from "@/lib/upload-file.server";
 
-/** Une story vendeur reste visible 24 h, comme un statut WhatsApp. */
-const STORY_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_ACTIVE_PER_SHOP = 30;
 
 const storySelect = {
@@ -33,6 +35,7 @@ export async function GET(req: Request) {
     session,
   });
   if (blocked) return blocked;
+  schedulePurgeExpiredStories();
 
   const { searchParams } = new URL(req.url);
   const now = new Date();
@@ -118,6 +121,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Story invalide" }, { status: 400 });
   }
   const body = parsed.data;
+  schedulePurgeExpiredStories();
 
   const access = await assertCanManageShop(session.user.id, body.shopId);
   if (!access.ok) {

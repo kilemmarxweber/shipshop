@@ -474,7 +474,9 @@ export async function processDueJobs(opts: { limit?: number } = {}) {
           body: job.body,
           data: { ...data, href: job.href, jobId: job.id },
           sound,
-          priority: job.priority === "low" ? "normal" : "high",
+          // Toujours "high" : livrée tout de suite même téléphone en veille
+          // (Doze). Le tri par importance reste fait par les canaux Android.
+          priority: "high",
           channelId: androidChannel(job.category),
           badge: badgeOf(job.userId),
           ttl: job.expiresAt

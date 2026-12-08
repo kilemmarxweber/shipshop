@@ -311,7 +311,7 @@ model Shop {
   @@map("shop")
 }
 
-/// Story vendeur (24 h) : lancée au toucher de l’avatar boutique sur le mur.
+/// Story vendeur (72 h, puis supprimée) : lancée au toucher de l’avatar boutique sur le mur.
 model ShopStory {
   id           String   @id @default(cuid())
   shopId       String

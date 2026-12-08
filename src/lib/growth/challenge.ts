@@ -100,6 +100,9 @@ const challengeEventSelect = {
   organizerName: true,
   organizerKind: true,
   status: true,
+  startsAt: true,
+  venue: true,
+  city: true,
   ticketTypes: {
     orderBy: { sortOrder: "asc" as const },
     select: { priceCents: true, name: true },

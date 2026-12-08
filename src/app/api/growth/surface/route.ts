@@ -299,6 +299,9 @@ export async function GET(req: Request) {
             organizerName: string;
             organizerKind: string;
             status: string;
+            startsAt: Date;
+            venue: string;
+            city: string;
             ticketTypes: { priceCents: number; name: string }[];
           })
         : null;
@@ -312,6 +315,7 @@ export async function GET(req: Request) {
       body: challenge.body,
       category: challenge.category,
       city: challenge.city,
+      endsAt: challenge.endsAt.toISOString(),
       completions: challenge.completions,
       done: false,
       coverUrl: coverCandidates[0] ?? null,
@@ -330,6 +334,9 @@ export async function GET(req: Request) {
             organizerName: linked.organizerName,
             organizerKind: linked.organizerKind,
             status: linked.status,
+            startsAt: linked.startsAt.toISOString(),
+            venue: linked.venue,
+            city: linked.city,
             fromPriceCents,
           }
         : null,

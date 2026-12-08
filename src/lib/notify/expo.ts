@@ -18,6 +18,8 @@ export type ExpoMessage = {
   sound?: "default" | null;
   priority?: "default" | "normal" | "high";
   channelId?: string;
+  /** Boutons d'action déclarés dans l'app (ex. « message » : Répondre / Lu). */
+  categoryId?: string;
   badge?: number;
   ttl?: number;
   threadId?: string;
