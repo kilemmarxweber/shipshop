@@ -47,3 +47,18 @@ export function messagePreview(body: string, empty = "Nouveau message") {
   if (!line) return empty;
   return line.length > 140 ? `${line.slice(0, 139)}…` : line;
 }
+
+/**
+ * Photo affichée dans la notification (avatar de l'expéditeur, logo de la
+ * boutique). Le téléphone la télécharge lui-même : URL https absolue
+ * obligatoire. Chemin relatif → préfixé par `baseUrl`. Sinon null (pas
+ * de photo plutôt qu'une image cassée).
+ */
+export function pushImageUrl(raw: string | null | undefined, baseUrl: string) {
+  const value = raw?.trim();
+  if (!value || value.startsWith("data:") || value.length > 1000) return null;
+  const url = value.startsWith("/")
+    ? `${baseUrl.replace(/\/$/, "")}${value}`
+    : value;
+  return /^https:\/\/[^\s]+$/i.test(url) ? url : null;
+}

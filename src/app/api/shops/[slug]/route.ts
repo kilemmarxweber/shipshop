@@ -10,6 +10,8 @@ import {
   shopHoursBodySchema,
 } from "@/lib/shop-hours";
 import { assertCanManageShop } from "@/lib/shop-access";
+import { shopContactBodySchema, shopContactData } from "@/lib/shop-contact";
+import { assertUniqueShopName } from "@/lib/shop-name";
 import {
   normalizeSocialLink,
   SHOP_SOCIAL_SELECT,
@@ -18,6 +20,7 @@ import {
 
 const updateSchema = z
   .object({
+    name: z.string().trim().min(2).max(80).optional(),
     logoUrl: z.string().min(1).max(500).optional().nullable(),
     description: z.string().max(500).optional().nullable(),
     fxCdfPerUsd: z.number().int().min(1).max(100_000).optional(),
@@ -29,7 +32,8 @@ const updateSchema = z
     lat: z.number().min(-90).max(90).optional(),
     lng: z.number().min(-180).max(180).optional(),
   })
-  .merge(shopSocialBodySchema);
+  .merge(shopSocialBodySchema)
+  .merge(shopContactBodySchema);
 
 /** Profil public boutique (par slug) + stats catégories. */
 export async function GET(
@@ -52,6 +56,8 @@ export async function GET(
           lng: true,
           createdAt: true,
           isActive: true,
+          contactPhone: true,
+          contactEmail: true,
           ...SHOP_HOURS_SELECT,
           ...SHOP_SOCIAL_SELECT,
           owner: {
@@ -102,7 +108,15 @@ export async function GET(
       }
     }
 
-    const { products: _p, _count, isActive, owner: ownerRow, ...rest } = shop;
+    const {
+      products: _p,
+      _count,
+      isActive,
+      owner: ownerRow,
+      contactPhone: shopPhone,
+      contactEmail: shopEmail,
+      ...rest
+    } = shop;
     // « Vérifiée » = identité du vendeur contrôlée (KYC approuvé par ShipShop).
     const verified = ownerRow?.sellerKyc?.status === "APPROVED";
     const owner = ownerRow
@@ -142,7 +156,9 @@ export async function GET(
           .map(([id, count]) => ({ id, count }))
           .sort((a, b) => b.count - a.count),
         addressHint: addressHint ?? "Kinshasa, RDC",
-        contactPhone: shop.owner?.phone ?? null,
+        // Contact de la boutique s'il est renseigné, sinon celui du vendeur.
+        contactPhone: shopPhone ?? shop.owner?.phone ?? null,
+        contactEmail: shopEmail ?? null,
         contactName: shop.owner?.name ?? null,
         isActive,
         canManage,
@@ -183,6 +199,13 @@ export async function PATCH(
       return NextResponse.json({ error: "Logo invalide" }, { status: 400 });
     }
 
+    // Nom unique sur la plateforme ; le slug (liens partagés) ne change pas.
+    const name =
+      body.name !== undefined && body.name !== shop.name
+        ? await assertUniqueShopName(body.name, shop.id)
+        : undefined;
+    const contact = shopContactData(body);
+
     let hoursData: ReturnType<typeof normalizeShopHours> | undefined;
     if (body.alwaysOpen !== undefined) {
       try {
@@ -199,6 +222,8 @@ export async function PATCH(
       prisma.shop.update({
         where: { id: shop.id },
         data: {
+          ...(name ? { name } : {}),
+          ...contact,
           ...(body.logoUrl !== undefined ? { logoUrl: body.logoUrl } : {}),
           ...(body.description !== undefined
             ? { description: body.description }
@@ -260,6 +285,8 @@ export async function PATCH(
           slug: true,
           description: true,
           logoUrl: true,
+          contactPhone: true,
+          contactEmail: true,
           currency: true,
           fxCdfPerUsd: true,
           fxKwPerUsd: true,

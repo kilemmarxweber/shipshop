@@ -169,8 +169,19 @@ export function pushSound(priority: string, quiet: boolean) {
   return priority === "low" ? null : "default";
 }
 
+/**
+ * Version des canaux créés par l'app (src/push.ts, CHANNEL_VERSION).
+ * Un canal Android est figé à sa création : pour changer son / importance,
+ * l'app crée de nouveaux id (`messages_v2`). Garder les deux en phase.
+ */
+export const ANDROID_CHANNEL_VERSION = "v2";
+
 /** Canal Android (créé par l'app) par catégorie. */
 export function androidChannel(category: string) {
+  return `${baseAndroidChannel(category)}_${ANDROID_CHANNEL_VERSION}`;
+}
+
+function baseAndroidChannel(category: string) {
   switch (category) {
     case "messages":
       return "messages";

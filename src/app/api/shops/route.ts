@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { enforceApiSecurity } from "@/lib/security";
 import { getSession } from "@/lib/session";
 import { managedShopsWhere } from "@/lib/shop-access";
+import { shopContactBodySchema, shopContactData } from "@/lib/shop-contact";
 import { assertUniqueShopName } from "@/lib/shop-name";
 import { normalizeShopSocials, shopSocialBodySchema } from "@/lib/shop-social";
 import { ensureSellerMembership } from "@/lib/system-org";
@@ -24,7 +25,8 @@ const createSchema = z
     lat: z.number().min(-90).max(90).optional(),
     lng: z.number().min(-180).max(180).optional(),
   })
-  .merge(shopSocialBodySchema);
+  .merge(shopSocialBodySchema)
+  .merge(shopContactBodySchema);
 
 export async function GET(req: Request) {
   const session = await getSession();
@@ -115,6 +117,7 @@ export async function POST(req: Request) {
     if (existing) slug = `${slug}-${Date.now().toString(36)}`;
 
     const socials = normalizeShopSocials(body);
+    const contact = shopContactData(body);
 
     const shop = await prisma.shop.create({
       data: {
@@ -132,6 +135,7 @@ export async function POST(req: Request) {
         facebookUrl: socials.facebookUrl,
         instagramUrl: socials.instagramUrl,
         xUrl: socials.xUrl,
+        ...contact,
         ...(typeof body.lat === "number" && typeof body.lng === "number"
           ? { lat: body.lat, lng: body.lng }
           : {}),

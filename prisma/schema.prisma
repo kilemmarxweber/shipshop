@@ -284,6 +284,9 @@ model Shop {
   facebookUrl    String?
   instagramUrl   String?
   xUrl           String?
+  /// Contact public de la boutique (sinon téléphone du vendeur).
+  contactPhone   String?
+  contactEmail   String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

@@ -463,6 +463,8 @@ export async function processDueJobs(opts: { limit?: number } = {}) {
     const data = asRecord(job.data);
     const groupKey = typeof data.groupKey === "string" ? data.groupKey : undefined;
     const categoryId = typeof data.categoryId === "string" ? data.categoryId : undefined;
+    // Photo (expéditeur / boutique) déjà validée en https à l'enqueue.
+    const image = typeof data.imageUrl === "string" ? data.imageUrl : undefined;
     const sound = pushSound(job.priority, quiet);
     for (const device of targets) {
       outgoing.push({
@@ -484,6 +486,7 @@ export async function processDueJobs(opts: { limit?: number } = {}) {
             : 24 * 3600,
           ...(groupKey ? { threadId: groupKey, tag: groupKey } : {}),
           ...(categoryId ? { categoryId } : {}),
+          ...(image ? { richContent: { image } } : {}),
           ...(job.priority === "critical" ? { interruptionLevel: "time-sensitive" as const } : {}),
         },
       });

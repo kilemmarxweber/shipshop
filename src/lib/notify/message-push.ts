@@ -11,9 +11,10 @@
  *   dictionnaire `push` de lib/i18n/dictionaries.ts).
  */
 import { after } from "next/server";
+import { publicAppUrl } from "@/lib/email/email-layout";
 import { dictionaries } from "@/lib/i18n/dictionaries";
 import { enqueueNotificationSafe } from "@/lib/notify/engine";
-import { messagePreview } from "@/lib/notify/routing";
+import { messagePreview, pushImageUrl } from "@/lib/notify/routing";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { normalizeUserLocale } from "@/lib/user-locale";
 
@@ -53,8 +54,8 @@ export async function notifyNewMessage(input: {
       select: {
         id: true,
         buyerId: true,
-        buyer: { select: { name: true, locale: true } },
-        shop: { select: { name: true, ownerUserId: true } },
+        buyer: { select: { name: true, locale: true, image: true } },
+        shop: { select: { name: true, ownerUserId: true, logoUrl: true } },
         product: { select: { title: true } },
       },
     }),
@@ -78,6 +79,13 @@ export async function notifyNewMessage(input: {
     for (const u of users) locales.set(u.id, u.locale ?? null);
   }
 
+  // Photo de l'expéditeur : l'acheteur s'il écrit, sinon le logo boutique.
+  // Absente ou invalide → notification sans photo.
+  const imageUrl = pushImageUrl(
+    fromBuyer ? conversation.buyer.image : conversation.shop.logoUrl,
+    publicAppUrl(),
+  );
+
   let created = 0;
   for (const userId of recipients) {
     const text = dictionaries[normalizeUserLocale(locales.get(userId))].push;
@@ -97,6 +105,7 @@ export async function notifyNewMessage(input: {
       data: {
         conversationId: conversation.id,
         messageId: input.messageId,
+        ...(imageUrl ? { imageUrl } : {}),
         ...(conversation.product?.title ? { productTitle: conversation.product.title } : {}),
       },
       dedupeKey: `msg:${input.messageId}:${userId}`,

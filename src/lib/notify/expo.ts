@@ -26,6 +26,8 @@ export type ExpoMessage = {
   tag?: string;
   collapseId?: string;
   interruptionLevel?: "active" | "critical" | "passive" | "time-sensitive";
+  /** Image affichée dans la notification (Android direct, iOS via extension). */
+  richContent?: { image?: string };
 };
 
 export type ExpoTicket =

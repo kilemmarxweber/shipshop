@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { androidChannel, categoryAllowed, DEFAULT_PREFERENCES } from "./rules";
-import { categoryFromHref, messagePreview, priorityForCategory } from "./routing";
+import { categoryFromHref, messagePreview, priorityForCategory, pushImageUrl } from "./routing";
 import { DELIVERY_EVENTS, formatDistance, formatEta, incidentLabel, renderDeliveryMessage } from "../delivery/messages";
 import { dictionaries } from "../i18n/dictionaries";
 import { renderNotice } from "./notice-text";
@@ -23,7 +23,7 @@ const cases: [string, string, string][] = [
 ];
 for (const [href, category, channel] of cases) {
   assert.equal(categoryFromHref(href), category, href);
-  assert.equal(androidChannel(categoryFromHref(href)), channel, href);
+  assert.equal(androidChannel(categoryFromHref(href)), `${channel}_v2`, href);
 }
 assert.equal(categoryFromHref(null), "orders");
 assert.equal(categoryFromHref("/orders?tab=1"), "orders");
@@ -81,3 +81,15 @@ assert.equal(renderNotice("en", invite).title, "Stage invitation");
 assert.equal(renderNotice("pt", { title: "shipdealPaidTitle", body: "shipdealPaidBody", vars: { money: "10 $" } }).body, "Pagamento confirmado · 10 $");
 
 console.log("notify/routing.test.ts OK");
+
+// Photo de notification : https absolue seulement, sinon pas de photo.
+const BASE = "https://shipshop.example.com";
+assert.equal(pushImageUrl("https://cdn.x/a.jpg", BASE), "https://cdn.x/a.jpg");
+assert.equal(pushImageUrl("/uploads/a.jpg", BASE), `${BASE}/uploads/a.jpg`);
+assert.equal(pushImageUrl("/uploads/a.jpg", `${BASE}/`), `${BASE}/uploads/a.jpg`);
+assert.equal(pushImageUrl("http://cdn.x/a.jpg", BASE), null);
+assert.equal(pushImageUrl("data:image/png;base64,xx", BASE), null);
+assert.equal(pushImageUrl("", BASE), null);
+assert.equal(pushImageUrl(null, BASE), null);
+assert.equal(pushImageUrl("/uploads/a.jpg", "http://localhost:3000"), null);
+console.log("notify/pushImageUrl OK");
