@@ -1,0 +1,111 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+
+import { sendDirectEmail } from "@/lib/messaging/direct";
+import { generateOtpCode, hashOtp } from "@/lib/password-reset";
+import {
+  passwordResetRateLimited,
+  takePasswordResetRate,
+} from "@/lib/password-reset-rate";
+import { prisma, withDbRetry } from "@/lib/prisma";
+import { logSecurityEvent } from "@/lib/security/security-events";
+import {
+  LINK_PROVIDER_LABEL,
+  SOCIAL_LINK_TTL_MINUTES,
+  isTicket,
+  maskEmail,
+  readSocialLink,
+  socialLinkAttemptsIdentifier,
+} from "@/lib/social-link";
+
+const schema = z.object({ ticket: z.string().refine(isTicket) });
+
+/**
+ * Envoie un code à l'e-mail du compte existant : le recevoir prouve que ce
+ * compte est le tien, Google/Facebook pourra alors y être relié.
+ */
+export async function POST(req: Request) {
+  const parsed = schema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Lien invalide", code: "LINK_INVALID" },
+      { status: 400 },
+    );
+  }
+  const { ticket } = parsed.data;
+
+  const found = await readSocialLink(ticket);
+  const user = found
+    ? await withDbRetry(() =>
+        prisma.user.findUnique({
+          where: { id: found.link.userId },
+          select: { id: true, name: true, email: true },
+        }),
+      )
+    : null;
+  if (!found || !user) {
+    return NextResponse.json(
+      {
+        error: "Ce lien a expiré : reconnecte-toi pour réessayer.",
+        code: "LINK_EXPIRED",
+      },
+      { status: 410 },
+    );
+  }
+
+  const limited = await takePasswordResetRate(
+    req,
+    "request",
+    `social-link:${user.id}`,
+  );
+  if (!limited.allowed) return passwordResetRateLimited(limited);
+
+  const code = generateOtpCode();
+  await withDbRetry(() =>
+    prisma.$transaction([
+      prisma.verification.update({
+        where: { id: found.rowId },
+        data: {
+          value: JSON.stringify({ ...found.link, codeHash: hashOtp(code) }),
+        },
+      }),
+      prisma.verification.deleteMany({
+        where: { identifier: socialLinkAttemptsIdentifier(ticket) },
+      }),
+    ]),
+  );
+
+  const label = LINK_PROVIDER_LABEL[found.link.providerId];
+  try {
+    await sendDirectEmail({
+      to: user.email,
+      subject: `ShipShop — relier ${label} à ton compte`,
+      title: "Code de connexion",
+      text:
+        `ShipShop — relier ${label}\n\n` +
+        `Bonjour ${user.name},\n` +
+        `Ton code pour relier ${label} à ton compte ShipShop : ${code}\n` +
+        `Il expire dans ${SOCIAL_LINK_TTL_MINUTES} minutes.\n\n` +
+        `Si tu n'as rien demandé, ignore ce message : sans ce code, rien n'est relié.`,
+    });
+  } catch {
+    logSecurityEvent({
+      type: "social_link_send_failed",
+      severity: "moderate",
+      endpoint: "/api/account/social-link/request",
+      method: "POST",
+      userId: user.id,
+      detail: { provider: found.link.providerId },
+    });
+    return NextResponse.json(
+      { error: "E-mail non envoyé, réessaie", code: "SEND_FAILED" },
+      { status: 502 },
+    );
+  }
+
+  return NextResponse.json({
+    sent: true,
+    emailHint: maskEmail(user.email),
+    expiresInMinutes: SOCIAL_LINK_TTL_MINUTES,
+  });
+}

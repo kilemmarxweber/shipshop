@@ -8,6 +8,7 @@ import { emailFromPhone, isPhoneBackedEmail } from "@/lib/auth-register";
 import { isPlatformRole, orgAccessControl, orgRoles } from "@/lib/org-access";
 import { looksLikeEmail, normalizeAccountPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
+import { noteSocialProfile } from "@/lib/social-link";
 import { ensureMembership } from "@/lib/system-org";
 import {
     applyTikTokPkceToAuthorizeUrl,
@@ -113,6 +114,15 @@ function socialProvidersConfig() {
     providers.google = {
       clientId: googleId,
       clientSecret: googleSecret,
+      // E-mail déjà inscrit sans Google : prépare « Relier à ton compte ».
+      mapProfileToUser: async (profile) => {
+        await noteSocialProfile("google", {
+          accountId: profile.sub,
+          email: profile.email,
+          emailVerified: profile.email_verified,
+        });
+        return {};
+      },
     };
   }
 
@@ -122,6 +132,25 @@ function socialProvidersConfig() {
     providers.facebook = {
       clientId: facebookId,
       clientSecret: facebookSecret,
+      mapProfileToUser: async (profile) => {
+        const raw = profile as { id?: string; sub?: string; email?: string };
+        const accountId = raw.sub ?? raw.id;
+        // Compte Facebook ouvert par téléphone ou e-mail refusé : sans
+        // adresse, Better Auth échoue (email_not_found). On ouvre le compte
+        // avec une adresse fictive, l'app propose ensuite d'en relier une.
+        if (!raw.email && accountId) {
+          return {
+            email: `${accountId}@facebook.placeholder.invalid`,
+            emailVerified: false,
+          };
+        }
+        await noteSocialProfile("facebook", {
+          accountId,
+          email: raw.email,
+          emailVerified: false,
+        });
+        return {};
+      },
     };
   }
 
@@ -139,6 +168,10 @@ function socialProvidersConfig() {
     providers.tiktok = {
       clientKey: tiktokKey,
       clientSecret: tiktokSecret,
+      // Better Auth ne demande que user.info.profile, mais lit ensuite
+      // open_id / display_name / avatar (scope user.info.basic) : sans lui
+      // TikTok refuse /v2/user/info et la connexion échoue au retour.
+      scope: ["user.info.basic"],
       ...(redirectURI ? { redirectURI } : {}),
     };
   }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { isPhoneBackedEmail } from "@/lib/auth-register";
+import { isPlaceholderEmail, placeholderProvider } from "@/lib/email-claim";
 import { normalizeAccountPhone } from "@/lib/phone";
 import { getSession } from "@/lib/session";
 import { isPublicUploadPath } from "@/lib/upload-url";
@@ -38,7 +39,13 @@ export async function GET() {
         },
       }),
     );
-    return NextResponse.json({ user });
+    // Compte TikTok (sans e-mail) : ne pas afficher l'adresse fictive.
+    const needsEmail = isPlaceholderEmail(user?.email);
+    return NextResponse.json({
+      user: user ? { ...user, email: needsEmail ? "" : user.email } : user,
+      needsEmail,
+      claimProvider: placeholderProvider(user?.email),
+    });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Profil indisponible";
@@ -54,6 +61,27 @@ export async function PATCH(req: Request) {
 
   try {
     const body = schema.parse(await req.json());
+    // Un champ vide ne doit jamais effacer l'e-mail du compte.
+    if (body.email === "") body.email = undefined;
+
+    if (body.email) {
+      const current = await withDbRetry(() =>
+        prisma.user.findUnique({
+          where: { id: session.user.id },
+          select: { email: true },
+        }),
+      );
+      // Compte TikTok : l'e-mail passe par la vérification par code.
+      if (isPlaceholderEmail(current?.email)) {
+        return NextResponse.json(
+          {
+            error: "Vérifie ton e-mail avec le code reçu",
+            code: "EMAIL_VERIFY_REQUIRED",
+          },
+          { status: 409 },
+        );
+      }
+    }
 
     if (body.email) {
       const email = body.email.trim().toLowerCase();
@@ -147,7 +175,12 @@ export async function PATCH(req: Request) {
         },
       }),
     );
-    return NextResponse.json({ user });
+    const needsEmail = isPlaceholderEmail(user.email);
+    return NextResponse.json({
+      user: { ...user, email: needsEmail ? "" : user.email },
+      needsEmail,
+      claimProvider: placeholderProvider(user.email),
+    });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Mise à jour impossible";

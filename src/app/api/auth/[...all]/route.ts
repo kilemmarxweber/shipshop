@@ -1,5 +1,10 @@
 import { auth } from "@/lib/auth";
 import { ACCESS_TEMPORARILY_LIMITED_FR } from "@/lib/security/user-messages";
+import {
+  attachSocialLinkTicket,
+  currentPendingSocialLink,
+  runWithSocialLinkScope,
+} from "@/lib/social-link";
 import { toNextJsHandler } from "better-auth/next-js";
 
 const handler = toNextJsHandler(auth);
@@ -111,14 +116,28 @@ async function withFrenchRateLimit(
   );
 }
 
+/**
+ * Callback Google/Facebook refusé (account_not_linked) : le profil noté pendant
+ * la requête devient un ticket « Relier à ton compte » pour l'app.
+ */
+function withSocialLink(run: () => Promise<Response>) {
+  return runWithSocialLinkScope(async () =>
+    attachSocialLinkTicket(await run(), currentPendingSocialLink()),
+  );
+}
+
 export async function GET(request: Request) {
   const blocked = await guardSocialProvider(request);
   if (blocked) return blocked;
-  return withFrenchRateLimit(request, (req) => handler.GET(req));
+  return withSocialLink(() =>
+    withFrenchRateLimit(request, (req) => handler.GET(req)),
+  );
 }
 
 export async function POST(request: Request) {
   const blocked = await guardSocialProvider(request);
   if (blocked) return blocked;
-  return withFrenchRateLimit(request, (req) => handler.POST(req));
+  return withSocialLink(() =>
+    withFrenchRateLimit(request, (req) => handler.POST(req)),
+  );
 }
