@@ -117,6 +117,50 @@ async function withFrenchRateLimit(
 }
 
 /**
+ * Les versions de l'app déjà installées n'envoient pas errorCallbackURL (un
+ * refus restait sur une page d'erreur du navigateur) ni mode=link (la liaison
+ * relisait la session du navigateur). On complète leur requête ici.
+ */
+async function withMobileBridgeDefaults(request: Request) {
+  const { pathname } = new URL(request.url);
+  const isSignIn = pathname.endsWith("/sign-in/social");
+  const isLink = pathname.endsWith("/link-social");
+  if (request.method !== "POST" || (!isSignIn && !isLink)) return request;
+  if (!request.headers.get("content-type")?.includes("application/json")) {
+    return request;
+  }
+  const body = (await request
+    .clone()
+    .json()
+    .catch(() => null)) as Record<string, unknown> | null;
+  if (!body || typeof body.callbackURL !== "string") return request;
+  let callback: URL;
+  try {
+    callback = new URL(body.callbackURL);
+  } catch {
+    return request;
+  }
+  if (!callback.pathname.endsWith("/auth/mobile-callback")) return request;
+  if (isLink && !callback.searchParams.has("mode")) {
+    callback.searchParams.set("mode", "link");
+  }
+  const next: Record<string, unknown> = {
+    ...body,
+    callbackURL: callback.toString(),
+  };
+  if (typeof body.errorCallbackURL !== "string" || !body.errorCallbackURL) {
+    next.errorCallbackURL = callback.toString();
+  }
+  const headers = new Headers(request.headers);
+  headers.delete("content-length");
+  return new Request(request.url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(next),
+  });
+}
+
+/**
  * Callback Google/Facebook refusé (account_not_linked) : le profil noté pendant
  * la requête devient un ticket « Relier à ton compte » pour l'app.
  */
@@ -137,7 +181,8 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const blocked = await guardSocialProvider(request);
   if (blocked) return blocked;
+  const prepared = await withMobileBridgeDefaults(request);
   return withSocialLink(() =>
-    withFrenchRateLimit(request, (req) => handler.POST(req)),
+    withFrenchRateLimit(prepared, (req) => handler.POST(req)),
   );
 }
