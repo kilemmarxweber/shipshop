@@ -121,26 +121,29 @@ async function withFrenchRateLimit(
  * refus restait sur une page d'erreur du navigateur) ni mode=link (la liaison
  * relisait la session du navigateur). On complète leur requête ici.
  */
-async function withMobileBridgeDefaults(request: Request) {
+async function withMobileBridgeDefaults(
+  request: Request,
+): Promise<{ request: Request; mobileOrigin: string | null }> {
+  const plain = { request, mobileOrigin: null };
   const { pathname } = new URL(request.url);
   const isSignIn = pathname.endsWith("/sign-in/social");
   const isLink = pathname.endsWith("/link-social");
-  if (request.method !== "POST" || (!isSignIn && !isLink)) return request;
+  if (request.method !== "POST" || (!isSignIn && !isLink)) return plain;
   if (!request.headers.get("content-type")?.includes("application/json")) {
-    return request;
+    return plain;
   }
   const body = (await request
     .clone()
     .json()
     .catch(() => null)) as Record<string, unknown> | null;
-  if (!body || typeof body.callbackURL !== "string") return request;
+  if (!body || typeof body.callbackURL !== "string") return plain;
   let callback: URL;
   try {
     callback = new URL(body.callbackURL);
   } catch {
-    return request;
+    return plain;
   }
-  if (!callback.pathname.endsWith("/auth/mobile-callback")) return request;
+  if (!callback.pathname.endsWith("/auth/mobile-callback")) return plain;
   if (isLink && !callback.searchParams.has("mode")) {
     callback.searchParams.set("mode", "link");
   }
@@ -153,10 +156,48 @@ async function withMobileBridgeDefaults(request: Request) {
   }
   const headers = new Headers(request.headers);
   headers.delete("content-length");
-  return new Request(request.url, {
-    method: "POST",
+  return {
+    request: new Request(request.url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(next),
+    }),
+    mobileOrigin: callback.origin,
+  };
+}
+
+/**
+ * Le cookie « state » posé au démarrage arrive dans l'app (fetch), pas dans
+ * le navigateur qui fera le retour OAuth : Better Auth y refuserait le retour
+ * (state_mismatch). L'URL renvoyée passe donc par /auth/mobile-authorize, qui
+ * pose ce cookie dans le navigateur avant d'ouvrir le réseau social.
+ */
+async function routeThroughMobileAuthorize(response: Response, origin: string) {
+  if (response.status !== 200) return response;
+  const stateCookie = response.headers
+    .getSetCookie()
+    .map((line) => {
+      const pair = line.split(";")[0] ?? "";
+      const eq = pair.indexOf("=");
+      return { name: pair.slice(0, eq).trim(), value: pair.slice(eq + 1).trim() };
+    })
+    .find((cookie) => /^(__Secure-)?better-auth\.state$/.test(cookie.name));
+  if (!stateCookie?.value) return response;
+  const body = (await response
+    .clone()
+    .json()
+    .catch(() => null)) as Record<string, unknown> | null;
+  if (!body || typeof body.url !== "string") return response;
+
+  const proxy = new URL("/auth/mobile-authorize", origin);
+  proxy.searchParams.set("to", body.url);
+  proxy.searchParams.set("n", stateCookie.name);
+  proxy.searchParams.set("v", stateCookie.value);
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+  return new Response(JSON.stringify({ ...body, url: proxy.toString() }), {
+    status: response.status,
     headers,
-    body: JSON.stringify(next),
   });
 }
 
@@ -181,8 +222,12 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const blocked = await guardSocialProvider(request);
   if (blocked) return blocked;
-  const prepared = await withMobileBridgeDefaults(request);
-  return withSocialLink(() =>
+  const { request: prepared, mobileOrigin } =
+    await withMobileBridgeDefaults(request);
+  const response = await withSocialLink(() =>
     withFrenchRateLimit(prepared, (req) => handler.POST(req)),
   );
+  return mobileOrigin
+    ? routeThroughMobileAuthorize(response, mobileOrigin)
+    : response;
 }
