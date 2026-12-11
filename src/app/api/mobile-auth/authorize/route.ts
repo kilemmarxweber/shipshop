@@ -8,7 +8,8 @@ import { NextResponse } from "next/server";
  * Facebook — Better Auth y refuserait alors le retour (state_mismatch).
  * Le navigateur ouvre donc d'abord cette URL : elle y pose ce cookie puis
  * redirige vers le réseau. Même principe que l'« authorization proxy » du
- * plugin Expo de Better Auth.
+ * plugin Expo de Better Auth. Sous /api/ pour échapper à la page anti-bot
+ * d'Anubis, qui casserait l'onglet de connexion.
  */
 
 const PROVIDER_HOSTS = new Set([

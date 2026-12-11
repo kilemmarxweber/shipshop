@@ -1,4 +1,9 @@
 import { auth } from "@/lib/auth";
+import {
+  MOBILE_AUTHORIZE_PATH,
+  MOBILE_CALLBACK_PATH,
+  isMobileCallbackPath,
+} from "@/lib/mobile-auth-paths";
 import { ACCESS_TEMPORARILY_LIMITED_FR } from "@/lib/security/user-messages";
 import {
   attachSocialLinkTicket,
@@ -143,7 +148,10 @@ async function withMobileBridgeDefaults(
   } catch {
     return plain;
   }
-  if (!callback.pathname.endsWith("/auth/mobile-callback")) return plain;
+  if (!isMobileCallbackPath(callback.pathname)) return plain;
+  // Pont sous /api/ (hors Anubis), même pour les apps qui envoient l'ancienne
+  // adresse /auth/mobile-callback.
+  callback.pathname = MOBILE_CALLBACK_PATH;
   if (isLink && !callback.searchParams.has("mode")) {
     callback.searchParams.set("mode", "link");
   }
@@ -151,9 +159,8 @@ async function withMobileBridgeDefaults(
     ...body,
     callbackURL: callback.toString(),
   };
-  if (typeof body.errorCallbackURL !== "string" || !body.errorCallbackURL) {
-    next.errorCallbackURL = callback.toString();
-  }
+  // Erreurs vers le même pont, pour revenir dans l'app.
+  next.errorCallbackURL = callback.toString();
   const headers = new Headers(request.headers);
   headers.delete("content-length");
   return {
@@ -169,8 +176,8 @@ async function withMobileBridgeDefaults(
 /**
  * Le cookie « state » posé au démarrage arrive dans l'app (fetch), pas dans
  * le navigateur qui fera le retour OAuth : Better Auth y refuserait le retour
- * (state_mismatch). L'URL renvoyée passe donc par /auth/mobile-authorize, qui
- * pose ce cookie dans le navigateur avant d'ouvrir le réseau social.
+ * (state_mismatch). L'URL renvoyée passe donc par /api/mobile-auth/authorize,
+ * qui pose ce cookie dans le navigateur avant d'ouvrir le réseau social.
  */
 async function routeThroughMobileAuthorize(response: Response, origin: string) {
   if (response.status !== 200) return response;
@@ -189,7 +196,7 @@ async function routeThroughMobileAuthorize(response: Response, origin: string) {
     .catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body.url !== "string") return response;
 
-  const proxy = new URL("/auth/mobile-authorize", origin);
+  const proxy = new URL(MOBILE_AUTHORIZE_PATH, origin);
   proxy.searchParams.set("to", body.url);
   proxy.searchParams.set("n", stateCookie.name);
   proxy.searchParams.set("v", stateCookie.value);

@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomBytes } from "node:crypto";
 
 import { hasRealEmail } from "@/lib/email-claim";
+import { isMobileCallbackPath } from "@/lib/mobile-auth-paths";
 import { expiresAtFromNow } from "@/lib/password-reset";
 import { prisma, withDbRetry } from "@/lib/prisma";
 
@@ -155,7 +156,7 @@ export async function attachSocialLinkTicket(
     return response;
   }
   if (
-    !url.pathname.endsWith("/auth/mobile-callback") ||
+    !isMobileCallbackPath(url.pathname) ||
     url.searchParams.get("error") !== "account_not_linked"
   ) {
     return response;
