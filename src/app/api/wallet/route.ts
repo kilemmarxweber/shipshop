@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { reachablePhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 import { enforceApiSecurity } from "@/lib/security";
 import { getOrCreateWallet, getSession } from "@/lib/session";
@@ -84,7 +85,7 @@ export async function GET(req: Request) {
       return match?.phone ? { ...row, phone: match.phone } : row;
     }),
     contacts,
-    accountPhone: user?.phone ?? null,
+    accountPhone: reachablePhone(user?.phone),
     /** No daily ceiling. Floor is 5.00 of the chosen currency, without FX. */
     dailyCaps: null,
     cashLimits: {

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { KycStatus } from "@/generated/prisma/client";
+import { loadSellerAge } from "@/lib/age.server";
 import { assertChipShopOwner, kycPublic } from "@/lib/kyc";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
@@ -86,6 +87,20 @@ export async function POST(
         }),
       );
       return NextResponse.json({ kyc: kycPublic(kyc) });
+    }
+
+    const { sellerStatus, sellerMinAge } = await loadSellerAge(existing.userId);
+    if (sellerStatus !== "OK") {
+      return NextResponse.json(
+        {
+          error:
+            sellerStatus === "SELLER_UNDERAGE"
+              ? `Vendeur mineur : ${sellerMinAge} ans requis dans son pays`
+              : "Date de naissance manquante : le vendeur doit l’indiquer, ou renseignez-la d’après la pièce d’identité",
+          code: sellerStatus,
+        },
+        { status: 409 },
+      );
     }
 
     const kyc = await withDbRetry(() =>

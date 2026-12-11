@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { isPublicUploadPath } from "@/lib/upload-url";
@@ -120,7 +121,7 @@ export async function GET(
     // « Vérifiée » = identité du vendeur contrôlée (KYC approuvé par ShipShop).
     const verified = ownerRow?.sellerKyc?.status === "APPROVED";
     const owner = ownerRow
-      ? { id: ownerRow.id, name: ownerRow.name, phone: ownerRow.phone, image: ownerRow.image }
+      ? { id: ownerRow.id, name: ownerRow.name, phone: reachablePhone(ownerRow.phone), image: ownerRow.image }
       : null;
     const canManage = session
       ? (await assertCanManageShop(session.user.id, shop.id)).ok
@@ -157,7 +158,7 @@ export async function GET(
           .sort((a, b) => b.count - a.count),
         addressHint: addressHint ?? "Kinshasa, RDC",
         // Contact de la boutique s'il est renseigné, sinon celui du vendeur.
-        contactPhone: shopPhone ?? shop.owner?.phone ?? null,
+        contactPhone: shopPhone ?? reachablePhone(shop.owner?.phone),
         contactEmail: shopEmail ?? null,
         contactName: shop.owner?.name ?? null,
         isActive,

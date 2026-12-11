@@ -13,6 +13,7 @@ import {
   expiresAtDaysFromNow,
   passwordForceChangeIdentifier,
 } from "@/lib/password-reset";
+import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
@@ -140,9 +141,10 @@ export async function POST(
       };
     }
 
-    if (user.phone?.trim()) {
+    const phone = reachablePhone(user.phone);
+    if (phone) {
       try {
-        const wa = await sendDirectWhatsapp(user.phone, body);
+        const wa = await sendDirectWhatsapp(phone, body);
         channels.whatsapp = { ok: true, provider: wa.provider };
       } catch (waErr) {
         channels.whatsapp = {
@@ -150,7 +152,7 @@ export async function POST(
           error: waErr instanceof Error ? waErr.message : "Échec WhatsApp",
         };
         try {
-          const sms = await sendDirectSms(user.phone, body);
+          const sms = await sendDirectSms(phone, body);
           channels.sms = { ok: true, provider: sms.provider };
         } catch (smsErr) {
           channels.sms = {
@@ -172,7 +174,7 @@ export async function POST(
         id: user.id,
         name: user.name,
         email: user.email,
-        phone: user.phone,
+        phone,
       },
       temporaryPassword,
       forcePasswordChange: true,

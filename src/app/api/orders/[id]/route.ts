@@ -3,6 +3,7 @@ import { cancelOrder } from "@/lib/checkout";
 import { TRACKED_STAGES, currentStage } from "@/lib/delivery/stages";
 import { canStaffShop } from "@/lib/shop-access";
 import { ensureOrderItemQr } from "@/lib/shop-handover";
+import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
@@ -96,7 +97,11 @@ export async function GET(
           lastLng: tracked ? order.courier.lastLng : null,
         }
       : order.courier;
-  const safe = { ...order, courier };
+  const safe = {
+    ...order,
+    courier,
+    buyer: { ...order.buyer, phone: reachablePhone(order.buyer.phone) },
+  };
   return NextResponse.json({
     order: receipt ? { ...safe, pickupReceipt: receipt } : safe,
   });

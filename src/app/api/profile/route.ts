@@ -1,9 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { ageProfile, phoneCountryIso } from "@/lib/age";
 import { isPhoneBackedEmail } from "@/lib/auth-register";
 import { isPlaceholderEmail, placeholderProvider } from "@/lib/email-claim";
-import { normalizeAccountPhone } from "@/lib/phone";
+import {
+  isTemporaryPhone,
+  normalizeAccountPhone,
+  reachablePhone,
+} from "@/lib/phone";
 import { getSession } from "@/lib/session";
 import { isPublicUploadPath } from "@/lib/upload-url";
 
@@ -17,6 +22,17 @@ const schema = z.object({
   locale: z.enum(["fr", "en", "pt"]).optional(),
   theme: z.enum(["light", "dark"]).optional(),
 });
+
+/**
+ * `phone` reste un numéro joignable (panier, portefeuille…). Le numéro
+ * provisoire d'un compte créé par e-mail part dans un champ à part.
+ */
+function phoneFields(phone: string | null | undefined) {
+  return {
+    phone: reachablePhone(phone),
+    temporaryPhone: phone && isTemporaryPhone(phone) ? phone : null,
+  };
+}
 
 export async function GET() {
   const session = await getSession();
@@ -33,6 +49,8 @@ export async function GET() {
           name: true,
           email: true,
           phone: true,
+          birthDate: true,
+          countryCode: true,
           image: true,
           locale: true,
           theme: true,
@@ -42,8 +60,17 @@ export async function GET() {
     // Compte TikTok (sans e-mail) : ne pas afficher l'adresse fictive.
     const needsEmail = isPlaceholderEmail(user?.email);
     return NextResponse.json({
-      user: user ? { ...user, email: needsEmail ? "" : user.email } : user,
+      user: user
+        ? {
+            ...user,
+            ...phoneFields(user.phone),
+            ...ageProfile(user),
+            email: needsEmail ? "" : user.email,
+          }
+        : user,
       needsEmail,
+      /** Question obligatoire à poser (ancien compte, réseau social). */
+      needsBirthDate: Boolean(user && !user.birthDate),
       claimProvider: placeholderProvider(user?.email),
     });
   } catch (error) {
@@ -111,10 +138,21 @@ export async function PATCH(req: Request) {
     let nextPhone: string | null | undefined;
     if (body.phone !== undefined) {
       const raw = body.phone?.trim() || "";
+      const current = await withDbRetry(() =>
+        prisma.user.findUnique({
+          where: { id: session.user.id },
+          select: { phone: true, countryCode: true },
+        }),
+      );
       if (!raw) {
-        nextPhone = null;
+        // Champ laissé vide : garder le numéro provisoire s'il y en a un.
+        nextPhone = isTemporaryPhone(current?.phone) ? undefined : null;
       } else {
-        const phone = normalizeAccountPhone(raw);
+        // Saisi sans indicatif : celui du numéro actuel ou du pays du compte.
+        const phone = normalizeAccountPhone(
+          raw,
+          phoneCountryIso(current?.phone) ?? current?.countryCode,
+        );
         if (!phone) {
           return NextResponse.json(
             { error: "Numéro de téléphone invalide" },
@@ -169,6 +207,8 @@ export async function PATCH(req: Request) {
           name: true,
           email: true,
           phone: true,
+          birthDate: true,
+          countryCode: true,
           image: true,
           locale: true,
           theme: true,
@@ -177,7 +217,12 @@ export async function PATCH(req: Request) {
     );
     const needsEmail = isPlaceholderEmail(user.email);
     return NextResponse.json({
-      user: { ...user, email: needsEmail ? "" : user.email },
+      user: {
+        ...user,
+        ...phoneFields(user.phone),
+        ...ageProfile(user),
+        email: needsEmail ? "" : user.email,
+      },
       needsEmail,
       claimProvider: placeholderProvider(user.email),
     });

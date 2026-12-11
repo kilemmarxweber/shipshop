@@ -1,3 +1,4 @@
+import { reachablePhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 import { requirePlatformSession } from "@/lib/tickets/auth";
 import { NextResponse } from "next/server";
@@ -74,7 +75,7 @@ export async function GET(req: Request) {
         id: owner.id,
         name: owner.name,
         email: owner.email,
-        phone: owner.phone,
+        phone: reachablePhone(owner.phone),
         kind: "ORGANIZATION",
         orgName: shop.organization.name,
         shopName: shop.name,
@@ -88,7 +89,7 @@ export async function GET(req: Request) {
         id: owner.id,
         name: owner.name,
         email: owner.email,
-        phone: owner.phone,
+        phone: reachablePhone(owner.phone),
         kind: "ORGANIZATION",
         orgName: org.name,
       });
@@ -111,6 +112,10 @@ export async function GET(req: Request) {
     orderBy: { name: "asc" },
   });
   return NextResponse.json({
-    users: users.map((user) => ({ ...user, kind: "ARTIST" as const })),
+    users: users.map((user) => ({
+      ...user,
+      phone: reachablePhone(user.phone),
+      kind: "ARTIST" as const,
+    })),
   });
 }

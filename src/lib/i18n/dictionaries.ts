@@ -82,6 +82,7 @@ export type Messages = {
     logout: string;
     privacy: string;
     terms: string;
+    deleteAccount: string;
     helpVendor: string;
     shiprewards: string;
   };
@@ -772,6 +773,7 @@ const fr: Messages = {
     logout: "Se déconnecter",
     privacy: "Confidentialité",
     terms: "CGU",
+    deleteAccount: "Supprimer mon compte et mes données",
     helpVendor: "Aide vendeur",
     shiprewards: "Programme ShipRewards",
   },
@@ -1474,6 +1476,7 @@ const en: Messages = {
     logout: "Sign out",
     privacy: "Privacy",
     terms: "Terms",
+    deleteAccount: "Delete my account and data",
     helpVendor: "Seller help",
     shiprewards: "ShipRewards program",
   },
@@ -2173,6 +2176,7 @@ const pt: Messages = {
     logout: "Terminar sessão",
     privacy: "Privacidade",
     terms: "Termos",
+    deleteAccount: "Eliminar a minha conta e os meus dados",
     helpVendor: "Ajuda do vendedor",
     shiprewards: "Programa ShipRewards",
   },

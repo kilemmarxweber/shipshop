@@ -3,7 +3,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 
 /** Bump when schema fields change so HMR doesn't keep a stale PrismaClient. */
-const PRISMA_SCHEMA_REV = 61;
+const PRISMA_SCHEMA_REV = 63;
 const USER_HAS_LIVE_ACCESS =
   Prisma.UserScalarFieldEnum.liveAccessGrantedAt === "liveAccessGrantedAt";
 const CHALLENGE_HAS_PRODUCT =

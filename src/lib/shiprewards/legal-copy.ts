@@ -6,6 +6,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     body: [
       "Nous conservons identifiant, nom, téléphone / e-mail, langue, thème, et éventuellement documents KYC vendeur.",
       "Objectif : vous connecter, sécuriser le compte, payer et livrer.",
+      "Date de naissance et pays : pour vérifier l’âge requis. Un mineur peut acheter ; vendre demande la majorité légale du pays (18 ans minimum). Cette date n’est jamais affichée aux autres utilisateurs, seule l’équipe ShipShop la compare à la pièce d’identité d’un vendeur.",
     ],
   },
   {
@@ -39,7 +40,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     title: "Conservation et droits",
     body: [
       "Commandes et ledger financier : durée nécessaire au service, aux litiges et aux obligations comptables.",
-      "Vous pouvez demander l’accès ou la correction de vos données de profil via l’application. La suppression de compte suit les CGU.",
+      "Vous pouvez demander l’accès ou la correction de vos données de profil via l’application. Pour supprimer votre compte et les données associées, utilisez la page « Suppression des données ».",
     ],
   },
 ];

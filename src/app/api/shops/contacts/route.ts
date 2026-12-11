@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { assertChipShopOwner } from "@/lib/kyc";
+import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
@@ -146,7 +147,7 @@ export async function GET(req: Request) {
           id: o.buyer.id,
           name: o.buyer.name,
           email: o.buyer.email,
-          phone: o.buyer.phone,
+          phone: reachablePhone(o.buyer.phone),
           kind: "buyer",
           shopName: shopNameById.get(o.shopId) ?? null,
           ordersCount: 1,
@@ -170,7 +171,7 @@ export async function GET(req: Request) {
         id: f.user.id,
         name: f.user.name,
         email: f.user.email,
-        phone: f.user.phone,
+        phone: reachablePhone(f.user.phone),
         kind: "follower",
         shopName: shopNameById.get(f.shopId) ?? null,
         followedAt: f.createdAt.toISOString(),
@@ -205,7 +206,7 @@ export async function GET(req: Request) {
         id: u?.id ?? inv.id,
         name: u?.name ?? inv.email.split("@")[0] ?? inv.email,
         email: inv.email,
-        phone: u?.phone ?? null,
+        phone: reachablePhone(u?.phone),
         kind: "invitee",
         inviteStatus: inv.status,
         invitedAt: inv.createdAt.toISOString(),
@@ -217,7 +218,7 @@ export async function GET(req: Request) {
           id: me.id,
           name: me.name,
           email: me.email,
-          phone: me.phone,
+          phone: reachablePhone(me.phone),
           kind: "self",
         }
       : null;

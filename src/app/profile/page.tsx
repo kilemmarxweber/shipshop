@@ -891,6 +891,7 @@ export default function ProfilePage() {
             ["/help/vendeur", t("settings.helpVendor")],
             ["/help/vendeur/shiprewards", t("settings.shiprewards")],
             ["/legal/cgu", t("settings.terms")],
+            ["/legal/suppression-donnees", t("settings.deleteAccount")],
           ] as const
         ).map(([href, label]) => (
           <Link

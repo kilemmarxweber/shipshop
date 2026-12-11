@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { KycStatus, SellerType } from "@/generated/prisma/client";
+import { refuseUnderageSeller } from "@/lib/age.server";
 import { assertChipShopOwner, isUploadUrl, kycPublic } from "@/lib/kyc";
+import { normalizeAccountPhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
@@ -44,6 +46,9 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 
+  const underage = await refuseUnderageSeller(session.user.id);
+  if (underage) return underage;
+
   try {
     const body = patchSchema.parse(await req.json());
     const existing = await loadKyc(session.user.id);
@@ -71,6 +76,26 @@ export async function PATCH(req: Request) {
       }
     }
 
+    let phone = existing?.phone;
+    if (body.phone !== undefined) {
+      const raw = body.phone?.trim();
+      const owner = raw
+        ? await withDbRetry(() =>
+            prisma.user.findUnique({
+              where: { id: session.user.id },
+              select: { countryCode: true },
+            }),
+          )
+        : null;
+      phone = raw ? normalizeAccountPhone(raw, owner?.countryCode) : null;
+      if (raw && !phone) {
+        return NextResponse.json(
+          { error: "Numéro de téléphone invalide", code: "PHONE_INVALID" },
+          { status: 400 },
+        );
+      }
+    }
+
     const data = {
       sellerType:
         body.sellerType === undefined
@@ -80,10 +105,7 @@ export async function PATCH(req: Request) {
         body.legalName === undefined
           ? existing?.legalName
           : body.legalName?.trim() || null,
-      phone:
-        body.phone === undefined
-          ? existing?.phone
-          : body.phone?.trim() || null,
+      phone,
       idNumber:
         body.idNumber === undefined
           ? existing?.idNumber
@@ -127,6 +149,9 @@ export async function POST() {
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
+
+  const underage = await refuseUnderageSeller(session.user.id);
+  if (underage) return underage;
 
   const existing = await loadKyc(session.user.id);
   if (!existing) {

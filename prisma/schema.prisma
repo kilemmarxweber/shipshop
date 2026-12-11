@@ -18,6 +18,10 @@ model User {
   emailVerified Boolean   @default(false)
   image         String?
   phone         String?   @unique
+  /// Saisie une fois, corrigée seulement par un admin. Âge : voir lib/age.ts.
+  birthDate     DateTime? @db.Date
+  /// Pays du compte (ISO 3166-1 alpha-2) : fixe la majorité à appliquer.
+  countryCode   String?
   locale        String?   @default("fr")
   theme         String?   @default("dark")
   disabledAt        DateTime?
@@ -102,9 +106,31 @@ model User {
   pushDevices          PushDevice[]
   notificationJobs     NotificationJob[]
   notificationPreference NotificationPreference?
+  deletionRequest      AccountDeletionRequest?
 
   @@unique([email])
   @@map("user")
+}
+
+enum AccountDeletionStatus {
+  PENDING
+  CANCELLED
+  DONE
+}
+
+/// Demande de suppression de compte faite depuis l'app (une par compte).
+/// Traitée par un admin : compte effacé, ou anonymisé s'il a un historique.
+model AccountDeletionRequest {
+  id            String                @id @default(cuid())
+  userId        String                @unique
+  user          User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status        AccountDeletionStatus @default(PENDING)
+  requestedAt   DateTime              @default(now())
+  processedAt   DateTime?
+  processedById String?
+
+  @@index([status, requestedAt])
+  @@map("account_deletion_request")
 }
 
 model Session {

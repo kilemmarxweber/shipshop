@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { assertChipShopOwner, kycPublic } from "@/lib/kyc";
+import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
@@ -108,6 +109,17 @@ export async function GET() {
     );
     const memberByUserId = new Map(members.map((m) => [m.userId, m]));
 
+    // Table récente : la liste doit s'afficher même si elle n'est pas migrée.
+    const deletionRequests = await prisma.accountDeletionRequest
+      .findMany({
+        where: { status: "PENDING" },
+        select: { userId: true, requestedAt: true },
+      })
+      .catch(() => []);
+    const deletionRequestedAt = new Map(
+      deletionRequests.map((row) => [row.userId, row.requestedAt]),
+    );
+
     const vendors = shops.map((shop) => {
       const byStatus: Record<string, number> = {};
       for (const p of shop.products) {
@@ -130,13 +142,14 @@ export async function GET() {
               id: owner.id,
               name: owner.name,
               email: owner.email,
-              phone: owner.phone,
+              phone: reachablePhone(owner.phone),
               image: owner.image,
               createdAt: owner.createdAt,
               walletBalanceCents: owner.wallet?.balanceCents ?? 0,
               liveAccessGranted: Boolean(owner.liveAccessGrantedAt),
               memberId: ownerMember?.id ?? null,
               role: ownerMember?.role ?? "member",
+              deletionRequestedAt: deletionRequestedAt.get(owner.id) ?? null,
               kyc: owner.sellerKyc ? kycPublic(owner.sellerKyc) : null,
             }
           : null,
@@ -151,17 +164,23 @@ export async function GET() {
         role: m.role,
         name: m.user.name,
         email: m.user.email,
-        phone: m.user.phone,
+        phone: reachablePhone(m.user.phone),
         image: m.user.image,
         createdAt: m.user.createdAt,
         disabledAt: m.user.disabledAt,
         disabledReason: m.user.disabledReason,
         ordersCount: m.user._count.orders,
         walletBalanceCents: m.user.wallet?.balanceCents ?? 0,
-        canDelete: m.user._count.orders === 0,
+        deletionRequestedAt: deletionRequestedAt.get(m.user.id) ?? null,
         liveAccessGranted: Boolean(m.user.liveAccessGrantedAt),
         kyc: m.user.sellerKyc ? kycPublic(m.user.sellerKyc) : null,
-      }));
+      }))
+      // Demandes de suppression en tête : ce sont elles qui attendent.
+      .sort(
+        (a, b) =>
+          Number(Boolean(b.deletionRequestedAt)) -
+          Number(Boolean(a.deletionRequestedAt)),
+      );
 
     return NextResponse.json({
       vendors,

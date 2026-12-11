@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { refuseUnderageSeller } from "@/lib/age.server";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { assertUniqueShopName } from "@/lib/shop-name";
@@ -32,6 +33,9 @@ export async function POST(req: Request) {
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
+
+  const underage = await refuseUnderageSeller(session.user.id);
+  if (underage) return underage;
 
   try {
     const body = schema.parse(await req.json());

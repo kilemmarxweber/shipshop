@@ -23,6 +23,7 @@ import { createAppNotice } from "@/lib/app-notice";
 import { formatMoney, shopFxRates } from "@/lib/money";
 import { courierNetCents } from "@/lib/platform-fees";
 import { railLabel, type RailProvider } from "@/lib/payments/provider";
+import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 
 type MsgChannel = "whatsapp" | "sms" | "email";
@@ -82,7 +83,7 @@ export async function buildOrderNotifyVars(orderId: string): Promise<TemplateVar
     brand: config.brandPrefix || "Chip Shop",
     shop_name: order.shop.name,
     customer_name: order.buyer.name,
-    customer_phone: order.contactPhone || order.buyer.phone || "",
+    customer_phone: order.contactPhone || reachablePhone(order.buyer.phone) || "",
     customer_email: order.buyer.email || "",
     product_title: order.product.title,
     courier_name: order.courier?.name ?? "",
@@ -284,7 +285,7 @@ async function loadUserContact(userId: string) {
     id: user.id,
     name: user.name,
     email: user.email?.trim() || "",
-    phone: user.phone?.trim() || user.moneyContacts[0]?.phone || "",
+    phone: reachablePhone(user.phone) || user.moneyContacts[0]?.phone || "",
   };
 }
 

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { assertChipShopOwner } from "@/lib/kyc";
 import { reactivateUser } from "@/lib/moderation.server";
+import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
@@ -55,7 +56,13 @@ export async function GET() {
     ),
   ]);
 
-  return NextResponse.json({ events, disabled });
+  return NextResponse.json({
+    events,
+    disabled: disabled.map((user) => ({
+      ...user,
+      phone: reachablePhone(user.phone),
+    })),
+  });
 }
 
 const patchSchema = z.object({

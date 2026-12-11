@@ -1,4 +1,11 @@
 import {
+    accountMinAge,
+    ageFrom,
+    knownCountryIso,
+    parseBirthDate,
+    phoneCountryIso,
+} from "@/lib/age";
+import {
     assertLoginAllowed,
     recordLoginFailure,
     recordLoginSuccess,
@@ -6,10 +13,15 @@ import {
 } from "@/lib/auth-login-security";
 import { emailFromPhone, isPhoneBackedEmail } from "@/lib/auth-register";
 import { isPlatformRole, orgAccessControl, orgRoles } from "@/lib/org-access";
-import { looksLikeEmail, normalizeAccountPhone } from "@/lib/phone";
+import {
+    isTemporaryPhone,
+    looksLikeEmail,
+    normalizeAccountPhone,
+} from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 import { noteSocialProfile } from "@/lib/social-link";
 import { ensureMembership } from "@/lib/system-org";
+import { pickTemporaryPhone } from "@/lib/temp-phone";
 import {
     applyTikTokPkceToAuthorizeUrl,
     isTikTokAuthorizeUrl,
@@ -82,13 +94,48 @@ function trustedOrigins() {
   );
 }
 
-function signInSubject(body: unknown) {
-  const raw = String(
-    body && typeof body === "object" && "email" in body
-      ? ((body as { email?: unknown }).email ?? "")
-      : "",
-  ).trim();
-  return raw;
+/** Champ texte du corps de requête, vide s'il manque ou n'est pas du texte. */
+function bodyText(body: unknown, key: string) {
+  const value =
+    body && typeof body === "object"
+      ? (body as Record<string, unknown>)[key]
+      : null;
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/**
+ * Identifiant saisi : le site envoie e-mail ou numéro dans `email`, les
+ * versions de l'app déjà installées envoient le numéro dans `phone`.
+ */
+function signInIdentifier(body: unknown) {
+  return bodyText(body, "email") || bodyText(body, "phone");
+}
+
+/**
+ * Date de naissance envoyée à l'inscription. Absente avec les anciennes
+ * versions de l'app : le compte est créé, la question est posée ensuite.
+ */
+function signUpBirthDate(body: unknown, phone: string | null) {
+  const raw = bodyText(body, "dateOfBirth");
+  if (!raw) return null;
+  const birthDate = parseBirthDate(raw);
+  if (!birthDate) {
+    throw new APIError("BAD_REQUEST", {
+      message: "Date de naissance invalide",
+      code: "BIRTHDATE_INVALID",
+    });
+  }
+  const minAge = accountMinAge(
+    bodyText(body, "country"),
+    phoneCountryIso(phone),
+  );
+  if (ageFrom(birthDate) < minAge) {
+    throw new APIError("FORBIDDEN", {
+      message: "Tu ne peux pas encore ouvrir un compte ShipShop.",
+      code: "AGE_TOO_YOUNG",
+    });
+  }
+  return birthDate;
 }
 
 function googleClientIds() {
@@ -291,18 +338,83 @@ export const auth = betterAuth({
         type: "string",
         required: false,
       },
+      // Jamais écrits depuis le corps d'une requête (inscription, update-user) :
+      // seuls les hooks et /api/account/birth-date les remplissent.
+      birthDate: {
+        type: "date",
+        required: false,
+        input: false,
+        returned: false,
+      },
+      countryCode: {
+        type: "string",
+        required: false,
+        input: false,
+        returned: false,
+      },
     },
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      // Le numéro passe par /api/profile, qui impose l'indicatif et l'unicité.
+      if (
+        ctx.path === "/update-user" &&
+        ctx.body &&
+        typeof ctx.body === "object" &&
+        "phone" in ctx.body
+      ) {
+        throw new APIError("BAD_REQUEST", {
+          message: "Modifie ton numéro depuis ton profil",
+          code: "PHONE_UPDATE_NOT_ALLOWED",
+        });
+      }
       if (ctx.path === "/sign-up/email") {
-        const phone = normalizeAccountPhone(String(ctx.body?.phone ?? ""));
+        const rawPhone = bodyText(ctx.body, "phone");
+        const rawEmail = bodyText(ctx.body, "email").toLowerCase();
+
+        // Inscription par e-mail seul : numéro WhatsApp provisoire du pays,
+        // à remplacer dans le profil. Il ne permet jamais de se connecter.
+        if (!rawPhone && rawEmail && !isPhoneBackedEmail(rawEmail)) {
+          if (!looksLikeEmail(rawEmail)) {
+            throw new APIError("BAD_REQUEST", {
+              message: "E-mail invalide",
+              code: "EMAIL_INVALID",
+            });
+          }
+          signUpBirthDate(ctx.body, null);
+          const temporaryPhone = await pickTemporaryPhone(
+            bodyText(ctx.body, "country"),
+            async (candidate) =>
+              Boolean(
+                await prisma.user.findFirst({
+                  where: { phone: candidate },
+                  select: { id: true },
+                }),
+              ),
+          );
+          return {
+            context: {
+              ...ctx,
+              body: {
+                ...ctx.body,
+                phone: temporaryPhone ?? undefined,
+                email: rawEmail,
+              },
+            },
+          };
+        }
+
+        const phone = normalizeAccountPhone(
+          rawPhone,
+          bodyText(ctx.body, "country"),
+        );
         if (!phone) {
           throw new APIError("BAD_REQUEST", {
             message: "Numéro de téléphone invalide",
             code: "PHONE_INVALID",
           });
         }
+        signUpBirthDate(ctx.body, phone);
         const taken = await prisma.user.findFirst({
           where: { phone },
           select: { id: true },
@@ -313,10 +425,7 @@ export const auth = betterAuth({
             code: "PHONE_TAKEN",
           });
         }
-        const emailRaw = String(ctx.body?.email ?? "")
-          .trim()
-          .toLowerCase();
-        let email = emailRaw;
+        let email = rawEmail;
         if (!email || isPhoneBackedEmail(email)) {
           email = emailFromPhone(phone);
         } else if (!looksLikeEmail(email)) {
@@ -333,23 +442,23 @@ export const auth = betterAuth({
         };
       }
       if (ctx.path === "/sign-in/email") {
-        const raw = String(ctx.body?.email ?? "").trim();
+        const raw = signInIdentifier(ctx.body);
         const ip = requestClientIp({
           headers: ctx.headers,
           request: ctx.request,
         });
 
-        // Limitation compte/IP avant vérification du mot de passe.
-        const gate = await assertLoginAllowed({
-          subjectRaw: raw || "unknown",
-          ip,
-        });
-        if (gate.blocked) {
+        // Limitation compte/IP avant vérification du mot de passe. Le compte
+        // est suivi sous son e-mail, comme dans le hook `after`, que la
+        // personne ait saisi son e-mail ou son numéro.
+        const assertNotLocked = async (subjectRaw: string) => {
+          const gate = await assertLoginAllowed({ subjectRaw, ip });
+          if (!gate.blocked) return;
           throw new APIError("TOO_MANY_REQUESTS", {
             message:
               "Plusieurs tentatives erronées. Votre compte est temporairement bloqué. Réessaie plus tard.",
           });
-        }
+        };
 
         if (raw.includes("@")) {
           const email = raw.toLowerCase();
@@ -359,6 +468,7 @@ export const auth = betterAuth({
               code: "EMAIL_INVALID",
             });
           }
+          await assertNotLocked(email);
           return {
             context: {
               ...ctx,
@@ -377,6 +487,7 @@ export const auth = betterAuth({
           where: { phone },
           select: { email: true },
         });
+        await assertNotLocked(user?.email ?? phone);
         // Réponse générique : ne pas révéler si le numéro existe.
         if (!user?.email) {
           await recordLoginFailure({
@@ -386,6 +497,7 @@ export const auth = betterAuth({
           });
           throw new APIError("UNAUTHORIZED", {
             message: "Invalid email or password",
+            code: "INVALID_EMAIL_OR_PASSWORD",
           });
         }
         return {
@@ -400,7 +512,7 @@ export const auth = betterAuth({
       await injectTikTokDesktopPkce(ctx);
 
       if (ctx.path !== "/sign-in/email") return;
-      const subject = signInSubject(ctx.body);
+      const subject = signInIdentifier(ctx.body);
       if (!subject) return;
       const ip = requestClientIp({
         headers: ctx.headers,
@@ -477,6 +589,24 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
+        before: async (user, ctx) => {
+          if (ctx?.path !== "/sign-up/email") return;
+          const phone =
+            typeof user.phone === "string" && !isTemporaryPhone(user.phone)
+              ? user.phone
+              : null;
+          const birthDate = signUpBirthDate(ctx.body, phone);
+          const countryCode =
+            knownCountryIso(bodyText(ctx.body, "country")) ??
+            phoneCountryIso(phone);
+          return {
+            data: {
+              ...user,
+              ...(birthDate ? { birthDate } : {}),
+              ...(countryCode ? { countryCode } : {}),
+            },
+          };
+        },
         after: async (user) => {
           await prisma.wallet.create({
             data: {

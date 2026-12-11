@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
@@ -67,7 +68,7 @@ export async function GET(req: Request) {
       name: u.name,
       shopName: u.ownedShops[0]?.name ?? null,
       phoneMasked: maskPhone(
-        u.moneyContacts[0]?.phone ?? u.phone ?? "",
+        u.moneyContacts[0]?.phone ?? reachablePhone(u.phone) ?? "",
       ),
     })),
   });

@@ -77,6 +77,7 @@ type Vendor = {
     liveAccessGranted?: boolean;
     memberId?: string | null;
     role?: string;
+    deletionRequestedAt?: string | null;
     kyc: {
       id: string;
       status: string;
@@ -96,7 +97,7 @@ type Client = {
   walletBalanceCents: number;
   disabledAt: string | null;
   disabledReason: string | null;
-  canDelete?: boolean;
+  deletionRequestedAt?: string | null;
   liveAccessGranted?: boolean;
   kyc: { id: string; status: string } | null;
 };
@@ -113,6 +114,15 @@ type RepublishPicker = {
 };
 
 type Tab = "vendors" | "clients";
+
+/** Le client a demandé la suppression de son compte depuis l'app. */
+function DeletionBadge({ at }: { at: string }) {
+  return (
+    <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-[10px] font-bold text-destructive">
+      Suppression demandée le {new Date(at).toLocaleDateString("fr-FR")}
+    </span>
+  );
+}
 
 export default function AdminVendorsPage() {
   const { data: session } = authClient.useSession();
@@ -411,23 +421,24 @@ export default function AdminVendorsPage() {
     load();
   }
 
-  async function deleteClient(c: Client) {
-    if (!c.canDelete && c.ordersCount > 0) {
-      toast.error("Ce compte a des commandes — archivez-le plutôt");
-      return;
-    }
+  async function deleteAccount(
+    user: { id: string; name: string; email: string },
+    kept?: string,
+  ) {
     const ok = await confirm({
-      title: "Supprimer le client ?",
-      description: `Supprimer définitivement « ${c.name} » (${c.email}) ? Cette action est irréversible.`,
+      title: "Supprimer le compte ?",
+      description:
+        `Supprimer définitivement « ${user.name} » (${user.email}) ? Cette action est irréversible.` +
+        (kept ? ` ${kept}` : ""),
       confirmLabel: "Supprimer",
     });
     if (!ok) {
       return;
     }
     setClientBusy(true);
-    setBusyId(c.id);
+    setBusyId(user.id);
     const { res, data } = await fetchJson<{ error?: string }>(
-      `/api/admin/users/${c.id}`,
+      `/api/admin/users/${user.id}`,
       { method: "DELETE" },
     );
     setClientBusy(false);
@@ -436,7 +447,7 @@ export default function AdminVendorsPage() {
       toast.error(data?.error ?? "Suppression impossible");
       return;
     }
-    toast.success("Client supprimé");
+    toast.success("Compte supprimé");
     setEditingClient(null);
     load();
   }
@@ -838,6 +849,9 @@ export default function AdminVendorsPage() {
                       >
                         KYC {kycStatus}
                       </span>
+                      {v.owner?.deletionRequestedAt ? (
+                        <DeletionBadge at={v.owner.deletionRequestedAt} />
+                      ) : null}
                       {v.owner?.liveAccessGranted ? (
                         <span className="rounded-full bg-[#ff2d45]/15 px-2 py-0.5 text-[10px] font-bold text-[#ff2d45]">
                           Live
@@ -972,6 +986,23 @@ export default function AdminVendorsPage() {
                         <Pencil className="size-3" />
                         Nom / contact
                       </Button>
+                      {v.owner.deletionRequestedAt ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="gap-1 border-destructive/40 text-destructive"
+                          disabled={busy || clientBusy}
+                          onClick={() =>
+                            deleteAccount(
+                              v.owner!,
+                              "Toutes ses boutiques seront fermées et les articles jamais vendus effacés.",
+                            )
+                          }
+                        >
+                          <Trash2 className="size-3" />
+                          Supprimer le compte
+                        </Button>
+                      ) : null}
                       {isOrgOwner &&
                       v.owner.memberId &&
                       v.owner.role !== "owner" ? (
@@ -1094,6 +1125,9 @@ export default function AdminVendorsPage() {
                           Archivé
                         </span>
                       )}
+                      {c.deletionRequestedAt ? (
+                        <DeletionBadge at={c.deletionRequestedAt} />
+                      ) : null}
                     </div>
                     <p className="mt-0.5 text-[11px] text-muted-foreground">
                       {c.email}
@@ -1178,24 +1212,17 @@ export default function AdminVendorsPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className={cn(
-                      "gap-1",
-                      c.canDelete !== false && c.ordersCount === 0
-                        ? "border-destructive/40 text-destructive"
-                        : "opacity-50",
-                    )}
-                    disabled={
-                      busy ||
-                      clientBusy ||
-                      (c.canDelete === false && c.ordersCount > 0) ||
-                      c.ordersCount > 0
+                    className="gap-1 border-destructive/40 text-destructive"
+                    disabled={busy || clientBusy}
+                    title="Supprimer définitivement"
+                    onClick={() =>
+                      deleteAccount(
+                        c,
+                        c.ordersCount > 0
+                          ? `Ses ${c.ordersCount} commande(s) restent, sans nom ni coordonnées.`
+                          : undefined,
+                      )
                     }
-                    title={
-                      c.ordersCount > 0
-                        ? "Lié à des commandes — archivez plutôt"
-                        : "Supprimer définitivement"
-                    }
-                    onClick={() => deleteClient(c)}
                   >
                     <Trash2 className="size-3" />
                     Supprimer

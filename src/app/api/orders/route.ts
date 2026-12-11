@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isInsufficientFunds, purchaseProduct } from "@/lib/checkout";
 import { notifyOrderEvent } from "@/lib/messaging/notify";
+import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { enforceApiSecurity } from "@/lib/security";
 import { getSession } from "@/lib/session";
@@ -115,7 +116,12 @@ export async function GET(req: Request) {
           take: 80,
         }),
       );
-      return NextResponse.json({ orders });
+      return NextResponse.json({
+        orders: orders.map((order) => ({
+          ...order,
+          buyer: { ...order.buyer, phone: reachablePhone(order.buyer.phone) },
+        })),
+      });
     }
 
     const orders = await withDbRetry(() =>

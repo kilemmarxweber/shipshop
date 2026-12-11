@@ -11,6 +11,7 @@ import {
   countryByIso,
   countryMatches,
   flagEmoji,
+  keepsLeadingZero,
   looksLikeEmailInput,
   looksLikeNumericPhoneInput,
   splitPhone,
@@ -196,8 +197,8 @@ export function PhoneField({
         <p className="text-[10px] text-muted-foreground">
           {flagEmoji(country.iso)} {country.label} {country.dial} — {country.max}{" "}
           chiffre{country.max > 1 ? "s" : ""}
-          {country.min !== country.max ? ` (min. ${country.min})` : ""}, sans le
-          0.
+          {country.min !== country.max ? ` (min. ${country.min})` : ""},{" "}
+          {keepsLeadingZero(country.dial) ? "avec" : "sans"} le 0.
         </p>
       ) : null}
     </div>

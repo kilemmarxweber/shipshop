@@ -318,8 +318,21 @@ function digitsAndPlus(raw: string) {
   return raw.replace(/[^\d+]/g, "").replace(/(?!^)\+/g, "");
 }
 
-export function nationalDigits(raw: string, max?: number) {
-  const n = raw.replace(/\D/g, "").replace(/^0+/, "");
+/**
+ * Pays où le 0 initial fait partie du numéro (Côte d'Ivoire « 07… »,
+ * Congo-Brazzaville « 06… ») : l'enlever rend le numéro trop court.
+ */
+const KEEPS_LEADING_ZERO = new Set(["+225", "+242"]);
+
+export function keepsLeadingZero(dial: string) {
+  return KEEPS_LEADING_ZERO.has(dial);
+}
+
+/** Chiffres nationaux, sans le 0 de préfixe (sauf pays où il compte). */
+export function nationalDigits(raw: string, max?: number, dial?: string) {
+  const digits = raw.replace(/\D/g, "");
+  const n =
+    dial && keepsLeadingZero(dial) ? digits : digits.replace(/^0+/, "");
   if (max != null) return n.slice(0, max);
   return n;
 }
@@ -341,14 +354,14 @@ export function splitPhone(raw: string): { dial: string; national: string } {
     if (e164.startsWith(c.dial)) {
       return {
         dial: c.dial,
-        national: nationalDigits(e164.slice(c.dial.length), c.max),
+        national: nationalDigits(e164.slice(c.dial.length), c.max, c.dial),
       };
     }
     const noPlus = c.dial.slice(1);
     if (!e164.startsWith("+") && NO_PLUS_ISOS.has(c.iso) && e164.startsWith(noPlus)) {
       return {
         dial: c.dial,
-        national: nationalDigits(e164.slice(noPlus.length), c.max),
+        national: nationalDigits(e164.slice(noPlus.length), c.max, c.dial),
       };
     }
   }
@@ -362,7 +375,7 @@ export function splitPhone(raw: string): { dial: string; national: string } {
 
 export function composePhone(dial: string, national: string) {
   const country = countryByDial(dial);
-  const n = nationalDigits(national, country.max);
+  const n = nationalDigits(national, country.max, country.dial);
   if (!n) return "";
   return `${country.dial}${n}`;
 }
@@ -370,7 +383,7 @@ export function composePhone(dial: string, national: string) {
 export function isValidContactPhone(raw: string) {
   const parts = splitPhone(raw);
   const country = countryByDial(parts.dial);
-  const n = nationalDigits(parts.national, country.max);
+  const n = nationalDigits(parts.national, country.max, country.dial);
   return n.length >= country.min && n.length <= country.max;
 }
 
@@ -392,10 +405,55 @@ export function looksLikeNumericPhoneInput(raw: string) {
   return /^\+?[\d\s().-]+$/.test(trimmed) && /\d/.test(trimmed);
 }
 
-export function normalizeAccountPhone(raw: string): string | null {
+/**
+ * Numéro provisoire d'un compte créé par e-mail (voir `temp-phone.ts`) :
+ * indicatif + « 00 » + hasard. Les indicatifs n'étant jamais préfixes l'un de
+ * l'autre, le premier trouvé suffit.
+ */
+export const TEMP_PHONE_PREFIX = "00";
+
+export function isTemporaryPhone(raw: string | null | undefined) {
+  const e164 = digitsAndPlus((raw ?? "").trim()).replace(/^00/, "+");
+  // Sans indicatif on ne conclut rien : « 810012345 » est un numéro de RDC,
+  // pas « Japon (+81) + 00 ».
+  if (!e164.startsWith("+")) return false;
+  return COUNTRY_DIALS.some((c) =>
+    e164.startsWith(`${c.dial}${TEMP_PHONE_PREFIX}`),
+  );
+}
+
+/**
+ * Numéro où l'on peut vraiment joindre la personne. À utiliser partout où un
+ * numéro sort de l'API ou sert à envoyer : un numéro provisoire vaut « aucun ».
+ */
+export function reachablePhone(raw: string | null | undefined): string | null {
+  const phone = raw?.trim();
+  return phone && !isTemporaryPhone(phone) ? phone : null;
+}
+
+/**
+ * Numéro enregistré : toujours « + indicatif + numéro ». Sans indicatif saisi,
+ * `hintIso` (pays du compte) le fournit ; à défaut, la RDC.
+ */
+export function normalizeAccountPhone(
+  raw: string,
+  hintIso?: string | null,
+): string | null {
   const trimmed = raw.trim();
   if (!trimmed || looksLikeEmailInput(trimmed)) return null;
+  // Jamais de connexion, d'inscription ni de code avec un numéro provisoire.
+  if (isTemporaryPhone(trimmed)) return null;
+  const hint = countryByIso(hintIso);
+  const digits = trimmed.replace(/\D/g, "");
+  const local = !/^\s*(\+|00)/.test(trimmed);
+  if (hint && local && !digits.startsWith(hint.dial.slice(1))) {
+    const national = nationalDigits(digits, undefined, hint.dial);
+    return national.length >= hint.min && national.length <= hint.max
+      ? `${hint.dial}${national}`
+      : null;
+  }
   const parts = splitPhone(trimmed);
   const e164 = composePhone(parts.dial, parts.national);
+  if (isTemporaryPhone(e164)) return null;
   return isValidContactPhone(e164) ? e164 : null;
 }

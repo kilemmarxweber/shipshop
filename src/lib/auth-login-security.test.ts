@@ -3,6 +3,7 @@ import {
     LOGIN_FAIL_THRESHOLD,
     fingerprintIp,
     fingerprintSubject,
+    nextTargetedSubjects,
     requestClientIp,
 } from "./auth-login-security";
 
@@ -35,6 +36,21 @@ assert.equal(
   }),
   "9.9.9.9",
   "avec TRUST_PROXY, premier hop XFF",
+);
+
+assert.deepEqual(
+  nextTargetedSubjects({ previous: ["a"], resetWindow: false, subject: "b" }),
+  ["a", "b"],
+  "même fenêtre : les comptes visés s'accumulent",
+);
+assert.deepEqual(
+  nextTargetedSubjects({
+    previous: ["a", "b", "c", "d", "e", "f", "g", "h"],
+    resetWindow: true,
+    subject: "i",
+  }),
+  ["i"],
+  "nouvelle fenêtre : une IP partagée ne reste pas marquée à vie",
 );
 
 console.log("auth-login-security.test.ts OK");

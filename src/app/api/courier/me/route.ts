@@ -4,6 +4,7 @@ import {
   STAGE_LABEL_FR,
   currentStage,
 } from "@/lib/delivery/stages";
+import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getOrCreateWallet, getSession } from "@/lib/session";
 import { getBucketCents } from "@/lib/wallet-buckets";
@@ -53,6 +54,7 @@ export async function GET() {
     const stage = currentStage(job);
     return {
       ...job,
+      buyer: { ...job.buyer, phone: reachablePhone(job.buyer.phone) },
       stage,
       stageLabel: STAGE_LABEL_FR[stage],
       gpsActive:

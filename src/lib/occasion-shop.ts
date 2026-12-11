@@ -1,4 +1,5 @@
 import { composeAddress } from "@/lib/address";
+import { loadSellerAge, sellerAgeMessage } from "@/lib/age.server";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { assertUniqueShopName } from "@/lib/shop-name";
 import { ensureMembership } from "@/lib/system-org";
@@ -93,6 +94,11 @@ export async function ensureOccasionShop(
         },
       }),
     );
+  }
+
+  const { sellerStatus, sellerMinAge } = await loadSellerAge(userId);
+  if (sellerStatus !== "OK") {
+    throw new Error(sellerAgeMessage(sellerStatus, sellerMinAge));
   }
 
   const { org } = await ensureMembership(userId);

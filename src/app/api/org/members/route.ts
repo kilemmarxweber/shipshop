@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { setLiveAccessGrant } from "@/lib/growth/badges";
 import { assertChipShopOwner } from "@/lib/kyc";
+import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import {
@@ -127,7 +128,7 @@ export async function GET() {
           name: m.user.name,
           email: m.user.email,
           image: m.user.image,
-          phone: m.user.phone,
+          phone: reachablePhone(m.user.phone),
         },
         shopCount: shops,
         kind: shops > 0 ? "vendor" : "buyer",

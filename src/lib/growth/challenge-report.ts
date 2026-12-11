@@ -1,3 +1,4 @@
+import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { parseChallengeTeaser } from "@/lib/growth/challenge-product";
 
@@ -122,7 +123,7 @@ export async function buildChallengeReport(
   );
 
   const participants: ChallengeParticipantRow[] = completions.map((row) => {
-    const phone = row.user.phone?.trim() || null;
+    const phone = reachablePhone(row.user.phone);
     const email = row.user.email?.trim() || null;
     return {
       reference: row.reference,

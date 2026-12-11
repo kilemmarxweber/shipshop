@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { assertChipShopOwner, kycPublic } from "@/lib/kyc";
+import { ageProfile } from "@/lib/age";
+import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
@@ -23,7 +25,15 @@ export async function GET() {
       orderBy: { submittedAt: "asc" },
       include: {
         user: {
-          select: { id: true, name: true, email: true, image: true, phone: true },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            image: true,
+            phone: true,
+            birthDate: true,
+            countryCode: true,
+          },
         },
       },
     }),
@@ -32,7 +42,12 @@ export async function GET() {
   return NextResponse.json({
     dossiers: rows.map((row) => ({
       ...kycPublic(row),
-      user: row.user,
+      user: {
+        ...row.user,
+        phone: reachablePhone(row.user.phone),
+        // À comparer avec la pièce d'identité.
+        ...ageProfile(row.user),
+      },
     })),
   });
 }

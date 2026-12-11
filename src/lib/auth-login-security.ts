@@ -42,6 +42,26 @@ export function requestClientIp(input: {
   return "unknown";
 }
 
+/**
+ * Sans proxy de confiance l'IP vaut « unknown » : tout le monde partagerait
+ * le même compteur et les erreurs de quelques-uns bloqueraient tous les autres.
+ */
+function knownIp(ip: string | null | undefined) {
+  const value = ip?.trim();
+  return value && value !== "unknown" ? value : null;
+}
+
+/** Comptes visés depuis une IP : ceux de la fenêtre courante uniquement. */
+export function nextTargetedSubjects(input: {
+  previous: string[];
+  resetWindow: boolean;
+  subject?: string;
+}) {
+  const base = input.resetWindow ? [] : input.previous;
+  if (!input.subject || base.includes(input.subject)) return base;
+  return [...base, input.subject].slice(-40);
+}
+
 function lockDurationMs(lockLevel: number) {
   const idx = Math.min(Math.max(lockLevel, 1), LOCK_MINUTES.length) - 1;
   const minutes = LOCK_MINUTES[idx] ?? MAX_LOCK_MINUTES;
@@ -64,15 +84,19 @@ export async function assertLoginAllowed(input: {
 }): Promise<LoginGate> {
   const now = new Date();
   const accountKey = fingerprintSubject(input.subjectRaw);
-  const ipKey = fingerprintIp(input.ip || "unknown");
+  const ip = knownIp(input.ip);
 
   const [account, ipRow] = await Promise.all([
     prisma.loginSecurity.findUnique({
       where: { kind_subjectKey: { kind: "ACCOUNT", subjectKey: accountKey } },
     }),
-    prisma.loginSecurity.findUnique({
-      where: { kind_subjectKey: { kind: "IP", subjectKey: ipKey } },
-    }),
+    ip
+      ? prisma.loginSecurity.findUnique({
+          where: {
+            kind_subjectKey: { kind: "IP", subjectKey: fingerprintIp(ip) },
+          },
+        })
+      : null,
   ]);
 
   if (isLocked(account?.lockUntil, now)) {
@@ -148,15 +172,15 @@ async function upsertFail(input: {
   let lockLevel = existing.lockLevel;
   let lockUntil = existing.lockUntil;
   let episodeId = existing.episodeId;
-  let targeted = Array.isArray(existing.targetedSubjects)
-    ? (existing.targetedSubjects as string[])
-    : [];
-
-  if (input.targetedSubject && input.kind === "IP") {
-    if (!targeted.includes(input.targetedSubject)) {
-      targeted = [...targeted, input.targetedSubject].slice(-40);
-    }
-  }
+  // Repart de zéro avec la fenêtre : sinon une IP partagée (opérateur mobile,
+  // cybercafé) finissait par être bloquée à chaque erreur de mot de passe.
+  const targeted = nextTargetedSubjects({
+    previous: Array.isArray(existing.targetedSubjects)
+      ? (existing.targetedSubjects as string[])
+      : [],
+    resetWindow,
+    subject: input.kind === "IP" ? input.targetedSubject : undefined,
+  });
 
   const shouldLockAccount =
     input.kind === "ACCOUNT" && failCount >= LOGIN_FAIL_THRESHOLD;
@@ -305,15 +329,18 @@ export async function recordLoginFailure(input: {
   userAgent?: string | null;
 }) {
   const accountKey = fingerprintSubject(input.subjectRaw);
-  const ipKey = fingerprintIp(input.ip || "unknown");
+  const ip = knownIp(input.ip);
+  const ipKey = fingerprintIp(ip ?? "unknown");
 
   const [account] = await Promise.all([
     upsertFail({ kind: "ACCOUNT", subjectKey: accountKey }),
-    upsertFail({
-      kind: "IP",
-      subjectKey: ipKey,
-      targetedSubject: accountKey,
-    }),
+    ip
+      ? upsertFail({
+          kind: "IP",
+          subjectKey: ipKey,
+          targetedSubject: accountKey,
+        })
+      : null,
   ]);
 
   if (

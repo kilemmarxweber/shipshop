@@ -11,6 +11,7 @@ import { isPublicUploadPath } from "@/lib/upload-url";
 import { slugify } from "@/lib/utils";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { refuseUnderageSeller } from "@/lib/age.server";
 
 const createSchema = z
   .object({
@@ -78,6 +79,9 @@ export async function POST(req: Request) {
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
+
+  const underage = await refuseUnderageSeller(session.user.id);
+  if (underage) return underage;
 
   try {
     const body = createSchema.parse(await req.json());
