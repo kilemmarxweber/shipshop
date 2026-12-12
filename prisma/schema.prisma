@@ -313,6 +313,12 @@ model Shop {
   /// Contact public de la boutique (sinon téléphone du vendeur).
   contactPhone   String?
   contactEmail   String?
+  /// ShipDeal 2.0 : boutique pilote autorisée à vendre en précommande
+  /// (il faut aussi SHIPDEAL_PREORDER_ENABLED côté serveur).
+  shipDealPreorderEnabled Boolean @default(false)
+  /// ShipDeal 2.0 : après réception + attribution complètes, marquer prêt et
+  /// notifier l'acheteur automatiquement (false = le vendeur déclenche).
+  shipDealAutoReady       Boolean @default(false)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -331,6 +337,8 @@ model Shop {
   priceHistory  ProductPriceHistory[]
   shipDeals     ShipDeal[]
   stories       ShopStory[]
+  shipDealSupplies ShipDealSupply[]
+  stockMovements   StockMovement[]
 
   @@unique([organizationId, slug])
   /// Deux boutiques ne peuvent pas porter le même nom (plateforme)
@@ -488,6 +496,8 @@ model Product {
   priceHistory  ProductPriceHistory[]
   shipDeals     ShipDeal[]
   externalMappings ProductExternalMapping[]
+  shipDealSupplies ShipDealSupply[]
+  stockMovements   StockMovement[]
 
   @@index([category, status])
   @@index([shopId, status])
@@ -1127,6 +1137,13 @@ enum FulfillmentType {
   PICKUP
 }
 
+/// Circuit d'achat. REAL_STOCK = achat classique (stock réel, inchangé).
+/// SHIPDEAL = remise d'une précommande ShipDeal 2.0 (produit déjà payé).
+enum PurchaseType {
+  REAL_STOCK
+  SHIPDEAL
+}
+
 /// Un QR par boutique et par paiement (N articles). Clos au dernier remis / annulé.
 model ShopHandover {
   id          String    @id @default(cuid())
@@ -1169,6 +1186,10 @@ model Order {
   productId          String
   product            Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
   productCents       Int
+  /// REAL_STOCK par défaut ; SHIPDEAL pour la remise d'une précommande.
+  purchaseType       PurchaseType    @default(REAL_STOCK)
+  /// Unités de la commande (avant : seulement dans les métadonnées du paiement).
+  quantity           Int             @default(1)
   shippingCents      Int             @default(0)
   protectionFeeCents Int             @default(0)
   saleFeeCents       Int             @default(0)
@@ -1253,6 +1274,7 @@ model Order {
   @@index([courierId])
   @@index([handoverId])
   @@index([attributedCreatorId])
+  @@index([shopId, purchaseType, status])
   @@map("order")
 }
 
@@ -2468,6 +2490,111 @@ enum ShipDealEventType {
   PAID
   VIEWED
   MESSAGE
+  // ─── ShipDeal 2.0 (précommande) ───
+  SUPPLY_STARTED
+  SUPPLY_DELAYED
+  ETA_UPDATED
+  RECEIVED_PARTIAL
+  RECEIVED
+  ALLOCATED
+  DEALLOCATED
+  READY
+  READY_NOTIFIED
+  PICKUP_SELECTED
+  DELIVERY_REQUESTED
+  DELIVERY_QUOTED
+  DELIVERY_FEE_REFUSED
+  DELIVERY_PAID
+  FULFILLMENT_ORDER_CREATED
+  COMPLETED
+  UNAVAILABLE
+  CANCEL_REQUESTED
+  REFUNDED
+}
+
+/// IN_STOCK = comportement historique (le paiement crée tout de suite une
+/// commande classique sur stock réel). PREORDER = achat anticipé 2.0.
+enum ShipDealMode {
+  IN_STOCK
+  PREORDER
+}
+
+/// Étapes d'une précommande après paiement (ShipDeal.status = PAID).
+/// Transitions contrôlées côté serveur : `src/lib/shipdeal-preorder/stages.ts`.
+enum ShipDealStage {
+  /// Payé, approvisionnement pas encore lancé
+  SUPPLY_PENDING
+  /// Rattaché à un lot d'approvisionnement en cours
+  SUPPLYING
+  /// Une partie des unités est attribuée
+  PARTIALLY_RECEIVED
+  /// Toutes les unités sont attribuées : colis à vérifier / préparer
+  RECEIVED
+  /// Colis vérifié, déclaré prêt, acheteur notifié
+  READY
+  /// Livraison demandée (adresse connue), frais pas encore calculés
+  DELIVERY_REQUESTED
+  /// Frais calculés, en attente d'acceptation et de paiement par l'acheteur
+  DELIVERY_FEE_PENDING
+  /// Retrait choisi ou livraison payée : commande de remise créée (Order SHIPDEAL)
+  FULFILLMENT_SELECTED
+  /// Remise confirmée
+  COMPLETED
+  /// Produit impossible à obtenir : annulation + remboursement
+  UNAVAILABLE
+  /// Annulation demandée par l'acheteur, en attente du vendeur
+  CANCEL_REQUESTED
+  CANCELLED
+  REFUNDED
+}
+
+enum ShipDealSupplyStatus {
+  PLANNED
+  ORDERED
+  IN_TRANSIT
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+enum ShipDealReceiptStatus {
+  /// Reçu physiquement, contrôle pas encore fait
+  PENDING_CHECK
+  /// Contrôlé : acceptedQty utilisable pour l'attribution
+  VERIFIED
+}
+
+enum ShipDealAllocationStatus {
+  ACTIVE
+  /// Désattribuée (correction / réaffectation) — la ligne reste pour l'audit
+  RELEASED
+}
+
+enum ShipDealFulfillmentStatus {
+  REQUESTED
+  QUOTED
+  /// Retrait confirmé ou livraison payée
+  CONFIRMED
+  REFUSED
+  CANCELLED
+}
+
+enum StockPool {
+  /// Stock libre à la vente (= Product.quantity)
+  FREE
+  /// Réservé à des précommandes payées
+  RESERVED
+  DAMAGED
+}
+
+enum StockMovementKind {
+  PREORDER_RECEIPT
+  PREORDER_DAMAGED
+  PREORDER_ALLOCATION
+  PREORDER_RELEASE
+  PREORDER_HANDOVER
+  RELEASE_TO_FREE_STOCK
+  ADJUSTMENT
 }
 
 /// Offre privée négociée. Ne modifie jamais Product.priceCents.
@@ -2505,6 +2632,39 @@ model ShipDeal {
   cancelledAt      DateTime?
   orderId          String?        @unique
   order            Order?         @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  // ─── ShipDeal 2.0 (précommande) ───
+  mode             ShipDealMode   @default(IN_STOCK)
+  /// Null tant que l'offre n'est pas une précommande payée
+  stage            ShipDealStage?
+  stageAt          DateTime?
+  /// Variante exacte réservée (texte, comme Order.optionColor / optionSize)
+  optionColor      String?
+  optionSize       String?
+  /// Unités attribuées (≤ quantity, contrainte SQL)
+  allocatedQty     Int            @default(0)
+  /// Lot d'approvisionnement qui couvre cette précommande
+  supplyId         String?
+  supply           ShipDealSupply? @relation(fields: [supplyId], references: [id], onDelete: SetNull)
+  /// Délai annoncé (estimation, jamais une garantie)
+  estimatedReadyAt DateTime?
+  delayedAt        DateTime?
+  delayReason      String?
+  readyAt          DateTime?
+  readyNotifiedAt  DateTime?
+  completedAt      DateTime?
+  cancelRequestedAt DateTime?
+  cancelReason     String?
+  refundedAt       DateTime?
+  refundedCents    Int?
+  /// Avance vendeur (boutique vérifiée) : prix net crédité au portefeuille
+  /// vendeur dès le paiement de la précommande, pour préparer la commande.
+  sellerAdvanceCents     Int?
+  /// Commission ShipShop retenue sur l'avance (enregistrée à la remise)
+  sellerAdvanceFeeCents  Int?
+  sellerAdvanceFeeBps    Int?
+  sellerAdvancedAt       DateTime?
+  /// Avance reprise au vendeur pour rembourser l'acheteur (annulation)
+  sellerAdvanceReclaimedAt DateTime?
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 
@@ -2512,6 +2672,9 @@ model ShipDeal {
   events       ShipDealEvent[]
   payments     ShipDealPayment[]
   messages     Message[]
+  allocations  ShipDealAllocation[]
+  fulfillments ShipDealFulfillment[]
+  stockMovements StockMovement[]
 
   @@index([buyerUserId, status, createdAt])
   @@index([sellerUserId, status, createdAt])
@@ -2519,6 +2682,10 @@ model ShipDeal {
   @@index([productId, status])
   @@index([conversationId, createdAt])
   @@index([status, expiresAt])
+  @@index([shopId, mode, stage])
+  @@index([productId, mode, stage])
+  @@index([buyerUserId, mode, stage])
+  @@index([supplyId])
   @@map("ship_deal")
 }
 
@@ -2545,15 +2712,192 @@ model ShipDealPayment {
   shipDeal    ShipDeal @relation(fields: [shipDealId], references: [id], onDelete: Cascade)
   orderId     String?
   amountCents Int
-  /// INITIATED | SUCCESS | FAILED
+  /// PRODUCT (prix du produit) | DELIVERY (frais de livraison, payés à part)
+  kind        String   @default("PRODUCT")
+  currency    String   @default("USD")
+  /// INITIATED | SUCCESS | FAILED | REFUNDED
   status      String   @default("INITIATED")
   paymentRef  String?
+  /// Une même tentative de paiement n'est jamais enregistrée deux fois
+  idempotencyKey String? @unique
+  failureReason  String?
+  refundedAt     DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   @@index([shipDealId, status])
+  @@index([shipDealId, kind, status])
   @@index([paymentRef])
   @@map("ship_deal_payment")
+}
+
+/// Lot d'approvisionnement d'une boutique pour un produit + une variante.
+model ShipDealSupply {
+  id           String               @id @default(cuid())
+  shopId       String
+  shop         Shop                 @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  optionColor  String?
+  optionSize   String?
+  /// Clé de rapprochement normalisée « couleur|taille » ("" = sans variante)
+  variantKey   String               @default("")
+  supplierName String?
+  supplierRef  String?
+  note         String?
+  expectedQty  Int
+  /// Cumuls (mis à jour dans la même transaction que les réceptions /
+  /// attributions ; contraintes SQL : allocated ≤ accepted ≤ received).
+  receivedQty  Int                  @default(0)
+  acceptedQty  Int                  @default(0)
+  damagedQty   Int                  @default(0)
+  allocatedQty Int                  @default(0)
+  /// Unités acceptées versées au stock libre (surplus)
+  releasedToStockQty Int            @default(0)
+  status       ShipDealSupplyStatus @default(PLANNED)
+  estimatedAt  DateTime?
+  /// Historique : [{ at, from, to, reason, byUserId }]
+  etaHistory   Json                 @default("[]")
+  createdByUserId String
+  startedAt    DateTime?
+  closedAt     DateTime?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  receipts    ShipDealReceipt[]
+  allocations ShipDealAllocation[]
+  deals       ShipDeal[]
+  stockMovements StockMovement[]
+
+  @@index([shopId, status, createdAt])
+  @@index([productId, variantKey, status])
+  @@map("ship_deal_supply")
+}
+
+/// Réception physique (partielle ou complète) d'un lot.
+model ShipDealReceipt {
+  id          String                @id @default(cuid())
+  supplyId    String
+  supply      ShipDealSupply        @relation(fields: [supplyId], references: [id], onDelete: Cascade)
+  receivedQty Int
+  /// Renseignés au contrôle (status VERIFIED)
+  acceptedQty Int                   @default(0)
+  damagedQty  Int                   @default(0)
+  missingQty  Int                   @default(0)
+  status      ShipDealReceiptStatus @default(PENDING_CHECK)
+  note        String?
+  photos      String[]              @default([])
+  receivedByUserId String
+  receivedAt  DateTime              @default(now())
+  verifiedByUserId String?
+  verifiedAt  DateTime?
+  /// Double réception (double clic, réseau) : une seule ligne
+  idempotencyKey String             @unique
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  allocations ShipDealAllocation[]
+  stockMovements StockMovement[]
+
+  @@index([supplyId, status])
+  @@map("ship_deal_receipt")
+}
+
+/// Unités d'un lot attribuées à une précommande payée.
+model ShipDealAllocation {
+  id          String                   @id @default(cuid())
+  shipDealId  String
+  shipDeal    ShipDeal                 @relation(fields: [shipDealId], references: [id], onDelete: Cascade)
+  supplyId    String
+  supply      ShipDealSupply           @relation(fields: [supplyId], references: [id], onDelete: Cascade)
+  receiptId   String?
+  receipt     ShipDealReceipt?         @relation(fields: [receiptId], references: [id], onDelete: SetNull)
+  quantity    Int
+  status      ShipDealAllocationStatus @default(ACTIVE)
+  allocatedByUserId String?
+  releasedAt  DateTime?
+  releasedByUserId String?
+  releaseReason String?
+  createdAt   DateTime                 @default(now())
+
+  stockMovements StockMovement[]
+
+  @@index([shipDealId, status])
+  @@index([supplyId, status])
+  @@map("ship_deal_allocation")
+}
+
+/// Choix de récupération d'une précommande prête (historique des demandes :
+/// un devis refusé reste tracé, une nouvelle demande crée une nouvelle ligne).
+model ShipDealFulfillment {
+  id          String                    @id @default(cuid())
+  shipDealId  String
+  shipDeal    ShipDeal                  @relation(fields: [shipDealId], references: [id], onDelete: Cascade)
+  type        FulfillmentType
+  status      ShipDealFulfillmentStatus @default(REQUESTED)
+  deliveryCity     String?
+  deliveryAddress  String?
+  deliveryCommune  String?
+  deliveryQuartier String?
+  deliveryAvenue   String?
+  deliveryParcelle String?
+  deliveryLat      Float?
+  deliveryLng      Float?
+  contactPhone     String?
+  /// Frais de livraison proposés (monnaie de l'offre)
+  feeCents    Int?
+  currency    String                    @default("USD")
+  distanceKm  Float?
+  zoneId      String?
+  quotedAt    DateTime?
+  quotedByUserId String?
+  confirmedAt DateTime?
+  refusedAt   DateTime?
+  cancelledAt DateTime?
+  /// Paiement DELIVERY (ShipDealPayment) et commande de remise créée
+  paymentId   String?
+  orderId     String?
+  requestedByUserId String
+  createdAt   DateTime                  @default(now())
+  updatedAt   DateTime                  @updatedAt
+
+  @@index([shipDealId, status])
+  @@index([status, createdAt])
+  @@map("ship_deal_fulfillment")
+}
+
+/// Journal des mouvements de stock (signé : + entrée, − sortie, par pool).
+model StockMovement {
+  id           String            @id @default(cuid())
+  shopId       String
+  shop         Shop              @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
+  optionColor  String?
+  optionSize   String?
+  variantKey   String            @default("")
+  kind         StockMovementKind
+  pool         StockPool
+  quantity     Int
+  supplyId     String?
+  supply       ShipDealSupply?   @relation(fields: [supplyId], references: [id], onDelete: SetNull)
+  receiptId    String?
+  receipt      ShipDealReceipt?  @relation(fields: [receiptId], references: [id], onDelete: SetNull)
+  allocationId String?
+  allocation   ShipDealAllocation? @relation(fields: [allocationId], references: [id], onDelete: SetNull)
+  shipDealId   String?
+  shipDeal     ShipDeal?         @relation(fields: [shipDealId], references: [id], onDelete: SetNull)
+  orderId      String?
+  actorUserId  String?
+  note         String?
+  idempotencyKey String?         @unique
+  createdAt    DateTime          @default(now())
+
+  @@index([productId, variantKey, createdAt])
+  @@index([shopId, createdAt])
+  @@index([supplyId])
+  @@index([shipDealId])
+  @@map("stock_movement")
 }
 
 model ShipDealEvent {

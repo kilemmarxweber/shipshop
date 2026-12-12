@@ -5,6 +5,7 @@ import { dictionaries, type Messages } from "@/lib/i18n/dictionaries";
 import {
     intlLocaleFromUserLocale,
     readUserLocalePreference,
+    rememberGuestLocale,
     writeUserLocalePreference,
     type UserLocale,
 } from "@/lib/user-locale";
@@ -85,6 +86,9 @@ export function I18nProvider({
       setLocaleState(next);
       writeUserLocalePreference(next, userId);
       document.documentElement.lang = intlLocaleFromUserLocale(next);
+      // Choisie avant connexion (page de login…) : gardée pour le compte, qui
+      // sinon remettrait sa langue enregistrée (fr par défaut).
+      if (!userId) rememberGuestLocale(next);
       if (persistRemote && userId) {
         void fetch("/api/profile", {
           method: "PATCH",

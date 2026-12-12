@@ -6,6 +6,11 @@ import {
 } from "@/components/kinshasa-address-form";
 import { PageLoader } from "@/components/page-loader";
 import { PhoneField } from "@/components/phone-field";
+import {
+  PreorderBuyerPanel,
+  type PreorderFulfillment,
+} from "@/components/shipdeal/preorder-buyer-panel";
+import { formatDay, variantLabel } from "@/components/shipdeal/preorder-ui";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
@@ -33,6 +38,20 @@ type ShipDealPayload = {
   expiresAt: string | null;
   orderId: string | null;
   paymentUrl: string;
+  mode: "IN_STOCK" | "PREORDER";
+  stage: string | null;
+  optionColor: string | null;
+  optionSize: string | null;
+  allocatedQty: number;
+  estimatedReadyAt: string | null;
+  delayedAt: string | null;
+  delayReason: string | null;
+  readyAt: string | null;
+  cancelReason: string | null;
+  refundedCents: number;
+  /** Prix déjà versé à la boutique vérifiée (ShipDeal 2.0) */
+  sellerAdvanced?: boolean;
+  fulfillments: PreorderFulfillment[];
   product: {
     id: string;
     title: string;
@@ -127,6 +146,7 @@ export default function ShipDealPayPage() {
     !expired &&
     (deal.status === "PENDING" || deal.status === "ACCEPTED") &&
     !deal.orderId;
+  const preorder = deal?.mode === "PREORDER";
 
   async function pay() {
     if (!deal || !payable) return;
@@ -135,20 +155,23 @@ export default function ShipDealPayPage() {
       toast.error("Téléphone de contact invalide");
       return;
     }
-    if (fulfillmentType === "DELIVERY" && !address.commune.trim()) {
+    if (!preorder && fulfillmentType === "DELIVERY" && !address.commune.trim()) {
       toast.error("Adresse de livraison incomplète");
       return;
     }
     setPaying(true);
     try {
       const { res, data } = await fetchJson<{
-        orderId?: string;
+        orderId?: string | null;
+        preorder?: boolean;
+        deal?: ShipDealPayload;
         error?: string;
       }>(`/api/shipdeals/token/${deal.token}/checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          fulfillmentType,
+          // précommande : retrait ou livraison choisi quand le colis est prêt
+          fulfillmentType: preorder ? "PICKUP" : fulfillmentType,
           contactPhone,
           deliveryCity: address.city,
           deliveryCommune: address.commune,
@@ -160,6 +183,13 @@ export default function ShipDealPayPage() {
           idempotencyKey: `shipdeal-${deal.id}-${Date.now()}`,
         }),
       });
+      if (res.ok && data?.preorder && data.deal) {
+        toast.success("Précommande payée", {
+          description: "Vous serez prévenu dès que votre colis est prêt.",
+        });
+        setDeal(data.deal);
+        return;
+      }
       if (!res.ok || !data?.orderId) {
         toast.error(data?.error ?? "Paiement impossible");
         void load();
@@ -214,6 +244,8 @@ export default function ShipDealPayPage() {
 
   const currency = deal.currency;
   const image = deal.product.images[0] ?? null;
+  const variant = variantLabel(deal.optionColor, deal.optionSize);
+  const eta = formatDay(deal.estimatedReadyAt);
 
   return (
     <main className="mx-auto max-w-lg px-4 py-8">
@@ -226,7 +258,7 @@ export default function ShipDealPayPage() {
             ShipShop
           </p>
           <h1 className="text-xl font-semibold text-zinc-900">
-            ShipDeal privé
+            {preorder ? "ShipDeal privé · Précommande" : "ShipDeal privé"}
           </h1>
         </div>
       </div>
@@ -257,9 +289,12 @@ export default function ShipDealPayPage() {
                 </span>
               ) : null}
             </p>
+            {variant ? (
+              <p className="mt-0.5 text-xs text-zinc-600">{variant}</p>
+            ) : null}
             <p className="mt-1 text-xs text-zinc-500">
               Statut · {deal.status}
-              {deal.expiresAt
+              {deal.expiresAt && deal.status !== "PAID"
                 ? ` · expire ${new Date(deal.expiresAt).toLocaleString("fr-FR")}`
                 : ""}
             </p>
@@ -309,14 +344,30 @@ export default function ShipDealPayPage() {
               {deal.note}
             </p>
           ) : null}
+          {preorder && deal.status !== "PAID" ? (
+            <div className="rounded-lg bg-[#FF6600]/10 p-2 text-xs text-[#C24E00]">
+              <p className="font-semibold">Produit en précommande</p>
+              <p className="mt-0.5">
+                Vous payez le produit maintenant. Le vendeur l’approvisionne
+                {eta ? ` (disponibilité estimée : ${eta})` : ""}, puis vous
+                choisissez le retrait ou la livraison quand il est prêt. Votre
+                paiement est versé à cette boutique vérifiée pour préparer la
+                commande. Si elle annule ou si le produit est indisponible, vous
+                êtes remboursé en entier.
+              </p>
+            </div>
+          ) : null}
           <p className="pt-1 text-xs text-zinc-500">
             {deal.display.exclusiveLabel}
           </p>
         </div>
       </div>
 
-      {payable ? (
+      {preorder && deal.status === "PAID" ? (
+        <PreorderBuyerPanel deal={deal} onDeal={setDeal} />
+      ) : payable ? (
         <div className="mt-6 space-y-4 rounded-2xl border border-zinc-200 p-4">
+          {preorder ? null : (
           <div className="flex gap-2">
             {(["PICKUP", "DELIVERY"] as const).map((mode) => (
               <button
@@ -334,10 +385,11 @@ export default function ShipDealPayPage() {
               </button>
             ))}
           </div>
+          )}
 
           <PhoneField value={phone} onChange={setPhone} />
 
-          {fulfillmentType === "DELIVERY" ? (
+          {!preorder && fulfillmentType === "DELIVERY" ? (
             <KinshasaAddressForm value={address} onChange={setAddress} />
           ) : null}
 
@@ -346,7 +398,11 @@ export default function ShipDealPayPage() {
             disabled={paying}
             onClick={() => void pay()}
           >
-            {paying ? "Paiement…" : "Accepter et payer"}
+            {paying
+              ? "Paiement…"
+              : preorder
+                ? "Payer la précommande"
+                : "Accepter et payer"}
           </Button>
         </div>
       ) : (

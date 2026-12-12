@@ -6,14 +6,39 @@ import type {
     ShipDealStatus,
 } from "@/generated/prisma/client";
 import { createAppNotice, type NoticeText } from "@/lib/app-notice";
-import { isInsufficientFunds, purchaseProduct } from "@/lib/checkout";
+import { purchaseProduct } from "@/lib/checkout";
 import { formatMoney, parseCurrency } from "@/lib/money";
 import { createShopHandover } from "@/lib/shop-handover";
+import { prisma, withDbRetry } from "@/lib/prisma";
+import { formatEta, type PreorderNotice } from "@/lib/shipdeal-preorder/notify";
+import {
+  loadPreorderAccess,
+  PREORDER_BLOCK_MESSAGE,
+} from "@/lib/shipdeal-preorder/flags";
+import { payPreorder, validateVariant } from "@/lib/shipdeal-preorder/service";
 import { randomBytes } from "node:crypto";
 
 type Tx = Prisma.TransactionClient;
 
 export const SHIPDEAL_MESSAGE_KIND = "SHIPDEAL";
+
+export const SHIPDEAL_STATUSES: ShipDealStatus[] = [
+  "DRAFT",
+  "PENDING",
+  "COUNTERED",
+  "ACCEPTED",
+  "REJECTED",
+  "EXPIRED",
+  "PAID",
+  "CANCELLED",
+];
+
+export function isShipDealStatus(value: unknown): value is ShipDealStatus {
+  return (
+    typeof value === "string" &&
+    (SHIPDEAL_STATUSES as string[]).includes(value)
+  );
+}
 
 const OPEN_STATUSES: ShipDealStatus[] = [
   "DRAFT",
@@ -216,7 +241,11 @@ export function dealInclude() {
       },
     },
     negotiations: { orderBy: { createdAt: "asc" as const } },
-    events: { orderBy: { createdAt: "asc" as const }, take: 50 },
+    events: { orderBy: { createdAt: "asc" as const }, take: 80 },
+    fulfillments: { orderBy: { createdAt: "desc" as const }, take: 5 },
+    supply: {
+      select: { id: true, status: true, estimatedAt: true, supplierName: true },
+    },
   } satisfies Prisma.ShipDealInclude;
 }
 
@@ -249,6 +278,48 @@ export function serializeShipDeal(deal: ShipDealWithRelations) {
     paidAt: deal.paidAt?.toISOString() ?? null,
     cancelledAt: deal.cancelledAt?.toISOString() ?? null,
     orderId: deal.orderId,
+    // ─── ShipDeal 2.0 (précommande) ───
+    mode: deal.mode,
+    stage: deal.stage,
+    stageAt: deal.stageAt?.toISOString() ?? null,
+    optionColor: deal.optionColor,
+    optionSize: deal.optionSize,
+    allocatedQty: deal.allocatedQty,
+    estimatedReadyAt: deal.estimatedReadyAt?.toISOString() ?? null,
+    delayedAt: deal.delayedAt?.toISOString() ?? null,
+    delayReason: deal.delayReason,
+    readyAt: deal.readyAt?.toISOString() ?? null,
+    completedAt: deal.completedAt?.toISOString() ?? null,
+    cancelRequestedAt: deal.cancelRequestedAt?.toISOString() ?? null,
+    cancelReason: deal.cancelReason,
+    refundedAt: deal.refundedAt?.toISOString() ?? null,
+    refundedCents: deal.refundedCents,
+    /** Prix déjà versé à la boutique vérifiée pour préparer la commande
+     *  (montant net non exposé : la commission reste côté vendeur). */
+    sellerAdvanced: Boolean(deal.sellerAdvancedAt && !deal.sellerAdvanceReclaimedAt),
+    supply: deal.supply
+      ? {
+          id: deal.supply.id,
+          status: deal.supply.status,
+          estimatedAt: deal.supply.estimatedAt?.toISOString() ?? null,
+          supplierName: deal.supply.supplierName,
+        }
+      : null,
+    fulfillments: deal.fulfillments.map((row) => ({
+      id: row.id,
+      type: row.type,
+      status: row.status,
+      deliveryAddress: row.deliveryAddress,
+      deliveryCity: row.deliveryCity,
+      deliveryCommune: row.deliveryCommune,
+      contactPhone: row.contactPhone,
+      feeCents: row.feeCents,
+      currency: row.currency,
+      quotedAt: row.quotedAt?.toISOString() ?? null,
+      confirmedAt: row.confirmedAt?.toISOString() ?? null,
+      orderId: row.orderId,
+      createdAt: row.createdAt.toISOString(),
+    })),
     paymentUrl: shipDealPaymentUrl(deal.token),
     createdAt: deal.createdAt.toISOString(),
     updatedAt: deal.updatedAt.toISOString(),
@@ -295,6 +366,8 @@ export async function notifyShipDealParties(input: {
   text: NoticeText;
   href?: string | null;
   to?: "buyer" | "seller" | "both";
+  /** Même événement rejoué (idempotence, double clic) : un seul envoi. */
+  dedupeKey?: string;
 }) {
   const targets =
     input.to === "buyer"
@@ -308,6 +381,7 @@ export async function notifyShipDealParties(input: {
         userId,
         text: input.text,
         href: input.href,
+        dedupeKey: input.dedupeKey ? `${input.dedupeKey}:${userId}` : undefined,
       }),
     ),
   );
@@ -349,11 +423,16 @@ export function chatCardBody(deal: {
   token: string;
   note?: string | null;
   expiresAt?: Date | null;
+  mode?: string | null;
+  estimatedReadyAt?: Date | null;
+  optionColor?: string | null;
+  optionSize?: string | null;
 }) {
   const currency = parseCurrency(deal.currency);
   const pct = Number(deal.discountPercent);
+  const preorder = deal.mode === "PREORDER";
   const lines = [
-    "ShipDeal privé",
+    preorder ? "ShipDeal privé · Précommande" : "ShipDeal privé",
     `Prix initial : ${formatMoney(deal.publicPriceCents, currency)}`,
     `Réduction : –${formatMoney(deal.discountCents / Math.max(1, deal.quantity), currency)} (${pct} %)`,
     `Prix négocié : ${formatMoney(deal.negotiatedCents, currency)}`,
@@ -365,6 +444,16 @@ export function chatCardBody(deal: {
     lines.push(
       `Livraison : ${formatMoney(deal.shippingCents, currency)}`,
       `Total : ${formatMoney(deal.totalCents, currency)}`,
+    );
+  }
+  const variant = [deal.optionColor, deal.optionSize].filter(Boolean).join(" · ");
+  if (variant) lines.push(`Variante : ${variant}`);
+  if (preorder) {
+    if (deal.estimatedReadyAt) {
+      lines.push(`Disponibilité estimée : ${formatEta(deal.estimatedReadyAt)} (estimation)`);
+    }
+    lines.push(
+      "Payez maintenant le produit ; retrait en boutique ou livraison (frais à part) quand votre colis sera prêt.",
     );
   }
   if (deal.note?.trim()) lines.push(deal.note.trim());
@@ -417,12 +506,25 @@ export async function createSellerOffer(
     note?: string | null;
     expiresAt?: Date | null;
     send?: boolean;
+    /** PREORDER = achat anticipé (ShipDeal 2.0) ; défaut IN_STOCK */
+    mode?: "IN_STOCK" | "PREORDER";
+    optionColor?: string | null;
+    optionSize?: string | null;
+    /** Précommande : date de disponibilité estimée (jamais une garantie) */
+    estimatedReadyAt?: Date | null;
   },
 ) {
   const conversation = await tx.conversation.findUnique({
     where: { id: input.conversationId },
     include: {
-      shop: { select: { id: true, ownerUserId: true, name: true } },
+      shop: {
+        select: {
+          id: true,
+          ownerUserId: true,
+          name: true,
+          shipDealPreorderEnabled: true,
+        },
+      },
       product: true,
     },
   });
@@ -446,20 +548,49 @@ export async function createSellerOffer(
       "BAD_PRODUCT",
     );
   }
-  if (product.status !== "ACTIVE" || product.quantity < 1) {
-    throw shipDealError("Produit indisponible", "UNAVAILABLE");
-  }
-
+  const preorder = input.mode === "PREORDER";
   const qty = Math.max(1, Math.floor(input.quantity ?? 1));
-  if (product.quantity < qty) {
-    throw shipDealError("Stock insuffisant", "INSUFFICIENT_STOCK");
+  if (preorder) {
+    // Achat anticipé : pas de stock requis, mais un produit publié.
+    // Réservée aux boutiques vérifiées (KYC approuvé) et activées.
+    const access = await loadPreorderAccess(tx, conversation.shop);
+    if (access.block) {
+      throw shipDealError(
+        PREORDER_BLOCK_MESSAGE[access.block],
+        access.block === "SHOP_NOT_VERIFIED" ? "SHOP_NOT_VERIFIED" : "PREORDER_DISABLED",
+        403,
+      );
+    }
+    if (product.status !== "ACTIVE" && product.status !== "SOLD") {
+      throw shipDealError("Produit indisponible", "UNAVAILABLE");
+    }
+    if ((input.shippingCents ?? 0) > 0) {
+      throw shipDealError(
+        "Une précommande ne facture pas la livraison à l'avance : elle sera calculée quand le colis sera prêt",
+        "SHIPPING_NOT_ALLOWED",
+      );
+    }
+    if (input.estimatedReadyAt && input.estimatedReadyAt.getTime() <= Date.now()) {
+      throw shipDealError("La date estimée doit être dans le futur", "BAD_ETA");
+    }
+  } else {
+    if (product.status !== "ACTIVE" || product.quantity < 1) {
+      throw shipDealError("Produit indisponible", "UNAVAILABLE");
+    }
+    if (product.quantity < qty) {
+      throw shipDealError("Stock insuffisant", "INSUFFICIENT_STOCK");
+    }
   }
+  const variant =
+    preorder || input.optionColor || input.optionSize
+      ? validateVariant(product, input.optionColor, input.optionSize)
+      : { optionColor: null, optionSize: null };
 
   const amounts = computeShipDealAmounts({
     publicPriceCents: product.priceCents,
     negotiatedCents: input.negotiatedCents,
     quantity: qty,
-    shippingCents: input.shippingCents,
+    shippingCents: preorder ? 0 : input.shippingCents,
   });
 
   const send = input.send !== false;
@@ -485,6 +616,10 @@ export async function createSellerOffer(
       note: input.note?.trim() || null,
       status,
       expiresAt: input.expiresAt ?? null,
+      mode: preorder ? "PREORDER" : "IN_STOCK",
+      optionColor: variant.optionColor,
+      optionSize: variant.optionSize,
+      estimatedReadyAt: preorder ? (input.estimatedReadyAt ?? null) : null,
     },
   });
 
@@ -751,8 +886,8 @@ export async function checkoutShipDeal(
   }
 
   if (
-    deal.product.quantity < deal.quantity ||
-    deal.product.status !== "ACTIVE"
+    deal.mode !== "PREORDER" &&
+    (deal.product.quantity < deal.quantity || deal.product.status !== "ACTIVE")
   ) {
     throw shipDealError("Stock insuffisant", "INSUFFICIENT_STOCK", 409);
   }
@@ -778,21 +913,58 @@ export async function checkoutShipDeal(
     });
   }
 
+  if (deal.mode === "PREORDER") {
+    // ShipDeal 2.0 : le produit est payé maintenant ; pas de commande ni de
+    // stock tant que le colis n'est pas prêt (voir shipdeal-preorder).
+    assertTransition("ACCEPTED", "PAID");
+    const pre = await payPreorder(tx, { deal, buyerId: input.buyerId });
+    await recordShipDealEvent(tx, {
+      shipDealId: deal.id,
+      type: "PAID",
+      actorUserId: input.buyerId,
+      meta: {
+        preorder: true,
+        paymentId: pre.payment.id,
+        totalCents: pre.payment.amountCents,
+      },
+    });
+    await postDealMessage(tx, {
+      conversationId: deal.conversationId,
+      senderId: input.buyerId,
+      shipDealId: deal.id,
+      body: `Précommande ShipDeal payée · ${formatMoney(pre.payment.amountCents, parseCurrency(deal.currency))}`,
+    });
+    const paidDeal = await tx.shipDeal.findUniqueOrThrow({
+      where: { id: deal.id },
+      include: dealInclude(),
+    });
+    return {
+      deal: paidDeal,
+      order: null,
+      balanceCents: pre.balanceCents,
+      handover: null,
+      notices: pre.notices,
+    };
+  }
+
   const paymentRow = await tx.shipDealPayment.create({
     data: {
       shipDealId: deal.id,
+      kind: "PRODUCT",
       amountCents: deal.totalCents,
+      currency: deal.currency,
       status: "INITIATED",
       paymentRef: `shipdeal:${deal.id}`,
+      idempotencyKey: `shipdeal:${deal.id}:product`,
     },
   });
 
   const handover = await createShopHandover(tx, input.buyerId, deal.shopId);
   const checkoutId = input.checkoutId ?? `shipdeal:${deal.id}`;
 
-  let purchased: Awaited<ReturnType<typeof purchaseProduct>>;
-  try {
-    purchased = await purchaseProduct(
+  // En cas d'échec, toute la transaction est annulée : la route enregistre
+  // la tentative échouée à part (recordFailedShipDealPayment).
+  const purchased = await purchaseProduct(
       tx,
       input.buyerId,
       deal.productId,
@@ -820,14 +992,6 @@ export async function checkoutShipDeal(
         skipCatalogPromo: true,
       },
     );
-  } catch (error) {
-    await tx.shipDealPayment.update({
-      where: { id: paymentRow.id },
-      data: { status: "FAILED" },
-    });
-    if (isInsufficientFunds(error)) throw error;
-    throw error;
-  }
 
   assertTransition("ACCEPTED", "PAID");
   const paid = await tx.shipDeal.update({
@@ -868,5 +1032,54 @@ export async function checkoutShipDeal(
     order: purchased.order,
     balanceCents: purchased.balanceCents,
     handover,
+    notices: [] as PreorderNotice[],
   };
+}
+
+/**
+ * Trace une tentative de paiement échouée (solde insuffisant, stock…).
+ * Écrite hors de la transaction de paiement, qui elle est annulée.
+ */
+export async function recordFailedShipDealPayment(input: {
+  token: string;
+  buyerId: string;
+  reason: string;
+}) {
+  try {
+    const deal = await withDbRetry(() =>
+      prisma.shipDeal.findUnique({
+        where: { token: input.token },
+        select: {
+          id: true,
+          buyerUserId: true,
+          status: true,
+          mode: true,
+          totalCents: true,
+          negotiatedCents: true,
+          quantity: true,
+          currency: true,
+        },
+      }),
+    );
+    if (!deal || deal.buyerUserId !== input.buyerId || deal.status === "PAID") {
+      return;
+    }
+    await withDbRetry(() =>
+      prisma.shipDealPayment.create({
+        data: {
+          shipDealId: deal.id,
+          kind: "PRODUCT",
+          amountCents:
+            deal.mode === "PREORDER"
+              ? deal.negotiatedCents * deal.quantity
+              : deal.totalCents,
+          currency: deal.currency,
+          status: "FAILED",
+          failureReason: input.reason.slice(0, 300),
+        },
+      }),
+    );
+  } catch (error) {
+    console.error("[shipdeals] failed payment trace", error);
+  }
 }

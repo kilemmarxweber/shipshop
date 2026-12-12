@@ -369,18 +369,13 @@ export default function ShopsPage() {
     const { res, data } = await fetchJson<{
       error?: string;
       temporaryPassword?: string;
-      channels?: {
-        email?: { ok: boolean; provider?: string; error?: string };
-        whatsapp?: { ok: boolean; error?: string };
-        sms?: { ok: boolean; provider?: string };
-      };
     }>(`/api/admin/users/${user.id}/reset-password`, { method: "POST" });
     setResetBusyId(null);
     if (!res.ok) {
       toast.error(data?.error ?? "Reset impossible");
       return;
     }
-    toast.success("Mot de passe réinitialisé et envoyé");
+    toast.success("Mot de passe réinitialisé · envoi en cours");
     if (data?.temporaryPassword) {
       toast.message(`MDP temporaire : ${data.temporaryPassword}`, {
         duration: 15000,

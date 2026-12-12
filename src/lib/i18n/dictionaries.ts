@@ -73,6 +73,28 @@ export type Messages = {
     ageTooYoung: string;
     deleteMyData: string;
     signOut: string;
+    viaPhoneHint: string;
+    viaEmailHint: string;
+    continueGoogle: string;
+    continueFacebook: string;
+    continueTiktok: string;
+    socialHint: string;
+    socialNotLinked: string;
+    socialUnavailable: string;
+    socialFailed: string;
+    or: string;
+    countrySearch: string;
+    closeList: string;
+    noCountry: string;
+    chooseCountry: string;
+    phoneDigits: string;
+    phoneTooShort: string;
+    withZero: string;
+    withoutZero: string;
+    emailPlaceholder: string;
+    passwordRequired: string;
+    showPassword: string;
+    hidePassword: string;
   };
   media: {
     nsfwRejected: string;
@@ -690,6 +712,36 @@ export type Messages = {
     shipdealProposalBody: string;
     shipdealRejectedTitle: string;
     shipdealRejectedBody: string;
+    preorderPaidTitle: string;
+    preorderPaidBody: string;
+    preorderNewTitle: string;
+    preorderNewBody: string;
+    preorderSupplyTitle: string;
+    preorderSupplyBody: string;
+    preorderDelayTitle: string;
+    preorderDelayBody: string;
+    preorderPartialTitle: string;
+    preorderPartialBody: string;
+    preorderReceivedTitle: string;
+    preorderReceivedBody: string;
+    preorderReadyTitle: string;
+    preorderReadyBody: string;
+    preorderPickupTitle: string;
+    preorderPickupBody: string;
+    preorderDeliveryRequestTitle: string;
+    preorderDeliveryRequestBody: string;
+    preorderFeeTitle: string;
+    preorderFeeBody: string;
+    preorderDeliveryPaidTitle: string;
+    preorderDeliveryPaidBody: string;
+    preorderCancelRequestTitle: string;
+    preorderCancelRequestBody: string;
+    preorderCancelRefusedTitle: string;
+    preorderCancelRefusedBody: string;
+    preorderRefundedTitle: string;
+    preorderRefundedBody: string;
+    preorderUnavailableTitle: string;
+    preorderUnavailableBody: string;
     securityTitle: string;
     securityEmailSubject: string;
     securityIntro: string;
@@ -748,7 +800,7 @@ const fr: Messages = {
     forgotOtpHint: "Valide le code OTP puis choisis un nouveau mot de passe",
     sendOtp: "Envoyer le code OTP",
     sendingOtp: "Envoi du code…",
-    otpSent: "Code OTP envoyé (valable 10 minutes)",
+    otpSent: "Si un compte existe, le code est parti sur WhatsApp et/ou par e-mail.",
     otpCode: "Code OTP",
     otpInvalid: "Code OTP invalide",
     otpExpired: "Code OTP expiré — redemande un nouveau code",
@@ -777,6 +829,28 @@ const fr: Messages = {
     ageTooYoung: "Tu ne peux pas encore utiliser un compte ShipShop.",
     deleteMyData: "Supprimer mes données",
     signOut: "Se déconnecter",
+    viaPhoneHint: "Numéro avec l’indicatif du pays",
+    viaEmailHint: "Connexion avec ton e-mail",
+    continueGoogle: "Continuer avec Google",
+    continueFacebook: "Continuer avec Facebook",
+    continueTiktok: "Continuer avec TikTok",
+    socialHint: "E-mail déjà inscrit ? Connecte-toi avec ton e-mail ou ton numéro, puis relie le réseau dans l’app.",
+    socialNotLinked: "Cet e-mail a déjà un compte ShipShop : connecte-toi avec ton e-mail ou ton numéro. Tu pourras relier {provider} dans l’app (Paramètres → Comptes connectés).",
+    socialUnavailable: "Connexion {provider} indisponible pour le moment.",
+    socialFailed: "Connexion avec {provider} impossible. Réessaie.",
+    or: "ou",
+    countrySearch: "Pays ou indicatif",
+    closeList: "Fermer la liste",
+    noCountry: "Aucun pays",
+    chooseCountry: "Choisir le pays",
+    phoneDigits: "{n} chiffres",
+    phoneTooShort: "Le numéro {country} doit avoir {n} chiffres.",
+    withZero: "avec le 0",
+    withoutZero: "sans le 0",
+    emailPlaceholder: "ex.  toi@mail.com",
+    passwordRequired: "Entre ton mot de passe.",
+    showPassword: "Afficher le mot de passe",
+    hidePassword: "Masquer le mot de passe",
   },
   media: {
     nsfwRejected: "Média refusé — contenu sexuel explicite interdit",
@@ -1407,6 +1481,36 @@ const fr: Messages = {
     shipdealProposalBody: "Proposition à {money}",
     shipdealRejectedTitle: "ShipDeal refusé",
     shipdealRejectedBody: "L’offre privée a été refusée.",
+    preorderPaidTitle: "Précommande confirmée",
+    preorderPaidBody: "{product} · {money} payés. Disponibilité estimée : {eta}.",
+    preorderNewTitle: "Nouvelle précommande payée",
+    preorderNewBody: "{buyer} a payé {qty} × {product} ({money}). {net} sont déjà sur votre portefeuille pour préparer la commande.",
+    preorderSupplyTitle: "Approvisionnement lancé",
+    preorderSupplyBody: "La boutique fait venir {product}. Date estimée : {eta}.",
+    preorderDelayTitle: "Nouvelle date estimée",
+    preorderDelayBody: "{product} : l’approvisionnement prend du retard. Nouvelle date estimée : {eta}. {reason}",
+    preorderPartialTitle: "Réception partielle",
+    preorderPartialBody: "{product} : {got} sur {qty} unités reçues pour vous.",
+    preorderReceivedTitle: "Produit reçu en boutique",
+    preorderReceivedBody: "{product} est arrivé. La boutique vérifie votre colis.",
+    preorderReadyTitle: "Votre colis est prêt",
+    preorderReadyBody: "{product} : choisissez le retrait en boutique ou la livraison.",
+    preorderPickupTitle: "Retrait en boutique demandé",
+    preorderPickupBody: "{buyer} viendra retirer {product}.",
+    preorderDeliveryRequestTitle: "Livraison demandée",
+    preorderDeliveryRequestBody: "{buyer} demande la livraison de {product}.",
+    preorderFeeTitle: "Frais de livraison à accepter",
+    preorderFeeBody: "{product} : livraison à {money}. Acceptez pour lancer la livraison.",
+    preorderDeliveryPaidTitle: "Livraison payée",
+    preorderDeliveryPaidBody: "{buyer} a payé la livraison de {product} ({money}).",
+    preorderCancelRequestTitle: "Annulation demandée",
+    preorderCancelRequestBody: "{buyer} demande l’annulation de la précommande {product}.",
+    preorderCancelRefusedTitle: "Annulation refusée",
+    preorderCancelRefusedBody: "La boutique poursuit votre précommande {product}. {note}",
+    preorderRefundedTitle: "Précommande remboursée",
+    preorderRefundedBody: "{product} : {money} remboursés sur votre solde.",
+    preorderUnavailableTitle: "Produit indisponible",
+    preorderUnavailableBody: "{product} ne peut pas être obtenu. {money} remboursés sur votre solde.",
     securityTitle: "Alerte de sécurité — tentatives de connexion",
     securityEmailSubject: "Alerte de sécurité — tentative de connexion à votre compte ShipShop",
     securityIntro: "Nous avons détecté plusieurs tentatives de connexion avec un mot de passe incorrect sur votre compte.",
@@ -1465,7 +1569,7 @@ const en: Messages = {
     forgotOtpHint: "Verify the OTP code, then set a new password",
     sendOtp: "Send OTP code",
     sendingOtp: "Sending code…",
-    otpSent: "OTP code sent (valid for 10 minutes)",
+    otpSent: "If an account exists, the code was sent by WhatsApp and/or email.",
     otpCode: "OTP code",
     otpInvalid: "Invalid OTP code",
     otpExpired: "OTP expired — request a new code",
@@ -1492,6 +1596,28 @@ const en: Messages = {
     ageTooYoung: "You can’t use a ShipShop account yet.",
     deleteMyData: "Delete my data",
     signOut: "Sign out",
+    viaPhoneHint: "Number with the country code",
+    viaEmailHint: "Sign in with your email",
+    continueGoogle: "Continue with Google",
+    continueFacebook: "Continue with Facebook",
+    continueTiktok: "Continue with TikTok",
+    socialHint: "Email already registered? Sign in with your email or number, then link the network in the app.",
+    socialNotLinked: "This email already has a ShipShop account: sign in with your email or number. You can link {provider} in the app (Settings → Connected accounts).",
+    socialUnavailable: "{provider} sign-in is unavailable right now.",
+    socialFailed: "Couldn’t sign in with {provider}. Try again.",
+    or: "or",
+    countrySearch: "Country or code",
+    closeList: "Close the list",
+    noCountry: "No country",
+    chooseCountry: "Choose the country",
+    phoneDigits: "{n} digits",
+    phoneTooShort: "A {country} number needs {n} digits.",
+    withZero: "with the 0",
+    withoutZero: "without the 0",
+    emailPlaceholder: "e.g.  you@mail.com",
+    passwordRequired: "Enter your password.",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
   },
   media: {
     nsfwRejected: "Media rejected — explicit sexual content is not allowed",
@@ -2119,6 +2245,36 @@ const en: Messages = {
     shipdealProposalBody: "Offer at {money}",
     shipdealRejectedTitle: "ShipDeal declined",
     shipdealRejectedBody: "The private offer was declined.",
+    preorderPaidTitle: "Pre-order confirmed",
+    preorderPaidBody: "{product} · {money} paid. Estimated availability: {eta}.",
+    preorderNewTitle: "New paid pre-order",
+    preorderNewBody: "{buyer} paid for {qty} × {product} ({money}). {net} is already in your wallet to prepare the order.",
+    preorderSupplyTitle: "Restocking started",
+    preorderSupplyBody: "The shop is getting {product}. Estimated date: {eta}.",
+    preorderDelayTitle: "New estimated date",
+    preorderDelayBody: "{product}: restocking is delayed. New estimated date: {eta}. {reason}",
+    preorderPartialTitle: "Partly received",
+    preorderPartialBody: "{product}: {got} of {qty} units received for you.",
+    preorderReceivedTitle: "Product received in store",
+    preorderReceivedBody: "{product} has arrived. The shop is checking your parcel.",
+    preorderReadyTitle: "Your parcel is ready",
+    preorderReadyBody: "{product}: choose in-store pickup or delivery.",
+    preorderPickupTitle: "In-store pickup requested",
+    preorderPickupBody: "{buyer} will pick up {product}.",
+    preorderDeliveryRequestTitle: "Delivery requested",
+    preorderDeliveryRequestBody: "{buyer} requests delivery of {product}.",
+    preorderFeeTitle: "Delivery fee to accept",
+    preorderFeeBody: "{product}: delivery costs {money}. Accept to start the delivery.",
+    preorderDeliveryPaidTitle: "Delivery paid",
+    preorderDeliveryPaidBody: "{buyer} paid the delivery of {product} ({money}).",
+    preorderCancelRequestTitle: "Cancellation requested",
+    preorderCancelRequestBody: "{buyer} asks to cancel the pre-order for {product}.",
+    preorderCancelRefusedTitle: "Cancellation declined",
+    preorderCancelRefusedBody: "The shop is keeping your pre-order for {product}. {note}",
+    preorderRefundedTitle: "Pre-order refunded",
+    preorderRefundedBody: "{product}: {money} refunded to your balance.",
+    preorderUnavailableTitle: "Product unavailable",
+    preorderUnavailableBody: "{product} cannot be obtained. {money} refunded to your balance.",
     securityTitle: "Security alert — sign-in attempts",
     securityEmailSubject: "Security alert — sign-in attempt on your ShipShop account",
     securityIntro: "We detected several sign-in attempts with a wrong password on your account.",
@@ -2177,7 +2333,7 @@ const pt: Messages = {
     forgotOtpHint: "Valide o OTP e escolha uma nova palavra-passe",
     sendOtp: "Enviar código OTP",
     sendingOtp: "A enviar código…",
-    otpSent: "Código OTP enviado (válido por 10 minutos)",
+    otpSent: "Se existir uma conta, o código foi enviado por WhatsApp e/ou e-mail.",
     otpCode: "Código OTP",
     otpInvalid: "Código OTP inválido",
     otpExpired: "OTP expirado — peça um novo código",
@@ -2205,6 +2361,28 @@ const pt: Messages = {
     ageTooYoung: "Ainda não podes usar uma conta ShipShop.",
     deleteMyData: "Eliminar os meus dados",
     signOut: "Terminar sessão",
+    viaPhoneHint: "Número com o indicativo do país",
+    viaEmailHint: "Entrar com o teu e-mail",
+    continueGoogle: "Continuar com Google",
+    continueFacebook: "Continuar com Facebook",
+    continueTiktok: "Continuar com TikTok",
+    socialHint: "E-mail já registado? Entra com o teu e-mail ou número e depois liga a rede na app.",
+    socialNotLinked: "Este e-mail já tem uma conta ShipShop: entra com o teu e-mail ou número. Podes ligar {provider} na app (Definições → Contas ligadas).",
+    socialUnavailable: "Entrada com {provider} indisponível de momento.",
+    socialFailed: "Não foi possível entrar com {provider}. Tenta de novo.",
+    or: "ou",
+    countrySearch: "País ou indicativo",
+    closeList: "Fechar a lista",
+    noCountry: "Nenhum país",
+    chooseCountry: "Escolher o país",
+    phoneDigits: "{n} dígitos",
+    phoneTooShort: "O número {country} deve ter {n} dígitos.",
+    withZero: "com o 0",
+    withoutZero: "sem o 0",
+    emailPlaceholder: "ex.  tu@mail.com",
+    passwordRequired: "Introduz a tua palavra-passe.",
+    showPassword: "Mostrar a palavra-passe",
+    hidePassword: "Ocultar a palavra-passe",
   },
   media: {
     nsfwRejected: "Média recusado — conteúdo sexual explícito proibido",
@@ -2832,6 +3010,36 @@ const pt: Messages = {
     shipdealProposalBody: "Proposta a {money}",
     shipdealRejectedTitle: "ShipDeal recusado",
     shipdealRejectedBody: "A oferta privada foi recusada.",
+    preorderPaidTitle: "Pré-encomenda confirmada",
+    preorderPaidBody: "{product} · {money} pagos. Disponibilidade estimada: {eta}.",
+    preorderNewTitle: "Nova pré-encomenda paga",
+    preorderNewBody: "{buyer} pagou {qty} × {product} ({money}). {net} já está na sua carteira para preparar a encomenda.",
+    preorderSupplyTitle: "Reabastecimento iniciado",
+    preorderSupplyBody: "A loja está a encomendar {product}. Data estimada: {eta}.",
+    preorderDelayTitle: "Nova data estimada",
+    preorderDelayBody: "{product}: o reabastecimento está atrasado. Nova data estimada: {eta}. {reason}",
+    preorderPartialTitle: "Recebido em parte",
+    preorderPartialBody: "{product}: {got} de {qty} unidades recebidas para si.",
+    preorderReceivedTitle: "Produto recebido na loja",
+    preorderReceivedBody: "{product} chegou. A loja está a verificar a sua encomenda.",
+    preorderReadyTitle: "A sua encomenda está pronta",
+    preorderReadyBody: "{product}: escolha levantar na loja ou a entrega.",
+    preorderPickupTitle: "Levantamento na loja pedido",
+    preorderPickupBody: "{buyer} vai levantar {product}.",
+    preorderDeliveryRequestTitle: "Entrega pedida",
+    preorderDeliveryRequestBody: "{buyer} pede a entrega de {product}.",
+    preorderFeeTitle: "Taxa de entrega a aceitar",
+    preorderFeeBody: "{product}: entrega a {money}. Aceite para iniciar a entrega.",
+    preorderDeliveryPaidTitle: "Entrega paga",
+    preorderDeliveryPaidBody: "{buyer} pagou a entrega de {product} ({money}).",
+    preorderCancelRequestTitle: "Cancelamento pedido",
+    preorderCancelRequestBody: "{buyer} pede o cancelamento da pré-encomenda {product}.",
+    preorderCancelRefusedTitle: "Cancelamento recusado",
+    preorderCancelRefusedBody: "A loja mantém a sua pré-encomenda {product}. {note}",
+    preorderRefundedTitle: "Pré-encomenda reembolsada",
+    preorderRefundedBody: "{product}: {money} reembolsados no seu saldo.",
+    preorderUnavailableTitle: "Produto indisponível",
+    preorderUnavailableBody: "{product} não pode ser obtido. {money} reembolsados no seu saldo.",
     securityTitle: "Alerta de segurança — tentativas de início de sessão",
     securityEmailSubject: "Alerta de segurança — tentativa de início de sessão na sua conta ShipShop",
     securityIntro: "Detetámos várias tentativas de início de sessão com uma palavra-passe incorreta na sua conta.",

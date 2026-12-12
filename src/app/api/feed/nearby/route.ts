@@ -23,6 +23,8 @@ const ALERT_KM = 1.5;
 /** Article « très aimé » : au moins N likes. */
 const HOT_LIKES = 12;
 const MAX_SHOPS = 8;
+/** Photos montrées par boutique dans la carte (vitrine). */
+const PREVIEWS = 4;
 
 type NearbyShop = {
   id: string;
@@ -39,6 +41,8 @@ type NearbyShop = {
     image: string | null;
     likes: number;
   } | null;
+  /** Vitrine : articles aimés par l'acheteur d'abord, puis les plus aimés. */
+  previews: { id: string; image: string }[];
 };
 
 type NearbyAlert = {
@@ -151,6 +155,15 @@ export async function GET(req: Request) {
     const likedByMe = likedByShop.get(shop.id) ?? 0;
     // Article mis en avant : un que l'acheteur aime, sinon le plus aimé.
     const top = list.find((p) => likedIds.has(p.id)) ?? list[0] ?? null;
+    const previews: NearbyShop["previews"] = [];
+    for (const p of [
+      ...list.filter((p) => likedIds.has(p.id)),
+      ...list.filter((p) => !likedIds.has(p.id)),
+    ]) {
+      const image = still(p.images);
+      if (image) previews.push({ id: p.id, image });
+      if (previews.length >= PREVIEWS) break;
+    }
     const score = prelim(shop) + 0.8 * Math.log1p(likes);
     const out: NearbyShop = {
       id: shop.id,
@@ -164,6 +177,7 @@ export async function GET(req: Request) {
       topProduct: top
         ? { id: top.id, title: top.title, image: still(top.images), likes: top._count.likes }
         : null,
+      previews,
     };
     return { out, score, list };
   });

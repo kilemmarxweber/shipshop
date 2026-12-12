@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { BirthDateDialog } from "@/components/birth-date-dialog";
 import { useI18n } from "@/components/i18n-provider";
 import { authClient } from "@/lib/auth-client";
-import { isUserLocale } from "@/lib/user-locale";
+import { isUserLocale, takeGuestLocale } from "@/lib/user-locale";
 import { isUserTheme } from "@/lib/user-theme";
 
 export function UserPrefsSync() {
@@ -29,7 +29,12 @@ export function UserPrefsSync() {
         setBirthDateFor(json?.needsBirthDate ? userId : null);
         const remoteLocale = json?.user?.locale;
         const remoteTheme = json?.user?.theme;
-        if (isUserLocale(remoteLocale) && remoteLocale !== locale) {
+        // Langue choisie juste avant de se connecter : elle gagne et devient
+        // celle du compte.
+        const guestLocale = takeGuestLocale();
+        if (guestLocale) {
+          if (guestLocale !== remoteLocale) setLocale(guestLocale, true);
+        } else if (isUserLocale(remoteLocale) && remoteLocale !== locale) {
           setLocale(remoteLocale, false);
         }
         if (isUserTheme(remoteTheme)) {

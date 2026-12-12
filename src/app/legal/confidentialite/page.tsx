@@ -1,13 +1,13 @@
 import Link from "next/link";
 
-import { LegalArticle } from "@/components/legal-article";
-import { PRIVACY_SECTIONS } from "@/lib/shiprewards/legal-copy";
+import { LegalDocPage, legalMetadata } from "@/components/legal-doc-page";
+
+export const metadata = legalMetadata("confidentialite");
 
 export default function PrivacyPage() {
   return (
-    <LegalArticle
-      title="Confidentialité"
-      intro="Ce texte décrit quelles données nous utilisons, pourquoi, et ce qui est public. Ce n’est pas un substitut aux obligations légales locales ; c’est le mode d’emploi lisible."
+    <LegalDocPage
+      slug="confidentialite"
       action={
         <Link
           href="/legal/suppression-donnees"
@@ -16,7 +16,6 @@ export default function PrivacyPage() {
           Supprimer mon compte et mes données
         </Link>
       }
-      sections={PRIVACY_SECTIONS}
     />
   );
 }

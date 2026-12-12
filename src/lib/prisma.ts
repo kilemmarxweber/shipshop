@@ -3,7 +3,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 
 /** Bump when schema fields change so HMR doesn't keep a stale PrismaClient. */
-const PRISMA_SCHEMA_REV = 63;
+const PRISMA_SCHEMA_REV = 64;
 const USER_HAS_LIVE_ACCESS =
   Prisma.UserScalarFieldEnum.liveAccessGrantedAt === "liveAccessGrantedAt";
 const CHALLENGE_HAS_PRODUCT =
@@ -103,6 +103,7 @@ function getPrismaClient() {
     typeof existing.idempotentOperation?.findMany === "function" &&
     typeof existing.shopRewardState?.findUnique === "function" &&
     typeof existing.productPromo?.findMany === "function" &&
+    typeof existing.shipDealSupply?.findMany === "function" &&
     CART_ITEM_HAS_QUANTITY &&
     SHOP_HAS_HOURS &&
     COURIER_HAS_ARCHIVE &&

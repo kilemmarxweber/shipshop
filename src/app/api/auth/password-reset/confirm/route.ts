@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { hashPassword } from "better-auth/crypto";
 import { z } from "zod";
+import { runInBackground } from "@/lib/background";
 import { sendDirectEmail } from "@/lib/messaging/direct";
 import { looksLikeEmail } from "@/lib/phone";
 import {
@@ -180,25 +181,27 @@ export async function POST(req: Request) {
   );
 
   if (looksLikeEmail(user.email)) {
-    try {
-      await sendDirectEmail({
-        to: user.email,
-        subject: "ShipShop — mot de passe modifié",
-        title: "Mot de passe modifié",
-        text:
-          `Bonjour ${user.name},\n` +
-          `Le mot de passe de votre compte ShipShop vient d'être modifié.\n` +
-          `Si vous n'êtes pas à l'origine de ce changement, contactez le support.`,
-      });
-    } catch {
-      logSecurityEvent({
-        type: "password_reset_notice_failed",
-        severity: "low",
-        endpoint: "/api/auth/password-reset/confirm",
-        method: "POST",
-        userId: user.id,
-      });
-    }
+    runInBackground("avis mot de passe modifié", async () => {
+      try {
+        await sendDirectEmail({
+          to: user.email,
+          subject: "ShipShop — mot de passe modifié",
+          title: "Mot de passe modifié",
+          text:
+            `Bonjour ${user.name},\n` +
+            `Le mot de passe de votre compte ShipShop vient d'être modifié.\n` +
+            `Si vous n'êtes pas à l'origine de ce changement, contactez le support.`,
+        });
+      } catch {
+        logSecurityEvent({
+          type: "password_reset_notice_failed",
+          severity: "low",
+          endpoint: "/api/auth/password-reset/confirm",
+          method: "POST",
+          userId: user.id,
+        });
+      }
+    });
   }
 
   return NextResponse.json({ ok: true });

@@ -3,6 +3,11 @@
 import { usePageBack } from "@/components/back-nav-context";
 import { useI18n } from "@/components/i18n-provider";
 import { ListSkeleton } from "@/components/motion/skeleton";
+import {
+  formatDay,
+  preorderStageLabel,
+  variantLabel,
+} from "@/components/shipdeal/preorder-ui";
 import { fetchJson } from "@/lib/fetch-json";
 import {
   ORDER_UPDATED_EVENT,
@@ -30,7 +35,57 @@ type Order = {
 };
 
 type Period = "7d" | "30d" | "90d" | "all";
-type Tab = "active" | "history";
+type Tab = "active" | "history" | "preorders";
+
+/** Précommande ShipDeal (acheteur) : suivie sur `/deal/<token>`. */
+type Preorder = {
+  id: string;
+  token: string;
+  status: string;
+  stage: string | null;
+  quantity: number;
+  totalCents: number;
+  currency: string;
+  optionColor: string | null;
+  optionSize: string | null;
+  estimatedReadyAt: string | null;
+  delayedAt: string | null;
+  product: { title: string; images: string[] };
+  shop: { name: string };
+};
+
+const OFFER_LABEL: Record<string, string> = {
+  PENDING: "À payer",
+  COUNTERED: "Contre-offre",
+  ACCEPTED: "À payer",
+  EXPIRED: "Expirée",
+  CANCELLED: "Annulée",
+  REJECTED: "Refusée",
+  DRAFT: "Brouillon",
+};
+
+function preorderTone(row: Preorder) {
+  if (row.status !== "PAID") {
+    return ["PENDING", "ACCEPTED", "COUNTERED"].includes(row.status)
+      ? "bg-primary/15 text-primary"
+      : "bg-muted/40 text-muted-foreground";
+  }
+  switch (row.stage) {
+    case "READY":
+    case "DELIVERY_FEE_PENDING":
+      return "bg-trust/15 text-trust";
+    case "COMPLETED":
+      return "bg-trust/15 text-trust";
+    case "CANCELLED":
+    case "UNAVAILABLE":
+    case "REFUNDED":
+      return "bg-muted/40 text-muted-foreground";
+    case "CANCEL_REQUESTED":
+      return "bg-destructive/15 text-destructive";
+    default:
+      return "bg-amber-500/15 text-amber-400";
+  }
+}
 
 const CANCELLABLE = new Set(["PAID", "ASSIGNED", "FULFILLING", "READY_FOR_PICKUP"]);
 
@@ -65,9 +120,25 @@ export default function OrdersPage() {
   const [period, setPeriod] = useState<Period>("30d");
   const [tab, setTab] = useState<Tab>("active");
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [preorders, setPreorders] = useState<Preorder[] | null>(null);
 
   const refresh = useCallback(
     async (quiet = false) => {
+      if (tab === "preorders") {
+        const { res, data } = await fetchJson<{ deals?: Preorder[]; error?: string }>(
+          "/api/shipdeals?role=buyer&mode=PREORDER",
+          { cache: "no-store" },
+        );
+        if (!res.ok) {
+          if (!quiet) {
+            toast.error(data?.error ?? "Impossible de charger tes précommandes");
+          }
+          setPreorders((prev) => prev ?? []);
+          return;
+        }
+        setPreorders(data?.deals ?? []);
+        return;
+      }
       const { res, data } = await readOrders(period, tab);
       if (!res.ok) {
         if (!quiet) {
@@ -148,6 +219,7 @@ export default function OrdersPage() {
           [
             ["active", "En cours"],
             ["history", "Historique"],
+            ["preorders", "Précommandes"],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -167,6 +239,7 @@ export default function OrdersPage() {
         ))}
       </div>
 
+      {tab === "preorders" ? null : (
       <div className="h-scroll mb-3 gap-1.5">
         {(
           [
@@ -192,8 +265,72 @@ export default function OrdersPage() {
           </button>
         ))}
       </div>
+      )}
 
-      {orders === null ? (
+      {tab === "preorders" ? (
+        preorders === null ? (
+          <ListSkeleton rows={3} className="pt-2" />
+        ) : preorders.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            Aucune précommande
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {preorders.map((row) => {
+              const variant = variantLabel(row.optionColor, row.optionSize);
+              const eta =
+                row.status === "PAID" &&
+                ["SUPPLY_PENDING", "SUPPLYING", "PARTIALLY_RECEIVED", "RECEIVED"].includes(
+                  row.stage ?? "",
+                )
+                  ? formatDay(row.estimatedReadyAt)
+                  : null;
+              return (
+                <li key={row.id}>
+                  <Link
+                    href={`/deal/${row.token}`}
+                    className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-3"
+                  >
+                    <div
+                      className="size-11 shrink-0 rounded-xl bg-surface-2 bg-cover bg-center"
+                      style={
+                        row.product.images[0]
+                          ? { backgroundImage: `url(${row.product.images[0]})` }
+                          : undefined
+                      }
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">
+                        {row.product.title}
+                      </p>
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {row.shop.name} · {formatMoney(row.totalCents, row.currency)}
+                        {row.quantity > 1 ? ` · ${row.quantity} u.` : ""}
+                        {variant ? ` · ${variant}` : ""}
+                      </p>
+                      {eta ? (
+                        <p className="text-[11px] text-muted-foreground">
+                          {row.delayedAt ? "Reporté · " : ""}prévu le {eta}
+                        </p>
+                      ) : null}
+                    </div>
+                    <span
+                      className={cn(
+                        "shrink-0 rounded-lg px-2 py-1 text-[10px] font-bold",
+                        preorderTone(row),
+                      )}
+                    >
+                      {row.status === "PAID"
+                        ? preorderStageLabel(row.stage)
+                        : (OFFER_LABEL[row.status] ?? row.status)}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )
+      ) : orders === null ? (
         <ListSkeleton rows={4} className="pt-2" />
       ) : orders.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted-foreground">

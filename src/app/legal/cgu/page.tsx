@@ -1,12 +1,7 @@
-import { LegalArticle } from "@/components/legal-article";
-import { CGU_SECTIONS } from "@/lib/shiprewards/legal-copy";
+import { LegalDocPage, legalMetadata } from "@/components/legal-doc-page";
+
+export const metadata = legalMetadata("cgu");
 
 export default function TermsPage() {
-  return (
-    <LegalArticle
-      title="Conditions d’usage"
-      intro="En utilisant ShipShop, vous acceptez ces règles. Le programme ShipRewards s’applique aux vendeurs qui créent une réduction dans l’application."
-      sections={CGU_SECTIONS}
-    />
-  );
+  return <LegalDocPage slug="cgu" />;
 }

@@ -38,6 +38,7 @@ export async function POST(
       sellerUserId: deal.sellerUserId,
       text: { title: "shipdealCancelledTitle", body: "shipdealCancelledBody" },
       to: "buyer",
+      dedupeKey: `shipdeal:${deal.id}:cancelled`,
     });
 
     return NextResponse.json({ deal: serializeShipDeal(deal) });

@@ -1,12 +1,15 @@
 "use client";
 
 import { PageLoader } from "@/components/page-loader";
+import { PreorderSellerDashboard } from "@/components/shipdeal/preorder-seller-dashboard";
+import { PreorderStageBadge } from "@/components/shipdeal/preorder-ui";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { cn, formatMoney } from "@/lib/utils";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 type DealRow = {
@@ -24,6 +27,8 @@ type DealRow = {
   paymentUrl: string;
   product: { id: string; title: string; images: string[] };
   buyer: { id: string; name: string };
+  mode?: "IN_STOCK" | "PREORDER";
+  stage?: string | null;
 };
 
 const STATUS_STYLE: Record<string, string> = {
@@ -38,10 +43,29 @@ const STATUS_STYLE: Record<string, string> = {
 };
 
 export default function SellerShipDealsPage() {
+  return (
+    <Suspense fallback={<PageLoader />}>
+      <SellerShipDeals />
+    </Suspense>
+  );
+}
+
+function SellerShipDeals() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  // `?tab=preorders` : lien des notifications vendeur
+  const tab = searchParams.get("tab") === "preorders" ? "preorders" : "offers";
   const { data: session, isPending } = authClient.useSession();
   const [deals, setDeals] = useState<DealRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState<string | null>(null);
+
+  function selectTab(next: "offers" | "preorders") {
+    router.replace(
+      next === "preorders" ? "/shops/shipdeals?tab=preorders" : "/shops/shipdeals",
+      { scroll: false },
+    );
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -84,7 +108,7 @@ export default function SellerShipDealsPage() {
     }
   }
 
-  if (isPending || (loading && !deals.length)) return <PageLoader />;
+  if (isPending || (tab === "offers" && loading && !deals.length)) return <PageLoader />;
 
   if (!session?.user) {
     return (
@@ -102,18 +126,49 @@ export default function SellerShipDealsPage() {
             ShipDeal
           </p>
           <h1 className="text-2xl font-semibold text-zinc-900">
-            Offres privées
+            {tab === "preorders" ? "Précommandes" : "Offres privées"}
           </h1>
           <p className="mt-1 text-sm text-zinc-500">
-            Négociations individuelles — le prix catalogue reste inchangé.
+            {tab === "preorders"
+              ? "Produits payés d’avance : approvisionnez, contrôlez, puis déclarez les colis prêts."
+              : "Négociations individuelles — le prix catalogue reste inchangé."}
           </p>
         </div>
-        <Button variant="outline" onClick={() => void load()}>
-          Actualiser
-        </Button>
+        {tab === "offers" ? (
+          <Button variant="outline" onClick={() => void load()}>
+            Actualiser
+          </Button>
+        ) : null}
       </div>
 
-      {!deals.length ? (
+      <div className="flex border-b border-zinc-200" role="tablist">
+        {(
+          [
+            ["offers", "Offres"],
+            ["preorders", "Précommandes"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => selectTab(key)}
+            className={cn(
+              "-mb-px border-b-2 px-4 py-2 text-sm font-semibold transition",
+              tab === key
+                ? "border-[#00C853] text-zinc-900"
+                : "border-transparent text-zinc-500 hover:text-zinc-800",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "preorders" ? (
+        <PreorderSellerDashboard />
+      ) : !deals.length ? (
         <p className="rounded-2xl border border-dashed border-zinc-200 p-8 text-center text-sm text-zinc-500">
           Aucune offre ShipDeal pour le moment. Créez-en une depuis une
           conversation acheteur.
@@ -133,6 +188,14 @@ export default function SellerShipDealsPage() {
                   <p className="text-sm text-zinc-500">
                     {deal.buyer.name} · qté {deal.quantity}
                   </p>
+                  {deal.mode === "PREORDER" ? (
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full bg-[#FF6600]/15 px-2 py-0.5 text-[10px] font-semibold text-[#C24E00]">
+                        Précommande
+                      </span>
+                      {deal.stage ? <PreorderStageBadge stage={deal.stage} /> : null}
+                    </div>
+                  ) : null}
                 </div>
                 <span
                   className={cn(

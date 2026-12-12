@@ -36,6 +36,7 @@ import {
   FileText,
   Flag,
   Images,
+  Info,
   Map,
   MessagesSquare,
   Radio,
@@ -197,6 +198,8 @@ export default function SettingsSectionPage() {
             <SettingsSection title="Documents">
               <SettingsRow icon={Shield} label={t("settings.privacy")} href="/legal/confidentialite" />
               <SettingsRow icon={FileText} label={t("settings.terms")} href="/legal/cgu" />
+              <SettingsRow icon={CircleCheck} label="Politique d’utilisation" href="/legal/utilisation" />
+              <SettingsRow icon={Info} label="Mentions légales" href="/legal/mentions-legales" />
             </SettingsSection>
             <DeleteAccountCard />
           </>

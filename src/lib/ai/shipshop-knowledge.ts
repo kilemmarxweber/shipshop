@@ -191,6 +191,43 @@ export const TOPICS: KnowledgeTopic[] = [
     followUps: ["Comment contacter un vendeur ?", "Comment acheter un produit ?"],
   },
   {
+    id: "preorder",
+    keys: [
+      /pre ?-?commande|precommander|achat anticipe|payer (a|en) l avance|paye d avance|pas encore en stock|reapprovisionn/,
+    ],
+    answer: () =>
+      "La précommande ShipDeal sert quand le produit n’est pas encore en stock. Seule une boutique vérifiée (identité du vendeur contrôlée) peut te l’envoyer, dans les messages.\n" +
+      "• Tu paies le produit maintenant ; ton argent reste bloqué jusqu’à la remise.\n" +
+      "• La date de disponibilité est une estimation, pas une garantie : en cas de retard, tu reçois la nouvelle date.\n" +
+      "• Quand ton colis est prêt, tu es prévenu et tu choisis : retrait en boutique, ou livraison avec des frais calculés à ce moment et payés à part.\n" +
+      "• Produit indisponible ou annulation acceptée : tu es remboursé.\n" +
+      "Vendeur : la précommande est réservée aux boutiques vérifiées et activées par l’équipe ShipShop.",
+    links: [route("inbox", "Mes messages", "/(tabs)/messages")],
+    followUps: ["Cette boutique est-elle vérifiée ?", "Puis-je négocier le prix ?"],
+  },
+  {
+    id: "glossary",
+    keys: [
+      /lexique|glossaire|que (veut dire|signifie)|shiprewards|shipcash|shippoints|shipboost|shippro|shipcreator|shipconnect|shipwallet|shipneeds|sponsorise/,
+    ],
+    answer: (fees) =>
+      "Les mots de ShipShop :\n" +
+      "• ShipDeal : une offre à prix négocié que le vendeur t’envoie dans les messages.\n" +
+      "• ShipRewards : les récompenses des vendeurs qui baissent un prix avec l’outil Réduction (ShipPoints, ShipCash, mise en avant).\n" +
+      "• ShipCash : 10 % de la réduction, versé au vendeur quand le client confirme la réception.\n" +
+      "• ShipBoost : la mise en avant payante d’un produit dans le fil d’une zone (mention « Sponsorisé »).\n" +
+      "• ShipPro : l’abonnement vendeur optionnel, 10 $US pour 30 jours.\n" +
+      "• ShipCreator : la commission d’un créateur qui fait vendre un produit.\n" +
+      "• ShipConnect : la connexion de tes comptes Google, TikTok, Facebook ou Instagram.\n" +
+      `• Commission : ${fees.salePct} % par vente au plus, retenue à la réception.\n` +
+      "Tout est expliqué dans le Lexique.",
+    links: [
+      route("lexique", "Lexique ShipShop", "/legal/lexique"),
+      route("shiprewards", "Programme ShipRewards", "/legal/shiprewards"),
+    ],
+    followUps: ["Comment vendre sur ShipShop ?", "Puis-je négocier le prix ?"],
+  },
+  {
     id: "contact",
     keys: [/contacter|ecrire (au|a un) vendeur|message|discuter|parler (au|a un) vendeur|whatsapp|numero du vendeur/],
     answer: () =>

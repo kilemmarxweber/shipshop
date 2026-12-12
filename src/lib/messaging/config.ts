@@ -25,32 +25,48 @@ export async function ensureMessagingSetup() {
     );
   }
 
-  for (const tpl of DEFAULT_TEMPLATES) {
-    for (const channel of ["whatsapp", "sms", "email"] as const) {
-      await withDbRetry(() =>
-        prisma.messageTemplate.upsert({
-          where: {
-            organizationId_eventKey_channel: {
-              organizationId: org.id,
-              eventKey: tpl.eventKey,
-              channel,
-            },
-          },
-          create: {
-            organizationId: org.id,
-            eventKey: tpl.eventKey,
-            name: tpl.name,
-            channel,
-            body: tpl.body,
-            isActive: true,
-          },
-          update: {},
-        }),
-      );
-    }
-  }
-
+  await seedTemplatesOnce(org.id);
   return { org, config };
+}
+
+/**
+ * Modèles par défaut (11 × 3 canaux) : créés une fois par démarrage du
+ * serveur, pas à chaque message (33 requêtes en base par envoi avant).
+ * `update: {}` ne touche jamais un modèle existant.
+ */
+let templatesSeeded: Promise<void> | null = null;
+
+function seedTemplatesOnce(organizationId: string) {
+  templatesSeeded ??= (async () => {
+    for (const tpl of DEFAULT_TEMPLATES) {
+      for (const channel of ["whatsapp", "sms", "email"] as const) {
+        await withDbRetry(() =>
+          prisma.messageTemplate.upsert({
+            where: {
+              organizationId_eventKey_channel: {
+                organizationId,
+                eventKey: tpl.eventKey,
+                channel,
+              },
+            },
+            create: {
+              organizationId,
+              eventKey: tpl.eventKey,
+              name: tpl.name,
+              channel,
+              body: tpl.body,
+              isActive: true,
+            },
+            update: {},
+          }),
+        );
+      }
+    }
+  })().catch((error: unknown) => {
+    templatesSeeded = null; // réessayé au prochain envoi
+    throw error;
+  });
+  return templatesSeeded;
 }
 
 export async function getMessagingConfig() {

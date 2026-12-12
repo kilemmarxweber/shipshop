@@ -13,8 +13,13 @@ import {
     checkoutShipDeal,
     isShipDealError,
     notifyShipDealParties,
+    recordFailedShipDealPayment,
     serializeShipDeal,
 } from "@/lib/shipdeal";
+import {
+    sendPreorderNotices,
+    type PreorderNotice,
+} from "@/lib/shipdeal-preorder/notify";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -26,7 +31,8 @@ const coord = z
   );
 
 const schema = z.object({
-  fulfillmentType: z.enum(["PICKUP", "DELIVERY"]),
+  // Précommande : ignoré (retrait ou livraison choisi quand le colis est prêt)
+  fulfillmentType: z.enum(["PICKUP", "DELIVERY"]).optional().default("PICKUP"),
   deliveryCity: z.string().max(80).optional().nullable(),
   deliveryAddress: z.string().max(400).optional().nullable(),
   deliveryCommune: z.string().max(120).optional().nullable(),
@@ -76,6 +82,7 @@ export async function POST(
   const clientKey = parseIdempotencyKey(key);
   await getOrCreateWallet(session.user.id);
 
+  let preorderNotices: PreorderNotice[] = [];
   try {
     const payload = await withDbRetry(() =>
       prisma.$transaction(async (tx) => {
@@ -105,10 +112,13 @@ export async function POST(
           contactPhone: input.contactPhone,
         });
 
+        preorderNotices = result.notices;
         const response = {
           ok: true,
-          orderId: result.order.id,
-          handoverId: result.handover.id,
+          // précommande : pas encore de commande (créée au retrait / à la livraison)
+          orderId: result.order?.id ?? null,
+          handoverId: result.handover?.id ?? null,
+          preorder: result.deal.mode === "PREORDER",
           deal: serializeShipDeal(result.deal),
           balanceCents: result.balanceCents,
         };
@@ -128,7 +138,9 @@ export async function POST(
     const deal = payload.deal as
       | ReturnType<typeof serializeShipDeal>
       | undefined;
-    if (deal) {
+    if (deal?.mode === "PREORDER") {
+      await sendPreorderNotices(preorderNotices);
+    } else if (deal) {
       await notifyShipDealParties({
         buyerUserId: deal.buyerUserId,
         sellerUserId: deal.sellerUserId,
@@ -139,6 +151,8 @@ export async function POST(
         },
         href: orderId ? `/orders/${orderId}` : undefined,
         to: "both",
+        // un rejeu idempotent renvoie la même réponse sans renotifier
+        dedupeKey: `shipdeal:${deal.id}:paid`,
       });
     }
 
@@ -151,6 +165,11 @@ export async function POST(
       );
     }
     if (isInsufficientFunds(error)) {
+      await recordFailedShipDealPayment({
+        token,
+        buyerId: session.user.id,
+        reason: "INSUFFICIENT_FUNDS",
+      });
       return NextResponse.json(
         {
           error: error.message,
@@ -162,12 +181,24 @@ export async function POST(
       );
     }
     if (isShipDealError(error)) {
+      if (error.code !== "ALREADY_PAID" && error.code !== "FORBIDDEN_BUYER") {
+        await recordFailedShipDealPayment({
+          token,
+          buyerId: session.user.id,
+          reason: error.code,
+        });
+      }
       return NextResponse.json(
         { error: error.message, code: error.code },
         { status: error.status ?? 400 },
       );
     }
     console.error("[shipdeals] checkout", error);
+    await recordFailedShipDealPayment({
+      token,
+      buyerId: session.user.id,
+      reason: error instanceof Error ? error.message : "UNKNOWN",
+    });
     return NextResponse.json({ error: "Paiement impossible" }, { status: 500 });
   }
 }

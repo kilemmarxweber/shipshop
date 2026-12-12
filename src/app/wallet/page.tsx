@@ -64,6 +64,9 @@ type Txn = {
     beneficiaryName?: string;
     beneficiaryUserId?: string;
     ussdHint?: string;
+    /** ShipDeal 2.0 : avance versée au vendeur vérifié / reprise à l'annulation */
+    preorderAdvance?: boolean;
+    preorderAdvanceReclaim?: boolean;
   } | null;
 };
 
@@ -487,6 +490,9 @@ export default function WalletPage() {
   function txnLabel(row: Txn) {
     if (row.type === "REFUND") return t("wallet.txnRefund");
     if (row.type === "PURCHASE") return t("wallet.txnPurchase");
+    if (row.type === "ADJUSTMENT" && row.metadata?.preorderAdvanceReclaim) {
+      return "Précommande annulée · avance rendue";
+    }
     if (row.type === "ADJUSTMENT") return t("wallet.txnAdjustment");
     if (row.type === "TRANSFER_IN") return t("wallet.txnReceived");
     if (row.type === "TRANSFER_OUT") {
@@ -508,6 +514,9 @@ export default function WalletPage() {
       const dest = row.phone?.trim();
       const where = dest ? ` vers ${dest}` : "";
       return pot ? `Retrait ${pot}${where}` : `Retrait${where}`;
+    }
+    if (row.type === "ESCROW_RELEASE" && row.metadata?.preorderAdvance) {
+      return "Précommande encaissée";
     }
     if (row.type === "ESCROW_RELEASE") return "Vente encaissée";
     return row.type;

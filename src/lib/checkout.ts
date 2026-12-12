@@ -44,6 +44,14 @@ import {
     createShopHandover,
     maybeCompleteShopHandover,
 } from "@/lib/shop-handover";
+import {
+    activeAdvanceForOrder,
+    reclaimSellerAdvance,
+} from "@/lib/shipdeal-preorder/advance";
+import {
+    onShipDealOrderRefunded,
+    onShipDealOrderSettled,
+} from "@/lib/shipdeal-preorder/settle";
 import { shopMonthGmvUsdCents } from "@/lib/shop-volume";
 import { applyBucketDelta, drainBucketsData } from "@/lib/wallet-buckets";
 
@@ -99,6 +107,207 @@ export type PurchaseOpts = {
   /** Désactive la copie des promos catalogue sur la commande. */
   skipCatalogPromo?: boolean;
 };
+
+/**
+ * Débite le solde acheteur dans la monnaie de la boutique, en convertissant
+ * au besoin depuis ses autres poches (USD / CDF / KW, taux boutique), puis
+ * écrit la ligne PURCHASE. Partagé par l'achat classique et la précommande
+ * ShipDeal : même verrou, mêmes conversions, même contrôle de doublon.
+ */
+export async function debitBuyerWallet(
+  tx: Tx,
+  input: {
+    buyerId: string;
+    currency: AppCurrency;
+    shopFx: ReturnType<typeof shopFxRates>;
+    totalCents: number;
+    /** Référence des lignes de conversion (FX-…) */
+    fxRef: string;
+    paymentRef: string;
+    metadata: Prisma.InputJsonObject;
+  },
+) {
+  const { buyerId, currency, shopFx, totalCents } = input;
+  const walletRow = await tx.wallet.findUnique({
+    where: { userId: buyerId },
+  });
+  if (!walletRow) throw new Error("Portefeuille introuvable");
+  await lockWallet(tx, walletRow.id);
+  const wallet = await tx.wallet.findUnique({ where: { id: walletRow.id } });
+  if (!wallet) throw new Error("Portefeuille introuvable");
+
+  const pockets: Record<AppCurrency, number> = {
+    USD: walletCents(wallet, "USD"),
+    CDF: walletCents(wallet, "CDF"),
+    KW: walletCents(wallet, "KW"),
+  };
+  const conversions: {
+    from: AppCurrency;
+    fromCents: number;
+    to: AppCurrency;
+    toCents: number;
+    usdCents: number;
+  }[] = [];
+
+  let remaining = Math.max(0, totalCents - pockets[currency]);
+  if (remaining > 0) {
+    const sources = APP_CURRENCIES.filter((code) => code !== currency);
+    for (const src of sources) {
+      if (remaining <= 0) break;
+      const have = pockets[src];
+      if (have <= 0) continue;
+      const needUsd = usdCentsNeeded(remaining, currency, shopFx);
+      const haveUsd = toUsdCents(have, src, shopFx);
+      const takeUsd = Math.min(needUsd, haveUsd);
+      if (takeUsd <= 0) continue;
+      const fromCents = fromUsdCents(takeUsd, src, shopFx);
+      const toCents = fromUsdCents(takeUsd, currency, shopFx);
+      if (fromCents <= 0 || toCents <= 0) continue;
+      pockets[src] -= fromCents;
+      pockets[currency] += toCents;
+      remaining = Math.max(0, remaining - toCents);
+      conversions.push({
+        from: src,
+        fromCents,
+        to: currency,
+        toCents,
+        usdCents: takeUsd,
+      });
+    }
+  }
+
+  if (pockets[currency] < totalCents) {
+    const err = new Error("Solde insuffisant") as InsufficientFundsError;
+    err.code = "INSUFFICIENT_FUNDS";
+    err.needed = totalCents;
+    err.balance = walletEquivalentCents(wallet, currency, shopFx);
+    throw err;
+  }
+
+  for (const fx of conversions) {
+    await tx.walletTransaction.create({
+      data: {
+        walletId: wallet.id,
+        type: "ADJUSTMENT",
+        amountCents: -fx.fromCents,
+        currency: fx.from,
+        balanceAfterCents: pockets[fx.from],
+        provider: "INTERNAL",
+        status: "SUCCESS",
+        reference: input.fxRef,
+        metadata: {
+          fx: true,
+          from: fx.from,
+          to: fx.to,
+          fromCents: fx.fromCents,
+          toCents: fx.toCents,
+          usdCents: fx.usdCents,
+          cdfPerUsd: shopFx.cdfPerUsd,
+          kwPerUsd: shopFx.kwPerUsd,
+        },
+      },
+    });
+    await tx.walletTransaction.create({
+      data: {
+        walletId: wallet.id,
+        type: "ADJUSTMENT",
+        amountCents: fx.toCents,
+        currency: fx.to,
+        balanceAfterCents: pockets[fx.to],
+        provider: "INTERNAL",
+        status: "SUCCESS",
+        reference: input.fxRef,
+        metadata: {
+          fx: true,
+          from: fx.from,
+          to: fx.to,
+          fromCents: fx.fromCents,
+          toCents: fx.toCents,
+          usdCents: fx.usdCents,
+          cdfPerUsd: shopFx.cdfPerUsd,
+          kwPerUsd: shopFx.kwPerUsd,
+        },
+      },
+    });
+  }
+
+  pockets[currency] -= totalCents;
+  const newBalance = pockets[currency];
+
+  const originalPockets: Record<AppCurrency, number> = {
+    USD: walletCents(wallet, "USD"),
+    CDF: walletCents(wallet, "CDF"),
+    KW: walletCents(wallet, "KW"),
+  };
+  let bucketData: Record<string, number> = {};
+  let working = { ...wallet };
+  for (const code of APP_CURRENCIES) {
+    const delta = originalPockets[code] - pockets[code];
+    if (delta > 0) {
+      try {
+        bucketData = {
+          ...bucketData,
+          ...drainBucketsData(working, code, delta),
+        };
+      } catch {
+        const err = new Error("Solde insuffisant") as InsufficientFundsError;
+        err.code = "INSUFFICIENT_FUNDS";
+        err.needed = totalCents;
+        err.balance = walletEquivalentCents(wallet, currency, shopFx);
+        throw err;
+      }
+      working = { ...working, ...bucketData };
+    } else if (delta < 0) {
+      const credit = applyBucketDelta(working, code, -delta, "BUYER");
+      bucketData = {
+        ...bucketData,
+        ...(Object.fromEntries(
+          Object.entries(credit).filter(
+            ([, value]) => typeof value === "number",
+          ),
+        ) as Record<string, number>),
+      };
+      working = { ...working, ...bucketData };
+    }
+  }
+
+  await tx.wallet.update({
+    where: { id: wallet.id },
+    data: {
+      usdCents: pockets.USD,
+      cdfCents: pockets.CDF,
+      kwCents: pockets.KW,
+      balanceCents: pockets.USD,
+      ...bucketData,
+    },
+  });
+
+  const alreadyPaid = await tx.walletTransaction.findFirst({
+    where: { reference: input.paymentRef, status: "SUCCESS", type: "PURCHASE" },
+  });
+  if (alreadyPaid) {
+    throw new Error("Paiement déjà enregistré");
+  }
+  const purchaseTxn = await tx.walletTransaction.create({
+    data: {
+      walletId: wallet.id,
+      type: "PURCHASE",
+      amountCents: -totalCents,
+      currency,
+      balanceAfterCents: newBalance,
+      provider: PURCHASE_PROVIDER,
+      status: "SUCCESS",
+      reference: input.paymentRef,
+      metadata: {
+        ...input.metadata,
+        fx: conversions,
+        cdfPerUsd: shopFx.cdfPerUsd,
+        kwPerUsd: shopFx.kwPerUsd,
+      },
+    },
+  });
+  return { newBalance, purchaseTxn, conversions };
+}
 
 /** Débite le solde interne (jamais CinetPay) et crée la commande. */
 export async function purchaseProduct(
@@ -219,196 +428,29 @@ export async function purchaseProduct(
   const currency = parseCurrency(product.currency);
   const shopFx = shopFxRates(product.shop);
 
-  const walletRow = await tx.wallet.findUnique({
-    where: { userId: buyerId },
-  });
-  if (!walletRow) throw new Error("Portefeuille introuvable");
-  await lockWallet(tx, walletRow.id);
-  const wallet = await tx.wallet.findUnique({ where: { id: walletRow.id } });
-  if (!wallet) throw new Error("Portefeuille introuvable");
-
-  const pockets: Record<AppCurrency, number> = {
-    USD: walletCents(wallet, "USD"),
-    CDF: walletCents(wallet, "CDF"),
-    KW: walletCents(wallet, "KW"),
-  };
-  const conversions: {
-    from: AppCurrency;
-    fromCents: number;
-    to: AppCurrency;
-    toCents: number;
-    usdCents: number;
-  }[] = [];
-
-  let remaining = Math.max(0, totalCents - pockets[currency]);
-  if (remaining > 0) {
-    const sources = APP_CURRENCIES.filter((code) => code !== currency);
-    for (const src of sources) {
-      if (remaining <= 0) break;
-      const have = pockets[src];
-      if (have <= 0) continue;
-      const needUsd = usdCentsNeeded(remaining, currency, shopFx);
-      const haveUsd = toUsdCents(have, src, shopFx);
-      const takeUsd = Math.min(needUsd, haveUsd);
-      if (takeUsd <= 0) continue;
-      const fromCents = fromUsdCents(takeUsd, src, shopFx);
-      const toCents = fromUsdCents(takeUsd, currency, shopFx);
-      if (fromCents <= 0 || toCents <= 0) continue;
-      pockets[src] -= fromCents;
-      pockets[currency] += toCents;
-      remaining = Math.max(0, remaining - toCents);
-      conversions.push({
-        from: src,
-        fromCents,
-        to: currency,
-        toCents,
-        usdCents: takeUsd,
-      });
-    }
-  }
-
-  if (pockets[currency] < totalCents) {
-    const err = new Error("Solde insuffisant") as InsufficientFundsError;
-    err.code = "INSUFFICIENT_FUNDS";
-    err.needed = totalCents;
-    err.balance = walletEquivalentCents(wallet, currency, shopFx);
-    throw err;
-  }
-
-  for (const fx of conversions) {
-    await tx.walletTransaction.create({
-      data: {
-        walletId: wallet.id,
-        type: "ADJUSTMENT",
-        amountCents: -fx.fromCents,
-        currency: fx.from,
-        balanceAfterCents: pockets[fx.from],
-        provider: "INTERNAL",
-        status: "SUCCESS",
-        reference: `FX-${product.id.slice(0, 8)}`,
-        metadata: {
-          fx: true,
-          from: fx.from,
-          to: fx.to,
-          fromCents: fx.fromCents,
-          toCents: fx.toCents,
-          usdCents: fx.usdCents,
-          cdfPerUsd: shopFx.cdfPerUsd,
-          kwPerUsd: shopFx.kwPerUsd,
-        },
-      },
-    });
-    await tx.walletTransaction.create({
-      data: {
-        walletId: wallet.id,
-        type: "ADJUSTMENT",
-        amountCents: fx.toCents,
-        currency: fx.to,
-        balanceAfterCents: pockets[fx.to],
-        provider: "INTERNAL",
-        status: "SUCCESS",
-        reference: `FX-${product.id.slice(0, 8)}`,
-        metadata: {
-          fx: true,
-          from: fx.from,
-          to: fx.to,
-          fromCents: fx.fromCents,
-          toCents: fx.toCents,
-          usdCents: fx.usdCents,
-          cdfPerUsd: shopFx.cdfPerUsd,
-          kwPerUsd: shopFx.kwPerUsd,
-        },
-      },
-    });
-  }
-
-  pockets[currency] -= totalCents;
-  const newBalance = pockets[currency];
-
-  const originalPockets: Record<AppCurrency, number> = {
-    USD: walletCents(wallet, "USD"),
-    CDF: walletCents(wallet, "CDF"),
-    KW: walletCents(wallet, "KW"),
-  };
-  let bucketData: Record<string, number> = {};
-  let working = { ...wallet };
-  for (const code of APP_CURRENCIES) {
-    const delta = originalPockets[code] - pockets[code];
-    if (delta > 0) {
-      try {
-        bucketData = {
-          ...bucketData,
-          ...drainBucketsData(working, code, delta),
-        };
-      } catch {
-        const err = new Error("Solde insuffisant") as InsufficientFundsError;
-        err.code = "INSUFFICIENT_FUNDS";
-        err.needed = totalCents;
-        err.balance = walletEquivalentCents(wallet, currency, shopFx);
-        throw err;
-      }
-      working = { ...working, ...bucketData };
-    } else if (delta < 0) {
-      const credit = applyBucketDelta(working, code, -delta, "BUYER");
-      bucketData = {
-        ...bucketData,
-        ...(Object.fromEntries(
-          Object.entries(credit).filter(
-            ([, value]) => typeof value === "number",
-          ),
-        ) as Record<string, number>),
-      };
-      working = { ...working, ...bucketData };
-    }
-  }
-
-  await tx.wallet.update({
-    where: { id: wallet.id },
-    data: {
-      usdCents: pockets.USD,
-      cdfCents: pockets.CDF,
-      kwCents: pockets.KW,
-      balanceCents: pockets.USD,
-      ...bucketData,
-    },
-  });
-
   const paymentRef =
     opts?.paymentRef ??
     (opts?.checkoutId
       ? `PAY:${opts.checkoutId}:${product.id}:${Date.now()}`
       : `ORD-${product.id.slice(0, 8)}`);
-  const alreadyPaid = await tx.walletTransaction.findFirst({
-    where: { reference: paymentRef, status: "SUCCESS", type: "PURCHASE" },
-  });
-  if (alreadyPaid) {
-    throw new Error("Paiement déjà enregistré");
-  }
-  const purchaseTxn = await tx.walletTransaction.create({
-    data: {
-      walletId: wallet.id,
-      type: "PURCHASE",
-      amountCents: -totalCents,
+  const { newBalance, purchaseTxn, conversions } = await debitBuyerWallet(tx, {
+    buyerId,
+    currency,
+    shopFx,
+    totalCents,
+    fxRef: `FX-${product.id.slice(0, 8)}`,
+    paymentRef,
+    metadata: {
+      productId: product.id,
+      shopId: product.shopId,
+      productCents,
+      shippingCents,
       currency,
-      balanceAfterCents: newBalance,
-      provider: PURCHASE_PROVIDER,
-      status: "SUCCESS",
-      reference: paymentRef,
-      metadata: {
-        productId: product.id,
-        shopId: product.shopId,
-        productCents,
-        shippingCents,
-        currency,
-        fulfillmentType: fulfillment.fulfillmentType,
-        escrow: true,
-        checkoutId: opts?.checkoutId ?? null,
-        optionColor: fulfillment.optionColor ?? null,
-        optionSize: fulfillment.optionSize ?? null,
-        fx: conversions,
-        cdfPerUsd: shopFx.cdfPerUsd,
-        kwPerUsd: shopFx.kwPerUsd,
-      },
+      fulfillmentType: fulfillment.fulfillmentType,
+      escrow: true,
+      checkoutId: opts?.checkoutId ?? null,
+      optionColor: fulfillment.optionColor ?? null,
+      optionSize: fulfillment.optionSize ?? null,
     },
   });
 
@@ -425,6 +467,7 @@ export async function purchaseProduct(
       shopId: product.shopId,
       productId: product.id,
       productCents,
+      quantity: buyQty,
       shippingCents,
       totalCents,
       amountCents: totalCents,
@@ -528,14 +571,27 @@ export async function purchaseProduct(
     source: opts?.attributedCreatorId ? "creator" : "checkout",
   });
 
-  const nextQty = product.quantity - buyQty;
-  await tx.product.update({
-    where: { id: product.id },
-    data: {
-      quantity: Math.max(0, nextQty),
-      status: nextQty <= 0 ? "SOLD" : "ACTIVE",
-    },
+  // Décrément atomique : l'UPDATE verrouille la ligne produit et la condition
+  // est réévaluée après l'attente — deux acheteurs simultanés ne peuvent plus
+  // payer la même dernière unité (avant : lecture puis écriture de la valeur).
+  const taken = await tx.product.updateMany({
+    where: { id: product.id, status: "ACTIVE", quantity: { gte: buyQty } },
+    data: { quantity: { decrement: buyQty } },
   });
+  if (taken.count !== 1) {
+    throw new Error("Produit indisponible");
+  }
+  const stockAfter = await tx.product.findUniqueOrThrow({
+    where: { id: product.id },
+    select: { quantity: true },
+  });
+  const nextQty = stockAfter.quantity;
+  if (nextQty <= 0) {
+    await tx.product.update({
+      where: { id: product.id },
+      data: { status: "SOLD" },
+    });
+  }
 
   if (!opts?.handoverId) {
     if (nextQty <= 0) {
@@ -619,7 +675,42 @@ async function refundOrderInternal(
   const shipRefund = shouldRefundShipping(order) ? order.shippingCents : 0;
   const refundCents = productRefund + shipRefund;
 
-  if (order.escrowReleasedAt && productRefund > 0) {
+  // Précommande : le vendeur vérifié a reçu le prix net dès le paiement.
+  // On reprend exactement cette avance (refus si son portefeuille ne la
+  // couvre pas), au lieu de la reprise générique ci-dessous.
+  const advance =
+    order.purchaseType === "SHIPDEAL" && productRefund > 0
+      ? await activeAdvanceForOrder(tx, order.id)
+      : null;
+  if (advance) {
+    await reclaimSellerAdvance(tx, {
+      dealId: advance.dealId,
+      actorUserId: opts.actorUserId,
+      reason: opts.note,
+    });
+    if (order.escrowReleasedAt) {
+      await reverseSaleFee(tx, order.id);
+      const owner = await tx.shop.findUnique({
+        where: { id: order.shopId },
+        select: { ownerUserId: true },
+      });
+      if (owner?.ownerUserId) {
+        await clawbackShipRewards(
+          tx,
+          {
+            id: order.id,
+            shopId: order.shopId,
+            productCents: order.productCents,
+            compareAtCents: order.compareAtCents,
+            promoPercent: order.promoPercent,
+            promoId: order.promoId,
+          },
+          owner.ownerUserId,
+          currency,
+        );
+      }
+    }
+  } else if (order.escrowReleasedAt && productRefund > 0) {
     const shop = await tx.shop.findUnique({
       where: { id: order.shopId },
       select: { ownerUserId: true },
@@ -721,11 +812,21 @@ async function refundOrderInternal(
     },
   });
 
-  if (opts.restoreStock !== false) {
+  if (order.purchaseType === "SHIPDEAL") {
+    // Remise d'une précommande : les unités sont dans le stock réservé, pas
+    // dans Product.quantity. On clôt la précommande et on libère les unités.
+    await onShipDealOrderRefunded(tx, {
+      orderId: order.id,
+      actorUserId: opts.actorUserId,
+      refundCents,
+      note: opts.note,
+    });
+  } else if (opts.restoreStock !== false) {
     await tx.product.update({
       where: { id: order.productId },
       data: {
-        quantity: { increment: 1 },
+        // toutes les unités de la commande (avant : toujours 1)
+        quantity: { increment: Math.max(1, order.quantity) },
         status: "ACTIVE",
       },
     });
@@ -994,6 +1095,12 @@ export async function releaseEscrowToSeller(tx: Tx, orderId: string) {
   if (!order || order.escrowReleasedAt) return null;
   const sellerId = order.shop.ownerUserId;
   if (!sellerId) return null;
+  // Précommande d'une boutique vérifiée : le prix net a déjà été versé au
+  // paiement (avance). La remise n'enregistre que la commission figée.
+  const advance =
+    order.purchaseType === "SHIPDEAL"
+      ? await activeAdvanceForOrder(tx, order.id)
+      : null;
 
   const currency = parseCurrency(order.product.currency);
   const fx = shopFxRates(order.shop);
@@ -1006,12 +1113,10 @@ export async function releaseEscrowToSeller(tx: Tx, orderId: string) {
   const rewardState = await tx.shopRewardState.findUnique({
     where: { shopId: order.shopId },
   });
-  const { feeBps, consumeGrant } = rewardFeeBps(
-    volumeBps,
-    rewardState,
-    order.promoTier,
-  );
-  const fee = saleFeeCents(
+  const reward = rewardFeeBps(volumeBps, rewardState, order.promoTier);
+  const feeBps = advance ? advance.feeBps : reward.feeBps;
+  const consumeGrant = advance ? false : reward.consumeGrant;
+  const computedFee = saleFeeCents(
     order.productCents,
     currency,
     fx,
@@ -1019,12 +1124,15 @@ export async function releaseEscrowToSeller(tx: Tx, orderId: string) {
     feeBps,
     feeSettings.saleFeeBpsDefault,
   );
+  const fee = advance ? advance.feeCents : computedFee;
   const creatorBps =
-    order.attributedCreatorId && order.product.creatorCommissionBps > 0
+    !advance &&
+    order.attributedCreatorId &&
+    order.product.creatorCommissionBps > 0
       ? order.product.creatorCommissionBps
       : 0;
   const creatorFee = creatorFeeCents(order.productCents, creatorBps);
-  const creditCents = vendorNetCents(
+  const computedCredit = vendorNetCents(
     order.productCents,
     currency,
     fx,
@@ -1033,6 +1141,7 @@ export async function releaseEscrowToSeller(tx: Tx, orderId: string) {
     feeBps,
     feeSettings.saleFeeBpsDefault,
   );
+  const creditCents = advance ? advance.netCents : computedCredit;
 
   if (order.productCents <= 0) {
     await tx.order.update({
@@ -1045,6 +1154,9 @@ export async function releaseEscrowToSeller(tx: Tx, orderId: string) {
       },
     });
     await releaseShippingToCourier(tx, order.id);
+    if (order.purchaseType === "SHIPDEAL") {
+      await onShipDealOrderSettled(tx, order.id);
+    }
     return { credited: 0 };
   }
 
@@ -1057,32 +1169,35 @@ export async function releaseEscrowToSeller(tx: Tx, orderId: string) {
   const locked = await tx.wallet.findUnique({ where: { id: wallet.id } });
   if (!locked) throw new Error("Portefeuille vendeur introuvable");
 
-  const newBalance = walletCents(locked, currency) + creditCents;
-  await tx.wallet.update({
-    where: { id: locked.id },
-    data: applyBucketDelta(locked, currency, creditCents, "VENDOR"),
-  });
-  await tx.walletTransaction.create({
-    data: {
-      walletId: locked.id,
-      type: "ESCROW_RELEASE",
-      amountCents: creditCents,
-      currency,
-      balanceAfterCents: newBalance,
-      provider: "INTERNAL",
-      status: "SUCCESS",
-      reference: `ESC-${order.id.slice(0, 8)}`,
-      metadata: {
-        orderId: order.id,
-        productId: order.productId,
-        shopId: order.shopId,
-        buyerId: order.buyerId,
-        gross: order.productCents,
-        fee,
-        net: creditCents,
+  let newBalance = walletCents(locked, currency);
+  if (!advance) {
+    newBalance += creditCents;
+    await tx.wallet.update({
+      where: { id: locked.id },
+      data: applyBucketDelta(locked, currency, creditCents, "VENDOR"),
+    });
+    await tx.walletTransaction.create({
+      data: {
+        walletId: locked.id,
+        type: "ESCROW_RELEASE",
+        amountCents: creditCents,
+        currency,
+        balanceAfterCents: newBalance,
+        provider: "INTERNAL",
+        status: "SUCCESS",
+        reference: `ESC-${order.id.slice(0, 8)}`,
+        metadata: {
+          orderId: order.id,
+          productId: order.productId,
+          shopId: order.shopId,
+          buyerId: order.buyerId,
+          gross: order.productCents,
+          fee,
+          net: creditCents,
+        },
       },
-    },
-  });
+    });
+  }
 
   if (fee > 0 || creditCents > 0) {
     await creditTreasury(tx, {
@@ -1176,5 +1291,14 @@ export async function releaseEscrowToSeller(tx: Tx, orderId: string) {
   }
   await releaseShippingToCourier(tx, order.id);
   await maybeCompleteShopHandover(tx, order.handoverId);
-  return { credited: creditCents, sellerBalance: newBalance, currency, fee };
+  if (order.purchaseType === "SHIPDEAL") {
+    await onShipDealOrderSettled(tx, order.id);
+  }
+  return {
+    // avance précommande : déjà créditée au paiement, rien de nouveau ici
+    credited: advance ? 0 : creditCents,
+    sellerBalance: newBalance,
+    currency,
+    fee,
+  };
 }

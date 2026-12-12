@@ -1,5 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import { createAppNotice } from "@/lib/app-notice";
+import { runInBackground } from "@/lib/background";
 import { deliverMail, isSmtpConfigured } from "@/lib/email/smtp";
 import { dictionaries } from "@/lib/i18n/dictionaries";
 import { intlLocaleFromUserLocale, normalizeUserLocale } from "@/lib/user-locale";
@@ -299,18 +300,21 @@ async function maybeSendSecurityAlert(input: {
   });
 
   if (isSmtpConfigured()) {
-    try {
-      await deliverMail({
-        to: user.email,
-        subject: t.securityEmailSubject,
-        text: body,
-      });
-    } catch (error) {
-      console.error("[auth-security] email alert failed", {
-        userId: user.id,
-        error: error instanceof Error ? error.message : "unknown",
-      });
-    }
+    // Après la réponse : un échec de connexion ne doit pas attendre SMTP.
+    runInBackground("alerte sécurité connexion", async () => {
+      try {
+        await deliverMail({
+          to: user.email,
+          subject: t.securityEmailSubject,
+          text: body,
+        });
+      } catch (error) {
+        console.error("[auth-security] email alert failed", {
+          userId: user.id,
+          error: error instanceof Error ? error.message : "unknown",
+        });
+      }
+    });
   }
 
   await prisma.loginSecurity.updateMany({

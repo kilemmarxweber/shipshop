@@ -677,36 +677,20 @@ export default function AdminVendorsPage() {
     const { res, data } = await fetchJson<{
       error?: string;
       temporaryPassword?: string;
-      channels?: {
-        email?: { ok: boolean; provider?: string; error?: string };
-        whatsapp?: { ok: boolean; provider?: string; error?: string };
-        sms?: { ok: boolean; provider?: string; error?: string };
-      };
+      sending?: string[];
     }>(`/api/admin/users/${userId}/reset-password`, { method: "POST" });
     setBusyId(null);
     if (!res.ok) {
       toast.error(data?.error ?? "Reset impossible");
       return;
     }
-    const ch = data?.channels;
-    const parts = [
-      ch?.email?.ok
-        ? `e-mail (${ch.email.provider})`
-        : ch?.email?.error
-          ? `e-mail: ${ch.email.error}`
-          : null,
-      ch?.whatsapp?.ok
-        ? `WhatsApp (${ch.whatsapp.provider})`
-        : ch?.sms?.ok
-          ? `SMS (${ch.sms.provider})`
-          : ch?.whatsapp?.error
-            ? `WhatsApp: ${ch.whatsapp.error}`
-            : null,
-    ].filter(Boolean);
-    toast.success(
-      `Mot de passe réinitialisé · ${parts.join(" · ") || "envoyé"}`,
-      { duration: 8000 },
-    );
+    // L'envoi continue en arrière-plan sur le serveur (résultat dans ses logs).
+    const via = data?.sending?.includes("whatsapp")
+      ? "e-mail et WhatsApp (SMS si besoin)"
+      : "e-mail";
+    toast.success(`Mot de passe réinitialisé · envoi en cours par ${via}`, {
+      duration: 8000,
+    });
     if (data?.temporaryPassword) {
       toast.message(`MDP temporaire : ${data.temporaryPassword}`, {
         duration: 15000,

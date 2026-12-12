@@ -66,6 +66,7 @@ export async function POST(
       },
       href: isBuyer ? `/shops/shipdeals` : shipDealPaymentUrl(deal.token),
       to: isBuyer ? "seller" : "buyer",
+      dedupeKey: `shipdeal:${deal.id}:nego:${deal.negotiations.length}`,
     });
 
     return NextResponse.json({ deal: serializeShipDeal(deal) });

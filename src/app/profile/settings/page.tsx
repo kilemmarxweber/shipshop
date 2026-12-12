@@ -20,6 +20,7 @@ import { useAccountSummary } from "@/lib/use-account-summary";
 import {
   Bell,
   Bike,
+  BookOpen,
   Building2,
   CircleHelp,
   CloudUpload,
@@ -134,13 +135,15 @@ export default function SettingsRootPage() {
       </SettingsSection>
 
       <SettingsSection title="Aide et informations">
-        <SettingsRow icon={CircleHelp} label={t("settings.helpVendor")} href="/help/vendeur" />
+        <SettingsRow icon={CircleHelp} label="Aide et guide" href="/legal/aide" />
+        <SettingsRow icon={BookOpen} label="Lexique ShipShop" href="/legal/lexique" />
         <SettingsRow
           icon={Gift}
           label={t("settings.shiprewards")}
           href="/help/vendeur/shiprewards"
         />
-        <SettingsRow icon={FileText} label={t("settings.terms")} href="/legal/cgu" />
+        <SettingsRow icon={Store} label={t("settings.helpVendor")} href="/help/vendeur" />
+        <SettingsRow icon={FileText} label="Conditions et politiques" href="/legal" />
       </SettingsSection>
 
       <SettingsCard>

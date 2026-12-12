@@ -7,6 +7,10 @@ import {
 import { scheduleNewMessagePush } from "@/lib/notify/message-push";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import {
+  loadPreorderAccess,
+  PREORDER_BLOCK_MESSAGE,
+} from "@/lib/shipdeal-preorder/flags";
 
 export async function GET(
   _req: Request,
@@ -76,6 +80,14 @@ export async function GET(
               note: true,
               expiresAt: true,
               productId: true,
+              // ShipDeal 2.0 (précommande)
+              mode: true,
+              stage: true,
+              optionColor: true,
+              optionSize: true,
+              allocatedQty: true,
+              estimatedReadyAt: true,
+              orderId: true,
             },
           },
         },
@@ -109,11 +121,55 @@ export async function GET(
             ...row.shipDeal,
             discountPercent: Number(row.shipDeal.discountPercent),
             expiresAt: row.shipDeal.expiresAt?.toISOString() ?? null,
+            estimatedReadyAt: row.shipDeal.estimatedReadyAt?.toISOString() ?? null,
           }
         : null,
     })),
     openIssues,
+    // Côté vendeur : options du formulaire ShipDeal (variantes, précommande).
+    offerOptions:
+      role === "buyer" ? null : await loadOfferOptions(conversation),
   });
+}
+
+/**
+ * Couleurs / tailles du produit (variante exacte d'une précommande) et accès
+ * à la précommande : réservée aux boutiques vérifiées et activées.
+ */
+async function loadOfferOptions(conversation: {
+  shop: { id: string };
+  product: { id: string } | null;
+}) {
+  const [shop, product] = await Promise.all([
+    withDbRetry(() =>
+      prisma.shop.findUnique({
+        where: { id: conversation.shop.id },
+        select: { ownerUserId: true, shipDealPreorderEnabled: true },
+      }),
+    ),
+    conversation.product
+      ? withDbRetry(() =>
+          prisma.product.findUnique({
+            where: { id: conversation.product!.id },
+            select: { colors: true, sizes: true, quantity: true },
+          }),
+        )
+      : null,
+  ]);
+  const access = shop
+    ? await loadPreorderAccess(prisma, shop)
+    : { verified: false, block: "SHOP_NOT_VERIFIED" as const, canPreorder: false };
+  return {
+    colors: product?.colors ?? [],
+    sizes: product?.sizes ?? [],
+    stock: product?.quantity ?? 0,
+    preorder: {
+      canPreorder: access.canPreorder,
+      verified: access.verified,
+      block: access.block,
+      message: access.block ? PREORDER_BLOCK_MESSAGE[access.block] : null,
+    },
+  };
 }
 
 const messageSchema = z.object({

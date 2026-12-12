@@ -76,3 +76,25 @@ export function writeUserLocalePreference(
     localStorage.setItem(userLocaleStorageKey(userId), locale);
   }
 }
+
+const GUEST_LOCALE_KEY = "ss:guest-locale";
+
+/** Langue choisie sans être connecté, à reporter sur le compte à la connexion. */
+export function rememberGuestLocale(locale: UserLocale) {
+  try {
+    sessionStorage.setItem(GUEST_LOCALE_KEY, locale);
+  } catch {
+    /* navigation privée */
+  }
+}
+
+/** Lit puis oublie la langue choisie avant connexion. */
+export function takeGuestLocale(): UserLocale | null {
+  try {
+    const value = sessionStorage.getItem(GUEST_LOCALE_KEY);
+    sessionStorage.removeItem(GUEST_LOCALE_KEY);
+    return isUserLocale(value) ? value : null;
+  } catch {
+    return null;
+  }
+}

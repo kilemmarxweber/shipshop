@@ -40,6 +40,7 @@ export async function POST(
       text: { title: "shipdealRejectedTitle", body: "shipdealRejectedBody" },
       href: isBuyer ? `/shops/shipdeals` : undefined,
       to: isBuyer ? "seller" : "buyer",
+      dedupeKey: `shipdeal:${deal.id}:rejected`,
     });
 
     return NextResponse.json({ deal: serializeShipDeal(deal) });

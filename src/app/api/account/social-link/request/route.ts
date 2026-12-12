@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { sendDirectEmail } from "@/lib/messaging/direct";
+import { runInBackground } from "@/lib/background";
+import { essentialEmailReady, sendDirectEmail } from "@/lib/messaging/direct";
 import { generateOtpCode, hashOtp } from "@/lib/password-reset";
 import {
   passwordResetRateLimited,
@@ -53,6 +54,18 @@ export async function POST(req: Request) {
     );
   }
 
+  if (!essentialEmailReady()) {
+    console.error("[social-link] SMTP non configuré : aucun code ne peut partir");
+    return NextResponse.json(
+      {
+        error:
+          "L'envoi d'e-mails n'est pas encore activé sur ShipShop. Réessaie plus tard.",
+        code: "EMAIL_UNAVAILABLE",
+      },
+      { status: 503 },
+    );
+  }
+
   const limited = await takePasswordResetRate(
     req,
     "request",
@@ -76,32 +89,34 @@ export async function POST(req: Request) {
   );
 
   const label = LINK_PROVIDER_LABEL[found.link.providerId];
-  try {
-    await sendDirectEmail({
-      to: user.email,
-      subject: `ShipShop — relier ${label} à ton compte`,
-      title: "Code de connexion",
-      text:
-        `ShipShop — relier ${label}\n\n` +
-        `Bonjour ${user.name},\n` +
-        `Ton code pour relier ${label} à ton compte ShipShop : ${code}\n` +
-        `Il expire dans ${SOCIAL_LINK_TTL_MINUTES} minutes.\n\n` +
-        `Si tu n'as rien demandé, ignore ce message : sans ce code, rien n'est relié.`,
-    });
-  } catch {
-    logSecurityEvent({
-      type: "social_link_send_failed",
-      severity: "moderate",
-      endpoint: "/api/account/social-link/request",
-      method: "POST",
-      userId: user.id,
-      detail: { provider: found.link.providerId },
-    });
-    return NextResponse.json(
-      { error: "E-mail non envoyé, réessaie", code: "SEND_FAILED" },
-      { status: 502 },
-    );
-  }
+  // Envoi après la réponse : l'app passe à l'écran du code sans attendre SMTP.
+  runInBackground("code liaison réseau", async () => {
+    try {
+      await sendDirectEmail({
+        to: user.email,
+        subject: `ShipShop — relier ${label} à ton compte`,
+        title: "Code de connexion",
+        text:
+          `ShipShop — relier ${label}\n\n` +
+          `Bonjour ${user.name},\n` +
+          `Ton code pour relier ${label} à ton compte ShipShop : ${code}\n` +
+          `Il expire dans ${SOCIAL_LINK_TTL_MINUTES} minutes.\n\n` +
+          `Si tu n'as rien demandé, ignore ce message : sans ce code, rien n'est relié.`,
+        essential: true,
+      });
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : String(cause);
+      console.error(`[social-link] envoi échoué : ${reason}`);
+      logSecurityEvent({
+        type: "social_link_send_failed",
+        severity: "moderate",
+        endpoint: "/api/account/social-link/request",
+        method: "POST",
+        userId: user.id,
+        detail: { provider: found.link.providerId, reason: reason.slice(0, 200) },
+      });
+    }
+  });
 
   return NextResponse.json({
     sent: true,

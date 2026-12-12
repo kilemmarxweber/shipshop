@@ -14,13 +14,24 @@ import { KlamboClient } from "@/lib/messaging/klambo";
 import { sendInfobipWhatsappText } from "@/lib/messaging/infobip-whatsapp";
 import { sendInfobipSms } from "@/lib/messaging/infobip-sms";
 
+/**
+ * `essential` : code de sécurité (vérification, mot de passe oublié). Il part
+ * même si l'admin a coupé les notifications de ce canal : sans lui, personne
+ * ne peut récupérer son compte. Le fournisseur doit quand même être configuré.
+ */
+type SendOptions = { essential?: boolean };
+
 /** Envoi WhatsApp texte (Klambo ou Infobip) selon la config plateforme. */
-export async function sendDirectWhatsapp(to: string, text: string) {
+export async function sendDirectWhatsapp(
+  to: string,
+  text: string,
+  options: SendOptions = {},
+) {
   const phone = to.trim();
   if (!phone) throw new Error("Téléphone manquant");
 
   const config = await getMessagingConfig();
-  if (!config.notifyWhatsapp) {
+  if (!config.notifyWhatsapp && !options.essential) {
     throw new Error("WhatsApp désactivé dans la config messaging");
   }
 
@@ -52,12 +63,17 @@ export async function sendDirectWhatsapp(to: string, text: string) {
 }
 
 /** SMS Infobip (fallback si WhatsApp échoue). */
-export async function sendDirectSms(to: string, text: string) {
+export async function sendDirectSms(
+  to: string,
+  text: string,
+  options: SendOptions = {},
+) {
   const phone = to.trim();
   if (!phone) throw new Error("Téléphone manquant");
   const config = await getMessagingConfig();
-  if (!config.notifySms || !config.smsApiKeyEnc) {
-    throw new Error("SMS Infobip non configuré / désactivé");
+  if (!config.smsApiKeyEnc) throw new Error("SMS Infobip non configuré");
+  if (!config.notifySms && !options.essential) {
+    throw new Error("SMS désactivé dans la config messaging");
   }
   const result = await sendInfobipSms({
     apiKey: decryptSecret(config.smsApiKeyEnc),
@@ -74,6 +90,15 @@ export async function sendDirectSms(to: string, text: string) {
 }
 
 /**
+ * Vérification rapide avant de promettre un code par e-mail : l'envoi lui-même
+ * se fait en arrière-plan, après la réponse. En dev sans SMTP, le code est
+ * écrit dans les logs.
+ */
+export function essentialEmailReady() {
+  return isSmtpConfigured() || process.env.NODE_ENV !== "production";
+}
+
+/**
  * E-mail transactionnel SMTP (Hostinger comme Eteyelo) + layout HTML.
  */
 export async function sendDirectEmail(input: {
@@ -83,11 +108,12 @@ export async function sendDirectEmail(input: {
   title?: string;
   html?: string;
   cta?: { href: string; label: string };
+  essential?: boolean;
 }) {
   const to = input.to.trim();
   if (!to) throw new Error("E-mail manquant");
   const config = await getMessagingConfig();
-  if (!config.notifyEmail) {
+  if (!config.notifyEmail && !input.essential) {
     throw new Error("E-mail désactivé dans la config messaging");
   }
 
@@ -100,6 +126,10 @@ export async function sendDirectEmail(input: {
     });
 
   if (!isSmtpConfigured()) {
+    // Un code « envoyé » dans les logs n'arrive jamais : en prod, on le dit.
+    if (input.essential && process.env.NODE_ENV === "production") {
+      throw new Error("SMTP non configuré (SMTP_HOST / SMTP_USER / SMTP_PASS)");
+    }
     console.log(
       `[email] SMTP off — to=${to} subject=${input.subject}\n${input.text}`,
     );

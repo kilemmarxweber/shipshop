@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import {
-  sendDirectEmail,
-  sendDirectSms,
-  sendDirectWhatsapp,
-} from "@/lib/messaging/direct";
+import { runInBackground } from "@/lib/background";
+import { sendSecurityCode } from "@/lib/messaging/security-code";
 import {
   expiresAtFromNow,
   generateOtpCode,
@@ -84,35 +81,32 @@ export async function POST(req: Request) {
   const text =
     `ShipShop — code de réinitialisation\n\n` +
     `Bonjour ${user.name},\n` +
-    `Votre code OTP est : ${code}\n` +
-    `Il expire dans ${minutes} minutes.`;
+    `Ton code est : ${code}\n` +
+    `Il expire dans ${minutes} minutes.\n\n` +
+    `Ne le donne à personne, même pas au support ShipShop.`;
 
-  try {
-    if (parsed.kind === "email") {
-      await sendDirectEmail({
-        to: user.email,
-        subject: "ShipShop — code OTP",
-        title: "Code de réinitialisation",
-        text,
-      });
-    } else {
-      const phone = user.phone || parsed.phone;
-      try {
-        await sendDirectWhatsapp(phone, text);
-      } catch {
-        await sendDirectSms(phone, text);
-      }
-    }
-  } catch {
-    logSecurityEvent({
-      type: "password_reset_send_failed",
-      severity: "moderate",
-      endpoint: "/api/auth/password-reset/request",
-      method: "POST",
-      userId: user.id,
-      detail: { channel: parsed.kind },
+  // WhatsApp (numéro du compte) et e-mail en même temps, quel que soit
+  // l'identifiant saisi. En arrière-plan : la réponse part sans attendre
+  // les fournisseurs, et met le même temps qu'il y ait un compte ou non.
+  runInBackground("code mot de passe", async () => {
+    const delivery = await sendSecurityCode({
+      phone: user.phone || (parsed.kind === "phone" ? parsed.phone : null),
+      email: user.email,
+      subject: "ShipShop — ton code de réinitialisation",
+      title: "Code de réinitialisation",
+      text,
     });
-  }
+    if (delivery.errors.length) {
+      logSecurityEvent({
+        type: "password_reset_send_failed",
+        severity: delivery.sent.length ? "low" : "moderate",
+        endpoint: "/api/auth/password-reset/request",
+        method: "POST",
+        userId: user.id,
+        detail: { sent: delivery.sent, errors: delivery.errors },
+      });
+    }
+  });
 
   return NextResponse.json(passwordResetAck());
 }

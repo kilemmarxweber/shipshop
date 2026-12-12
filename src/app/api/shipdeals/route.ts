@@ -7,6 +7,7 @@ import {
   createSellerOffer,
   dealInclude,
   isShipDealError,
+  isShipDealStatus,
   notifyShipDealParties,
   serializeShipDeal,
   shipDealPaymentUrl,
@@ -22,6 +23,11 @@ const createSchema = z.object({
   note: z.string().max(1000).optional().nullable(),
   expiresAt: z.string().datetime().optional().nullable(),
   send: z.boolean().optional(),
+  // ShipDeal 2.0
+  mode: z.enum(["IN_STOCK", "PREORDER"]).optional(),
+  optionColor: z.string().trim().max(60).optional().nullable(),
+  optionSize: z.string().trim().max(40).optional().nullable(),
+  estimatedReadyAt: z.string().datetime().optional().nullable(),
 });
 
 export async function GET(req: Request) {
@@ -33,7 +39,14 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const role = url.searchParams.get("role") === "buyer" ? "buyer" : "seller";
   const conversationId = url.searchParams.get("conversationId");
-  const status = url.searchParams.get("status");
+  const statusParam = url.searchParams.get("status");
+  if (statusParam && !isShipDealStatus(statusParam)) {
+    return NextResponse.json({ error: "Statut inconnu" }, { status: 400 });
+  }
+  const status = statusParam && isShipDealStatus(statusParam) ? statusParam : null;
+  const modeParam = url.searchParams.get("mode");
+  const mode =
+    modeParam === "PREORDER" || modeParam === "IN_STOCK" ? modeParam : null;
 
   const where =
     role === "buyer"
@@ -45,7 +58,8 @@ export async function GET(req: Request) {
       where: {
         ...where,
         ...(conversationId ? { conversationId } : {}),
-        ...(status ? { status: status as never } : {}),
+        ...(status ? { status } : {}),
+        ...(mode ? { mode } : {}),
       },
       orderBy: { createdAt: "desc" },
       take: 100,
@@ -98,6 +112,12 @@ export async function POST(req: Request) {
           note: input.note,
           expiresAt,
           send: input.send,
+          mode: input.mode,
+          optionColor: input.optionColor,
+          optionSize: input.optionSize,
+          estimatedReadyAt: input.estimatedReadyAt
+            ? new Date(input.estimatedReadyAt)
+            : null,
         }),
       ),
     );
@@ -112,6 +132,7 @@ export async function POST(req: Request) {
       text: { title: "shipdealPrivateTitle", body: "shipdealPrivateBody", vars: { money } },
       href: shipDealPaymentUrl(deal.token),
       to: "buyer",
+      dedupeKey: `shipdeal:${deal.id}:created`,
     });
     await notifyShipDealParties({
       buyerUserId: deal.buyerUserId,
@@ -119,6 +140,7 @@ export async function POST(req: Request) {
       text: { title: "shipdealSentTitle", body: "shipdealSentBody", vars: { money } },
       href: `/shops/shipdeals`,
       to: "seller",
+      dedupeKey: `shipdeal:${deal.id}:created`,
     });
 
     return NextResponse.json({ deal: serializeShipDeal(deal) }, { status: 201 });
