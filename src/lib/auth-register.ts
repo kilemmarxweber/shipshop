@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseBirthDate } from "@/lib/age";
 import {
   looksLikeEmail,
   normalizeAccountPhone,
@@ -27,6 +28,9 @@ export const registerSchema = z.object({
     }),
   phone: z.string().refine((value) => Boolean(normalizeAccountPhone(value)), {
     message: "phone",
+  }),
+  birthDate: z.string().refine((value) => Boolean(parseBirthDate(value)), {
+    message: "birthDate",
   }),
   password: z.string().min(8).max(128),
 });

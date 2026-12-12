@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { KycStatus, SellerType } from "@/generated/prisma/client";
-import { refuseUnderageSeller } from "@/lib/age.server";
+import { accountCountryIso, refuseUnderageSeller } from "@/lib/age.server";
 import { assertChipShopOwner, isUploadUrl, kycPublic } from "@/lib/kyc";
 import { normalizeAccountPhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
@@ -79,15 +79,9 @@ export async function PATCH(req: Request) {
     let phone = existing?.phone;
     if (body.phone !== undefined) {
       const raw = body.phone?.trim();
-      const owner = raw
-        ? await withDbRetry(() =>
-            prisma.user.findUnique({
-              where: { id: session.user.id },
-              select: { countryCode: true },
-            }),
-          )
+      phone = raw
+        ? normalizeAccountPhone(raw, await accountCountryIso(session.user.id))
         : null;
-      phone = raw ? normalizeAccountPhone(raw, owner?.countryCode) : null;
       if (raw && !phone) {
         return NextResponse.json(
           { error: "Numéro de téléphone invalide", code: "PHONE_INVALID" },

@@ -35,7 +35,7 @@ export default function DataDeletionPage() {
         {
           title: "Demander la suppression du compte",
           body: [
-            "Dans l’app : Profil → Paramètres → Compte → Supprimer mon compte.",
+            "Dans l’app ou sur le site : Profil → Paramètres → Compte → Supprimer mon compte.",
             `Sans l’app : touche le bouton ci-dessus, ou écris à ${contact} avec l’objet « Suppression de compte ShipShop », depuis l’e-mail du compte ou en indiquant le numéro de téléphone du compte.`,
             "Nous supprimons le profil, les connexions Facebook / Google / TikTok, les photos et les publications, puis nous te confirmons la suppression par e-mail.",
             "À régler avant : commandes en cours, litige ouvert, solde du portefeuille. Si tu vends sur ShipShop, ta boutique est fermée en même temps.",

@@ -243,7 +243,9 @@ export function ChallengeCard({
       : template === "ribbon"
         ? t("discover.challengeMission")
         : t("discover.challengeHeading");
-  // Feed reel : plein viewport (colle tabs / pas d’espace). Autres : hauteur fixe.
+  // Feed reel : plein viewport (colle tabs / pas d’espace). Dès la tablette,
+  // il prend la place de 2 cards de la grille : textes au format carte.
+  // Autres : hauteur fixe.
   const frame = cn(
     feed ? "h-full min-h-0" : "h-[268px] sm:h-[292px] lg:h-[320px]",
     "touch-pan-y",
@@ -277,7 +279,7 @@ export function ChallengeCard({
               className={cn(
                 "mt-3 font-heading leading-none font-bold text-white",
                 feed
-                  ? "line-clamp-3 text-[1.8rem] sm:text-[2.2rem]"
+                  ? "line-clamp-3 text-[1.8rem] sm:text-[2.2rem] md:line-clamp-2 md:text-[1.5rem]"
                   : "line-clamp-2 text-[1.35rem] sm:text-[1.8rem]",
               )}
             >
@@ -287,7 +289,7 @@ export function ChallengeCard({
               className={cn(
                 "mt-2 max-w-[32rem] text-white/70",
                 feed
-                  ? "line-clamp-4 text-[14px] sm:text-[16px]"
+                  ? "line-clamp-4 text-[14px] sm:text-[16px] md:line-clamp-2 md:text-[13px]"
                   : "line-clamp-2 text-[12px] sm:text-[14px]",
               )}
             >
@@ -323,7 +325,9 @@ export function ChallengeCard({
         <div
           className={cn(
             "relative",
-            feed ? "min-h-[42%] flex-[1.15]" : "h-[140px] sm:h-[160px]",
+            feed
+              ? "min-h-[42%] flex-[1.15] md:h-[96px] md:min-h-0 md:flex-none"
+              : "h-[140px] sm:h-[160px]",
           )}
         >
           {spot("absolute inset-0 size-full object-cover object-[center_18%]")}
@@ -336,7 +340,7 @@ export function ChallengeCard({
         <div
           className={cn(
             "px-4 py-3.5 sm:px-5 sm:py-4",
-            feed && "flex flex-1 flex-col justify-between",
+            feed && "flex flex-1 flex-col justify-between md:py-3",
           )}
         >
           <div>
@@ -345,7 +349,7 @@ export function ChallengeCard({
               className={cn(
                 "mt-2 font-heading font-bold text-white",
                 feed
-                  ? "line-clamp-2 text-[1.5rem] sm:text-[1.85rem]"
+                  ? "line-clamp-2 text-[1.5rem] sm:text-[1.85rem] md:line-clamp-1 md:text-[1.3rem]"
                   : "line-clamp-1 text-[1.2rem] sm:text-[1.5rem]",
               )}
             >
@@ -355,7 +359,7 @@ export function ChallengeCard({
               className={cn(
                 "mt-1 text-white/50",
                 feed
-                  ? "line-clamp-3 text-[13px] sm:text-[15px]"
+                  ? "line-clamp-3 text-[13px] sm:text-[15px] md:line-clamp-1 md:text-[13px]"
                   : "line-clamp-2 text-[12px] sm:text-[13px]",
               )}
             >
@@ -403,7 +407,7 @@ export function ChallengeCard({
               className={cn(
                 "mt-2.5 font-heading leading-none font-bold text-white",
                 feed
-                  ? "line-clamp-3 text-[1.6rem] sm:text-[2rem]"
+                  ? "line-clamp-3 text-[1.6rem] sm:text-[2rem] md:line-clamp-2 md:text-[1.35rem]"
                   : "line-clamp-2 text-[1.25rem] sm:text-[1.6rem]",
               )}
             >
@@ -413,7 +417,7 @@ export function ChallengeCard({
               className={cn(
                 "mt-2 text-white/55",
                 feed
-                  ? "line-clamp-4 text-[13px] sm:text-[15px]"
+                  ? "line-clamp-4 text-[13px] sm:text-[15px] md:line-clamp-2 md:text-[13px]"
                   : "line-clamp-2 text-[12px] sm:text-[13px]",
               )}
             >
@@ -468,7 +472,7 @@ export function ChallengeCard({
               className={cn(
                 "mt-1 font-heading font-bold text-white",
                 feed
-                  ? "line-clamp-2 text-[1.35rem] sm:text-[1.6rem]"
+                  ? "line-clamp-2 text-[1.35rem] sm:text-[1.6rem] md:line-clamp-1 md:text-[1.2rem]"
                   : "line-clamp-1 text-[1.05rem] sm:text-[1.25rem]",
               )}
             >
@@ -478,7 +482,7 @@ export function ChallengeCard({
               className={cn(
                 "mt-1 text-white/50",
                 feed
-                  ? "line-clamp-4 text-[13px] sm:text-[14px]"
+                  ? "line-clamp-4 text-[13px] sm:text-[14px] md:line-clamp-2 md:text-[12px]"
                   : "line-clamp-2 text-[11px]",
               )}
             >
@@ -574,7 +578,7 @@ export function ChallengeCard({
             className={cn(
               "mt-2 font-heading leading-none font-bold tracking-tight text-white",
               feed
-                ? "line-clamp-3 text-[1.7rem] sm:text-[2.1rem] lg:text-[2.3rem]"
+                ? "line-clamp-3 text-[1.7rem] sm:text-[2.1rem] md:line-clamp-1 md:text-[1.45rem]"
                 : "line-clamp-1 text-[1.25rem] sm:text-[1.75rem] lg:text-[1.95rem]",
             )}
           >
@@ -584,7 +588,7 @@ export function ChallengeCard({
             className={cn(
               "mt-2 leading-relaxed text-white/50",
               feed
-                ? "line-clamp-4 text-[14px] sm:text-[16px]"
+                ? "line-clamp-4 text-[14px] sm:text-[16px] md:line-clamp-2 md:text-[13px]"
                 : "line-clamp-2 text-[12px] sm:text-[14px]",
             )}
           >

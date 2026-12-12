@@ -45,7 +45,7 @@ export default function ShopTicketPage() {
   const [error, setError] = useState<string | null>(null);
   const hasTicket = useRef(false);
 
-  usePageBack({ fallbackHref: "/profile" });
+  usePageBack({ fallbackHref: "/orders" });
 
   useEffect(() => {
     let stop = false;

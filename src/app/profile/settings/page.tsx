@@ -1,0 +1,200 @@
+"use client";
+
+import { usePageBack } from "@/components/back-nav-context";
+import { useI18n } from "@/components/i18n-provider";
+import { Skeleton } from "@/components/motion/skeleton";
+import {
+  SettingsCard,
+  SettingsPage,
+  SettingsRow,
+  SettingsSection,
+} from "@/components/profile/settings-ui";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { authClient } from "@/lib/auth-client";
+import { useAccountSummary } from "@/lib/use-account-summary";
+import {
+  Bell,
+  Bike,
+  Building2,
+  CircleHelp,
+  CloudUpload,
+  Contrast,
+  FileText,
+  Gift,
+  Heart,
+  Lock,
+  LogOut,
+  Pencil,
+  QrCode,
+  Receipt,
+  Settings,
+  Shield,
+  Sparkles,
+  Store,
+  Trophy,
+  User,
+  Wallet,
+  WandSparkles,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+/** Paramètres et confidentialité — ouvert depuis ⚙ du profil (comme l'app). */
+export default function SettingsRootPage() {
+  usePageBack({ fallbackHref: "/profile" });
+  const { t } = useI18n();
+  const router = useRouter();
+  const { summary } = useAccountSummary();
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const page = (section: string) => `/profile/settings/${section}`;
+
+  async function logout() {
+    setLeaving(true);
+    await authClient.signOut().catch(() => undefined);
+    setLogoutOpen(false);
+    router.replace("/");
+  }
+
+  return (
+    <SettingsPage title="Paramètres et confidentialité">
+      <SettingsSection title="Interactions">
+        <SettingsRow icon={Heart} label="J’aime" href="/profile/liked" />
+        <SettingsRow icon={QrCode} label={t("tickets.myTickets")} href="/tickets" />
+        <SettingsRow icon={Trophy} label="Missions & classement" href="/community" />
+      </SettingsSection>
+
+      <SettingsSection title="Compte">
+        <SettingsRow icon={User} label="Compte" href={page("account")} />
+        <SettingsRow icon={Lock} label="Confidentialité" href={page("privacy")} />
+        <SettingsRow
+          icon={CloudUpload}
+          label="Paramètres des publications"
+          href={page("seller")}
+        />
+        <SettingsRow
+          icon={Shield}
+          label="Sécurité et autorisations"
+          href={page("security")}
+        />
+        <SettingsRow icon={Pencil} label="Modifier le profil" href={page("edit")} />
+      </SettingsSection>
+
+      <SettingsSection title="Achats et argent">
+        <SettingsRow
+          icon={Wallet}
+          label="Portefeuille"
+          value={summary?.balance}
+          href="/wallet"
+        />
+        <SettingsRow icon={Receipt} label="Mes commandes" href="/orders" />
+        <SettingsRow icon={Bike} label="Espace livreur" href="/courier" />
+      </SettingsSection>
+
+      <SettingsSection title="Contenu et affichage">
+        <SettingsRow icon={Bell} label="Notifications" href="/notifications/settings" />
+        <SettingsRow
+          icon={Sparkles}
+          label="Préférences de contenu"
+          href={page("content")}
+        />
+        <SettingsRow
+          icon={Contrast}
+          label="Affichage et langue"
+          href={page("display")}
+        />
+      </SettingsSection>
+
+      <SettingsSection title="Vendeur">
+        {!summary ? (
+          <div className="flex min-h-[58px] items-center gap-3.5 px-4" aria-hidden>
+            <Skeleton className="size-5 rounded-md" />
+            <Skeleton className="h-4 w-40 rounded-full" />
+          </div>
+        ) : summary.isSeller ? (
+          <>
+            <SettingsRow icon={Store} label="Outils vendeur" href={page("seller")} />
+            <SettingsRow
+              icon={WandSparkles}
+              label="Créer et animer"
+              href={page("create")}
+            />
+          </>
+        ) : (
+          <SettingsRow icon={Building2} label="Ouvrir ma boutique" href="/onboarding" />
+        )}
+        {summary?.isOwner ? (
+          <SettingsRow icon={Settings} label="Administration" href={page("admin")} />
+        ) : null}
+      </SettingsSection>
+
+      <SettingsSection title="Aide et informations">
+        <SettingsRow icon={CircleHelp} label={t("settings.helpVendor")} href="/help/vendeur" />
+        <SettingsRow
+          icon={Gift}
+          label={t("settings.shiprewards")}
+          href="/help/vendeur/shiprewards"
+        />
+        <SettingsRow icon={FileText} label={t("settings.terms")} href="/legal/cgu" />
+      </SettingsSection>
+
+      <SettingsCard>
+        <SettingsRow
+          destructive
+          icon={LogOut}
+          label={t("settings.logout")}
+          onClick={() => setLogoutOpen(true)}
+        />
+      </SettingsCard>
+      <p className="mt-1 text-center text-[11px] text-muted-foreground">
+        ShipShop · Kinshasa
+      </p>
+
+      <Dialog
+        open={logoutOpen}
+        onOpenChange={(open) => {
+          if (!leaving) setLogoutOpen(open);
+        }}
+      >
+        <DialogContent
+          showCloseButton={false}
+          className="gap-3 rounded-[20px] border border-[rgba(127,127,140,0.22)] p-5 ring-0"
+        >
+          <span className="grid size-12 place-items-center rounded-2xl bg-primary/15 text-primary">
+            <LogOut className="size-6" />
+          </span>
+          <DialogTitle className="text-xl font-extrabold">
+            Se déconnecter ?
+          </DialogTitle>
+          <DialogDescription className="text-sm leading-5">
+            Tu quittes ton compte sur cet appareil. Tes achats et ton
+            portefeuille restent liés à ce compte.
+          </DialogDescription>
+          <div className="mt-1 flex flex-col gap-2">
+            <button
+              type="button"
+              disabled={leaving}
+              onClick={() => setLogoutOpen(false)}
+              className="min-h-12 cursor-pointer rounded-[14px] border border-[rgba(127,127,140,0.22)] bg-card text-base font-bold"
+            >
+              Annuler
+            </button>
+            <button
+              type="button"
+              disabled={leaving}
+              onClick={() => void logout()}
+              className="min-h-12 cursor-pointer rounded-[14px] bg-primary px-3 text-base font-extrabold text-primary-foreground disabled:opacity-60"
+            >
+              {leaving ? "…" : t("settings.logout")}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </SettingsPage>
+  );
+}

@@ -1,4 +1,9 @@
-import { countryByDial, countryByIso, splitPhone } from "@/lib/phone";
+import {
+  countryByDial,
+  countryByIso,
+  isTemporaryPhone,
+  splitPhone,
+} from "@/lib/phone";
 
 /**
  * Règles d'âge ShipShop (utilisables côté serveur et navigateur).
@@ -75,6 +80,19 @@ export function phoneCountryIso(phone: string | null | undefined) {
   return countryByDial(splitPhone(value).dial).iso;
 }
 
+/**
+ * Pays du compte : celui du vrai numéro. Le pays envoyé par l'appareil ne sert
+ * que sans vrai numéro, ou pour départager un indicatif partagé (+1, +7…).
+ */
+export function accountCountry(sent: unknown, phone: string | null | undefined) {
+  const iso = knownCountryIso(sent);
+  const phoneIso = isTemporaryPhone(phone) ? null : phoneCountryIso(phone);
+  if (!phoneIso) return iso ?? phoneCountryIso(phone);
+  const sameDial =
+    iso && countryByIso(iso)?.dial === countryByIso(phoneIso)?.dial;
+  return sameDial ? iso : phoneIso;
+}
+
 /** « 1999-04-02 » → date (minuit UTC). Null si la date n'existe pas. */
 export function parseBirthDate(raw: unknown, now = new Date()): Date | null {
   if (typeof raw !== "string") return null;
@@ -119,6 +137,19 @@ type AgeSubject = {
 };
 
 export type SellerAgeStatus = "OK" | "BIRTHDATE_REQUIRED" | "SELLER_UNDERAGE";
+
+/**
+ * Les apps installées avant cette règle ne savent pas demander la date de
+ * naissance. Jusqu'à cette date, son absence seule ne bloque pas un vendeur ;
+ * un âge connu et insuffisant est refusé tout de suite, et l'approbation du
+ * dossier KYC exige toujours la date.
+ */
+export const SELLER_BIRTHDATE_DEADLINE = new Date("2027-01-11T00:00:00Z");
+
+export function sellerRefused(status: SellerAgeStatus, now = new Date()) {
+  if (status === "OK") return false;
+  return status === "SELLER_UNDERAGE" || now >= SELLER_BIRTHDATE_DEADLINE;
+}
 
 /** Situation d'âge d'un compte, pour les contrôles et l'affichage. */
 export function ageProfile(user: AgeSubject, now = new Date()) {

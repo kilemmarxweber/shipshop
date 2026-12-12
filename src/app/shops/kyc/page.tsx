@@ -7,7 +7,10 @@ import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { PageLoader } from "@/components/page-loader";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
 type Dossier = {
   id: string;
@@ -26,6 +29,10 @@ type Dossier = {
     email: string;
     image: string | null;
     phone: string | null;
+    birthDate: string | null;
+    age: number | null;
+    sellerMinAge: number;
+    sellerStatus: "OK" | "BIRTHDATE_REQUIRED" | "SELLER_UNDERAGE";
   };
 };
 
@@ -35,6 +42,8 @@ export default function ShopsKycPage() {
   const [loaded, setLoaded] = useState(false);
   const [dossiers, setDossiers] = useState<Dossier[]>([]);
   const [reasons, setReasons] = useState<Record<string, string>>({});
+  /** Dates lues sur les pièces, quand elles diffèrent de la date déclarée. */
+  const [birthDates, setBirthDates] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
 
   async function load() {
@@ -62,6 +71,12 @@ export default function ShopsKycPage() {
       toast.error("Indiquez un motif de refus");
       return;
     }
+    const dateOfBirth =
+      birthDates[id] ?? dossiers.find((d) => d.id === id)?.user.birthDate ?? "";
+    if (action === "APPROVE" && !dateOfBirth) {
+      toast.error("Indiquez la date de naissance lue sur la pièce d’identité");
+      return;
+    }
     setBusyId(id);
     const { res, data } = await fetchJson<{ error?: string }>(
       `/api/kyc/admin/${id}`,
@@ -71,6 +86,7 @@ export default function ShopsKycPage() {
         body: JSON.stringify({
           action,
           rejectReason: action === "REJECT" ? rejectReason : undefined,
+          dateOfBirth: action === "APPROVE" ? dateOfBirth : undefined,
         }),
       },
     );
@@ -129,6 +145,31 @@ export default function ShopsKycPage() {
               </p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
                 Pièce : {d.idNumber}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor={`birth-${d.id}`} className="text-xs">
+                Date de naissance sur la pièce
+              </Label>
+              <Input
+                id={`birth-${d.id}`}
+                type="date"
+                value={birthDates[d.id] ?? d.user.birthDate ?? ""}
+                onChange={(e) =>
+                  setBirthDates((prev) => ({ ...prev, [d.id]: e.target.value }))
+                }
+                className="bg-surface-2"
+              />
+              <p
+                className={cn(
+                  "text-[11px] text-muted-foreground",
+                  d.user.sellerStatus === "SELLER_UNDERAGE" &&
+                    "font-semibold text-destructive",
+                )}
+              >
+                {d.user.age === null
+                  ? `Non déclarée. ${d.user.sellerMinAge} ans minimum pour vendre.`
+                  : `Déclaré : ${d.user.age} ans. ${d.user.sellerMinAge} ans minimum pour vendre.`}
               </p>
             </div>
             <div className="grid grid-cols-3 gap-2">

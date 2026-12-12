@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
+  accountCountry,
   accountMinAge,
   ageFrom,
   ageProfile,
-  knownCountryIso,
   parseBirthDate,
-  phoneCountryIso,
 } from "@/lib/age";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { takeDistributedRateLimit } from "@/lib/security/rate-limit";
@@ -73,9 +72,9 @@ export async function POST(req: Request) {
     );
   }
 
-  const country = knownCountryIso(body.data.country) ?? user.countryCode;
-  const minAge = accountMinAge(country, phoneCountryIso(user.phone));
-  if (ageFrom(birthDate) < minAge) {
+  const country =
+    user.countryCode ?? accountCountry(body.data.country, user.phone);
+  if (ageFrom(birthDate) < accountMinAge(country)) {
     // Rien n'est enregistré sur un enfant trop jeune.
     return NextResponse.json(
       {

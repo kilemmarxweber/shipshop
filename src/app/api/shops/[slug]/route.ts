@@ -10,6 +10,7 @@ import {
   normalizeShopHours,
   shopHoursBodySchema,
 } from "@/lib/shop-hours";
+import { accountCountryIso } from "@/lib/age.server";
 import { assertCanManageShop } from "@/lib/shop-access";
 import { shopContactBodySchema, shopContactData } from "@/lib/shop-contact";
 import { assertUniqueShopName } from "@/lib/shop-name";
@@ -205,7 +206,10 @@ export async function PATCH(
       body.name !== undefined && body.name !== shop.name
         ? await assertUniqueShopName(body.name, shop.id)
         : undefined;
-    const contact = shopContactData(body);
+    const contact = shopContactData(
+      body,
+      await accountCountryIso(shop.ownerUserId ?? session.user.id),
+    );
 
     let hoursData: ReturnType<typeof normalizeShopHours> | undefined;
     if (body.alwaysOpen !== undefined) {

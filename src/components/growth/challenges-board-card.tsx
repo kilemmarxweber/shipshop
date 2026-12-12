@@ -11,12 +11,15 @@ import {
   timeLeftLabel,
   type ChallengeTheme,
 } from "@/lib/growth/challenge-theme";
-import { formatMoney } from "@/lib/utils";
+import { cn, formatMoney } from "@/lib/utils";
 
 /**
  * Carte plein écran du fil : « Challenges du moment », comme « Boutiques
  * près de toi ». Le 1er challenge est mis en avant ; chaque challenge prend
  * les couleurs de sa catégorie. Port de `ChallengesBoardCard` mobile.
+ *
+ * Sur tablette la carte prend la place de 2 cards : le contenu passe alors
+ * en 2 colonnes (selon la largeur de la carte, pas celle de l'écran).
  */
 export function ChallengesBoardCard({
   challenges,
@@ -30,29 +33,36 @@ export function ChallengesBoardCard({
   const [featured, ...others] = challenges;
   if (!featured) return null;
   return (
-    <div className="flex size-full flex-col justify-center overflow-y-auto bg-[#0B0B10] px-4 pt-24 pb-28 text-white">
-      <div className="mx-auto w-full max-w-md">
-        <div className="flex items-center gap-2">
-          <Trophy className="size-5 text-[#FFB020]" />
-          <h2 className="text-[22px] font-black">Challenges du moment</h2>
-        </div>
-        <p className="mt-1 text-[13px] font-semibold text-white/65">
-          Relève un défi, gagne des points, découvre les événements
-        </p>
-        <Featured
-          challenge={featured}
-          busy={busyId === featured.id}
-          onJoin={() => onJoin(featured)}
-        />
-        <div className="mt-2.5 space-y-2">
-          {others.slice(0, 3).map((challenge) => (
-            <CompactRow
-              key={challenge.id}
-              challenge={challenge}
-              busy={busyId === challenge.id}
-              onJoin={() => onJoin(challenge)}
+    <div className="@container size-full overflow-y-auto bg-[#0B0B10] text-white">
+      <div className="flex min-h-full flex-col justify-center px-4 pt-24 pb-28 @xl:h-full @xl:px-5 @xl:pt-14 @xl:pb-5">
+        <div className="mx-auto w-full max-w-md @xl:flex @xl:min-h-0 @xl:max-w-none @xl:flex-1 @xl:flex-col">
+          <div className="flex items-center gap-2">
+            <Trophy className="size-5 text-[#FFB020]" />
+            <h2 className="text-[22px] font-black">Challenges du moment</h2>
+          </div>
+          <p className="mt-1 text-[13px] font-semibold text-white/65">
+            Relève un défi, gagne des points, découvre les événements
+          </p>
+          <div className="@xl:mt-3 @xl:grid @xl:min-h-0 @xl:flex-1 @xl:grid-cols-2 @xl:gap-3">
+            <Featured
+              challenge={featured}
+              busy={busyId === featured.id}
+              onJoin={() => onJoin(featured)}
+              wide={others.length === 0}
             />
-          ))}
+            {others.length > 0 ? (
+              <div className="mt-2.5 space-y-2 @xl:mt-0 @xl:flex @xl:min-h-0 @xl:flex-col @xl:space-y-0 @xl:gap-2">
+                {others.slice(0, 3).map((challenge) => (
+                  <CompactRow
+                    key={challenge.id}
+                    challenge={challenge}
+                    busy={busyId === challenge.id}
+                    onJoin={() => onJoin(challenge)}
+                  />
+                ))}
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
     </div>
@@ -147,10 +157,13 @@ function Featured({
   challenge,
   busy,
   onJoin,
+  wide,
 }: {
   challenge: ChallengeCardModel;
   busy: boolean;
   onJoin: () => void;
+  /** Seul challenge : il occupe toute la largeur sur tablette. */
+  wide?: boolean;
 }) {
   const theme = challengeTheme(challenge.category, Boolean(challenge.event));
   const Icon = theme.icon;
@@ -159,7 +172,10 @@ function Featured({
   const faces = (challenge.participants ?? []).slice(0, 4);
   return (
     <div
-      className="relative mt-3.5 flex min-h-[280px] flex-col justify-end overflow-hidden rounded-[20px]"
+      className={cn(
+        "relative mt-3.5 flex min-h-[280px] flex-col justify-end overflow-hidden rounded-[20px] @xl:mt-0 @xl:min-h-0",
+        wide && "@xl:col-span-2",
+      )}
       style={{
         backgroundImage: `linear-gradient(135deg, ${theme.gradient[0]}, ${theme.gradient[1]})`,
       }}
@@ -189,8 +205,8 @@ function Featured({
             </span>
           ) : null}
         </div>
-        <h3 className="line-clamp-2 text-[21px] font-black leading-tight">{challenge.title}</h3>
-        <p className="line-clamp-2 text-[13px] leading-[18px] text-white/90">{challenge.body}</p>
+        <h3 className="line-clamp-2 text-[21px] font-black leading-tight @xl:line-clamp-1 @3xl:line-clamp-2">{challenge.title}</h3>
+        <p className="line-clamp-2 text-[13px] leading-[18px] text-white/90 @xl:line-clamp-1 @3xl:line-clamp-2">{challenge.body}</p>
         <EventChip challenge={challenge} theme={theme} />
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center">
@@ -248,7 +264,7 @@ function CompactRow({
   );
   return (
     <div
-      className="flex items-center gap-2.5 rounded-2xl border p-2.5"
+      className="flex items-center gap-2.5 rounded-2xl border p-2.5 @xl:min-h-0 @xl:flex-1"
       style={{
         borderColor: `${theme.accent}44`,
         backgroundImage: `linear-gradient(90deg, ${theme.gradient[1]}55, ${theme.gradient[0]}AA)`,

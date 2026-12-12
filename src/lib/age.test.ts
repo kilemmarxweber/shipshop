@@ -1,5 +1,6 @@
 import { strict as assert } from "node:assert";
 import {
+  accountCountry,
   accountMinAge,
   ageFrom,
   ageProfile,
@@ -8,6 +9,7 @@ import {
   parseBirthDate,
   phoneCountryIso,
   sellerMinAge,
+  sellerRefused,
 } from "./age";
 
 const now = new Date("2026-12-11T10:00:00Z");
@@ -44,6 +46,11 @@ assert.equal(sellerMinAge(), 18);
 assert.equal(phoneCountryIso("+237612345678"), "CM");
 assert.equal(phoneCountryIso("+243001234567"), "CD", "numéro provisoire");
 assert.equal(phoneCountryIso("0812345678"), null);
+assert.equal(accountCountry("FR", "+243812345678"), "CD", "le numéro l'emporte");
+assert.equal(accountCountry("CA", "+14165550123"), "CA", "indicatif partagé");
+assert.equal(accountCountry("FR", "+33001234567"), "FR", "numéro provisoire");
+assert.equal(accountCountry(null, "+237001234567"), "CM");
+assert.equal(accountCountry("XX", null), null);
 assert.equal(knownCountryIso("cd"), "CD");
 assert.equal(knownCountryIso("ZZ"), null);
 
@@ -58,5 +65,13 @@ assert.equal(status(null, "CD", null), "BIRTHDATE_REQUIRED");
 assert.equal(status("2010-01-01", "CD", "+243812345678"), "SELLER_UNDERAGE");
 assert.equal(status("2006-01-01", "CD", "+243812345678"), "OK");
 assert.equal(status("2006-01-01", "CD", "+237612345678"), "SELLER_UNDERAGE", "20 ans, numéro camerounais");
+
+// Transition : une date manquante ne bloque qu'à l'échéance, un mineur toujours.
+const before = new Date("2026-12-12T00:00:00Z");
+const after = new Date("2027-01-11T00:00:00Z");
+assert.equal(sellerRefused("OK", after), false);
+assert.equal(sellerRefused("BIRTHDATE_REQUIRED", before), false);
+assert.equal(sellerRefused("BIRTHDATE_REQUIRED", after), true);
+assert.equal(sellerRefused("SELLER_UNDERAGE", before), true);
 
 console.log("age.test.ts OK");

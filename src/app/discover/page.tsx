@@ -517,21 +517,22 @@ export default function DiscoverPage() {
                 <Link
                   key={event.id}
                   href={`/events/${event.id}`}
-                  className="w-44 shrink-0 overflow-hidden rounded-2xl border border-border bg-surface no-underline"
+                  // Tablette : la largeur de 2 cards (2 × 11 rem + l'écart).
+                  className="w-44 shrink-0 overflow-hidden rounded-2xl border border-border bg-surface no-underline md:w-[22.625rem]"
                 >
                   <div
-                    className="relative aspect-[3/4] bg-cover bg-center"
+                    className="relative aspect-[3/4] bg-cover bg-center md:aspect-auto md:h-[14.5rem]"
                     style={{ backgroundImage: `url(${poster})` }}
                   >
                     <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
                     <span className="absolute left-2 top-2 rounded-full bg-[#ff4d8d] px-2 py-0.5 text-[10px] font-extrabold text-white">
                       {event.organizerKind === "ORGANIZATION" ? "ORG" : "LIVE"}
                     </span>
-                    <div className="absolute inset-x-0 bottom-0 p-2.5">
-                      <p className="line-clamp-2 text-sm font-extrabold text-white">
+                    <div className="absolute inset-x-0 bottom-0 p-2.5 md:p-3.5">
+                      <p className="line-clamp-2 text-sm font-extrabold text-white md:text-lg md:leading-tight">
                         {event.title}
                       </p>
-                      <p className="truncate text-[11px] text-white/70">
+                      <p className="truncate text-[11px] text-white/70 md:mt-0.5 md:text-[13px]">
                         {event.organizerName}
                       </p>
                     </div>
@@ -851,7 +852,7 @@ export default function DiscoverPage() {
               <div
                 key={row.key}
                 className={cn(
-                  "discover-result-snap flex flex-col justify-center bg-[#0e0e16] px-3 md:col-span-3 lg:col-span-4 md:aspect-auto md:h-auto md:min-h-0 md:px-0",
+                  "discover-result-snap discover-challenge-item flex flex-col justify-center bg-[#0e0e16] px-3 md:bg-transparent md:px-0",
                   delay != null && "ss-enter",
                 )}
                 style={delay != null ? { animationDelay: `${delay}ms` } : undefined}

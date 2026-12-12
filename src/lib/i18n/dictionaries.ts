@@ -62,6 +62,17 @@ export type Messages = {
     resetConfirmFailed: string;
     phoneTakenHelp: string;
     goForgotPassword: string;
+    birthDate: string;
+    birthDateHint: string;
+    birthDateInvalid: string;
+    birthDateTitle: string;
+    birthDateText: string;
+    birthDateSave: string;
+    birthDateSaving: string;
+    birthDateFailed: string;
+    ageTooYoung: string;
+    deleteMyData: string;
+    signOut: string;
   };
   media: {
     nsfwRejected: string;
@@ -753,6 +764,19 @@ const fr: Messages = {
     phoneTakenHelp:
       "Ce numéro existe déjà. Tu peux récupérer le compte avec un OTP.",
     goForgotPassword: "Changer mon mot de passe",
+    birthDate: "Date de naissance",
+    birthDateHint:
+      "Comme sur ta pièce d’identité. Les autres utilisateurs ne la voient pas.",
+    birthDateInvalid: "Date de naissance invalide",
+    birthDateTitle: "Ta date de naissance",
+    birthDateText:
+      "Elle est obligatoire pour utiliser ton compte. Vérifie-la bien : tu ne pourras plus la changer toi-même.",
+    birthDateSave: "Enregistrer",
+    birthDateSaving: "Enregistrement…",
+    birthDateFailed: "Enregistrement impossible. Réessaie.",
+    ageTooYoung: "Tu ne peux pas encore utiliser un compte ShipShop.",
+    deleteMyData: "Supprimer mes données",
+    signOut: "Se déconnecter",
   },
   media: {
     nsfwRejected: "Média refusé — contenu sexuel explicite interdit",
@@ -1456,6 +1480,18 @@ const en: Messages = {
     resetConfirmFailed: "Could not reset password",
     phoneTakenHelp: "This number already has an account. Recover it with OTP.",
     goForgotPassword: "Reset my password",
+    birthDate: "Date of birth",
+    birthDateHint: "As shown on your ID. Other users can’t see it.",
+    birthDateInvalid: "Invalid date of birth",
+    birthDateTitle: "Your date of birth",
+    birthDateText:
+      "It is required to use your account. Check it carefully: you won’t be able to change it yourself.",
+    birthDateSave: "Save",
+    birthDateSaving: "Saving…",
+    birthDateFailed: "Could not save. Try again.",
+    ageTooYoung: "You can’t use a ShipShop account yet.",
+    deleteMyData: "Delete my data",
+    signOut: "Sign out",
   },
   media: {
     nsfwRejected: "Media rejected — explicit sexual content is not allowed",
@@ -2156,6 +2192,19 @@ const pt: Messages = {
     resetConfirmFailed: "Não foi possível repor a palavra-passe",
     phoneTakenHelp: "Este número já tem conta. Recupere com OTP.",
     goForgotPassword: "Repor palavra-passe",
+    birthDate: "Data de nascimento",
+    birthDateHint:
+      "Como no teu documento de identidade. Os outros utilizadores não a veem.",
+    birthDateInvalid: "Data de nascimento inválida",
+    birthDateTitle: "A tua data de nascimento",
+    birthDateText:
+      "É obrigatória para usar a tua conta. Confirma-a bem: não poderás alterá-la depois.",
+    birthDateSave: "Guardar",
+    birthDateSaving: "A guardar…",
+    birthDateFailed: "Não foi possível guardar. Tenta de novo.",
+    ageTooYoung: "Ainda não podes usar uma conta ShipShop.",
+    deleteMyData: "Eliminar os meus dados",
+    signOut: "Terminar sessão",
   },
   media: {
     nsfwRejected: "Média recusado — conteúdo sexual explícito proibido",

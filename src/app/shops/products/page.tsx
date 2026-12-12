@@ -99,6 +99,31 @@ function SellerProductsInner() {
     if (session) void load(shopId);
   }, [session, shopId]);
 
+  // « Modifier » depuis le profil (`?edit=<id>`) : ouvre l'édition de
+  // l'article, même s'il n'est pas dans la première page chargée.
+  const editId = searchParams.get("edit");
+  useEffect(() => {
+    if (!session || !editId) return;
+    let alive = true;
+    void fetchJson<{ product?: Product }>(
+      `/api/products/${encodeURIComponent(editId)}`,
+      { cache: "no-store" },
+    ).then(({ res, data }) => {
+      if (!alive) return;
+      if (res.ok && data?.product) setEditing(data.product);
+      else toast.error("Article introuvable");
+      router.replace(
+        shopId
+          ? `/shops/products?shopId=${encodeURIComponent(shopId)}`
+          : "/shops/products",
+      );
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- une fois par lien
+  }, [session, editId]);
+
   const filtered = useMemo(() => {
     if (tab === "all") return products;
     return products.filter((p) => p.status === tab);

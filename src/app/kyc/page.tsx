@@ -3,12 +3,14 @@
 import { usePageBack } from "@/components/back-nav-context";
 import { KycCamera } from "@/components/kyc-camera";
 import { PageLoader } from "@/components/page-loader";
+import { PhoneField } from "@/components/phone-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 import { uploadCompressedMedia } from "@/lib/compress-media";
 import { fetchJson } from "@/lib/fetch-json";
+import { isValidContactPhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { BadgeCheck, Camera, ImageIcon } from "lucide-react";
 import Link from "next/link";
@@ -95,8 +97,8 @@ export default function KycPage() {
       toast.error("Nom légal trop court");
       return;
     }
-    if (phone.trim().length < 9) {
-      toast.error("Téléphone trop court");
+    if (!isValidContactPhone(phone)) {
+      toast.error("Numéro de téléphone invalide");
       return;
     }
     if (idNumber.trim().length < 4) {
@@ -325,16 +327,12 @@ export default function KycPage() {
               className="h-10 bg-surface-2"
             />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="kycPhone">Téléphone</Label>
-            <Input
-              id="kycPhone"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+243 8XX XXX XXX"
-              className="h-10 bg-surface-2"
-            />
-          </div>
+          <PhoneField
+            id="kycPhone"
+            label="Téléphone"
+            value={phone}
+            onChange={setPhone}
+          />
           <div className="space-y-1.5">
             <Label htmlFor="idNumber">N° pièce d&apos;identité</Label>
             <Input

@@ -55,7 +55,7 @@ export default function NotificationSettingsPage() {
   const [saving, setSaving] = useState(false);
   const saveSeq = useRef(0);
 
-  usePageBack({ fallbackHref: "/profile" });
+  usePageBack({ fallbackHref: "/profile/settings" });
 
   useEffect(() => {
     if (!session) return;

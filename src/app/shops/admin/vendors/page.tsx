@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PhoneField } from "@/components/phone-field";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { usePromptDialog } from "@/components/use-prompt-dialog";
@@ -73,6 +74,8 @@ type Vendor = {
     name: string;
     email: string;
     phone: string | null;
+    ageRange?: string | null;
+    sellerStatus?: string;
     walletBalanceCents: number;
     liveAccessGranted?: boolean;
     memberId?: string | null;
@@ -93,6 +96,8 @@ type Client = {
   name: string;
   email: string;
   phone: string | null;
+  ageRange?: string | null;
+  sellerStatus?: string;
   ordersCount: number;
   walletBalanceCents: number;
   disabledAt: string | null;
@@ -121,6 +126,24 @@ function DeletionBadge({ at }: { at: string }) {
     <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-[10px] font-bold text-destructive">
       Suppression demandée le {new Date(at).toLocaleDateString("fr-FR")}
     </span>
+  );
+}
+
+/** Tranche d'âge du compte ; un mineur ne peut pas vendre. */
+function AgeText({
+  user,
+}: {
+  user: { ageRange?: string | null; sellerStatus?: string };
+}) {
+  if (!user.ageRange) return null;
+  return (
+    <>
+      {" · "}
+      {user.ageRange} ans
+      {user.sellerStatus === "SELLER_UNDERAGE" ? (
+        <span className="font-semibold text-destructive"> · trop jeune pour vendre</span>
+      ) : null}
+    </>
   );
 }
 
@@ -865,6 +888,7 @@ export default function AdminVendorsPage() {
                           {" "}
                           · {v.owner.name} · {v.owner.email}
                           {v.owner.phone ? ` · ${v.owner.phone}` : ""}
+                          <AgeText user={v.owner} />
                         </>
                       )}
                     </p>
@@ -1132,6 +1156,7 @@ export default function AdminVendorsPage() {
                     <p className="mt-0.5 text-[11px] text-muted-foreground">
                       {c.email}
                       {c.phone ? ` · ${c.phone}` : ""}
+                      <AgeText user={c} />
                     </p>
                     <p className="mt-1 text-[11px] text-muted-foreground">
                       {c.ordersCount} commande(s) · Solde{" "}
@@ -1580,19 +1605,15 @@ export default function AdminVendorsPage() {
                   className="bg-surface-2"
                 />
               </div>
-              <div className="space-y-1">
-                <Label>Téléphone</Label>
-                <Input
-                  value={editingVendorOwner.phone ?? ""}
-                  onChange={(e) =>
-                    setEditingVendorOwner({
-                      ...editingVendorOwner,
-                      phone: e.target.value || null,
-                    })
-                  }
-                  className="bg-surface-2"
-                />
-              </div>
+              <PhoneField
+                id="vendor-phone"
+                label="Téléphone"
+                required={false}
+                value={editingVendorOwner.phone ?? ""}
+                onChange={(phone) =>
+                  setEditingVendorOwner({ ...editingVendorOwner, phone: phone || null })
+                }
+              />
               {isOrgOwner &&
               editingVendorOwner.memberId &&
               editingVendorOwner.role !== "owner" ? (
@@ -1715,19 +1736,15 @@ export default function AdminVendorsPage() {
                   className="bg-surface-2"
                 />
               </div>
-              <div className="space-y-1">
-                <Label>Téléphone</Label>
-                <Input
-                  value={editingClient.phone ?? ""}
-                  onChange={(e) =>
-                    setEditingClient({
-                      ...editingClient,
-                      phone: e.target.value || null,
-                    })
-                  }
-                  className="bg-surface-2"
-                />
-              </div>
+              <PhoneField
+                id="client-phone"
+                label="Téléphone"
+                required={false}
+                value={editingClient.phone ?? ""}
+                onChange={(phone) =>
+                  setEditingClient({ ...editingClient, phone: phone || null })
+                }
+              />
               {isOrgOwner && editingClient.role !== "owner" ? (
                 <div className="space-y-1">
                   <Label>Rôle (réservé à l&apos;owner)</Label>

@@ -12,6 +12,8 @@ export function mapAuthError(
   if (code === "PHONE_INVALID") return t("auth.phoneInvalid");
   if (code === "PHONE_TAKEN") return t("auth.phoneTaken");
   if (code === "EMAIL_INVALID") return t("auth.emailInvalid");
+  if (code === "BIRTHDATE_INVALID") return t("auth.birthDateInvalid");
+  if (code === "AGE_TOO_YOUNG") return t("auth.ageTooYoung");
   if (code === "ACCOUNT_DISABLED" || /désactivé|disabled/i.test(msg)) {
     return t("auth.accountDisabled");
   }

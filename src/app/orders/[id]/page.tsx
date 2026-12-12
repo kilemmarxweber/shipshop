@@ -131,7 +131,7 @@ function OrderInner() {
   const [issueDesc, setIssueDesc] = useState("");
   const [showIssue, setShowIssue] = useState(false);
 
-  usePageBack({ fallbackHref: "/profile" });
+  usePageBack({ fallbackHref: "/orders" });
 
   async function load() {
     const { res, data } = await fetchJson<{

@@ -5,11 +5,13 @@ import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { mapAuthError } from "@/lib/auth-errors";
 import { emailFromPhone, registerSchema } from "@/lib/auth-register";
+import { useDeviceCountryIso } from "@/lib/device-country";
 import {
   isValidContactPhone,
   looksLikeEmail,
   looksLikeEmailInput,
 } from "@/lib/phone";
+import { BirthDateField } from "@/components/birth-date-field";
 import { useI18n } from "@/components/i18n-provider";
 import { PhoneField } from "@/components/phone-field";
 import { Button } from "@/components/ui/button";
@@ -26,6 +28,8 @@ export function AuthInline({ onSuccess }: Props) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [birthDate, setBirthDate] = useState("");
+  const deviceIso = useDeviceCountryIso();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -37,6 +41,7 @@ export function AuthInline({ onSuccess }: Props) {
         name,
         email,
         phone,
+        birthDate,
         password,
       });
       if (!parsed.success) {
@@ -48,17 +53,22 @@ export function AuthInline({ onSuccess }: Props) {
               ? t("auth.emailInvalid")
               : field === "phone"
                 ? t("auth.phoneInvalid")
-                : t("auth.registerFailed"),
+                : field === "birthDate"
+                  ? t("auth.birthDateInvalid")
+                  : t("auth.registerFailed"),
         );
         return;
       }
       setLoading(true);
-      const result = await authClient.signUp.email({
+      const account = {
         name: parsed.data.name,
         email: parsed.data.email || emailFromPhone(parsed.data.phone),
         password: parsed.data.password,
         phone: parsed.data.phone,
-      });
+        dateOfBirth: parsed.data.birthDate,
+        country: deviceIso,
+      };
+      const result = await authClient.signUp.email(account);
       setLoading(false);
       if (result.error) {
         toast.error(mapAuthError(result.error, t, t("auth.registerFailed")));
@@ -115,6 +125,12 @@ export function AuthInline({ onSuccess }: Props) {
             onChange={setPhone}
             required
             autoComplete="tel"
+          />
+          <BirthDateField
+            id="auth-inline-birth-date"
+            value={birthDate}
+            onChange={setBirthDate}
+            className="bg-surface-2"
           />
           <div className="space-y-1">
             <Label htmlFor="auth-inline-email">{t("auth.emailOptional")}</Label>

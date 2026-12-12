@@ -11,7 +11,7 @@ import { isPublicUploadPath } from "@/lib/upload-url";
 import { slugify } from "@/lib/utils";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { refuseUnderageSeller } from "@/lib/age.server";
+import { accountCountryIso, refuseUnderageSeller } from "@/lib/age.server";
 
 const createSchema = z
   .object({
@@ -121,7 +121,10 @@ export async function POST(req: Request) {
     if (existing) slug = `${slug}-${Date.now().toString(36)}`;
 
     const socials = normalizeShopSocials(body);
-    const contact = shopContactData(body);
+    const contact = shopContactData(
+      body,
+      await accountCountryIso(session.user.id),
+    );
 
     const shop = await prisma.shop.create({
       data: {

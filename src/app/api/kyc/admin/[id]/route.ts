@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { KycStatus } from "@/generated/prisma/client";
+import { parseBirthDate } from "@/lib/age";
 import { loadSellerAge } from "@/lib/age.server";
 import { assertChipShopOwner, kycPublic } from "@/lib/kyc";
 import { prisma, withDbRetry } from "@/lib/prisma";
@@ -9,6 +10,8 @@ import { getSession } from "@/lib/session";
 const schema = z.object({
   action: z.enum(["APPROVE", "REJECT", "REVOKE"]),
   rejectReason: z.string().max(500).optional(),
+  /** APPROVE : date lue sur la pièce d'identité (AAAA-MM-JJ), elle fait foi. */
+  dateOfBirth: z.string().max(10).optional(),
 });
 
 export async function POST(
@@ -89,6 +92,22 @@ export async function POST(
       return NextResponse.json({ kyc: kycPublic(kyc) });
     }
 
+    if (body.action === "APPROVE" && body.dateOfBirth) {
+      const birthDate = parseBirthDate(body.dateOfBirth);
+      if (!birthDate) {
+        return NextResponse.json(
+          { error: "Date de naissance invalide", code: "BIRTHDATE_INVALID" },
+          { status: 400 },
+        );
+      }
+      await withDbRetry(() =>
+        prisma.user.update({
+          where: { id: existing.userId },
+          data: { birthDate },
+        }),
+      );
+    }
+
     const { sellerStatus, sellerMinAge } = await loadSellerAge(existing.userId);
     if (sellerStatus !== "OK") {
       return NextResponse.json(
@@ -96,7 +115,7 @@ export async function POST(
           error:
             sellerStatus === "SELLER_UNDERAGE"
               ? `Vendeur mineur : ${sellerMinAge} ans requis dans son pays`
-              : "Date de naissance manquante : le vendeur doit l’indiquer, ou renseignez-la d’après la pièce d’identité",
+              : "Indiquez la date de naissance lue sur la pièce d’identité",
           code: sellerStatus,
         },
         { status: 409 },

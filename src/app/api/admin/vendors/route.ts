@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { assertChipShopOwner, kycPublic } from "@/lib/kyc";
+import { ageProfile } from "@/lib/age";
 import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
@@ -44,6 +45,8 @@ export async function GET() {
                 name: true,
                 email: true,
                 phone: true,
+                birthDate: true,
+                countryCode: true,
                 image: true,
                 createdAt: true,
                 liveAccessGrantedAt: true,
@@ -87,6 +90,8 @@ export async function GET() {
                 name: true,
                 email: true,
                 phone: true,
+                birthDate: true,
+                countryCode: true,
                 image: true,
                 createdAt: true,
                 disabledAt: true,
@@ -143,6 +148,7 @@ export async function GET() {
               name: owner.name,
               email: owner.email,
               phone: reachablePhone(owner.phone),
+              ...ageProfile(owner),
               image: owner.image,
               createdAt: owner.createdAt,
               walletBalanceCents: owner.wallet?.balanceCents ?? 0,
@@ -165,6 +171,7 @@ export async function GET() {
         name: m.user.name,
         email: m.user.email,
         phone: reachablePhone(m.user.phone),
+        ...ageProfile(m.user),
         image: m.user.image,
         createdAt: m.user.createdAt,
         disabledAt: m.user.disabledAt,

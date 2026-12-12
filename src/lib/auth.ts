@@ -1,9 +1,8 @@
 import {
+    accountCountry,
     accountMinAge,
     ageFrom,
-    knownCountryIso,
     parseBirthDate,
-    phoneCountryIso,
 } from "@/lib/age";
 import {
     assertLoginAllowed,
@@ -126,8 +125,7 @@ function signUpBirthDate(body: unknown, phone: string | null) {
     });
   }
   const minAge = accountMinAge(
-    bodyText(body, "country"),
-    phoneCountryIso(phone),
+    accountCountry(bodyText(body, "country"), phone),
   );
   if (ageFrom(birthDate) < minAge) {
     throw new APIError("FORBIDDEN", {
@@ -213,6 +211,9 @@ function socialProvidersConfig() {
         ? `${publicBase}/api/auth/callback/tiktok`
         : undefined);
     providers.tiktok = {
+      // TikTok n'utilise que clientKey ; Better Auth teste quand même clientId
+      // et loggue sinon « missing clientId or clientSecret » à tort.
+      clientId: tiktokKey as never,
       clientKey: tiktokKey,
       clientSecret: tiktokSecret,
       // Better Auth ne demande que user.info.profile, mais lit ensuite
@@ -596,9 +597,10 @@ export const auth = betterAuth({
               ? user.phone
               : null;
           const birthDate = signUpBirthDate(ctx.body, phone);
-          const countryCode =
-            knownCountryIso(bodyText(ctx.body, "country")) ??
-            phoneCountryIso(phone);
+          const countryCode = accountCountry(
+            bodyText(ctx.body, "country"),
+            phone,
+          );
           return {
             data: {
               ...user,

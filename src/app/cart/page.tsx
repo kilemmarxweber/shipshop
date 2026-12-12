@@ -62,7 +62,7 @@ export default function CartPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [foxOpen, setFoxOpen] = useState(false);
-  const afterPayHref = useRef("/profile");
+  const afterPayHref = useRef("/orders");
   const [showTopUp, setShowTopUp] = useState(false);
   const [needed, setNeeded] = useState(0);
   const [balance, setBalance] = useState(0);
@@ -259,7 +259,7 @@ export default function CartPage() {
       ? `/orders/ticket/${ticket}`
       : first
         ? `/orders/${first}`
-        : "/profile";
+        : "/orders";
     setFoxOpen(true);
   }
 

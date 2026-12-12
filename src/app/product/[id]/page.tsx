@@ -108,7 +108,7 @@ function ProductInner() {
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState<"cart" | "buy" | null>(null);
   const [foxOpen, setFoxOpen] = useState(false);
-  const afterPayHref = useRef("/profile");
+  const afterPayHref = useRef("/orders");
   const [manageBusy, setManageBusy] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [showTopUp, setShowTopUp] = useState(false);
@@ -486,7 +486,7 @@ function ProductInner() {
       ? `/orders/ticket/${handoverId}`
       : json?.order?.id
         ? `/orders/${json.order.id}`
-        : "/profile";
+        : "/orders";
     setFoxOpen(true);
   }
 
