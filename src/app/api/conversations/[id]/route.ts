@@ -80,6 +80,7 @@ export async function GET(
               note: true,
               expiresAt: true,
               productId: true,
+              shopId: true,
               // ShipDeal 2.0 (précommande)
               mode: true,
               stage: true,
