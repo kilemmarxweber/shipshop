@@ -23,7 +23,13 @@ export type PreorderNoticeKind =
   | "cancelRequest"
   | "cancelRefused"
   | "refunded"
-  | "unavailable";
+  | "unavailable"
+  // avance à rendre par le vendeur (remboursement en attente)
+  | "refundPending"
+  | "refundDue"
+  | "refundOverdue"
+  | "sellerSuspended"
+  | "shopReactivated";
 
 export type PreorderNotice = {
   dealId: string;
@@ -65,6 +71,11 @@ const KEYS: Record<PreorderNoticeKind, { title: NoticeKey; body: NoticeKey }> = 
     title: "preorderUnavailableTitle",
     body: "preorderUnavailableBody",
   },
+  refundPending: { title: "preorderRefundPendingTitle", body: "preorderRefundPendingBody" },
+  refundDue: { title: "preorderRefundDueTitle", body: "preorderRefundDueBody" },
+  refundOverdue: { title: "preorderRefundOverdueTitle", body: "preorderRefundOverdueBody" },
+  sellerSuspended: { title: "preorderSellerSuspendedTitle", body: "preorderSellerSuspendedBody" },
+  shopReactivated: { title: "preorderShopReactivatedTitle", body: "preorderShopReactivatedBody" },
 };
 
 /** Date estimée neutre (jj/mm/aaaa) : insérée dans les trois langues. */
@@ -129,7 +140,12 @@ export async function sendPreorderNotices(notices: PreorderNotice[]) {
       const sent = await createAppNotice({
         userId,
         text: { ...KEYS[notice.kind], vars },
-        href: notice.to === "buyer" ? `/deal/${deal.token}` : "/shops/shipdeals?tab=preorders",
+        href:
+          notice.to === "buyer"
+            ? `/deal/${deal.token}`
+            : notice.kind === "refundDue" || notice.kind === "sellerSuspended"
+              ? "/wallet"
+              : "/shops/shipdeals?tab=preorders",
         category: "orders",
         eventType: `SHIPDEAL_${notice.kind.toUpperCase()}`,
         dedupeKey: key,

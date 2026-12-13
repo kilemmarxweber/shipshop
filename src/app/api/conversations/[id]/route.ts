@@ -151,7 +151,7 @@ async function loadOfferOptions(conversation: {
       ? withDbRetry(() =>
           prisma.product.findUnique({
             where: { id: conversation.product!.id },
-            select: { colors: true, sizes: true, quantity: true },
+            select: { colors: true, sizes: true, quantity: true, currency: true },
           }),
         )
       : null,
@@ -163,6 +163,7 @@ async function loadOfferOptions(conversation: {
     colors: product?.colors ?? [],
     sizes: product?.sizes ?? [],
     stock: product?.quantity ?? 0,
+    currency: product?.currency ?? "USD",
     preorder: {
       canPreorder: access.canPreorder,
       verified: access.verified,

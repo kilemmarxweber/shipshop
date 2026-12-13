@@ -11,6 +11,7 @@ import {
     requestClientIp,
 } from "@/lib/auth-login-security";
 import { emailFromPhone, isPhoneBackedEmail } from "@/lib/auth-register";
+import { LEGAL_DOCS } from "@/lib/legal/content";
 import { isPlatformRole, orgAccessControl, orgRoles } from "@/lib/org-access";
 import {
     isTemporaryPhone,
@@ -134,6 +135,34 @@ function signUpBirthDate(body: unknown, phone: string | null) {
     });
   }
   return birthDate;
+}
+
+/**
+ * Version des CGU cochée à l'inscription. L'app envoie la version qu'elle a
+ * affichée ; le site (servi par ce serveur) affiche celle en vigueur. Absente
+ * avec les anciennes versions de l'app : rien n'est enregistré.
+ */
+function signUpTermsVersion(body: unknown) {
+  const raw = bodyText(body, "acceptedTermsVersion");
+  if (/^\d{1,3}(\.\d{1,3}){0,2}$/.test(raw)) return raw;
+  const accepted =
+    body && typeof body === "object"
+      ? (body as Record<string, unknown>).acceptedTerms
+      : null;
+  return accepted === true ? LEGAL_DOCS.cgu.version : null;
+}
+
+/**
+ * Compte créé par Google, Facebook ou TikTok : l'écran de connexion (app et
+ * site) annonce sous les boutons « En continuant, tu acceptes les CGU ».
+ */
+function isSocialSignUp(path: string | undefined) {
+  return Boolean(
+    path &&
+      (path.startsWith("/callback/") ||
+        path.startsWith("/oauth2/callback/") ||
+        path === "/sign-in/social"),
+  );
 }
 
 function googleClientIds() {
@@ -348,6 +377,18 @@ export const auth = betterAuth({
         returned: false,
       },
       countryCode: {
+        type: "string",
+        required: false,
+        input: false,
+        returned: false,
+      },
+      termsAcceptedAt: {
+        type: "date",
+        required: false,
+        input: false,
+        returned: false,
+      },
+      termsVersion: {
         type: "string",
         required: false,
         input: false,
@@ -591,6 +632,15 @@ export const auth = betterAuth({
     user: {
       create: {
         before: async (user, ctx) => {
+          if (isSocialSignUp(ctx?.path)) {
+            return {
+              data: {
+                ...user,
+                termsVersion: LEGAL_DOCS.cgu.version,
+                termsAcceptedAt: new Date(),
+              },
+            };
+          }
           if (ctx?.path !== "/sign-up/email") return;
           const phone =
             typeof user.phone === "string" && !isTemporaryPhone(user.phone)
@@ -601,11 +651,15 @@ export const auth = betterAuth({
             bodyText(ctx.body, "country"),
             phone,
           );
+          const termsVersion = signUpTermsVersion(ctx.body);
           return {
             data: {
               ...user,
               ...(birthDate ? { birthDate } : {}),
               ...(countryCode ? { countryCode } : {}),
+              ...(termsVersion
+                ? { termsVersion, termsAcceptedAt: new Date() }
+                : {}),
             },
           };
         },

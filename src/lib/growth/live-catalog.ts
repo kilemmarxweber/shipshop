@@ -11,17 +11,22 @@ export type LiveCatalogProduct = {
   shop: { id: string; name: string; slug: string };
 };
 
+/**
+ * Catalogue du live : uniquement les produits actifs de la boutique qui
+ * diffuse (`shopId`). Pas de boutique → catalogue vide.
+ */
 export async function listLiveCatalogProducts(
-  liveUserId: string,
+  shopId: string | null | undefined,
   opts?: { q?: string; category?: string },
 ): Promise<{ products: LiveCatalogProduct[]; categories: string[] }> {
+  if (!shopId) return { products: [], categories: [] };
   const q = opts?.q?.trim() ?? "";
   const category = opts?.category?.trim() ?? "";
   const products = await withDbRetry(() =>
     prisma.product.findMany({
       where: {
         status: "ACTIVE",
-        shop: { ownerUserId: liveUserId },
+        shopId,
         ...(q
           ? {
               OR: [
@@ -49,10 +54,7 @@ export async function listLiveCatalogProducts(
   );
   const categories = await withDbRetry(() =>
     prisma.product.findMany({
-      where: {
-        status: "ACTIVE",
-        shop: { ownerUserId: liveUserId },
-      },
+      where: { status: "ACTIVE", shopId },
       distinct: ["category"],
       select: { category: true },
       take: 40,

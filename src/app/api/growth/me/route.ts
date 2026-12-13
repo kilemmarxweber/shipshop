@@ -4,6 +4,7 @@ import { loadBadgeSnapshot, refreshAccountBadges } from "@/lib/growth/badges";
 import { loadMissions } from "@/lib/growth/missions";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { GIFT_CATALOG } from "@/lib/growth/constants";
+import { listSellerLiveShops } from "@/lib/growth/live-shop";
 
 export async function GET() {
   const session = await getSession();
@@ -11,7 +12,7 @@ export async function GET() {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
   await refreshAccountBadges(session.user.id);
-  const [badges, missions, rewards, meUser] = await Promise.all([
+  const [badges, missions, rewards, meUser, liveShops] = await Promise.all([
     loadBadgeSnapshot(session.user.id),
     loadMissions(session.user.id),
     withDbRetry(() =>
@@ -27,18 +28,17 @@ export async function GET() {
         select: { liveAccessGrantedAt: true },
       }),
     ),
+    listSellerLiveShops(session.user.id),
   ]);
   const liveAccessGranted = Boolean(meUser?.liveAccessGrantedAt);
-  const influencerBadge = Boolean(
-    badges.badges?.some((b) => b.kind === "INFLUENCER" && b.active),
-  );
   return NextResponse.json({
     ...badges,
     missions,
     rewards,
     gifts: GIFT_CATALOG,
     liveAccessGranted,
-    canGoLive:
-      liveAccessGranted || influencerBadge || Boolean(badges.isPlatformOwner),
+    // Tout vendeur (boutique active) peut lancer un live : pas de badge requis.
+    canGoLive: liveShops.length > 0,
+    liveShops,
   });
 }

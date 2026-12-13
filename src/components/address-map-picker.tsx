@@ -4,11 +4,11 @@ import { useEffect } from "react";
 import {
   MapContainer,
   Marker,
-  TileLayer,
   useMap,
   useMapEvents,
 } from "react-leaflet";
 import L from "leaflet";
+import { MapTileLayer } from "@/components/map-tile-layer";
 import { cn } from "@/lib/utils";
 import "leaflet/dist/leaflet.css";
 
@@ -76,10 +76,7 @@ export default function AddressMapPicker({
         scrollWheelZoom
         className="h-full w-full z-0"
       >
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
+        <MapTileLayer />
         <Marker
           position={[latitude, longitude]}
           icon={pinIcon}

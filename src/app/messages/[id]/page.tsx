@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { AlertTriangle, Send } from "lucide-react";
+import { AlertTriangle, Send, Tag } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
@@ -15,6 +15,14 @@ import { PageLoader } from "@/components/page-loader";
 import { Skeleton } from "@/components/motion/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  ShipDealMessageCard,
+  type ShipDealSnippet,
+} from "@/components/shipdeal/offer-card";
+import {
+  ShipDealOfferDialog,
+  type OfferOptions,
+} from "@/components/shipdeal/offer-composer";
 import { cn } from "@/lib/utils";
 
 type Message = {
@@ -27,6 +35,8 @@ type Message = {
   kind?: string | null;
   orderIssueId?: string | null;
   sender: { id: string; name: string };
+  /** Offre ShipDeal portée par ce message (carte au lieu d'une bulle) */
+  shipDeal?: ShipDealSnippet | null;
 };
 
 type OpenIssue = {
@@ -41,7 +51,12 @@ type OpenIssue = {
 type Conversation = {
   id: string;
   shop: { id: string; name: string };
-  product: { id: string; title: string; images: string[] } | null;
+  product: {
+    id: string;
+    title: string;
+    images: string[];
+    priceCents?: number | null;
+  } | null;
   wantedRequest?: {
     id: string;
     title: string;
@@ -58,6 +73,9 @@ function ChatInner() {
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [openIssues, setOpenIssues] = useState<OpenIssue[]>([]);
+  // Côté vendeur : variantes du produit et accès à la précommande
+  const [offerOptions, setOfferOptions] = useState<OfferOptions | null>(null);
+  const [offerOpen, setOfferOpen] = useState(false);
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [acting, setActing] = useState(false);
@@ -74,6 +92,7 @@ function ChatInner() {
       conversation?: Conversation;
       messages?: Message[];
       openIssues?: OpenIssue[];
+      offerOptions?: OfferOptions | null;
       error?: string;
     }>(`/api/conversations/${id}`);
     if (!res.ok) {
@@ -85,6 +104,7 @@ function ChatInner() {
     setMessages(list);
     setSettledIds((prev) => prev ?? new Set(list.map((m) => m.id)));
     setOpenIssues(data?.openIssues ?? []);
+    setOfferOptions(data?.offerOptions ?? null);
     notifyInboxSeen({ conversationId: id });
   }
 
@@ -198,6 +218,10 @@ function ChatInner() {
     ? conversation?.shop.name
     : conversation?.buyer.name;
   const hasUrgent = messages.some((m) => m.isUrgent && m.requiresAck);
+  const offerProduct =
+    !isBuyer && conversation?.product && conversation.product.priceCents != null
+      ? { ...conversation.product, priceCents: conversation.product.priceCents }
+      : null;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -289,6 +313,30 @@ function ChatInner() {
           const mine = m.senderId === session.user.id;
           const urgent = Boolean(m.isUrgent);
           const pending = Boolean(m.requiresAck);
+          if (m.shipDeal) {
+            return (
+              <div
+                key={m.id}
+                className={cn(
+                  "flex min-w-0 flex-col",
+                  mine ? "items-end" : "items-start",
+                  settledIds && !settledIds.has(m.id) && "ss-bubble-in",
+                )}
+              >
+                <ShipDealMessageCard
+                  deal={m.shipDeal}
+                  isBuyer={isBuyer}
+                  onChanged={() => void load()}
+                />
+                <p className="mt-1 px-1 text-[10px] text-muted-foreground">
+                  {new Date(m.createdAt).toLocaleTimeString("fr-FR", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </p>
+              </div>
+            );
+          }
           return (
             <div
               key={m.id}
@@ -339,7 +387,28 @@ function ChatInner() {
         })}
       </div>
 
-      <div className="flex shrink-0 gap-2 border-t border-border bg-background p-3">
+      {offerProduct ? (
+        <div className="flex shrink-0 items-center gap-2 border-t border-border bg-background px-3 pt-2">
+          <button
+            type="button"
+            onClick={() => setOfferOpen(true)}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[#FF6600]/60 bg-[#FF6600]/10 px-3 text-xs font-semibold text-[#FF6600]"
+          >
+            <Tag className="size-3.5" aria-hidden />
+            Faire une offre
+          </button>
+          <span className="min-w-0 truncate text-[11px] text-muted-foreground">
+            ShipDeal privé ou précommande
+          </span>
+        </div>
+      ) : null}
+
+      <div
+        className={cn(
+          "flex shrink-0 gap-2 bg-background p-3",
+          !offerProduct && "border-t border-border",
+        )}
+      >
         <Input
           value={body}
           onChange={(e) => setBody(e.target.value)}
@@ -364,6 +433,22 @@ function ChatInner() {
           <Send className="size-4" />
         </Button>
       </div>
+
+      {offerProduct ? (
+        <ShipDealOfferDialog
+          open={offerOpen}
+          onOpenChange={setOfferOpen}
+          conversationId={id}
+          productId={offerProduct.id}
+          productTitle={offerProduct.title}
+          publicPriceCents={offerProduct.priceCents}
+          offerOptions={offerOptions}
+          onCreated={() => {
+            notifyInboxUpdated();
+            void load();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

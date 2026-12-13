@@ -4,7 +4,9 @@ import {
     IdempotencyConflictError,
     transferFromBalance,
 } from "@/lib/payments/mobile-money";
+import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { refundDueBlockMessage } from "@/lib/shipdeal-preorder/refund-due";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -19,6 +21,12 @@ export async function POST(req: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  }
+
+  // Avance de précommande à rendre : le solde sert d'abord à rembourser l'acheteur.
+  const refundDue = await refundDueBlockMessage(prisma, session.user.id);
+  if (refundDue) {
+    return NextResponse.json({ error: refundDue, code: "REFUND_DUE" }, { status: 409 });
   }
 
   try {

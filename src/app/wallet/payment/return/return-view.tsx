@@ -66,9 +66,9 @@ export function CinetPayReturnView({ appName }: { appName: string }) {
   return (
     <main className="mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center px-6 py-16 text-center">
       <img
-        src="/shipshop-logo.png"
+        src="/shipshop-fox.png"
         alt={appName}
-        className="h-16 w-16 rounded-2xl object-cover"
+        className="h-16 w-16 object-contain"
       />
       <p className="mt-4 font-heading text-sm font-bold tracking-wide text-primary">
         {appName}

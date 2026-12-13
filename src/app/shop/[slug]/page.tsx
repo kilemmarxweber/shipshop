@@ -11,6 +11,7 @@ import { PageLoader } from "@/components/page-loader";
 import { ProductGridSkeleton, Skeleton } from "@/components/motion/skeleton";
 import { ProductCommentsSheet } from "@/components/product-comments-sheet";
 import { ProductImageCarousel } from "@/components/product-image-carousel";
+import { ReportButton } from "@/components/report-button";
 import { ShareMenu } from "@/components/share-menu";
 import { ShopBrand, ShopLiveAvatar } from "@/components/shop-brand";
 import { ShopHoursNotice } from "@/components/shop-hours-notice";
@@ -670,6 +671,13 @@ function ShopInner() {
           >
             <MessageCircle className="size-4" />
           </Button>
+          {!isOwnShop ? (
+            <ReportButton
+              targetType="SHOP"
+              targetId={shop.id}
+              className="size-9 shrink-0 rounded-lg bg-background"
+            />
+          ) : null}
         </div>
 
         <ShopSocialLinks

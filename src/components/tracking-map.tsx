@@ -1,17 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MapContainer, Marker, Polyline, TileLayer, useMap } from "react-leaflet";
+import { MapContainer, Marker, Polyline, useMap } from "react-leaflet";
 import L from "leaflet";
 import { LocateFixed } from "lucide-react";
+import { MapTileLayer } from "@/components/map-tile-layer";
 import { bearingDeg } from "@/lib/browser-geolocation";
 import type { LatLng } from "@/lib/delivery-tracking-client";
 import "leaflet/dist/leaflet.css";
 
-/** Fond clair façon « navigation » (Carto Voyager), comme l'app mobile. */
-const TILE_URL = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
-const TILE_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
 const KINSHASA: LatLng = { lat: -4.325, lng: 15.322 };
 const GREEN = "#00C853";
 const GREEN_DEEP = "#00855A";
@@ -183,7 +180,8 @@ export default function TrackingMap({
         zoomControl={false}
         className="z-0 h-full w-full"
       >
-        <TileLayer attribution={TILE_ATTRIBUTION} url={TILE_URL} subdomains="abcd" detectRetina />
+        {/* Fond clair Carto Voyager (clé serveur) ou OpenStreetMap. */}
+        <MapTileLayer />
         {path && (
           <>
             {serverRoute && (

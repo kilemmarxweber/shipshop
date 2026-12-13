@@ -54,18 +54,23 @@ export async function GET() {
           image: true,
           locale: true,
           theme: true,
+          sellerKyc: { select: { status: true } },
         },
       }),
     );
     // Compte TikTok (sans e-mail) : ne pas afficher l'adresse fictive.
     const needsEmail = isPlaceholderEmail(user?.email);
+    const { sellerKyc, ...account } = user ?? { sellerKyc: null };
     return NextResponse.json({
       user: user
         ? {
-            ...user,
+            ...account,
             ...phoneFields(user.phone),
             ...ageProfile(user),
             email: needsEmail ? "" : user.email,
+            /** Vérifiée sur la pièce d'identité : seul le support la corrige. */
+            birthDateVerified:
+              Boolean(user.birthDate) && sellerKyc?.status === "APPROVED",
           }
         : user,
       needsEmail,

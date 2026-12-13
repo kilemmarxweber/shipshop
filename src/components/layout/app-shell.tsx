@@ -190,7 +190,7 @@ export function AppShell({
                     <div className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-transparent">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src="/shipshop-logo.png"
+                        src="/shipshop-fox.png"
                         alt=""
                         className="size-8 object-contain"
                       />

@@ -14,6 +14,7 @@ import {
 import { BirthDateField } from "@/components/birth-date-field";
 import { useI18n } from "@/components/i18n-provider";
 import { PhoneField } from "@/components/phone-field";
+import { TermsCheckbox } from "@/components/terms-consent";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,6 +34,8 @@ export function AuthInline({ onSuccess }: Props) {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [triedTerms, setTriedTerms] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -59,6 +62,11 @@ export function AuthInline({ onSuccess }: Props) {
         );
         return;
       }
+      if (!acceptedTerms) {
+        setTriedTerms(true);
+        toast.error(t("auth.termsRequired"));
+        return;
+      }
       setLoading(true);
       const account = {
         name: parsed.data.name,
@@ -67,6 +75,8 @@ export function AuthInline({ onSuccess }: Props) {
         phone: parsed.data.phone,
         dateOfBirth: parsed.data.birthDate,
         country: deviceIso,
+        // Le serveur conserve la version des CGU en vigueur et la date.
+        acceptedTerms: true,
       };
       const result = await authClient.signUp.email(account);
       setLoading(false);
@@ -163,6 +173,14 @@ export function AuthInline({ onSuccess }: Props) {
           className="h-11 bg-surface-2"
         />
       </div>
+      {mode === "up" ? (
+        <TermsCheckbox
+          id="auth-inline-terms"
+          checked={acceptedTerms}
+          onCheckedChange={setAcceptedTerms}
+          invalid={triedTerms}
+        />
+      ) : null}
       <Button
         type="submit"
         disabled={loading}

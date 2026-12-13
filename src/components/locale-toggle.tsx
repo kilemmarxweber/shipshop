@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Languages } from "lucide-react";
+import { Check, ChevronDown, Languages } from "lucide-react";
 import { toast } from "sonner";
 import { useI18n } from "@/components/i18n-provider";
 import {
@@ -21,8 +21,11 @@ const LOCALE_UPDATED_TOAST: Record<UserLocale, string> = {
   pt: "Idioma: português",
 };
 
-/** Sélecteur de langue compact pour la navbar (à côté du thème). */
-export function LocaleToggle() {
+/**
+ * Sélecteur de langue compact pour la navbar (à côté du thème). `pill` :
+ * « FR ⌄ » lisible, comme en haut de la connexion de l'app.
+ */
+export function LocaleToggle({ variant = "icon" }: { variant?: "icon" | "pill" }) {
   const { locale, setLocale, t } = useI18n();
 
   function select(next: UserLocale) {
@@ -33,15 +36,26 @@ export function LocaleToggle() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        className="relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-border bg-muted/40 text-foreground transition hover:bg-muted"
-        aria-label={t("settings.language")}
-      >
-        <Languages className="size-4" />
-        <span className="absolute -bottom-0.5 -right-0.5 rounded bg-primary px-0.5 text-[8px] font-bold leading-none text-primary-foreground">
+      {variant === "pill" ? (
+        <DropdownMenuTrigger
+          className="flex h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-foreground/[0.12] px-2.5 text-[13px] font-extrabold text-foreground transition-colors hover:bg-foreground/[0.18]"
+          aria-label={t("settings.language")}
+        >
+          <Languages className="size-4" />
           {locale.toUpperCase()}
-        </span>
-      </DropdownMenuTrigger>
+          <ChevronDown className="size-3 text-muted-foreground" />
+        </DropdownMenuTrigger>
+      ) : (
+        <DropdownMenuTrigger
+          className="relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-border bg-muted/40 text-foreground transition hover:bg-muted"
+          aria-label={t("settings.language")}
+        >
+          <Languages className="size-4" />
+          <span className="absolute -bottom-0.5 -right-0.5 rounded bg-primary px-0.5 text-[8px] font-bold leading-none text-primary-foreground">
+            {locale.toUpperCase()}
+          </span>
+        </DropdownMenuTrigger>
+      )}
       <DropdownMenuContent align="end" className="min-w-44">
         {LOCALE_OPTIONS.map((opt) => {
           const selected = locale === opt.value;

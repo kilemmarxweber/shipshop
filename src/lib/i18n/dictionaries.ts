@@ -79,6 +79,20 @@ export type Messages = {
     continueFacebook: string;
     continueTiktok: string;
     socialHint: string;
+    termsAcceptPrefix: string;
+    termsShort: string;
+    termsRead: string;
+    termsRequired: string;
+    termsSheetTitle: string;
+    termsTabTerms: string;
+    termsTabPrivacy: string;
+    termsVersion: string;
+    termsFrenchOnly: string;
+    termsAccept: string;
+    termsAccepted: string;
+    termsLoadFailed: string;
+    termsSocialNotice: string;
+    termsPrivacyLink: string;
     socialNotLinked: string;
     socialUnavailable: string;
     socialFailed: string;
@@ -95,6 +109,26 @@ export type Messages = {
     passwordRequired: string;
     showPassword: string;
     hidePassword: string;
+    loginWelcome: string;
+    termsNetworkNotice: string;
+    phoneNumber: string;
+    contactRequired: string;
+    contactHint: string;
+    contactHintEmailOnly: string;
+    registerHeading: string;
+    registerLead: string;
+    namePlaceholder: string;
+    passwordMinPlaceholder: string;
+    passwordShort: string;
+    pwTooShort: string;
+    pwWeak: string;
+    pwFair: string;
+    pwGood: string;
+    pwStrong: string;
+    pwTip: string;
+    pwTipCase: string;
+    pwTipDigit: string;
+    pwTipSymbol: string;
   };
   media: {
     nsfwRejected: string;
@@ -742,6 +776,16 @@ export type Messages = {
     preorderRefundedBody: string;
     preorderUnavailableTitle: string;
     preorderUnavailableBody: string;
+    preorderRefundPendingTitle: string;
+    preorderRefundPendingBody: string;
+    preorderRefundDueTitle: string;
+    preorderRefundDueBody: string;
+    preorderRefundOverdueTitle: string;
+    preorderRefundOverdueBody: string;
+    preorderSellerSuspendedTitle: string;
+    preorderSellerSuspendedBody: string;
+    preorderShopReactivatedTitle: string;
+    preorderShopReactivatedBody: string;
     securityTitle: string;
     securityEmailSubject: string;
     securityIntro: string;
@@ -835,6 +879,20 @@ const fr: Messages = {
     continueFacebook: "Continuer avec Facebook",
     continueTiktok: "Continuer avec TikTok",
     socialHint: "E-mail déjà inscrit ? Connecte-toi avec ton e-mail ou ton numéro, puis relie le réseau dans l’app.",
+    termsAcceptPrefix: "J’accepte les",
+    termsShort: "CGU",
+    termsRead: "Lire",
+    termsRequired: "Accepte les CGU pour créer ton compte.",
+    termsSheetTitle: "Conditions de ShipShop",
+    termsTabTerms: "CGU",
+    termsTabPrivacy: "Confidentialité",
+    termsVersion: "Version {v} · mise à jour le {date}",
+    termsFrenchOnly: "",
+    termsAccept: "J’ai lu et j’accepte",
+    termsAccepted: "CGU acceptées",
+    termsLoadFailed: "Texte indisponible pour le moment. Tu peux le lire sur la page {link}.",
+    termsSocialNotice: "En continuant avec Google, Facebook ou TikTok, tu acceptes les {terms} et la {privacy}.",
+    termsPrivacyLink: "Politique de confidentialité",
     socialNotLinked: "Cet e-mail a déjà un compte ShipShop : connecte-toi avec ton e-mail ou ton numéro. Tu pourras relier {provider} dans l’app (Paramètres → Comptes connectés).",
     socialUnavailable: "Connexion {provider} indisponible pour le moment.",
     socialFailed: "Connexion avec {provider} impossible. Réessaie.",
@@ -851,6 +909,26 @@ const fr: Messages = {
     passwordRequired: "Entre ton mot de passe.",
     showPassword: "Afficher le mot de passe",
     hidePassword: "Masquer le mot de passe",
+    loginWelcome: "Accède à ton compte et profite d’une expérience shopping unique.",
+    termsNetworkNotice: "En continuant avec un réseau, tu acceptes les {terms} et la {privacy}.",
+    phoneNumber: "Numéro de téléphone",
+    contactRequired: "Entre ton numéro ou ton e-mail.",
+    contactHint: "Téléphone, e-mail ou les deux : un seul suffit.",
+    contactHintEmailOnly: "Sans numéro : WhatsApp provisoire ({dial}…), pas pour te connecter. Remplace-le dans ton profil.",
+    registerHeading: "Crée ton compte",
+    registerLead: "Rejoins ShipShop en 1 minute",
+    namePlaceholder: "Prénom et nom",
+    passwordMinPlaceholder: "{n} caractères minimum",
+    passwordShort: "Le mot de passe doit contenir au moins {n} caractères.",
+    pwTooShort: "Trop court · {n} caractères min.",
+    pwWeak: "Mot de passe faible",
+    pwFair: "Mot de passe moyen",
+    pwGood: "Bon mot de passe",
+    pwStrong: "Mot de passe solide",
+    pwTip: "ajoute {what}",
+    pwTipCase: "des majuscules",
+    pwTipDigit: "des chiffres",
+    pwTipSymbol: "un symbole",
   },
   media: {
     nsfwRejected: "Média refusé — contenu sexuel explicite interdit",
@@ -1511,6 +1589,16 @@ const fr: Messages = {
     preorderRefundedBody: "{product} : {money} remboursés sur votre solde.",
     preorderUnavailableTitle: "Produit indisponible",
     preorderUnavailableBody: "{product} ne peut pas être obtenu. {money} remboursés sur votre solde.",
+    preorderRefundPendingTitle: "Précommande annulée · remboursement en attente",
+    preorderRefundPendingBody: "{product} : la boutique doit rendre l’avance reçue avant le {deadline}. Vous serez remboursé de {money} automatiquement.",
+    preorderRefundDueTitle: "Avance à rendre avant le {deadline}",
+    preorderRefundDueBody: "{product} annulée : il faut {net} sur votre portefeuille avant le {deadline} pour rembourser {buyer}. Retraits et nouvelles précommandes sont bloqués d’ici là ; sinon vos boutiques seront suspendues.",
+    preorderRefundOverdueTitle: "Remboursement toujours en attente",
+    preorderRefundOverdueBody: "{product} : la boutique n’a pas rendu l’avance à temps et a été suspendue. Vous serez remboursé de {money} dès qu’elle l’aura rendue. Le support ShipShop peut vous aider.",
+    preorderSellerSuspendedTitle: "Boutiques suspendues",
+    preorderSellerSuspendedBody: "L’avance de {product} n’a pas été rendue à temps : vos boutiques sont suspendues. Rechargez votre portefeuille de {net} : elles seront réactivées dès que {buyer} sera remboursé.",
+    preorderShopReactivatedTitle: "Boutiques réactivées",
+    preorderShopReactivatedBody: "{buyer} a été remboursé pour {product} : vos boutiques sont de nouveau actives.",
     securityTitle: "Alerte de sécurité — tentatives de connexion",
     securityEmailSubject: "Alerte de sécurité — tentative de connexion à votre compte ShipShop",
     securityIntro: "Nous avons détecté plusieurs tentatives de connexion avec un mot de passe incorrect sur votre compte.",
@@ -1602,6 +1690,20 @@ const en: Messages = {
     continueFacebook: "Continue with Facebook",
     continueTiktok: "Continue with TikTok",
     socialHint: "Email already registered? Sign in with your email or number, then link the network in the app.",
+    termsAcceptPrefix: "I accept the",
+    termsShort: "Terms",
+    termsRead: "Read",
+    termsRequired: "Accept the Terms to create your account.",
+    termsSheetTitle: "ShipShop terms",
+    termsTabTerms: "Terms",
+    termsTabPrivacy: "Privacy",
+    termsVersion: "Version {v} · updated {date}",
+    termsFrenchOnly: "This text is available in French only.",
+    termsAccept: "I have read and accept",
+    termsAccepted: "Terms accepted",
+    termsLoadFailed: "Text unavailable right now. You can read it on the {link} page.",
+    termsSocialNotice: "By continuing with Google, Facebook or TikTok, you accept the {terms} and the {privacy}.",
+    termsPrivacyLink: "Privacy Policy",
     socialNotLinked: "This email already has a ShipShop account: sign in with your email or number. You can link {provider} in the app (Settings → Connected accounts).",
     socialUnavailable: "{provider} sign-in is unavailable right now.",
     socialFailed: "Couldn’t sign in with {provider}. Try again.",
@@ -1618,6 +1720,26 @@ const en: Messages = {
     passwordRequired: "Enter your password.",
     showPassword: "Show password",
     hidePassword: "Hide password",
+    loginWelcome: "Access your account and enjoy a unique shopping experience.",
+    termsNetworkNotice: "By continuing with a social account, you accept the {terms} and the {privacy}.",
+    phoneNumber: "Phone number",
+    contactRequired: "Enter your phone number or email.",
+    contactHint: "Phone, email or both: one is enough.",
+    contactHintEmailOnly: "No number: temporary WhatsApp ({dial}…), not for signing in. Replace it in your profile.",
+    registerHeading: "Create your account",
+    registerLead: "Join ShipShop in 1 minute",
+    namePlaceholder: "First and last name",
+    passwordMinPlaceholder: "At least {n} characters",
+    passwordShort: "The password must have at least {n} characters.",
+    pwTooShort: "Too short · {n} characters min.",
+    pwWeak: "Weak password",
+    pwFair: "Fair password",
+    pwGood: "Good password",
+    pwStrong: "Strong password",
+    pwTip: "add {what}",
+    pwTipCase: "capital letters",
+    pwTipDigit: "numbers",
+    pwTipSymbol: "a symbol",
   },
   media: {
     nsfwRejected: "Media rejected — explicit sexual content is not allowed",
@@ -2275,6 +2397,16 @@ const en: Messages = {
     preorderRefundedBody: "{product}: {money} refunded to your balance.",
     preorderUnavailableTitle: "Product unavailable",
     preorderUnavailableBody: "{product} cannot be obtained. {money} refunded to your balance.",
+    preorderRefundPendingTitle: "Pre-order cancelled · refund pending",
+    preorderRefundPendingBody: "{product}: the shop must return the advance it received by {deadline}. You will be refunded {money} automatically.",
+    preorderRefundDueTitle: "Advance to return by {deadline}",
+    preorderRefundDueBody: "{product} cancelled: you need {net} in your wallet by {deadline} to refund {buyer}. Withdrawals and new pre-orders are blocked until then; otherwise your shops will be suspended.",
+    preorderRefundOverdueTitle: "Refund still pending",
+    preorderRefundOverdueBody: "{product}: the shop did not return the advance in time and has been suspended. You will be refunded {money} as soon as it does. ShipShop support can help.",
+    preorderSellerSuspendedTitle: "Shops suspended",
+    preorderSellerSuspendedBody: "The advance for {product} was not returned in time: your shops are suspended. Top up your wallet with {net}: they will be reactivated as soon as {buyer} is refunded.",
+    preorderShopReactivatedTitle: "Shops reactivated",
+    preorderShopReactivatedBody: "{buyer} has been refunded for {product}: your shops are active again.",
     securityTitle: "Security alert — sign-in attempts",
     securityEmailSubject: "Security alert — sign-in attempt on your ShipShop account",
     securityIntro: "We detected several sign-in attempts with a wrong password on your account.",
@@ -2367,6 +2499,20 @@ const pt: Messages = {
     continueFacebook: "Continuar com Facebook",
     continueTiktok: "Continuar com TikTok",
     socialHint: "E-mail já registado? Entra com o teu e-mail ou número e depois liga a rede na app.",
+    termsAcceptPrefix: "Aceito os",
+    termsShort: "Termos",
+    termsRead: "Ler",
+    termsRequired: "Aceita os Termos para criar a conta.",
+    termsSheetTitle: "Condições da ShipShop",
+    termsTabTerms: "Termos",
+    termsTabPrivacy: "Privacidade",
+    termsVersion: "Versão {v} · atualizada em {date}",
+    termsFrenchOnly: "Este texto está disponível apenas em francês.",
+    termsAccept: "Li e aceito",
+    termsAccepted: "Termos aceites",
+    termsLoadFailed: "Texto indisponível de momento. Podes lê-lo na página {link}.",
+    termsSocialNotice: "Ao continuar com Google, Facebook ou TikTok, aceitas os {terms} e a {privacy}.",
+    termsPrivacyLink: "Política de Privacidade",
     socialNotLinked: "Este e-mail já tem uma conta ShipShop: entra com o teu e-mail ou número. Podes ligar {provider} na app (Definições → Contas ligadas).",
     socialUnavailable: "Entrada com {provider} indisponível de momento.",
     socialFailed: "Não foi possível entrar com {provider}. Tenta de novo.",
@@ -2383,6 +2529,26 @@ const pt: Messages = {
     passwordRequired: "Introduz a tua palavra-passe.",
     showPassword: "Mostrar a palavra-passe",
     hidePassword: "Ocultar a palavra-passe",
+    loginWelcome: "Acede à tua conta e aproveita uma experiência de compras única.",
+    termsNetworkNotice: "Ao continuar com uma rede social, aceitas os {terms} e a {privacy}.",
+    phoneNumber: "Número de telefone",
+    contactRequired: "Indica o teu número ou e-mail.",
+    contactHint: "Telefone, e-mail ou ambos: basta um.",
+    contactHintEmailOnly: "Sem número: WhatsApp provisório ({dial}…), não serve para entrar. Substitui-o no perfil.",
+    registerHeading: "Cria a tua conta",
+    registerLead: "Junta-te ao ShipShop em 1 minuto",
+    namePlaceholder: "Nome e apelido",
+    passwordMinPlaceholder: "Mínimo {n} caracteres",
+    passwordShort: "A palavra-passe deve ter pelo menos {n} caracteres.",
+    pwTooShort: "Muito curta · mín. {n} caracteres",
+    pwWeak: "Palavra-passe fraca",
+    pwFair: "Palavra-passe média",
+    pwGood: "Boa palavra-passe",
+    pwStrong: "Palavra-passe forte",
+    pwTip: "junta {what}",
+    pwTipCase: "maiúsculas",
+    pwTipDigit: "números",
+    pwTipSymbol: "um símbolo",
   },
   media: {
     nsfwRejected: "Média recusado — conteúdo sexual explícito proibido",
@@ -3040,6 +3206,16 @@ const pt: Messages = {
     preorderRefundedBody: "{product}: {money} reembolsados no seu saldo.",
     preorderUnavailableTitle: "Produto indisponível",
     preorderUnavailableBody: "{product} não pode ser obtido. {money} reembolsados no seu saldo.",
+    preorderRefundPendingTitle: "Pré-encomenda cancelada · reembolso pendente",
+    preorderRefundPendingBody: "{product}: a loja tem de devolver o adiantamento recebido até {deadline}. Será reembolsado de {money} automaticamente.",
+    preorderRefundDueTitle: "Adiantamento a devolver até {deadline}",
+    preorderRefundDueBody: "{product} cancelada: precisa de {net} na sua carteira até {deadline} para reembolsar {buyer}. Levantamentos e novas pré-encomendas ficam bloqueados até lá; caso contrário, as suas lojas serão suspensas.",
+    preorderRefundOverdueTitle: "Reembolso ainda pendente",
+    preorderRefundOverdueBody: "{product}: a loja não devolveu o adiantamento a tempo e foi suspensa. Será reembolsado de {money} assim que o devolver. O apoio ShipShop pode ajudar.",
+    preorderSellerSuspendedTitle: "Lojas suspensas",
+    preorderSellerSuspendedBody: "O adiantamento de {product} não foi devolvido a tempo: as suas lojas estão suspensas. Carregue a carteira com {net}: serão reativadas assim que {buyer} for reembolsado.",
+    preorderShopReactivatedTitle: "Lojas reativadas",
+    preorderShopReactivatedBody: "{buyer} foi reembolsado por {product}: as suas lojas estão novamente ativas.",
     securityTitle: "Alerta de segurança — tentativas de início de sessão",
     securityEmailSubject: "Alerta de segurança — tentativa de início de sessão na sua conta ShipShop",
     securityIntro: "Detetámos várias tentativas de início de sessão com uma palavra-passe incorreta na sua conta.",

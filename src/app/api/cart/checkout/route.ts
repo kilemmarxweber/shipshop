@@ -1,4 +1,5 @@
 import { isInsufficientFunds, purchaseProduct } from "@/lib/checkout";
+import { announceLivePurchases } from "@/lib/growth/live-purchase";
 import { notifyOrderEvent } from "@/lib/messaging/notify";
 import { walletEquivalentCents } from "@/lib/money";
 import {
@@ -392,6 +393,14 @@ export async function POST(req: Request) {
         session.user.id,
         payload.checkoutId || checkoutId,
       ).catch(console.error);
+    }
+
+    // Client en train de suivre le live de la boutique : achat annoncé au live.
+    if (!payload.replayed && payload.orders?.length) {
+      void announceLivePurchases(
+        session.user.id,
+        payload.orders.map((order) => order.id),
+      );
     }
 
     for (const order of payload.orders ?? []) {

@@ -24,6 +24,7 @@ import {
   unauthorized,
 } from "@/lib/shipdeal-preorder/http";
 import { sendPreorderNotices } from "@/lib/shipdeal-preorder/notify";
+import { runRefundDueJob } from "@/lib/shipdeal-preorder/refund-due-job";
 import { markReady } from "@/lib/shipdeal-preorder/service";
 import { isPreorderStage } from "@/lib/shipdeal-preorder/stages";
 import { assertCanManageShop } from "@/lib/shop-access";
@@ -39,6 +40,11 @@ export async function GET(req: Request) {
   const scope = await resolveSellerShopIds(session.user.id, url.searchParams.get("shopId"));
   if (!scope.ok) return scope.response;
   try {
+    // Le vendeur a peut-être rechargé : remboursements en attente relancés
+    // tout de suite, sans attendre le worker.
+    await runRefundDueJob({ shopIds: scope.shopIds, limit: 20 }).catch((error) =>
+      console.error("[shipdeal-preorder] refund due (dashboard)", error),
+    );
     const dashboard = await loadSellerDashboard(
       scope.shopIds,
       stageParam && isPreorderStage(stageParam) ? stageParam : null,

@@ -197,11 +197,11 @@ export const TOPICS: KnowledgeTopic[] = [
     ],
     answer: () =>
       "La précommande ShipDeal sert quand le produit n’est pas encore en stock. Seule une boutique vérifiée (identité du vendeur contrôlée) peut te l’envoyer, dans les messages.\n" +
-      "• Tu paies le produit maintenant ; ton argent reste bloqué jusqu’à la remise.\n" +
+      "• Tu paies le produit maintenant : la somme est versée à la boutique vérifiée pour préparer ta commande.\n" +
       "• La date de disponibilité est une estimation, pas une garantie : en cas de retard, tu reçois la nouvelle date.\n" +
       "• Quand ton colis est prêt, tu es prévenu et tu choisis : retrait en boutique, ou livraison avec des frais calculés à ce moment et payés à part.\n" +
-      "• Produit indisponible ou annulation acceptée : tu es remboursé.\n" +
-      "Vendeur : la précommande est réservée aux boutiques vérifiées et activées par l’équipe ShipShop.",
+      "• Produit indisponible ou annulation acceptée : tu es remboursé en entier sur ton portefeuille. Si la boutique doit d’abord rendre la somme reçue, le remboursement attend, puis se fait automatiquement ; sans retour sous 7 jours, la boutique est suspendue.\n" +
+      "Vendeur : la précommande est réservée aux boutiques vérifiées et activées par l’équipe ShipShop. Le prix net (commission déduite) arrive sur ton portefeuille dès le paiement ; il est repris si la précommande est annulée. S’il n’y est plus, tu as 7 jours pour recharger ton portefeuille (retraits, transferts et nouvelles précommandes bloqués d’ici là), sinon tes boutiques sont suspendues jusqu’au remboursement du client.",
     links: [route("inbox", "Mes messages", "/(tabs)/messages")],
     followUps: ["Cette boutique est-elle vérifiée ?", "Puis-je négocier le prix ?"],
   },
@@ -226,6 +226,18 @@ export const TOPICS: KnowledgeTopic[] = [
       route("shiprewards", "Programme ShipRewards", "/legal/shiprewards"),
     ],
     followUps: ["Comment vendre sur ShipShop ?", "Puis-je négocier le prix ?"],
+  },
+  {
+    id: "report",
+    keys: [
+      /signaler (un|une|ce|cette|le|la|l) ?(contenu|produit|article|boutique|compte|story|live|commentaire|message|vendeur|utilisateur|annonce|conversation)|signalement|harcel|arnaqu|faux compte|contenu (choquant|inappropri|sexuel|violent)/,
+    ],
+    answer: () =>
+      "Pour signaler un contenu ou un compte, touche l’icône drapeau « Signaler » : sur la fiche du produit, la page de la boutique, une story, un live, une conversation ou une demande « Je cherche » (sous un commentaire, touche « Signaler »).\n" +
+      "Choisis le motif, ajoute des précisions si tu veux, et envoie. C’est confidentiel : la personne ne sait pas qui l’a signalée.\n" +
+      "En cas de danger immédiat, contacte aussi les autorités. Pour une commande non conforme, ne confirme pas la réception et écris au support.",
+    links: [route("usage", "Politique d’utilisation", "/legal/utilisation")],
+    followUps: ["Que faire si mon colis n’arrive pas ?", "Cette boutique est-elle vérifiée ?"],
   },
   {
     id: "contact",

@@ -213,7 +213,10 @@ export async function POST(
                 accept: input.accept,
                 note: input.note,
               });
-              return { notices: r.notices, extra: { refundCents: r.refundCents } };
+              return {
+                notices: r.notices,
+                extra: { refundCents: r.refundCents, refundDue: refundDueJson(r.refundDue) },
+              };
             }
             case "cancel":
             case "unavailable": {
@@ -223,7 +226,10 @@ export async function POST(
                 reason: input.reason,
                 unavailable: input.action === "unavailable",
               });
-              return { notices: r.notices, extra: { refundCents: r.refundCents } };
+              return {
+                notices: r.notices,
+                extra: { refundCents: r.refundCents, refundDue: refundDueJson(r.refundDue) },
+              };
             }
           }
         },
@@ -241,6 +247,11 @@ export async function POST(
   } catch (error) {
     return preorderErrorResponse(error, input.action, "Action impossible");
   }
+}
+
+/** Remboursement en attente : l'avance doit revenir avant `deadline`. */
+function refundDueJson(due: { missingCents: number; deadline: Date } | null) {
+  return due ? { missingCents: due.missingCents, deadline: due.deadline.toISOString() } : null;
 }
 
 /** Commande de remise créée : mêmes avis que le circuit commande existant. */

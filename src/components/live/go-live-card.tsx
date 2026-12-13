@@ -4,7 +4,6 @@ import type { BadgeRow } from "@/components/growth/account-badges";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
-import { INFLUENCER_FOLLOWERS } from "@/lib/growth/constants";
 import { cn } from "@/lib/utils";
 import { Radio } from "lucide-react";
 import Link from "next/link";
@@ -67,15 +66,8 @@ export function GoLiveCard({ className, variant = "profile" }: Props) {
 
   if (!session?.user?.id) return null;
 
-  const influencer = Boolean(
-    me?.badges?.some((b) => b.kind === "INFLUENCER" && b.active),
-  );
-  const canGoLive = Boolean(
-    me?.canGoLive ??
-      (me?.liveAccessGranted || influencer || me?.isPlatformOwner),
-  );
-  const subscribers = me?.subscribers ?? 0;
-  const need = Math.max(0, INFLUENCER_FOLLOWERS - subscribers);
+  // Tout vendeur (boutique active) peut lancer un live — calculé par l'API.
+  const canGoLive = Boolean(me?.canGoLive);
   const studio = variant === "studio";
 
   async function startLive() {
@@ -169,9 +161,7 @@ export function GoLiveCard({ className, variant = "profile" }: Props) {
                   ? "Revenir sur scène"
                   : canGoLive
                     ? "Shopping · cadeaux · produits"
-                    : need > 0
-                      ? `${need} abonnés + KYC`
-                      : "KYC Influenceur requis"}
+                    : "Réservé aux vendeurs"}
             </p>
           </div>
           {!ready ? (
@@ -182,10 +172,10 @@ export function GoLiveCard({ className, variant = "profile" }: Props) {
             goLiveBtn
           ) : (
             <Link
-              href="/kyc"
+              href="/shops"
               className="inline-flex h-9 shrink-0 items-center rounded-full bg-white px-3 text-[12px] font-bold text-[#1a0a10]"
             >
-              KYC
+              Boutique
             </Link>
           )}
         </div>
@@ -268,9 +258,8 @@ export function GoLiveCard({ className, variant = "profile" }: Props) {
           </div>
         ) : (
           <p className="text-[12px] text-white/55">
-            {need > 0
-              ? `Encore ${need.toLocaleString("fr-FR")} abonnés + KYC`
-              : "Finalisez le KYC Influenceur pour passer en live."}
+            Le live est ouvert à tous les vendeurs : crée ta boutique pour
+            présenter tes produits en direct.
           </p>
         )}
       </div>

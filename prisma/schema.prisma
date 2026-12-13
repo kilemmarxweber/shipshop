@@ -12,101 +12,105 @@ datasource db {
 // ─── Better Auth core ───────────────────────────────────────────────
 
 model User {
-  id            String    @id @default(cuid())
-  name          String
-  email         String
-  emailVerified Boolean   @default(false)
-  image         String?
-  phone         String?   @unique
+  id                  String    @id @default(cuid())
+  name                String
+  email               String
+  emailVerified       Boolean   @default(false)
+  image               String?
+  phone               String?   @unique
   /// Saisie une fois, corrigée seulement par un admin. Âge : voir lib/age.ts.
-  birthDate     DateTime? @db.Date
+  birthDate           DateTime? @db.Date
   /// Pays du compte (ISO 3166-1 alpha-2) : fixe la majorité à appliquer.
-  countryCode   String?
-  locale        String?   @default("fr")
-  theme         String?   @default("dark")
-  disabledAt        DateTime?
-  disabledReason    String?
-  nsfwStrikeCount   Int       @default(0)
+  countryCode         String?
+  /// CGU acceptées à l'inscription : date et version lue (preuve d'acceptation).
+  termsAcceptedAt     DateTime?
+  termsVersion        String?
+  locale              String?   @default("fr")
+  theme               String?   @default("dark")
+  disabledAt          DateTime?
+  disabledReason      String?
+  nsfwStrikeCount     Int       @default(0)
   /// Accès live accordé manuellement par un owner (hors conditions badge).
   liveAccessGrantedAt DateTime?
   liveAccessGrantedBy String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
-  sessions          Session[]
-  accounts          Account[]
-  members           Member[]
-  invitations       Invitation[]
-  wallet            Wallet?
-  orders            Order[]         @relation("BuyerOrders")
-  cartItems         CartItem[]
-  likes             ProductLike[]
-  conversationsBuy  Conversation[]  @relation("ConversationBuyer")
-  messagesSent      Message[]
-  deliveryEvents    DeliveryEvent[]
-  sellerKyc         SellerKyc?
-  kycReviews        SellerKyc[]     @relation("KycReviewer")
-  ownedShops        Shop[]          @relation("ShopOwner")
-  shopFollows       ShopFollow[]
-  productShares     ProductShare[]
-  comments          ProductComment[]
-  commentReads      ProductCommentRead[]
-  moderationEvents  MediaModerationEvent[]
-  mediaReviews      MediaReview[]
-  wantedRequests    WantedRequest[]
-  wantedOffers      WantedOffer[]
-  moneyContacts     UserMoneyContact[]
-  soundtracks       Soundtrack[]
-  movementsPaid     MoneyMovement[]  @relation("MovementPayer")
-  movementsReceived MoneyMovement[]  @relation("MovementBeneficiary")
-  paymentAudits     PaymentAudit[]
-  shopHandovers     ShopHandover[]
-  productDwells     ProductDwell[]
-  courierProfile    Courier?
-  withdrawals       Withdrawal[]
-  appNotices        AppNotice[]
-  creatorShares     ProductCreatorShare[]
-  creatorSales      Order[]            @relation("CreatorSales")
-  funnelEvents      CommerceFunnelEvent[]
-  brandCampaigns    BrandCampaign[]
-  activityDays      UserActivityDay[]
-  accountBadges     AccountBadge[]
-  missionProgress   UserMissionProgress[]
-  rewardGrants      RewardGrant[]
-  creatorFollowers  UserFollow[]          @relation("CreatorFollowers")
-  creatorFollowing  UserFollow[]          @relation("CreatorFollowing")
-  livesHosted       CreatorLive[]
-  liveGuests        LiveGuest[]
-  giftsSent         CreatorGift[]         @relation("GiftsSent")
-  giftsReceived     CreatorGift[]         @relation("GiftsReceived")
-  idempotentOps     IdempotentOperation[]
-  liveChats         LiveChatMessage[]
-  liveViewerPresence LiveViewerPresence[]
-  challengeDone     ChallengeCompletion[]
-  campaignInfluencer BrandCampaign[]      @relation("CampaignInfluencer")
-  shopStories       ShopStory[]           @relation("ShopStoryAuthor")
-  eventsCreated      Event[]              @relation("EventCreator")
-  eventsOrganized    Event[]              @relation("EventOrganizer")
-  ticketsBought      Ticket[]             @relation("TicketBuyer")
-  ticketsCheckedIn   Ticket[]             @relation("TicketChecker")
-  ticketRefundReviews TicketRefundRequest[] @relation("TicketRefundReviewer")
-  ticketRefunds      TicketRefundRequest[]  @relation("TicketRefundBuyer")
-  cisConsents        CisConsent[]
-  cisEvents          CisEvent[]
-  cisPreferences     CisPreference[]
-  cisRecommendations CisRecommendation[]
-  cisAdminAudits     CisAdminAudit[]         @relation("CisAdminActor")
-  cisAdminTargets    CisAdminAudit[]         @relation("CisAdminTarget")
-  shipDealsBought    ShipDeal[]              @relation("ShipDealBuyer")
-  shipDealsSold      ShipDeal[]              @relation("ShipDealSeller")
-  shipDealNegotiations ShipDealNegotiation[]
-  externalConnections  ExternalConnection[]
-  importJobs           ImportJob[]
-  syncJobs             SyncJob[]
-  pushDevices          PushDevice[]
-  notificationJobs     NotificationJob[]
+  sessions               Session[]
+  accounts               Account[]
+  members                Member[]
+  invitations            Invitation[]
+  wallet                 Wallet?
+  orders                 Order[]                 @relation("BuyerOrders")
+  cartItems              CartItem[]
+  likes                  ProductLike[]
+  conversationsBuy       Conversation[]          @relation("ConversationBuyer")
+  messagesSent           Message[]
+  deliveryEvents         DeliveryEvent[]
+  sellerKyc              SellerKyc?
+  kycReviews             SellerKyc[]             @relation("KycReviewer")
+  ownedShops             Shop[]                  @relation("ShopOwner")
+  shopFollows            ShopFollow[]
+  productShares          ProductShare[]
+  comments               ProductComment[]
+  commentReads           ProductCommentRead[]
+  moderationEvents       MediaModerationEvent[]
+  mediaReviews           MediaReview[]
+  wantedRequests         WantedRequest[]
+  wantedOffers           WantedOffer[]
+  moneyContacts          UserMoneyContact[]
+  soundtracks            Soundtrack[]
+  movementsPaid          MoneyMovement[]         @relation("MovementPayer")
+  movementsReceived      MoneyMovement[]         @relation("MovementBeneficiary")
+  paymentAudits          PaymentAudit[]
+  shopHandovers          ShopHandover[]
+  productDwells          ProductDwell[]
+  courierProfile         Courier?
+  withdrawals            Withdrawal[]
+  appNotices             AppNotice[]
+  creatorShares          ProductCreatorShare[]
+  creatorSales           Order[]                 @relation("CreatorSales")
+  funnelEvents           CommerceFunnelEvent[]
+  brandCampaigns         BrandCampaign[]
+  activityDays           UserActivityDay[]
+  accountBadges          AccountBadge[]
+  missionProgress        UserMissionProgress[]
+  rewardGrants           RewardGrant[]
+  creatorFollowers       UserFollow[]            @relation("CreatorFollowers")
+  creatorFollowing       UserFollow[]            @relation("CreatorFollowing")
+  livesHosted            CreatorLive[]
+  liveGuests             LiveGuest[]
+  giftsSent              CreatorGift[]           @relation("GiftsSent")
+  giftsReceived          CreatorGift[]           @relation("GiftsReceived")
+  idempotentOps          IdempotentOperation[]
+  liveChats              LiveChatMessage[]
+  liveViewerPresence     LiveViewerPresence[]
+  challengeDone          ChallengeCompletion[]
+  campaignInfluencer     BrandCampaign[]         @relation("CampaignInfluencer")
+  shopStories            ShopStory[]             @relation("ShopStoryAuthor")
+  eventsCreated          Event[]                 @relation("EventCreator")
+  eventsOrganized        Event[]                 @relation("EventOrganizer")
+  ticketsBought          Ticket[]                @relation("TicketBuyer")
+  ticketsCheckedIn       Ticket[]                @relation("TicketChecker")
+  ticketRefundReviews    TicketRefundRequest[]   @relation("TicketRefundReviewer")
+  ticketRefunds          TicketRefundRequest[]   @relation("TicketRefundBuyer")
+  cisConsents            CisConsent[]
+  cisEvents              CisEvent[]
+  cisPreferences         CisPreference[]
+  cisRecommendations     CisRecommendation[]
+  cisAdminAudits         CisAdminAudit[]         @relation("CisAdminActor")
+  cisAdminTargets        CisAdminAudit[]         @relation("CisAdminTarget")
+  shipDealsBought        ShipDeal[]              @relation("ShipDealBuyer")
+  shipDealsSold          ShipDeal[]              @relation("ShipDealSeller")
+  shipDealNegotiations   ShipDealNegotiation[]
+  externalConnections    ExternalConnection[]
+  importJobs             ImportJob[]
+  syncJobs               SyncJob[]
+  pushDevices            PushDevice[]
+  notificationJobs       NotificationJob[]
   notificationPreference NotificationPreference?
-  deletionRequest      AccountDeletionRequest?
+  deletionRequest        AccountDeletionRequest?
+  contentReports         ContentReport[]         @relation("ContentReporter")
 
   @@unique([email])
   @@map("user")
@@ -120,6 +124,7 @@ enum AccountDeletionStatus {
 
 /// Demande de suppression de compte faite depuis l'app (une par compte).
 /// Traitée par un admin : compte effacé, ou anonymisé s'il a un historique.
+
 model AccountDeletionRequest {
   id            String                @id @default(cuid())
   userId        String                @unique
@@ -184,6 +189,7 @@ model Verification {
 }
 
 /// Better Auth rate-limit storage (shared across instances).
+
 model RateLimit {
   id          String @id @default(cuid())
   key         String
@@ -195,25 +201,26 @@ model RateLimit {
 }
 
 /// Compteurs de sécurité connexion (compte + IP), stockage PostgreSQL atomique.
+
 model LoginSecurity {
-  id              String    @id @default(cuid())
+  id               String    @id @default(cuid())
   /// ACCOUNT | IP
-  kind            String
+  kind             String
   /// Empreinte SHA-256 de l'identifiant ou de l'IP (jamais la valeur brute).
-  subjectKey      String
-  failCount       Int       @default(0)
+  subjectKey       String
+  failCount        Int       @default(0)
   /// Nombre d'épisodes de blocage déjà appliqués (pour délai progressif).
-  lockLevel       Int       @default(0)
-  lockUntil       DateTime?
-  windowStart     DateTime  @default(now())
-  lastAttemptAt   DateTime  @default(now())
+  lockLevel        Int       @default(0)
+  lockUntil        DateTime?
+  windowStart      DateTime  @default(now())
+  lastAttemptAt    DateTime  @default(now())
   /// Déduplication alerte e-mail pour l'épisode courant.
-  lastAlertAt     DateTime?
-  episodeId       String?
+  lastAlertAt      DateTime?
+  episodeId        String?
   /// Comptes distincts ciblés depuis une IP (JSON string[] d'empreintes).
   targetedSubjects Json?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   @@unique([kind, subjectKey])
   @@index([lockUntil])
@@ -241,13 +248,13 @@ model Organization {
 }
 
 model Member {
-  id             String   @id @default(cuid())
+  id             String       @id @default(cuid())
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   userId         String
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role           String   @default("member")
-  createdAt      DateTime @default(now())
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           String       @default("member")
+  createdAt      DateTime     @default(now())
 
   @@index([organizationId])
   @@index([userId])
@@ -255,16 +262,16 @@ model Member {
 }
 
 model Invitation {
-  id             String   @id @default(cuid())
+  id             String       @id @default(cuid())
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   email          String
   role           String?
-  status         String   @default("pending")
+  status         String       @default("pending")
   expiresAt      DateTime
   inviterId      String
-  user           User     @relation(fields: [inviterId], references: [id], onDelete: Cascade)
-  createdAt      DateTime @default(now())
+  user           User         @relation(fields: [inviterId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
 
   @@index([organizationId])
   @@index([email])
@@ -274,74 +281,78 @@ model Invitation {
 // ─── Domain: shops & catalog ────────────────────────────────────────
 
 model Shop {
-  id             String   @id @default(cuid())
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  ownerUserId    String?
-  owner          User?    @relation("ShopOwner", fields: [ownerUserId], references: [id], onDelete: SetNull)
-  name           String
-  slug           String
-  description    String?
-  logoUrl        String?
+  id                      String       @id @default(cuid())
+  organizationId          String
+  organization            Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ownerUserId             String?
+  owner                   User?        @relation("ShopOwner", fields: [ownerUserId], references: [id], onDelete: SetNull)
+  name                    String
+  slug                    String
+  description             String?
+  logoUrl                 String?
   /// Monnaie d’affichage boutique : CDF, USD ou KW
-  currency       String   @default("USD")
+  currency                String       @default("USD")
   /// Taux du jour : 1 $US = N CDF (ex. 2400 → 30 $US = 72 000 CDF)
-  fxCdfPerUsd    Int      @default(2400)
+  fxCdfPerUsd             Int          @default(2400)
   /// Taux du jour : 1 $US = N KW
-  fxKwPerUsd     Int      @default(1)
-  fxRateUpdatedAt DateTime?
-  lat            Float    @default(-4.305)
-  lng            Float    @default(15.311)
-  isActive       Boolean  @default(true)
+  fxKwPerUsd              Int          @default(1)
+  fxRateUpdatedAt         DateTime?
+  lat                     Float        @default(-4.305)
+  lng                     Float        @default(15.311)
+  isActive                Boolean      @default(true)
   /// Vitrine auto pour céder un article d’occasion (sans boutique magasin)
-  isOccasionStall Boolean @default(false)
+  isOccasionStall         Boolean      @default(false)
   /// Toujours disponible (retrait / préparation). Optionnel.
-  alwaysOpen     Boolean  @default(false)
+  alwaysOpen              Boolean      @default(false)
   /// Heure d’ouverture HH:mm (Kinshasa). Null si alwaysOpen ou non renseigné.
-  hoursStart     String?
+  hoursStart              String?
   /// Heure de fermeture HH:mm. Affichée au client sur les commandes.
-  hoursEnd       String?
+  hoursEnd                String?
   /// Jours JS 0=dim … 6=sam. [] = non renseigné.
-  workDays       Json     @default("[]")
+  workDays                Json         @default("[]")
   /// ShipPro : outils avancés jusqu’à cette date (jamais requis pour vendre).
-  proUntil       DateTime?
+  proUntil                DateTime?
   /// Liens publics vers les comptes du vendeur (URL normalisées).
-  tiktokUrl      String?
-  facebookUrl    String?
-  instagramUrl   String?
-  xUrl           String?
+  tiktokUrl               String?
+  facebookUrl             String?
+  instagramUrl            String?
+  xUrl                    String?
   /// Contact public de la boutique (sinon téléphone du vendeur).
-  contactPhone   String?
-  contactEmail   String?
+  contactPhone            String?
+  contactEmail            String?
   /// ShipDeal 2.0 : boutique pilote autorisée à vendre en précommande
   /// (il faut aussi SHIPDEAL_PREORDER_ENABLED côté serveur).
-  shipDealPreorderEnabled Boolean @default(false)
+  shipDealPreorderEnabled Boolean      @default(false)
   /// ShipDeal 2.0 : après réception + attribution complètes, marquer prêt et
   /// notifier l'acheteur automatiquement (false = le vendeur déclenche).
-  shipDealAutoReady       Boolean @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  shipDealAutoReady       Boolean      @default(false)
+  /// Suspension automatique (isActive = false) et sa raison, ex.
+  /// PREORDER_REFUND_OVERDUE : levée seule quand la raison disparaît.
+  suspendedAt             DateTime?
+  suspendedReason         String?
+  createdAt               DateTime     @default(now())
+  updatedAt               DateTime     @updatedAt
 
-  products      Product[]
-  orders        Order[]
-  conversations Conversation[]
-  followers     ShopFollow[]
-  couriers      Courier[]
-  deliveryRates ShopDeliveryRate[]
-  wantedOffers  WantedOffer[]
-  handovers     ShopHandover[]
-  boosts        ShopBoost[]
-  promotions    ProductPromo[]
-  shipPointLedger ShipPointLedger[]
-  rewardState   ShopRewardState?
-  priceHistory  ProductPriceHistory[]
-  shipDeals     ShipDeal[]
-  stories       ShopStory[]
+  products         Product[]
+  orders           Order[]
+  conversations    Conversation[]
+  followers        ShopFollow[]
+  couriers         Courier[]
+  deliveryRates    ShopDeliveryRate[]
+  wantedOffers     WantedOffer[]
+  handovers        ShopHandover[]
+  boosts           ShopBoost[]
+  promotions       ProductPromo[]
+  shipPointLedger  ShipPointLedger[]
+  rewardState      ShopRewardState?
+  priceHistory     ProductPriceHistory[]
+  shipDeals        ShipDeal[]
+  stories          ShopStory[]
   shipDealSupplies ShipDealSupply[]
   stockMovements   StockMovement[]
 
-  @@unique([organizationId, slug])
   /// Deux boutiques ne peuvent pas porter le même nom (plateforme)
+  @@unique([organizationId, slug])
   @@unique([name])
   @@index([organizationId])
   @@index([ownerUserId])
@@ -349,6 +360,7 @@ model Shop {
 }
 
 /// Story vendeur (72 h, puis supprimée) : lancée au toucher de l’avatar boutique sur le mur.
+
 model ShopStory {
   id           String   @id @default(cuid())
   shopId       String
@@ -393,16 +405,16 @@ enum MediaModerationDecision {
 }
 
 model MediaModerationEvent {
-  id          String                   @id @default(cuid())
+  id          String                  @id @default(cuid())
   userId      String
-  user        User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
   variant     String
   kind        String
   decision    MediaModerationDecision
   labels      Json
   score       Float
   contentHash String
-  createdAt   DateTime                 @default(now())
+  createdAt   DateTime                @default(now())
 
   @@index([userId, createdAt])
   @@index([decision, createdAt])
@@ -410,25 +422,27 @@ model MediaModerationEvent {
 }
 
 /// Interrupteur Config système / Sanity (owner).
+
 model ContentSourceConfig {
-  id                    String    @id @default("default")
-  source                String    @default("system")
-  nsfwReview            Boolean   @default(false)
-  scrollAdEnabled       Boolean   @default(true)
-  scrollAdDelaySeconds  Int       @default(120)
-  scrollAdStartsAt      DateTime?
-  scrollAdEndsAt        DateTime?
-  scrollAdVideos        Json      @default("[\"/renard.mp4\"]")
+  id                   String    @id @default("default")
+  source               String    @default("system")
+  nsfwReview           Boolean   @default(false)
+  scrollAdEnabled      Boolean   @default(true)
+  scrollAdDelaySeconds Int       @default(120)
+  scrollAdStartsAt     DateTime?
+  scrollAdEndsAt       DateTime?
+  scrollAdVideos       Json      @default("[\"/renard.mp4\"]")
   /// Challenges feed/Découvrir — owner/admin uniquement (pas à la pub produit)
-  challengesEnabled     Boolean   @default(false)
+  challengesEnabled    Boolean   @default(false)
   /// Ranking Pour toi enrichi CIS — on par défaut (consentement user toujours requis)
-  cisRankingEnabled     Boolean   @default(true)
-  updatedAt             DateTime  @updatedAt
+  cisRankingEnabled    Boolean   @default(true)
+  updatedAt            DateTime  @updatedAt
 
   @@map("content_source_config")
 }
 
 /// File de revue humaine (pas de fichier pornographique stocké).
+
 model MediaReview {
   id          String   @id @default(cuid())
   userId      String
@@ -446,55 +460,55 @@ model MediaReview {
 }
 
 model Product {
-  id          String        @id @default(cuid())
-  shopId      String
-  shop        Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  title       String
-  description String?
-  priceCents  Int
-  quantity    Int           @default(1)
-  currency    String        @default("USD")
-  category    String
-  images      String[]
+  id                   String         @id @default(cuid())
+  shopId               String
+  shop                 Shop           @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  title                String
+  description          String?
+  priceCents           Int
+  quantity             Int            @default(1)
+  currency             String         @default("USD")
+  category             String
+  images               String[]
   /// Ken Burns / travellings, 1 style par image (même ordre que images).
-  imageMotions String[]     @default([])
-  colors      String[]      @default([])
-  sizes       String[]      @default([])
-  status      ProductStatus @default(DRAFT)
-  location    String?
-  protectionFeeCents Int?
-  shippingCents      Int?
+  imageMotions         String[]       @default([])
+  colors               String[]       @default([])
+  sizes                String[]       @default([])
+  status               ProductStatus  @default(DRAFT)
+  location             String?
+  protectionFeeCents   Int?
+  shippingCents        Int?
   /// Snapshot créé quand une demande « Je cherche » est acceptée
-  wantedRequestId String? @unique
-  wantedRequest   WantedRequest? @relation(fields: [wantedRequestId], references: [id], onDelete: SetNull)
-  soundtrackId      String?
-  soundtrack        Soundtrack? @relation(fields: [soundtrackId], references: [id], onDelete: SetNull)
-  soundtrackStartMs Int         @default(0)
+  wantedRequestId      String?        @unique
+  wantedRequest        WantedRequest? @relation(fields: [wantedRequestId], references: [id], onDelete: SetNull)
+  soundtrackId         String?
+  soundtrack           Soundtrack?    @relation(fields: [soundtrackId], references: [id], onDelete: SetNull)
+  soundtrackStartMs    Int            @default(0)
   /// Commission créateur (bps) si le produit est ouvert à ShipCreator. 0 = fermé.
-  creatorCommissionBps Int      @default(0)
-  compareAtCents Int?
-  promoPercent   Int?
-  promoTier      String?
-  activePromoId  String?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  creatorCommissionBps Int            @default(0)
+  compareAtCents       Int?
+  promoPercent         Int?
+  promoTier            String?
+  activePromoId        String?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
 
-  orders        Order[]
-  cartItems     CartItem[]
-  likes         ProductLike[]
-  comments      ProductComment[]
-  conversations Conversation[]
-  shares        ProductShare[]
-  dwells        ProductDwell[]
-  wantedOffer   WantedOffer?
-  boosts        ShopBoost[]
-  creatorShares ProductCreatorShare[]
-  funnelEvents  CommerceFunnelEvent[]
-  lives         CreatorLive[]
-  challenges    DailyChallenge[]
-  promotions    ProductPromo[]
-  priceHistory  ProductPriceHistory[]
-  shipDeals     ShipDeal[]
+  orders           Order[]
+  cartItems        CartItem[]
+  likes            ProductLike[]
+  comments         ProductComment[]
+  conversations    Conversation[]
+  shares           ProductShare[]
+  dwells           ProductDwell[]
+  wantedOffer      WantedOffer?
+  boosts           ShopBoost[]
+  creatorShares    ProductCreatorShare[]
+  funnelEvents     CommerceFunnelEvent[]
+  lives            CreatorLive[]
+  challenges       DailyChallenge[]
+  promotions       ProductPromo[]
+  priceHistory     ProductPriceHistory[]
+  shipDeals        ShipDeal[]
   externalMappings ProductExternalMapping[]
   shipDealSupplies ShipDealSupply[]
   stockMovements   StockMovement[]
@@ -521,6 +535,7 @@ model ProductLike {
 }
 
 /// Temps passé à regarder un produit (fiche ou feed).
+
 model ProductDwell {
   id         String   @id @default(cuid())
   userId     String
@@ -552,13 +567,13 @@ model ProductShare {
 }
 
 model ProductComment {
-  id        String   @id @default(cuid())
+  id        String               @id @default(cuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   productId String
-  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product   Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
   body      String
-  createdAt DateTime @default(now())
+  createdAt DateTime             @default(now())
   reads     ProductCommentRead[]
 
   @@index([productId, createdAt])
@@ -616,35 +631,36 @@ enum WantedOfferStatus {
 }
 
 /// Demande publique « Je cherche » (budget + neuf magasin ou occasion)
-model WantedRequest {
-  id          String              @id @default(cuid())
-  buyerId     String
-  buyer       User                @relation(fields: [buyerId], references: [id], onDelete: Cascade)
-  title       String
-  description String?
-  images      String[]
-  category    String
-  budgetCents Int
-  currency    String              @default("USD")
-  condition   WantedCondition
-  city        String              @default("Kinshasa")
-  commune     String?
-  quartier    String?
-  avenue      String?
-  status      WantedRequestStatus @default(OPEN)
-  expiresAt   DateTime
-  acceptedOfferId String?         @unique
-  acceptedOffer   WantedOffer?    @relation("AcceptedWantedOffer", fields: [acceptedOfferId], references: [id], onDelete: SetNull)
-  /// SHIPSHOP | OFF_PLATFORM
-  paymentRail     String?
-  /// PICKUP | DELIVERY | SELLER_DROP
-  fulfillmentIntent String?
-  matchedAt       DateTime?
-  offPlatformWaiverAt DateTime?
-  createdAt   DateTime            @default(now())
-  updatedAt   DateTime            @updatedAt
 
-  offers        WantedOffer[]     @relation("WantedOffers")
+model WantedRequest {
+  id                  String              @id @default(cuid())
+  buyerId             String
+  buyer               User                @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  title               String
+  description         String?
+  images              String[]
+  category            String
+  budgetCents         Int
+  currency            String              @default("USD")
+  condition           WantedCondition
+  city                String              @default("Kinshasa")
+  commune             String?
+  quartier            String?
+  avenue              String?
+  status              WantedRequestStatus @default(OPEN)
+  expiresAt           DateTime
+  acceptedOfferId     String?             @unique
+  acceptedOffer       WantedOffer?        @relation("AcceptedWantedOffer", fields: [acceptedOfferId], references: [id], onDelete: SetNull)
+  /// SHIPSHOP | OFF_PLATFORM
+  paymentRail         String?
+  /// PICKUP | DELIVERY | SELLER_DROP
+  fulfillmentIntent   String?
+  matchedAt           DateTime?
+  offPlatformWaiverAt DateTime?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  offers        WantedOffer[]  @relation("WantedOffers")
   conversations Conversation[]
   product       Product?
 
@@ -655,29 +671,29 @@ model WantedRequest {
 }
 
 model WantedOffer {
-  id            String            @id @default(cuid())
-  requestId     String
-  request       WantedRequest     @relation("WantedOffers", fields: [requestId], references: [id], onDelete: Cascade)
-  sellerUserId  String
-  seller        User              @relation(fields: [sellerUserId], references: [id], onDelete: Cascade)
-  shopId        String
-  shop          Shop              @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  message       String?
-  priceCents    Int
-  images        String[]
-  condition     WantedCondition
-  sellerPhone   String?
-  sellerAddress String?
-  sellerCommune String?
+  id             String            @id @default(cuid())
+  requestId      String
+  request        WantedRequest     @relation("WantedOffers", fields: [requestId], references: [id], onDelete: Cascade)
+  sellerUserId   String
+  seller         User              @relation(fields: [sellerUserId], references: [id], onDelete: Cascade)
+  shopId         String
+  shop           Shop              @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  message        String?
+  priceCents     Int
+  images         String[]
+  condition      WantedCondition
+  sellerPhone    String?
+  sellerAddress  String?
+  sellerCommune  String?
   sellerQuartier String?
-  sellerAvenue  String?
-  sellerLat     Float?
-  sellerLng     Float?
-  status        WantedOfferStatus @default(PENDING)
-  productId     String?           @unique
-  product       Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
+  sellerAvenue   String?
+  sellerLat      Float?
+  sellerLng      Float?
+  status         WantedOfferStatus @default(PENDING)
+  productId      String?           @unique
+  product        Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
 
   acceptedFor WantedRequest? @relation("AcceptedWantedOffer")
 
@@ -688,13 +704,13 @@ model WantedOffer {
 }
 
 model Conversation {
-  id        String   @id @default(cuid())
-  buyerId   String
-  buyer     User     @relation("ConversationBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
-  shopId    String
-  shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  productId String?
-  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  id              String         @id @default(cuid())
+  buyerId         String
+  buyer           User           @relation("ConversationBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  shopId          String
+  shop            Shop           @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  productId       String?
+  product         Product?       @relation(fields: [productId], references: [id], onDelete: SetNull)
   wantedRequestId String?
   wantedRequest   WantedRequest? @relation(fields: [wantedRequestId], references: [id], onDelete: SetNull)
   /// Suppression côté acheteur : la conversation disparaît de son inbox sans
@@ -702,8 +718,8 @@ model Conversation {
   buyerDeletedAt  DateTime?
   /// Suppression côté vendeur / staff : même logique, côté boutique.
   sellerDeletedAt DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 
   messages  Message[]
   shipDeals ShipDeal[]
@@ -758,6 +774,7 @@ enum OrderIssueStatus {
 }
 
 /// Signalement client (taille / erreur) → message urgent vendeur
+
 model OrderIssue {
   id             String           @id @default(cuid())
   orderId        String
@@ -810,28 +827,28 @@ enum DeliveryPricingMode {
 }
 
 model DeliveryZone {
-  id              String              @id @default(cuid())
-  name            String
-  commune         String              @unique
-  kind            ZoneKind
-  pricingMode     DeliveryPricingMode @default(PER_KM)
-  baseCents       Int
-  ratePerKmCents  Int
+  id             String              @id @default(cuid())
+  name           String
+  commune        String              @unique
+  kind           ZoneKind
+  pricingMode    DeliveryPricingMode @default(PER_KM)
+  baseCents      Int
+  ratePerKmCents Int
   /// Forfait zone / commune (modes FLAT_ZONE, COMMUNE, fallback BUS_STOP)
-  flatCents       Int?
+  flatCents      Int?
   /// Arrêts de bus : [{ name, lat?, lng?, cents }]
-  busStops        Json?
-  centerLat       Float
-  centerLng       Float
+  busStops       Json?
+  centerLat      Float
+  centerLng      Float
   /// Catalogue adresse (saisie GPS + ajouts utilisateurs)
-  quartiers       String[] @default([])
-  avenues         String[] @default([])
-  isActive        Boolean  @default(true)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  quartiers      String[]            @default([])
+  avenues        String[]            @default([])
+  isActive       Boolean             @default(true)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
 
-  couriers Courier[]
-  orders   Order[]
+  couriers  Courier[]
+  orders    Order[]
   shopRates ShopDeliveryRate[]
 
   @@map("delivery_zone")
@@ -872,38 +889,38 @@ model CourierCompany {
 }
 
 model Courier {
-  id          String   @id @default(cuid())
-  name        String
-  firstName   String?
-  lastName    String?
-  postnom     String?
-  phone       String
-  email       String?
+  id               String          @id @default(cuid())
+  name             String
+  firstName        String?
+  lastName         String?
+  postnom          String?
+  phone            String
+  email            String?
   /// Adresse physique de base du livreur (quartier / avenue)
-  address     String?
-  lat         Float
-  lng         Float
-  zoneId      String?
-  zone        DeliveryZone? @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  address          String?
+  lat              Float
+  lng              Float
+  zoneId           String?
+  zone             DeliveryZone?   @relation(fields: [zoneId], references: [id], onDelete: SetNull)
   /// null = livreur plateforme ; sinon rattaché à une boutique
-  shopId      String?
-  shop        Shop?    @relation(fields: [shopId], references: [id], onDelete: SetNull)
-  userId      String?  @unique
-  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-  companyId   String?
-  company     CourierCompany? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  shopId           String?
+  shop             Shop?           @relation(fields: [shopId], references: [id], onDelete: SetNull)
+  userId           String?         @unique
+  user             User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  companyId        String?
+  company          CourierCompany? @relation(fields: [companyId], references: [id], onDelete: SetNull)
   passportPhotoUrl String?
-  idFrontUrl  String?
-  idBackUrl   String?
-  archivedAt  DateTime?
-  archivedReason String?
-  isAvailable Boolean  @default(true)
+  idFrontUrl       String?
+  idBackUrl        String?
+  archivedAt       DateTime?
+  archivedReason   String?
+  isAvailable      Boolean         @default(true)
   /// Dernière position GPS (mise à jour livreur / mock)
-  lastLat     Float?
-  lastLng     Float?
-  lastSeenAt  DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  lastLat          Float?
+  lastLng          Float?
+  lastSeenAt       DateTime?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
 
   orders    Order[]
   locations DeliveryLocation[]
@@ -918,25 +935,25 @@ model Courier {
 // ─── Domain: wallet ─────────────────────────────────────────────────
 
 model Wallet {
-  id           String   @id @default(cuid())
-  userId       String   @unique
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  balanceCents Int      @default(0)
-  currency     String   @default("USD")
-  usdCents     Int      @default(0)
-  cdfCents     Int      @default(0)
-  kwCents      Int      @default(0)
-  buyerUsdCents   Int   @default(0)
-  vendorUsdCents  Int   @default(0)
-  courierUsdCents Int   @default(0)
-  buyerCdfCents   Int   @default(0)
-  vendorCdfCents  Int   @default(0)
-  courierCdfCents Int   @default(0)
-  buyerKwCents    Int   @default(0)
-  vendorKwCents   Int   @default(0)
-  courierKwCents  Int   @default(0)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  balanceCents    Int      @default(0)
+  currency        String   @default("USD")
+  usdCents        Int      @default(0)
+  cdfCents        Int      @default(0)
+  kwCents         Int      @default(0)
+  buyerUsdCents   Int      @default(0)
+  vendorUsdCents  Int      @default(0)
+  courierUsdCents Int      @default(0)
+  buyerCdfCents   Int      @default(0)
+  vendorCdfCents  Int      @default(0)
+  courierCdfCents Int      @default(0)
+  buyerKwCents    Int      @default(0)
+  vendorKwCents   Int      @default(0)
+  courierKwCents  Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   transactions WalletTransaction[]
 
@@ -973,22 +990,22 @@ enum WalletTxnStatus {
 }
 
 model WalletTransaction {
-  id               String              @id @default(cuid())
-  walletId         String
-  wallet           Wallet              @relation(fields: [walletId], references: [id], onDelete: Cascade)
-  type             WalletTxnType
-  amountCents      Int
-  currency         String              @default("USD")
+  id                String              @id @default(cuid())
+  walletId          String
+  wallet            Wallet              @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  type              WalletTxnType
+  amountCents       Int
+  currency          String              @default("USD")
   balanceAfterCents Int?
-  provider         MobileMoneyProvider @default(INTERNAL)
-  phone            String?
-  reference        String?
-  status           WalletTxnStatus     @default(PENDING)
-  metadata         Json?
-  movementId       String?
-  movement         MoneyMovement?      @relation(fields: [movementId], references: [id], onDelete: SetNull)
-  createdAt        DateTime            @default(now())
-  updatedAt        DateTime            @updatedAt
+  provider          MobileMoneyProvider @default(INTERNAL)
+  phone             String?
+  reference         String?
+  status            WalletTxnStatus     @default(PENDING)
+  metadata          Json?
+  movementId        String?
+  movement          MoneyMovement?      @relation(fields: [movementId], references: [id], onDelete: SetNull)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
 
   @@index([walletId, createdAt])
   @@index([walletId, type, createdAt])
@@ -1026,26 +1043,27 @@ enum PaymentAuditActor {
 }
 
 /// Unité de paiement : 1 clé d’idempotence = 1 mouvement.
+
 model MoneyMovement {
-  id                   String               @id @default(cuid())
+  id                   String              @id @default(cuid())
   kind                 MoneyMovementKind
-  status               MoneyMovementStatus  @default(CREATED)
+  status               MoneyMovementStatus @default(CREATED)
   payerUserId          String
-  payer                User                 @relation("MovementPayer", fields: [payerUserId], references: [id], onDelete: Cascade)
+  payer                User                @relation("MovementPayer", fields: [payerUserId], references: [id], onDelete: Cascade)
   beneficiaryUserId    String?
-  beneficiary          User?                @relation("MovementBeneficiary", fields: [beneficiaryUserId], references: [id], onDelete: SetNull)
+  beneficiary          User?               @relation("MovementBeneficiary", fields: [beneficiaryUserId], references: [id], onDelete: SetNull)
   amountCents          Int
-  currency             String               @default("USD")
-  provider             MobileMoneyProvider  @default(INTERNAL)
+  currency             String              @default("USD")
+  provider             MobileMoneyProvider @default(INTERNAL)
   phone                String?
-  clientIdempotencyKey String               @unique
-  providerReference    String?              @unique
+  clientIdempotencyKey String              @unique
+  providerReference    String?             @unique
   expiresAt            DateTime?
   postedAt             DateTime?
   evidenceNote         String?
   metadata             Json?
-  createdAt            DateTime             @default(now())
-  updatedAt            DateTime             @updatedAt
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
   transactions         WalletTransaction[]
   outbox               NotifyOutbox[]
   audits               PaymentAudit[]
@@ -1075,19 +1093,19 @@ model NotifyOutbox {
 }
 
 model PaymentAudit {
-  id           String            @id @default(cuid())
-  movementId   String?
-  movement     MoneyMovement?    @relation(fields: [movementId], references: [id], onDelete: SetNull)
-  actorUserId  String?
-  actor        User?             @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
-  actorType    PaymentAuditActor @default(USER)
-  action       String
-  requestId    String?
-  ip           String?
-  fromStatus   String?
-  toStatus     String?
-  detail       Json?
-  createdAt    DateTime          @default(now())
+  id          String            @id @default(cuid())
+  movementId  String?
+  movement    MoneyMovement?    @relation(fields: [movementId], references: [id], onDelete: SetNull)
+  actorUserId String?
+  actor       User?             @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  actorType   PaymentAuditActor @default(USER)
+  action      String
+  requestId   String?
+  ip          String?
+  fromStatus  String?
+  toStatus    String?
+  detail      Json?
+  createdAt   DateTime          @default(now())
 
   @@index([movementId, createdAt])
   @@index([requestId])
@@ -1096,6 +1114,7 @@ model PaymentAudit {
 }
 
 /// Rejeu HTTP : 1 clé client par utilisateur et par type d’opération financière.
+
 model IdempotentOperation {
   id          String   @id @default(cuid())
   userId      String
@@ -1115,14 +1134,15 @@ model IdempotentOperation {
 }
 
 /// Numéros e-money par réseau (max 1 Airtel / Orange / Vodacom M-Pesa).
+
 model UserMoneyContact {
-  id        String               @id @default(cuid())
+  id        String              @id @default(cuid())
   userId    String
-  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   provider  MobileMoneyProvider
   phone     String
-  createdAt DateTime             @default(now())
-  updatedAt DateTime             @updatedAt
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
 
   @@unique([userId, provider])
   @@unique([phone])
@@ -1139,12 +1159,14 @@ enum FulfillmentType {
 
 /// Circuit d'achat. REAL_STOCK = achat classique (stock réel, inchangé).
 /// SHIPDEAL = remise d'une précommande ShipDeal 2.0 (produit déjà payé).
+
 enum PurchaseType {
   REAL_STOCK
   SHIPDEAL
 }
 
 /// Un QR par boutique et par paiement (N articles). Clos au dernier remis / annulé.
+
 model ShopHandover {
   id          String    @id @default(cuid())
   buyerId     String
@@ -1178,91 +1200,91 @@ enum OrderStatus {
 }
 
 model Order {
-  id                 String          @id @default(cuid())
-  buyerId            String
-  buyer              User            @relation("BuyerOrders", fields: [buyerId], references: [id], onDelete: Cascade)
-  shopId             String
-  shop               Shop            @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  productId          String
-  product            Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
-  productCents       Int
+  id                  String          @id @default(cuid())
+  buyerId             String
+  buyer               User            @relation("BuyerOrders", fields: [buyerId], references: [id], onDelete: Cascade)
+  shopId              String
+  shop                Shop            @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  productId           String
+  product             Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productCents        Int
   /// REAL_STOCK par défaut ; SHIPDEAL pour la remise d'une précommande.
-  purchaseType       PurchaseType    @default(REAL_STOCK)
+  purchaseType        PurchaseType    @default(REAL_STOCK)
   /// Unités de la commande (avant : seulement dans les métadonnées du paiement).
-  quantity           Int             @default(1)
-  shippingCents      Int             @default(0)
-  protectionFeeCents Int             @default(0)
-  saleFeeCents       Int             @default(0)
-  shippingFeeCents   Int             @default(0)
-  shippingFeePending Boolean         @default(false)
-  totalCents         Int
+  quantity            Int             @default(1)
+  shippingCents       Int             @default(0)
+  protectionFeeCents  Int             @default(0)
+  saleFeeCents        Int             @default(0)
+  shippingFeeCents    Int             @default(0)
+  shippingFeePending  Boolean         @default(false)
+  totalCents          Int
   /// @deprecated use productCents / totalCents — kept for legacy rows
-  amountCents        Int             @default(0)
-  fulfillmentType    FulfillmentType @default(PICKUP)
-  deliveryCity       String?
-  deliveryAddress    String?
-  deliveryCommune    String?
-  deliveryQuartier   String?
-  deliveryAvenue     String?
-  deliveryParcelle   String?
-  deliveryLat        Float?
-  deliveryLng        Float?
-  contactPhone       String?
-  optionColor        String?
-  optionSize         String?
-  escrowReleasedAt   DateTime?
-  handoverId         String?
-  handover           ShopHandover?   @relation(fields: [handoverId], references: [id], onDelete: SetNull)
-  zoneId             String?
-  zone               DeliveryZone?   @relation(fields: [zoneId], references: [id], onDelete: SetNull)
-  courierId          String?
-  courier            Courier?        @relation(fields: [courierId], references: [id], onDelete: SetNull)
-  distanceKm         Float?
+  amountCents         Int             @default(0)
+  fulfillmentType     FulfillmentType @default(PICKUP)
+  deliveryCity        String?
+  deliveryAddress     String?
+  deliveryCommune     String?
+  deliveryQuartier    String?
+  deliveryAvenue      String?
+  deliveryParcelle    String?
+  deliveryLat         Float?
+  deliveryLng         Float?
+  contactPhone        String?
+  optionColor         String?
+  optionSize          String?
+  escrowReleasedAt    DateTime?
+  handoverId          String?
+  handover            ShopHandover?   @relation(fields: [handoverId], references: [id], onDelete: SetNull)
+  zoneId              String?
+  zone                DeliveryZone?   @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  courierId           String?
+  courier             Courier?        @relation(fields: [courierId], references: [id], onDelete: SetNull)
+  distanceKm          Float?
   /// Distance livreur → client (km) au moment de l'assignation / MAJ GPS
-  courierDistanceKm  Float?
+  courierDistanceKm   Float?
   /// ETA minutes (trafic inclus)
-  etaMinutes         Int?
-  etaAt              DateTime?
+  etaMinutes          Int?
+  etaAt               DateTime?
   /// Client déjà notifié à ~100 m
   proximityNotifiedAt DateTime?
-  status             OrderStatus     @default(PAID)
-  paidAt             DateTime?
-  saleFeeBps         Int             @default(500)
+  status              OrderStatus     @default(PAID)
+  paidAt              DateTime?
+  saleFeeBps          Int             @default(500)
   attributedCreatorId String?
-  attributedCreator  User?           @relation("CreatorSales", fields: [attributedCreatorId], references: [id], onDelete: SetNull)
-  creatorFeeCents    Int             @default(0)
-  promoId            String?
-  promoPercent       Int             @default(0)
-  promoTier          String?
-  compareAtCents     Int?
+  attributedCreator   User?           @relation("CreatorSales", fields: [attributedCreatorId], references: [id], onDelete: SetNull)
+  creatorFeeCents     Int             @default(0)
+  promoId             String?
+  promoPercent        Int             @default(0)
+  promoTier           String?
+  compareAtCents      Int?
   /// Étape fine de livraison (machine d'états serveur, `src/lib/delivery/stages.ts`).
   /// PENDING | ASSIGNED | COURIER_ARRIVING_AT_STORE | PICKED_UP | IN_TRANSIT |
   /// NEAR_DESTINATION | ARRIVED | DELIVERED | DELIVERY_FAILED | RETURNED | CANCELLED
   /// Null = commande antérieure au moteur : l'étape est déduite de `status`.
-  deliveryStage      String?
-  deliveryStageAt    DateTime?
-  courierAcceptedAt  DateTime?
-  courierAtStoreAt   DateTime?
-  courierPickedUpAt  DateTime?
-  courierArrivedAt   DateTime?
-  deliveredAt        DateTime?
-  returnedAt         DateTime?
+  deliveryStage       String?
+  deliveryStageAt     DateTime?
+  courierAcceptedAt   DateTime?
+  courierAtStoreAt    DateTime?
+  courierPickedUpAt   DateTime?
+  courierArrivedAt    DateTime?
+  deliveredAt         DateTime?
+  returnedAt          DateTime?
   /// Fin du suivi GPS (livrée, échouée, annulée, retournée)
-  trackingEndedAt    DateTime?
+  trackingEndedAt     DateTime?
   /// Rang du plus petit seuil de proximité déjà notifié (0 = aucun)
-  proximityLevel     Int             @default(0)
+  proximityLevel      Int             @default(0)
   /// ETA annoncée au départ — sert à détecter les retards
-  etaPromisedAt      DateTime?
-  delayNotifiedCount Int             @default(0)
-  createdAt          DateTime        @default(now())
-  updatedAt          DateTime        @updatedAt
+  etaPromisedAt       DateTime?
+  delayNotifiedCount  Int             @default(0)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
 
-  pickupReceipt  PickupReceipt?
-  deliveryEvents DeliveryEvent[]
-  notifications  NotificationLog[]
-  issues         OrderIssue[]
-  platformFees   PlatformFee[]
-  shipDeal       ShipDeal?
+  pickupReceipt     PickupReceipt?
+  deliveryEvents    DeliveryEvent[]
+  notifications     NotificationLog[]
+  issues            OrderIssue[]
+  platformFees      PlatformFee[]
+  shipDeal          ShipDeal?
   deliveryLocations DeliveryLocation[]
   deliveryProofs    DeliveryProof[]
   deliveryIncidents DeliveryIncident[]
@@ -1279,15 +1301,15 @@ model Order {
 }
 
 model CommerceFunnelEvent {
-  id        String     @id @default(cuid())
+  id        String   @id @default(cuid())
   kind      String
   productId String?
-  product   Product?   @relation(fields: [productId], references: [id], onDelete: SetNull)
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
   userId    String?
-  user      User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   wantedId  String?
   source    String?
-  createdAt DateTime   @default(now())
+  createdAt DateTime @default(now())
 
   @@index([kind, createdAt])
   @@index([productId, kind])
@@ -1295,24 +1317,24 @@ model CommerceFunnelEvent {
 }
 
 model ShopBoost {
-  id          String   @id @default(cuid())
-  shopId      String
-  shop        Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  productId   String
-  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  budgetCents Int
-  currency    String   @default("USD")
-  days        Int
+  id             String   @id @default(cuid())
+  shopId         String
+  shop           Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  productId      String
+  product        Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  budgetCents    Int
+  currency       String   @default("USD")
+  days           Int
   targetCity     String?
   targetCommune  String?
   targetQuartier String?
   targetAvenue   String?
-  startsAt    DateTime @default(now())
-  endsAt      DateTime
-  impressions Int      @default(0)
-  clicks      Int      @default(0)
-  source      String   @default("PAID")
-  createdAt   DateTime @default(now())
+  startsAt       DateTime @default(now())
+  endsAt         DateTime
+  impressions    Int      @default(0)
+  clicks         Int      @default(0)
+  source         String   @default("PAID")
+  createdAt      DateTime @default(now())
 
   @@index([productId, endsAt])
   @@index([shopId, endsAt])
@@ -1322,9 +1344,9 @@ model ShopBoost {
 
 model ProductCreatorShare {
   productId String
-  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   userId    String
-  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@id([productId, userId])
@@ -1333,32 +1355,32 @@ model ProductCreatorShare {
 }
 
 model BrandCampaign {
-  id          String    @id @default(cuid())
-  title       String
-  kind        String    @default("FEED")
+  id               String           @id @default(cuid())
+  title            String
+  kind             String           @default("FEED")
   /// DISCOVERY | ENGAGEMENT | CONVERSION
-  objective   String    @default("DISCOVERY")
-  category    String?
-  budgetCents Int       @default(0)
-  currency    String    @default("USD")
-  status      String    @default("DRAFT")
-  startsAt    DateTime?
-  endsAt      DateTime?
-  createdAt   DateTime  @default(now())
-  ownerUserId String?
-  owner       User?     @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
-  impressions Int       @default(0)
-  clicks      Int       @default(0)
-  conversions Int       @default(0)
-  ctaUrl      String?
-  mediaUrl    String?
-  body        String?
-  productId   String?
+  objective        String           @default("DISCOVERY")
+  category         String?
+  budgetCents      Int              @default(0)
+  currency         String           @default("USD")
+  status           String           @default("DRAFT")
+  startsAt         DateTime?
+  endsAt           DateTime?
+  createdAt        DateTime         @default(now())
+  ownerUserId      String?
+  owner            User?            @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
+  impressions      Int              @default(0)
+  clicks           Int              @default(0)
+  conversions      Int              @default(0)
+  ctaUrl           String?
+  mediaUrl         String?
+  body             String?
+  productId        String?
   influencerUserId String?
-  influencer  User?     @relation("CampaignInfluencer", fields: [influencerUserId], references: [id], onDelete: SetNull)
-  eventId     String?
-  event       Event?    @relation(fields: [eventId], references: [id], onDelete: SetNull)
-  challenges  DailyChallenge[]
+  influencer       User?            @relation("CampaignInfluencer", fields: [influencerUserId], references: [id], onDelete: SetNull)
+  eventId          String?
+  event            Event?           @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  challenges       DailyChallenge[]
 
   @@index([status, startsAt])
   @@index([objective, status])
@@ -1367,14 +1389,14 @@ model BrandCampaign {
 }
 
 model AccountBadge {
-  id        String           @id @default(cuid())
-  userId    String
-  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  kind      String
-  earnedAt  DateTime         @default(now())
-  lostAt    DateTime?
-  active    Boolean          @default(true)
-  cycleKey  String?
+  id       String    @id @default(cuid())
+  userId   String
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind     String
+  earnedAt DateTime  @default(now())
+  lostAt   DateTime?
+  active   Boolean   @default(true)
+  cycleKey String?
 
   @@unique([userId, kind])
   @@index([kind, active])
@@ -1382,13 +1404,13 @@ model AccountBadge {
 }
 
 model UserActivityDay {
-  id            String   @id @default(cuid())
-  userId        String
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  day           DateTime @db.Date
-  interactions  Int      @default(0)
-  city          String?
-  createdAt     DateTime @default(now())
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day          DateTime @db.Date
+  interactions Int      @default(0)
+  city         String?
+  createdAt    DateTime @default(now())
 
   @@unique([userId, day])
   @@index([day, interactions])
@@ -1412,13 +1434,13 @@ model UserMissionProgress {
 }
 
 model RewardGrant {
-  id          String    @id @default(cuid())
-  userId      String
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  kind        String
-  title       String
-  createdAt   DateTime  @default(now())
-  consumedAt  DateTime?
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind       String
+  title      String
+  createdAt  DateTime  @default(now())
+  consumedAt DateTime?
 
   @@index([userId, createdAt])
   @@map("reward_grant")
@@ -1438,31 +1460,31 @@ model UserFollow {
 }
 
 model DailyChallenge {
-  id                 String    @id @default(cuid())
-  title              String
-  body               String
-  category           String?
-  city               String?
-  startsAt           DateTime
-  endsAt             DateTime
+  id                String         @id @default(cuid())
+  title             String
+  body              String
+  category          String?
+  city              String?
+  startsAt          DateTime
+  endsAt            DateTime
   /// true = publié / programmé par owner-admin (seul type affiché feed)
-  programmed         Boolean   @default(true)
+  programmed        Boolean        @default(true)
   /// none | catalog | teaser — ancrage produit du challenge
-  productFocus       String    @default("none")
+  productFocus      String         @default("none")
   /// Produit publié (focus=catalog) → CTA fiche
-  productId          String?
-  product            Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productId         String?
+  product           Product?       @relation(fields: [productId], references: [id], onDelete: SetNull)
   /// Snapshot hors catalogue (focus=teaser) : title, image, priceCents, currency, shopName, note
-  productTeaser      Json?
+  productTeaser     Json?
   /// Média hero du challenge : { url, kind: image|video, posterUrl? } — jpg/png/webp/mp4/webm
-  spotlight          Json?
+  spotlight         Json?
   /// Événement billetterie lié — « Je relève » ouvre la fiche Event
-  eventId            String?
-  event              Event?    @relation(fields: [eventId], references: [id], onDelete: SetNull)
-  sponsorCampaignId  String?
-  sponsorCampaign    BrandCampaign? @relation(fields: [sponsorCampaignId], references: [id], onDelete: SetNull)
-  completions        Int       @default(0)
-  createdAt          DateTime  @default(now())
+  eventId           String?
+  event             Event?         @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  sponsorCampaignId String?
+  sponsorCampaign   BrandCampaign? @relation(fields: [sponsorCampaignId], references: [id], onDelete: SetNull)
+  completions       Int            @default(0)
+  createdAt         DateTime       @default(now())
 
   done ChallengeCompletion[]
 
@@ -1489,52 +1511,52 @@ model ChallengeCompletion {
 }
 
 model CreatorLive {
-  id               String    @id @default(cuid())
-  userId           String
-  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title            String
-  productId        String?
-  product          Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  id                 String    @id @default(cuid())
+  userId             String
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title              String
+  productId          String?
+  product            Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
   /// LIVE | PAUSED | ENDED
-  status           String    @default("LIVE")
-  startedAt        DateTime  @default(now())
-  endedAt          DateTime?
-  pausedAt         DateTime?
+  status             String    @default("LIVE")
+  startedAt          DateTime  @default(now())
+  endedAt            DateTime?
+  pausedAt           DateTime?
   /// connection | host | system
-  pauseReason      String?
+  pauseReason        String?
   /// normal | pause_timeout | host | connection
-  endReason        String?
-  lastHeartbeatAt  DateTime  @default(now())
+  endReason          String?
+  lastHeartbeatAt    DateTime  @default(now())
   /// Durée prévue (minutes) — alerte host avant la fin
-  plannedMinutes   Int       @default(60)
-  cameraOn         Boolean   @default(true)
-  micOn            Boolean   @default(true)
-  viewerPeak       Int       @default(0)
-  giftCents        Int       @default(0)
+  plannedMinutes     Int       @default(60)
+  cameraOn           Boolean   @default(true)
+  micOn              Boolean   @default(true)
+  viewerPeak         Int       @default(0)
+  giftCents          Int       @default(0)
   /// J’aime viewers (double-tap / bouton cœur)
-  likeCount        Int       @default(0)
+  likeCount          Int       @default(0)
   /// Fond décoratif CSS (aurora | sunset | …) — session live uniquement
-  backdropPreset   String?
+  backdropPreset     String?
   /// Image de fond custom (/uploads/…) — fichier supprimé à la fin du live
-  backdropUrl      String?
+  backdropUrl        String?
   /// Filtre vidéo (natural | hd | studio | …) — défaut natural
-  videoFilter      String?
+  videoFilter        String?
   /// Disposition scène multi-invités : rail | split | board
-  stageLayout      String    @default("rail")
+  stageLayout        String    @default("rail")
   /// true = live host-only : viewers ne peuvent pas demander à monter
-  guestJoinLocked  Boolean   @default(true)
+  guestJoinLocked    Boolean   @default(true)
   /// Stickers texte + cartes produit (x/y/scale %) visibles par les viewers
-  overlays         Json      @default("[]")
+  overlays           Json      @default("[]")
   /// Diffuseur a ouvert le catalogue — viewers voient la même liste
-  catalogOpen      Boolean   @default(false)
+  catalogOpen        Boolean   @default(false)
   /// Fiche produit présentée aux viewers (null = liste seule)
   presentedProductId String?
 
-  gifts    CreatorGift[]
-  chats    LiveChatMessage[]
-  guests   LiveGuest[]
+  gifts      CreatorGift[]
+  chats      LiveChatMessage[]
+  guests     LiveGuest[]
   rtcSignals LiveRtcSignal[]
-  viewers  LiveViewerPresence[]
+  viewers    LiveViewerPresence[]
 
   @@index([status, startedAt])
   @@index([userId, status])
@@ -1542,6 +1564,7 @@ model CreatorLive {
 }
 
 /// Présence viewers (heartbeat) — compte exact + liste host
+
 model LiveViewerPresence {
   id          String      @id @default(cuid())
   liveId      String
@@ -1565,6 +1588,7 @@ model LiveViewerPresence {
 }
 
 /// Follower / invité live (demande viewer OU invitation host)
+
 model LiveGuest {
   id          String      @id @default(cuid())
   liveId      String
@@ -1589,17 +1613,18 @@ model LiveGuest {
 }
 
 /// Offre / réponse / candidats ICE entre peers (host, invités, viewers)
+
 model LiveRtcSignal {
-  id          String      @id @default(cuid())
-  liveId      String
-  live        CreatorLive @relation(fields: [liveId], references: [id], onDelete: Cascade)
-  fromPeerId  String
-  toPeerId    String
+  id         String      @id @default(cuid())
+  liveId     String
+  live       CreatorLive @relation(fields: [liveId], references: [id], onDelete: Cascade)
+  fromPeerId String
+  toPeerId   String
   /// offer | answer | ice
-  kind        String
-  payload     Json
-  createdAt   DateTime    @default(now())
-  consumedAt  DateTime?
+  kind       String
+  payload    Json
+  createdAt  DateTime    @default(now())
+  consumedAt DateTime?
 
   @@index([liveId, toPeerId, consumedAt])
   @@index([createdAt])
@@ -1607,18 +1632,18 @@ model LiveRtcSignal {
 }
 
 model CreatorGift {
-  id                   String      @id @default(cuid())
+  id                   String       @id @default(cuid())
   fromUserId           String
-  from                 User        @relation("GiftsSent", fields: [fromUserId], references: [id], onDelete: Cascade)
+  from                 User         @relation("GiftsSent", fields: [fromUserId], references: [id], onDelete: Cascade)
   toUserId             String
-  to                   User        @relation("GiftsReceived", fields: [toUserId], references: [id], onDelete: Cascade)
+  to                   User         @relation("GiftsReceived", fields: [toUserId], references: [id], onDelete: Cascade)
   liveId               String?
   live                 CreatorLive? @relation(fields: [liveId], references: [id], onDelete: SetNull)
   kind                 String
   amountCents          Int
-  currency             String      @default("USD")
-  clientIdempotencyKey String?     @unique
-  createdAt            DateTime    @default(now())
+  currency             String       @default("USD")
+  clientIdempotencyKey String?      @unique
+  createdAt            DateTime     @default(now())
 
   @@index([toUserId, createdAt])
   @@index([fromUserId, createdAt])
@@ -1640,6 +1665,7 @@ model LiveChatMessage {
 }
 
 /// Reçu / preuve de remise (retrait boutique OU livraison) — QR à scanner
+
 model PickupReceipt {
   id         String    @id @default(cuid())
   orderId    String    @unique
@@ -1678,6 +1704,7 @@ model DeliveryEvent {
 
 /// Points GPS du livreur pendant une course active. Purgés après la durée
 /// de conservation (DELIVERY_GPS_RETENTION_DAYS, 30 j par défaut).
+
 model DeliveryLocation {
   id         String   @id @default(cuid())
   courierId  String
@@ -1702,6 +1729,7 @@ model DeliveryLocation {
 
 /// Preuve de livraison (photo, code de remise). Lisible seulement par
 /// l'acheteur, le livreur, la boutique et l'admin.
+
 model DeliveryProof {
   id              String   @id @default(cuid())
   orderId         String
@@ -1744,6 +1772,7 @@ model DeliveryIncident {
 // ─── Notification engine (push + cloche) ──────────────────────────
 
 /// Jeton Expo Push d'un appareil. Un utilisateur peut en avoir plusieurs.
+
 model PushDevice {
   id             String    @id @default(cuid())
   userId         String
@@ -1771,6 +1800,7 @@ model PushDevice {
 }
 
 /// Un envoi (cloche + push) pour un destinataire. File traitée par le worker.
+
 model NotificationJob {
   id            String    @id @default(cuid())
   userId        String
@@ -1807,6 +1837,7 @@ model NotificationJob {
 }
 
 /// Suivi par appareil : ACCEPTED (ticket Expo) n'est pas une livraison.
+
 model PushDelivery {
   id               String          @id @default(cuid())
   jobId            String
@@ -1865,48 +1896,50 @@ enum MsgChannel {
 }
 
 /// Config unique (org système) — Klambo / Infobip SMS / Infobip WhatsApp
+
 model MessagingConfig {
-  id                    String           @id @default(cuid())
-  organizationId        String           @unique
-  organization          Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  whatsappProvider      WhatsappProvider @default(klambo)
+  id                   String           @id @default(cuid())
+  organizationId       String           @unique
+  organization         Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  whatsappProvider     WhatsappProvider @default(klambo)
   /// Klambo
-  klamboApiKeyEnc       String?
-  klamboBaseUrl         String           @default("https://whatsapp-api.klambocore.com")
-  klamboDefaultCountry  String           @default("CD")
+  klamboApiKeyEnc      String?
+  klamboBaseUrl        String           @default("https://whatsapp-api.klambocore.com")
+  klamboDefaultCountry String           @default("CD")
   /// Infobip SMS
-  smsApiKeyEnc          String?
-  smsBaseUrl            String           @default("https://l2gerd.api.infobip.com")
-  smsSender             String           @default("ChipShop")
+  smsApiKeyEnc         String?
+  smsBaseUrl           String           @default("https://l2gerd.api.infobip.com")
+  smsSender            String           @default("ChipShop")
   /// Infobip WhatsApp
-  waApiKeyEnc           String?
-  waBaseUrl             String           @default("https://l2gerd.api.infobip.com")
-  waFromNumber          String?
-  notifySms             Boolean          @default(true)
-  notifyWhatsapp        Boolean          @default(true)
-  notifyEmail           Boolean          @default(true)
-  brandPrefix           String           @default("Chip Shop")
-  createdAt             DateTime         @default(now())
-  updatedAt             DateTime         @updatedAt
+  waApiKeyEnc          String?
+  waBaseUrl            String           @default("https://l2gerd.api.infobip.com")
+  waFromNumber         String?
+  notifySms            Boolean          @default(true)
+  notifyWhatsapp       Boolean          @default(true)
+  notifyEmail          Boolean          @default(true)
+  brandPrefix          String           @default("Chip Shop")
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
 
   @@map("messaging_config")
 }
 
 /// Templates uniques owner — partagés par tous les vendeurs
+
 model MessageTemplate {
-  id                  String     @id @default(cuid())
+  id                  String       @id @default(cuid())
   organizationId      String
   organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   /// Clé événement: COURIER_ASSIGNED, COURIER_NEAR_100M, PICKED_UP…
   eventKey            String
   name                String
-  channel             MsgChannel @default(whatsapp)
+  channel             MsgChannel   @default(whatsapp)
   body                String
   infobipTemplateName String?
-  infobipLanguage     String     @default("fr")
-  isActive            Boolean    @default(true)
-  createdAt           DateTime   @default(now())
-  updatedAt           DateTime   @updatedAt
+  infobipLanguage     String       @default("fr")
+  isActive            Boolean      @default(true)
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
 
   @@unique([organizationId, eventKey, channel])
   @@index([organizationId, eventKey])
@@ -1914,17 +1947,17 @@ model MessageTemplate {
 }
 
 model NotificationLog {
-  id        String   @id @default(cuid())
+  id        String     @id @default(cuid())
   orderId   String?
-  order     Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  order     Order?     @relation(fields: [orderId], references: [id], onDelete: SetNull)
   eventKey  String
   channel   MsgChannel
   toPhone   String
   body      String
-  status    String   @default("SENT")
+  status    String     @default("SENT")
   provider  String?
   error     String?
-  createdAt DateTime @default(now())
+  createdAt DateTime   @default(now())
 
   @@index([orderId, eventKey])
   @@map("notification_log")
@@ -1992,28 +2025,29 @@ enum WithdrawalStatus {
 }
 
 /// Singleton owner — pourcentages éditables (bps, 500 = 5 %).
+
 model PlatformFeeSettings {
-  id                           String   @id @default("default")
-  depositFeeBps                Int      @default(500)
-  depositCinetPayBps           Int      @default(300)
-  withdrawFeeBps               Int      @default(500)
-  withdrawCinetPayBps          Int      @default(300)
-  transferExternalFeeBps       Int      @default(500)
-  transferExternalCinetPayBps  Int      @default(300)
-  transferInternalFeeBps       Int      @default(0)
-  saleFeeBpsDefault            Int      @default(500)
+  id                          String   @id @default("default")
+  depositFeeBps               Int      @default(500)
+  depositCinetPayBps          Int      @default(300)
+  withdrawFeeBps              Int      @default(500)
+  withdrawCinetPayBps         Int      @default(300)
+  transferExternalFeeBps      Int      @default(500)
+  transferExternalCinetPayBps Int      @default(300)
+  transferInternalFeeBps      Int      @default(0)
+  saleFeeBpsDefault           Int      @default(500)
   /// Part ShipShop sur le prix course (reste = coursier). Défaut 10 %.
-  shippingFeeBps               Int      @default(1000)
-  updatedAt                    DateTime @updatedAt
+  shippingFeeBps              Int      @default(1000)
+  updatedAt                   DateTime @updatedAt
 
   @@map("platform_fee_settings")
 }
 
 model PlatformTreasury {
-  id       String @id @default("chipshop")
-  usdCents Int    @default(0)
-  cdfCents Int    @default(0)
-  kwCents  Int    @default(0)
+  id        String   @id @default("chipshop")
+  usdCents  Int      @default(0)
+  cdfCents  Int      @default(0)
+  kwCents   Int      @default(0)
   updatedAt DateTime @updatedAt
 
   @@map("platform_treasury")
@@ -2052,20 +2086,20 @@ model PlatformFee {
 }
 
 model Withdrawal {
-  id                   String           @id @default(cuid())
+  id                   String              @id @default(cuid())
   userId               String
-  user                 User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                 User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   bucket               WalletBucket
-  currency             String           @default("USD")
+  currency             String              @default("USD")
   grossCents           Int
-  feeCents             Int              @default(0)
+  feeCents             Int                 @default(0)
   netCents             Int
-  status               WithdrawalStatus @default(PENDING)
+  status               WithdrawalStatus    @default(PENDING)
   provider             MobileMoneyProvider
   phone                String
-  clientIdempotencyKey String?          @unique
-  createdAt            DateTime         @default(now())
-  updatedAt            DateTime         @updatedAt
+  clientIdempotencyKey String?             @unique
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
   paidAt               DateTime?
   platformFees         PlatformFee[]
 
@@ -2103,21 +2137,21 @@ enum PromoStatus {
 }
 
 model ProductPromo {
-  id                   String      @id @default(cuid())
+  id                   String            @id @default(cuid())
   shopId               String
-  shop                 Shop        @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shop                 Shop              @relation(fields: [shopId], references: [id], onDelete: Cascade)
   productId            String
-  product              Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product              Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
   percent              Int
   tier                 String
   startsAt             DateTime
   endsAt               DateTime?
-  status               PromoStatus @default(ACTIVE)
+  status               PromoStatus       @default(ACTIVE)
   compareAtSnapshot    Int
-  flagged              Boolean     @default(false)
+  flagged              Boolean           @default(false)
   clientIdempotencyKey String?
-  createdAt            DateTime    @default(now())
-  updatedAt            DateTime    @updatedAt
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
   ledgers              ShipPointLedger[]
 
   @@unique([shopId, clientIdempotencyKey])
@@ -2157,15 +2191,15 @@ model ShipPointLedger {
 }
 
 model ShopRewardState {
-  shopId                    String   @id
-  shop                      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  pointsBalance             Int      @default(0)
-  sellerTier                String   @default("BRONZE")
-  commissionGrantRemaining  Int      @default(0)
-  commissionBpsOff          Int      @default(0)
-  shipCashMonthCents        Int      @default(0)
-  shipCashMonthKey          String   @default("")
-  updatedAt                 DateTime @updatedAt
+  shopId                   String   @id
+  shop                     Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  pointsBalance            Int      @default(0)
+  sellerTier               String   @default("BRONZE")
+  commissionGrantRemaining Int      @default(0)
+  commissionBpsOff         Int      @default(0)
+  shipCashMonthCents       Int      @default(0)
+  shipCashMonthKey         String   @default("")
+  updatedAt                DateTime @updatedAt
 
   @@map("shop_reward_state")
 }
@@ -2202,43 +2236,43 @@ enum TicketRefundStatus {
 }
 
 model Event {
-  id                 String               @id @default(cuid())
-  title              String
-  description        String               @default("")
-  imageUrl           String?
-  venue              String
-  city               String
-  currency           String               @default("USD")
+  id               String                @id @default(cuid())
+  title            String
+  description      String                @default("")
+  imageUrl         String?
+  venue            String
+  city             String
+  currency         String                @default("USD")
   /// Taux du jour figé à la création : 1 $US = N CDF
-  fxCdfPerUsd        Int                  @default(2400)
+  fxCdfPerUsd      Int                   @default(2400)
   /// Taux du jour figé à la création : 1 $US = N KW
-  fxKwPerUsd         Int                  @default(1)
-  fxRateUpdatedAt    DateTime?
-  capacity           Int?
-  accessNote         String?
-  status             EventStatus          @default(DRAFT)
-  organizerKind      EventOrganizerKind   @default(ARTIST)
-  organizerName      String
-  organizerUserId    String
-  organizer          User                 @relation("EventOrganizer", fields: [organizerUserId], references: [id], onDelete: Restrict)
-  createdByUserId    String
-  createdBy          User                 @relation("EventCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  platformFeeMode    PlatformTicketFeeMode @default(PERCENT)
-  platformFeeBps     Int                  @default(1000)
-  platformFeeCents   Int                  @default(0)
-  startsAt           DateTime
-  endsAt             DateTime
-  salesStartsAt      DateTime?
-  salesEndsAt        DateTime?
-  accessStartsAt     DateTime?
-  accessEndsAt       DateTime?
-  settledAt          DateTime?
-  createdAt          DateTime             @default(now())
-  updatedAt          DateTime             @updatedAt
-  ticketTypes        TicketType[]
-  tickets            Ticket[]
-  campaigns          BrandCampaign[]
-  challenges         DailyChallenge[]
+  fxKwPerUsd       Int                   @default(1)
+  fxRateUpdatedAt  DateTime?
+  capacity         Int?
+  accessNote       String?
+  status           EventStatus           @default(DRAFT)
+  organizerKind    EventOrganizerKind    @default(ARTIST)
+  organizerName    String
+  organizerUserId  String
+  organizer        User                  @relation("EventOrganizer", fields: [organizerUserId], references: [id], onDelete: Restrict)
+  createdByUserId  String
+  createdBy        User                  @relation("EventCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  platformFeeMode  PlatformTicketFeeMode @default(PERCENT)
+  platformFeeBps   Int                   @default(1000)
+  platformFeeCents Int                   @default(0)
+  startsAt         DateTime
+  endsAt           DateTime
+  salesStartsAt    DateTime?
+  salesEndsAt      DateTime?
+  accessStartsAt   DateTime?
+  accessEndsAt     DateTime?
+  settledAt        DateTime?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  ticketTypes      TicketType[]
+  tickets          Ticket[]
+  campaigns        BrandCampaign[]
+  challenges       DailyChallenge[]
 
   @@index([status, startsAt])
   @@index([organizerUserId])
@@ -2247,33 +2281,33 @@ model Event {
 }
 
 model TicketType {
-  id         String   @id @default(cuid())
-  eventId    String
-  event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  name       String
-  description String  @default("")
-  priceCents Int
-  quota      Int
-  soldCount  Int      @default(0)
-  sortOrder  Int      @default(0)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  tickets    Ticket[]
+  id          String   @id @default(cuid())
+  eventId     String
+  event       Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name        String
+  description String   @default("")
+  priceCents  Int
+  quota       Int
+  soldCount   Int      @default(0)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  tickets     Ticket[]
 
   @@index([eventId])
   @@map("ticket_type")
 }
 
 model Ticket {
-  id               String        @id @default(cuid())
+  id               String                @id @default(cuid())
   eventId          String
-  event            Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  event            Event                 @relation(fields: [eventId], references: [id], onDelete: Restrict)
   typeId           String
-  type             TicketType    @relation(fields: [typeId], references: [id], onDelete: Restrict)
+  type             TicketType            @relation(fields: [typeId], references: [id], onDelete: Restrict)
   buyerUserId      String
-  buyer            User          @relation("TicketBuyer", fields: [buyerUserId], references: [id], onDelete: Cascade)
-  status           TicketStatus  @default(PAID)
-  currency         String        @default("USD")
+  buyer            User                  @relation("TicketBuyer", fields: [buyerUserId], references: [id], onDelete: Cascade)
+  status           TicketStatus          @default(PAID)
+  currency         String                @default("USD")
   purchaseCents    Int
   platformFeeCents Int
   organizerCents   Int
@@ -2282,11 +2316,11 @@ model Ticket {
   code             String
   checkedInAt      DateTime?
   checkedInById    String?
-  checkedInBy      User?         @relation("TicketChecker", fields: [checkedInById], references: [id], onDelete: SetNull)
+  checkedInBy      User?                 @relation("TicketChecker", fields: [checkedInById], references: [id], onDelete: SetNull)
   settledAt        DateTime?
-  clawbackFailed   Boolean       @default(false)
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
+  clawbackFailed   Boolean               @default(false)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
   refundRequests   TicketRefundRequest[]
   platformFees     PlatformFee[]
 
@@ -2319,17 +2353,17 @@ model TicketRefundRequest {
 // ─── Customer Intelligence System (CIS) ─────────────────────────────
 
 model CisConsent {
-  id              String    @id @default(cuid())
-  userId          String
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// accepted | refused | withdrawn
-  status          String
-  policyVersion   String
-  scopes          Json      @default("[]")
-  decidedAt       DateTime  @default(now())
-  withdrawnAt     DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  status        String
+  policyVersion String
+  scopes        Json      @default("[]")
+  decidedAt     DateTime  @default(now())
+  withdrawnAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@index([userId, decidedAt])
   @@index([userId, status])
@@ -2361,16 +2395,16 @@ model CisEvent {
 }
 
 model CisPreference {
-  id          String   @id @default(cuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// category | shop | token
-  kind        String
-  key         String
-  score       Float    @default(0)
-  factors     Json     @default("{}")
-  updatedAt   DateTime @default(now()) @updatedAt
-  createdAt   DateTime @default(now())
+  kind      String
+  key       String
+  score     Float    @default(0)
+  factors   Json     @default("{}")
+  updatedAt DateTime @default(now()) @updatedAt
+  createdAt DateTime @default(now())
 
   @@unique([userId, kind, key])
   @@index([userId, score])
@@ -2378,15 +2412,15 @@ model CisPreference {
 }
 
 model CisRecommendation {
-  id          String   @id @default(cuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  productId   String
-  score       Float
-  reasons     Json     @default("[]")
-  surface     String   @default("foryou")
-  createdAt   DateTime @default(now())
-  expiresAt   DateTime?
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  score     Float
+  reasons   Json      @default("[]")
+  surface   String    @default("foryou")
+  createdAt DateTime  @default(now())
+  expiresAt DateTime?
 
   @@index([userId, surface, score])
   @@index([productId])
@@ -2411,6 +2445,7 @@ model CisAdminAudit {
 // ─── Anti-scraping / security center ────────────────────────────────
 
 /// Compteurs de débit API partagés entre instances (Postgres, pas Redis).
+
 model ApiThrottle {
   id          String   @id @default(cuid())
   key         String   @unique
@@ -2422,6 +2457,7 @@ model ApiThrottle {
 }
 
 /// Événements de détection (rétention gérée côté ops).
+
 model SecurityEvent {
   id        String   @id @default(cuid())
   type      String
@@ -2442,6 +2478,7 @@ model SecurityEvent {
 }
 
 /// Restrictions temporaires (compte / session / IP hashée).
+
 model SecurityRestriction {
   id         String    @id @default(cuid())
   /// USER | SESSION | IP
@@ -2514,6 +2551,7 @@ enum ShipDealEventType {
 
 /// IN_STOCK = comportement historique (le paiement crée tout de suite une
 /// commande classique sur stock réel). PREORDER = achat anticipé 2.0.
+
 enum ShipDealMode {
   IN_STOCK
   PREORDER
@@ -2521,6 +2559,7 @@ enum ShipDealMode {
 
 /// Étapes d'une précommande après paiement (ShipDeal.status = PAID).
 /// Transitions contrôlées côté serveur : `src/lib/shipdeal-preorder/stages.ts`.
+
 enum ShipDealStage {
   /// Payé, approvisionnement pas encore lancé
   SUPPLY_PENDING
@@ -2598,82 +2637,90 @@ enum StockMovementKind {
 }
 
 /// Offre privée négociée. Ne modifie jamais Product.priceCents.
+
 model ShipDeal {
-  id               String         @id @default(cuid())
+  id                       String          @id @default(cuid())
   /// Jeton opaque non prévisible (URL /deal/:token)
-  token            String         @unique
-  conversationId   String
-  conversation     Conversation   @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  shopId           String
-  shop             Shop           @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  productId        String
-  product          Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
-  sellerUserId     String
-  seller           User           @relation("ShipDealSeller", fields: [sellerUserId], references: [id], onDelete: Cascade)
-  buyerUserId      String
-  buyer            User           @relation("ShipDealBuyer", fields: [buyerUserId], references: [id], onDelete: Cascade)
+  token                    String          @unique
+  conversationId           String
+  conversation             Conversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  shopId                   String
+  shop                     Shop            @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  productId                String
+  product                  Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sellerUserId             String
+  seller                   User            @relation("ShipDealSeller", fields: [sellerUserId], references: [id], onDelete: Cascade)
+  buyerUserId              String
+  buyer                    User            @relation("ShipDealBuyer", fields: [buyerUserId], references: [id], onDelete: Cascade)
   /// Instantané du prix public au moment de la création (immuable)
-  publicPriceCents Int
+  publicPriceCents         Int
   /// Prix unitaire négocié (≤ publicPriceCents)
-  negotiatedCents  Int
-  quantity         Int            @default(1)
-  discountCents    Int
+  negotiatedCents          Int
+  quantity                 Int             @default(1)
+  discountCents            Int
   /// Pourcentage de réduction, 2 décimales (ex. 15.00)
-  discountPercent  Decimal        @db.Decimal(7, 2)
-  shippingCents    Int            @default(0)
+  discountPercent          Decimal         @db.Decimal(7, 2)
+  shippingCents            Int             @default(0)
   /// (negotiatedCents × quantity) + shippingCents
-  totalCents       Int
-  currency         String         @default("USD")
-  note             String?
-  status           ShipDealStatus @default(DRAFT)
-  expiresAt        DateTime?
-  acceptedAt       DateTime?
-  paidAt           DateTime?
-  cancelledAt      DateTime?
-  orderId          String?        @unique
-  order            Order?         @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  totalCents               Int
+  currency                 String          @default("USD")
+  note                     String?
+  status                   ShipDealStatus  @default(DRAFT)
+  expiresAt                DateTime?
+  acceptedAt               DateTime?
+  paidAt                   DateTime?
+  cancelledAt              DateTime?
+  orderId                  String?         @unique
+  order                    Order?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
   // ─── ShipDeal 2.0 (précommande) ───
-  mode             ShipDealMode   @default(IN_STOCK)
+  mode                     ShipDealMode    @default(IN_STOCK)
   /// Null tant que l'offre n'est pas une précommande payée
-  stage            ShipDealStage?
-  stageAt          DateTime?
+  stage                    ShipDealStage?
+  stageAt                  DateTime?
   /// Variante exacte réservée (texte, comme Order.optionColor / optionSize)
-  optionColor      String?
-  optionSize       String?
+  optionColor              String?
+  optionSize               String?
   /// Unités attribuées (≤ quantity, contrainte SQL)
-  allocatedQty     Int            @default(0)
+  allocatedQty             Int             @default(0)
   /// Lot d'approvisionnement qui couvre cette précommande
-  supplyId         String?
-  supply           ShipDealSupply? @relation(fields: [supplyId], references: [id], onDelete: SetNull)
+  supplyId                 String?
+  supply                   ShipDealSupply? @relation(fields: [supplyId], references: [id], onDelete: SetNull)
   /// Délai annoncé (estimation, jamais une garantie)
-  estimatedReadyAt DateTime?
-  delayedAt        DateTime?
-  delayReason      String?
-  readyAt          DateTime?
-  readyNotifiedAt  DateTime?
-  completedAt      DateTime?
-  cancelRequestedAt DateTime?
-  cancelReason     String?
-  refundedAt       DateTime?
-  refundedCents    Int?
+  estimatedReadyAt         DateTime?
+  delayedAt                DateTime?
+  delayReason              String?
+  readyAt                  DateTime?
+  readyNotifiedAt          DateTime?
+  completedAt              DateTime?
+  cancelRequestedAt        DateTime?
+  cancelReason             String?
+  refundedAt               DateTime?
+  refundedCents            Int?
   /// Avance vendeur (boutique vérifiée) : prix net crédité au portefeuille
   /// vendeur dès le paiement de la précommande, pour préparer la commande.
-  sellerAdvanceCents     Int?
+  sellerAdvanceCents       Int?
   /// Commission ShipShop retenue sur l'avance (enregistrée à la remise)
-  sellerAdvanceFeeCents  Int?
-  sellerAdvanceFeeBps    Int?
-  sellerAdvancedAt       DateTime?
+  sellerAdvanceFeeCents    Int?
+  sellerAdvanceFeeBps      Int?
+  sellerAdvancedAt         DateTime?
   /// Avance reprise au vendeur pour rembourser l'acheteur (annulation)
   sellerAdvanceReclaimedAt DateTime?
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
+  /// Annulée alors que le portefeuille vendeur ne couvrait pas l'avance :
+  /// remboursement de l'acheteur en attente, relancé automatiquement.
+  refundDueAt              DateTime?
+  /// Passé ce délai, les boutiques du vendeur sont suspendues.
+  refundDueDeadline        DateTime?
+  /// Suspension appliquée pour cette précommande (une seule fois)
+  refundDueSuspendedAt     DateTime?
+  createdAt                DateTime        @default(now())
+  updatedAt                DateTime        @updatedAt
 
-  negotiations ShipDealNegotiation[]
-  events       ShipDealEvent[]
-  payments     ShipDealPayment[]
-  messages     Message[]
-  allocations  ShipDealAllocation[]
-  fulfillments ShipDealFulfillment[]
+  negotiations   ShipDealNegotiation[]
+  events         ShipDealEvent[]
+  payments       ShipDealPayment[]
+  messages       Message[]
+  allocations    ShipDealAllocation[]
+  fulfillments   ShipDealFulfillment[]
   stockMovements StockMovement[]
 
   @@index([buyerUserId, status, createdAt])
@@ -2686,6 +2733,7 @@ model ShipDeal {
   @@index([productId, mode, stage])
   @@index([buyerUserId, mode, stage])
   @@index([supplyId])
+  @@index([refundDueAt])
   @@map("ship_deal")
 }
 
@@ -2707,23 +2755,23 @@ model ShipDealNegotiation {
 }
 
 model ShipDealPayment {
-  id          String   @id @default(cuid())
-  shipDealId  String
-  shipDeal    ShipDeal @relation(fields: [shipDealId], references: [id], onDelete: Cascade)
-  orderId     String?
-  amountCents Int
+  id             String    @id @default(cuid())
+  shipDealId     String
+  shipDeal       ShipDeal  @relation(fields: [shipDealId], references: [id], onDelete: Cascade)
+  orderId        String?
+  amountCents    Int
   /// PRODUCT (prix du produit) | DELIVERY (frais de livraison, payés à part)
-  kind        String   @default("PRODUCT")
-  currency    String   @default("USD")
+  kind           String    @default("PRODUCT")
+  currency       String    @default("USD")
   /// INITIATED | SUCCESS | FAILED | REFUNDED
-  status      String   @default("INITIATED")
-  paymentRef  String?
+  status         String    @default("INITIATED")
+  paymentRef     String?
   /// Une même tentative de paiement n'est jamais enregistrée deux fois
-  idempotencyKey String? @unique
+  idempotencyKey String?   @unique
   failureReason  String?
   refundedAt     DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@index([shipDealId, status])
   @@index([shipDealId, kind, status])
@@ -2732,41 +2780,42 @@ model ShipDealPayment {
 }
 
 /// Lot d'approvisionnement d'une boutique pour un produit + une variante.
+
 model ShipDealSupply {
-  id           String               @id @default(cuid())
-  shopId       String
-  shop         Shop                 @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  productId    String
-  product      Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
-  optionColor  String?
-  optionSize   String?
+  id                 String               @id @default(cuid())
+  shopId             String
+  shop               Shop                 @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  productId          String
+  product            Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  optionColor        String?
+  optionSize         String?
   /// Clé de rapprochement normalisée « couleur|taille » ("" = sans variante)
-  variantKey   String               @default("")
-  supplierName String?
-  supplierRef  String?
-  note         String?
-  expectedQty  Int
+  variantKey         String               @default("")
+  supplierName       String?
+  supplierRef        String?
+  note               String?
+  expectedQty        Int
   /// Cumuls (mis à jour dans la même transaction que les réceptions /
   /// attributions ; contraintes SQL : allocated ≤ accepted ≤ received).
-  receivedQty  Int                  @default(0)
-  acceptedQty  Int                  @default(0)
-  damagedQty   Int                  @default(0)
-  allocatedQty Int                  @default(0)
+  receivedQty        Int                  @default(0)
+  acceptedQty        Int                  @default(0)
+  damagedQty         Int                  @default(0)
+  allocatedQty       Int                  @default(0)
   /// Unités acceptées versées au stock libre (surplus)
-  releasedToStockQty Int            @default(0)
-  status       ShipDealSupplyStatus @default(PLANNED)
-  estimatedAt  DateTime?
+  releasedToStockQty Int                  @default(0)
+  status             ShipDealSupplyStatus @default(PLANNED)
+  estimatedAt        DateTime?
   /// Historique : [{ at, from, to, reason, byUserId }]
-  etaHistory   Json                 @default("[]")
-  createdByUserId String
-  startedAt    DateTime?
-  closedAt     DateTime?
-  createdAt    DateTime             @default(now())
-  updatedAt    DateTime             @updatedAt
+  etaHistory         Json                 @default("[]")
+  createdByUserId    String
+  startedAt          DateTime?
+  closedAt           DateTime?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
 
-  receipts    ShipDealReceipt[]
-  allocations ShipDealAllocation[]
-  deals       ShipDeal[]
+  receipts       ShipDealReceipt[]
+  allocations    ShipDealAllocation[]
+  deals          ShipDeal[]
   stockMovements StockMovement[]
 
   @@index([shopId, status, createdAt])
@@ -2775,28 +2824,29 @@ model ShipDealSupply {
 }
 
 /// Réception physique (partielle ou complète) d'un lot.
-model ShipDealReceipt {
-  id          String                @id @default(cuid())
-  supplyId    String
-  supply      ShipDealSupply        @relation(fields: [supplyId], references: [id], onDelete: Cascade)
-  receivedQty Int
-  /// Renseignés au contrôle (status VERIFIED)
-  acceptedQty Int                   @default(0)
-  damagedQty  Int                   @default(0)
-  missingQty  Int                   @default(0)
-  status      ShipDealReceiptStatus @default(PENDING_CHECK)
-  note        String?
-  photos      String[]              @default([])
-  receivedByUserId String
-  receivedAt  DateTime              @default(now())
-  verifiedByUserId String?
-  verifiedAt  DateTime?
-  /// Double réception (double clic, réseau) : une seule ligne
-  idempotencyKey String             @unique
-  createdAt   DateTime              @default(now())
-  updatedAt   DateTime              @updatedAt
 
-  allocations ShipDealAllocation[]
+model ShipDealReceipt {
+  id               String                @id @default(cuid())
+  supplyId         String
+  supply           ShipDealSupply        @relation(fields: [supplyId], references: [id], onDelete: Cascade)
+  receivedQty      Int
+  /// Renseignés au contrôle (status VERIFIED)
+  acceptedQty      Int                   @default(0)
+  damagedQty       Int                   @default(0)
+  missingQty       Int                   @default(0)
+  status           ShipDealReceiptStatus @default(PENDING_CHECK)
+  note             String?
+  photos           String[]              @default([])
+  receivedByUserId String
+  receivedAt       DateTime              @default(now())
+  verifiedByUserId String?
+  verifiedAt       DateTime?
+  /// Double réception (double clic, réseau) : une seule ligne
+  idempotencyKey   String                @unique
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  allocations    ShipDealAllocation[]
   stockMovements StockMovement[]
 
   @@index([supplyId, status])
@@ -2804,21 +2854,22 @@ model ShipDealReceipt {
 }
 
 /// Unités d'un lot attribuées à une précommande payée.
+
 model ShipDealAllocation {
-  id          String                   @id @default(cuid())
-  shipDealId  String
-  shipDeal    ShipDeal                 @relation(fields: [shipDealId], references: [id], onDelete: Cascade)
-  supplyId    String
-  supply      ShipDealSupply           @relation(fields: [supplyId], references: [id], onDelete: Cascade)
-  receiptId   String?
-  receipt     ShipDealReceipt?         @relation(fields: [receiptId], references: [id], onDelete: SetNull)
-  quantity    Int
-  status      ShipDealAllocationStatus @default(ACTIVE)
+  id                String                   @id @default(cuid())
+  shipDealId        String
+  shipDeal          ShipDeal                 @relation(fields: [shipDealId], references: [id], onDelete: Cascade)
+  supplyId          String
+  supply            ShipDealSupply           @relation(fields: [supplyId], references: [id], onDelete: Cascade)
+  receiptId         String?
+  receipt           ShipDealReceipt?         @relation(fields: [receiptId], references: [id], onDelete: SetNull)
+  quantity          Int
+  status            ShipDealAllocationStatus @default(ACTIVE)
   allocatedByUserId String?
-  releasedAt  DateTime?
-  releasedByUserId String?
-  releaseReason String?
-  createdAt   DateTime                 @default(now())
+  releasedAt        DateTime?
+  releasedByUserId  String?
+  releaseReason     String?
+  createdAt         DateTime                 @default(now())
 
   stockMovements StockMovement[]
 
@@ -2829,37 +2880,38 @@ model ShipDealAllocation {
 
 /// Choix de récupération d'une précommande prête (historique des demandes :
 /// un devis refusé reste tracé, une nouvelle demande crée une nouvelle ligne).
+
 model ShipDealFulfillment {
-  id          String                    @id @default(cuid())
-  shipDealId  String
-  shipDeal    ShipDeal                  @relation(fields: [shipDealId], references: [id], onDelete: Cascade)
-  type        FulfillmentType
-  status      ShipDealFulfillmentStatus @default(REQUESTED)
-  deliveryCity     String?
-  deliveryAddress  String?
-  deliveryCommune  String?
-  deliveryQuartier String?
-  deliveryAvenue   String?
-  deliveryParcelle String?
-  deliveryLat      Float?
-  deliveryLng      Float?
-  contactPhone     String?
+  id                String                    @id @default(cuid())
+  shipDealId        String
+  shipDeal          ShipDeal                  @relation(fields: [shipDealId], references: [id], onDelete: Cascade)
+  type              FulfillmentType
+  status            ShipDealFulfillmentStatus @default(REQUESTED)
+  deliveryCity      String?
+  deliveryAddress   String?
+  deliveryCommune   String?
+  deliveryQuartier  String?
+  deliveryAvenue    String?
+  deliveryParcelle  String?
+  deliveryLat       Float?
+  deliveryLng       Float?
+  contactPhone      String?
   /// Frais de livraison proposés (monnaie de l'offre)
-  feeCents    Int?
-  currency    String                    @default("USD")
-  distanceKm  Float?
-  zoneId      String?
-  quotedAt    DateTime?
-  quotedByUserId String?
-  confirmedAt DateTime?
-  refusedAt   DateTime?
-  cancelledAt DateTime?
+  feeCents          Int?
+  currency          String                    @default("USD")
+  distanceKm        Float?
+  zoneId            String?
+  quotedAt          DateTime?
+  quotedByUserId    String?
+  confirmedAt       DateTime?
+  refusedAt         DateTime?
+  cancelledAt       DateTime?
   /// Paiement DELIVERY (ShipDealPayment) et commande de remise créée
-  paymentId   String?
-  orderId     String?
+  paymentId         String?
+  orderId           String?
   requestedByUserId String
-  createdAt   DateTime                  @default(now())
-  updatedAt   DateTime                  @updatedAt
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
 
   @@index([shipDealId, status])
   @@index([status, createdAt])
@@ -2867,31 +2919,32 @@ model ShipDealFulfillment {
 }
 
 /// Journal des mouvements de stock (signé : + entrée, − sortie, par pool).
+
 model StockMovement {
-  id           String            @id @default(cuid())
-  shopId       String
-  shop         Shop              @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  productId    String
-  product      Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
-  optionColor  String?
-  optionSize   String?
-  variantKey   String            @default("")
-  kind         StockMovementKind
-  pool         StockPool
-  quantity     Int
-  supplyId     String?
-  supply       ShipDealSupply?   @relation(fields: [supplyId], references: [id], onDelete: SetNull)
-  receiptId    String?
-  receipt      ShipDealReceipt?  @relation(fields: [receiptId], references: [id], onDelete: SetNull)
-  allocationId String?
-  allocation   ShipDealAllocation? @relation(fields: [allocationId], references: [id], onDelete: SetNull)
-  shipDealId   String?
-  shipDeal     ShipDeal?         @relation(fields: [shipDealId], references: [id], onDelete: SetNull)
-  orderId      String?
-  actorUserId  String?
-  note         String?
-  idempotencyKey String?         @unique
-  createdAt    DateTime          @default(now())
+  id             String              @id @default(cuid())
+  shopId         String
+  shop           Shop                @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  productId      String
+  product        Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  optionColor    String?
+  optionSize     String?
+  variantKey     String              @default("")
+  kind           StockMovementKind
+  pool           StockPool
+  quantity       Int
+  supplyId       String?
+  supply         ShipDealSupply?     @relation(fields: [supplyId], references: [id], onDelete: SetNull)
+  receiptId      String?
+  receipt        ShipDealReceipt?    @relation(fields: [receiptId], references: [id], onDelete: SetNull)
+  allocationId   String?
+  allocation     ShipDealAllocation? @relation(fields: [allocationId], references: [id], onDelete: SetNull)
+  shipDealId     String?
+  shipDeal       ShipDeal?           @relation(fields: [shipDealId], references: [id], onDelete: SetNull)
+  orderId        String?
+  actorUserId    String?
+  note           String?
+  idempotencyKey String?             @unique
+  createdAt      DateTime            @default(now())
 
   @@index([productId, variantKey, createdAt])
   @@index([shopId, createdAt])
@@ -2943,32 +2996,32 @@ enum ExternalPlatform {
 }
 
 model ExternalConnection {
-  id                 String                   @id @default(cuid())
-  userId             String
-  user               User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  platform           ExternalPlatform
-  kind               ExternalConnectionKind
-  status             ExternalConnectionStatus @default(DISCONNECTED)
-  externalAccountId  String?
+  id                  String                   @id @default(cuid())
+  userId              String
+  user                User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform            ExternalPlatform
+  kind                ExternalConnectionKind
+  status              ExternalConnectionStatus @default(DISCONNECTED)
+  externalAccountId   String?
   externalAccountName String?
-  scopes             String[]                 @default([])
+  scopes              String[]                 @default([])
   /// AES-GCM payload from encryptSecret — never expose to clients
-  accessTokenEnc     String?
-  refreshTokenEnc    String?
-  tokenExpiresAt     DateTime?
-  lastSyncAt         DateTime?
-  lastError          String?
-  meta               Json                     @default("{}")
-  connectedAt        DateTime?
-  createdAt          DateTime                 @default(now())
-  updatedAt          DateTime                 @updatedAt
+  accessTokenEnc      String?
+  refreshTokenEnc     String?
+  tokenExpiresAt      DateTime?
+  lastSyncAt          DateTime?
+  lastError           String?
+  meta                Json                     @default("{}")
+  connectedAt         DateTime?
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
 
-  externalShops      ExternalShop[]
-  externalCatalogs   ExternalCatalog[]
-  externalMedia      ExternalMedia[]
-  importJobs         ImportJob[]
-  syncJobs           SyncJob[]
-  webhookEvents      ExternalWebhookEvent[]
+  externalShops    ExternalShop[]
+  externalCatalogs ExternalCatalog[]
+  externalMedia    ExternalMedia[]
+  importJobs       ImportJob[]
+  syncJobs         SyncJob[]
+  webhookEvents    ExternalWebhookEvent[]
 
   @@unique([userId, platform, kind])
   @@index([platform, status])
@@ -2976,19 +3029,19 @@ model ExternalConnection {
 }
 
 model ExternalShop {
-  id                   String             @id @default(cuid())
-  connectionId         String
-  connection           ExternalConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
-  externalId           String
-  name                 String
-  currency             String?
-  meta                 Json               @default("{}")
-  shipShopId           String?
-  createdAt            DateTime           @default(now())
-  updatedAt            DateTime           @updatedAt
+  id           String             @id @default(cuid())
+  connectionId String
+  connection   ExternalConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  externalId   String
+  name         String
+  currency     String?
+  meta         Json               @default("{}")
+  shipShopId   String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
 
-  catalogs             ExternalCatalog[]
-  products             ExternalProduct[]
+  catalogs ExternalCatalog[]
+  products ExternalProduct[]
 
   @@unique([connectionId, externalId])
   @@index([shipShopId])
@@ -2996,47 +3049,47 @@ model ExternalShop {
 }
 
 model ExternalCatalog {
-  id                   String             @id @default(cuid())
-  connectionId         String
-  connection           ExternalConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
-  externalShopId       String?
-  externalShop         ExternalShop?      @relation(fields: [externalShopId], references: [id], onDelete: SetNull)
-  externalId           String
-  name                 String
-  meta                 Json               @default("{}")
-  createdAt            DateTime           @default(now())
-  updatedAt            DateTime           @updatedAt
+  id             String             @id @default(cuid())
+  connectionId   String
+  connection     ExternalConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  externalShopId String?
+  externalShop   ExternalShop?      @relation(fields: [externalShopId], references: [id], onDelete: SetNull)
+  externalId     String
+  name           String
+  meta           Json               @default("{}")
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
 
-  products             ExternalProduct[]
+  products ExternalProduct[]
 
   @@unique([connectionId, externalId])
   @@map("external_catalog")
 }
 
 model ExternalProduct {
-  id                   String             @id @default(cuid())
-  externalShopId       String?
-  externalShop         ExternalShop?      @relation(fields: [externalShopId], references: [id], onDelete: Cascade)
-  externalCatalogId    String?
-  externalCatalog      ExternalCatalog?   @relation(fields: [externalCatalogId], references: [id], onDelete: SetNull)
-  platform             ExternalPlatform
-  externalId           String
-  sku                  String?
-  title                String
-  description          String?
-  priceCents           Int?
-  currency             String?
-  images               String[]           @default([])
-  variants             Json               @default("[]")
-  quantity             Int?
-  status               String?
-  raw                  Json               @default("{}")
-  importedAt           DateTime?
-  lastSyncedAt         DateTime?
-  createdAt            DateTime           @default(now())
-  updatedAt            DateTime           @updatedAt
+  id                String           @id @default(cuid())
+  externalShopId    String?
+  externalShop      ExternalShop?    @relation(fields: [externalShopId], references: [id], onDelete: Cascade)
+  externalCatalogId String?
+  externalCatalog   ExternalCatalog? @relation(fields: [externalCatalogId], references: [id], onDelete: SetNull)
+  platform          ExternalPlatform
+  externalId        String
+  sku               String?
+  title             String
+  description       String?
+  priceCents        Int?
+  currency          String?
+  images            String[]         @default([])
+  variants          Json             @default("[]")
+  quantity          Int?
+  status            String?
+  raw               Json             @default("{}")
+  importedAt        DateTime?
+  lastSyncedAt      DateTime?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 
-  mappings             ProductExternalMapping[]
+  mappings ProductExternalMapping[]
 
   @@unique([platform, externalId])
   @@index([externalShopId])
@@ -3045,17 +3098,17 @@ model ExternalProduct {
 }
 
 model ProductExternalMapping {
-  id                 String          @id @default(cuid())
-  productId          String
-  product            Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
-  externalProductId  String
-  externalProduct    ExternalProduct @relation(fields: [externalProductId], references: [id], onDelete: Cascade)
-  platform           ExternalPlatform
-  externalId         String
+  id                String           @id @default(cuid())
+  productId         String
+  product           Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
+  externalProductId String
+  externalProduct   ExternalProduct  @relation(fields: [externalProductId], references: [id], onDelete: Cascade)
+  platform          ExternalPlatform
+  externalId        String
   /// field ownership: { price: "local"|"remote", description, images, stock }
-  fieldOwnership     Json            @default("{}")
-  createdAt          DateTime        @default(now())
-  updatedAt          DateTime        @updatedAt
+  fieldOwnership    Json             @default("{}")
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 
   @@unique([platform, externalId])
   @@unique([productId, externalProductId])
@@ -3064,19 +3117,19 @@ model ProductExternalMapping {
 }
 
 model ExternalMedia {
-  id                   String             @id @default(cuid())
-  connectionId         String
-  connection           ExternalConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
-  platform             ExternalPlatform
-  externalId           String
-  title                String?
-  thumbnailUrl         String?
-  embedUrl             String?
-  durationMs           Int?
-  productId            String?
-  meta                 Json               @default("{}")
-  createdAt            DateTime           @default(now())
-  updatedAt            DateTime           @updatedAt
+  id           String             @id @default(cuid())
+  connectionId String
+  connection   ExternalConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  platform     ExternalPlatform
+  externalId   String
+  title        String?
+  thumbnailUrl String?
+  embedUrl     String?
+  durationMs   Int?
+  productId    String?
+  meta         Json               @default("{}")
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
 
   @@unique([connectionId, externalId])
   @@index([productId])
@@ -3092,24 +3145,24 @@ enum ImportJobStatus {
 }
 
 model ImportJob {
-  id                   String          @id @default(cuid())
-  userId               String
-  user                 User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  connectionId         String?
-  connection           ExternalConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
-  shopId               String?
-  status               ImportJobStatus @default(PENDING)
-  platform             ExternalPlatform
-  totalItems           Int             @default(0)
-  importedItems        Int             @default(0)
-  skippedItems         Int             @default(0)
-  errorMessage         String?
-  meta                 Json            @default("{}")
-  createdAt            DateTime        @default(now())
-  updatedAt            DateTime        @updatedAt
-  completedAt          DateTime?
+  id            String              @id @default(cuid())
+  userId        String
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connectionId  String?
+  connection    ExternalConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+  shopId        String?
+  status        ImportJobStatus     @default(PENDING)
+  platform      ExternalPlatform
+  totalItems    Int                 @default(0)
+  importedItems Int                 @default(0)
+  skippedItems  Int                 @default(0)
+  errorMessage  String?
+  meta          Json                @default("{}")
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  completedAt   DateTime?
 
-  items                ImportJobItem[]
+  items ImportJobItem[]
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
@@ -3117,15 +3170,15 @@ model ImportJob {
 }
 
 model ImportJobItem {
-  id                   String   @id @default(cuid())
-  jobId                String
-  job                  ImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  externalId           String
-  productId            String?
-  status               String   @default("PENDING")
-  errorMessage         String?
-  meta                 Json     @default("{}")
-  createdAt            DateTime @default(now())
+  id           String    @id @default(cuid())
+  jobId        String
+  job          ImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  externalId   String
+  productId    String?
+  status       String    @default("PENDING")
+  errorMessage String?
+  meta         Json      @default("{}")
+  createdAt    DateTime  @default(now())
 
   @@index([jobId])
   @@map("import_job_item")
@@ -3138,20 +3191,20 @@ enum SyncJobMode {
 }
 
 model SyncJob {
-  id                   String          @id @default(cuid())
-  userId               String
-  user                 User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  connectionId         String
-  connection           ExternalConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
-  mode                 SyncJobMode     @default(MANUAL)
-  status               ImportJobStatus @default(PENDING)
-  errorMessage         String?
-  meta                 Json            @default("{}")
-  createdAt            DateTime        @default(now())
-  updatedAt            DateTime        @updatedAt
-  completedAt          DateTime?
+  id           String             @id @default(cuid())
+  userId       String
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connectionId String
+  connection   ExternalConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  mode         SyncJobMode        @default(MANUAL)
+  status       ImportJobStatus    @default(PENDING)
+  errorMessage String?
+  meta         Json               @default("{}")
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  completedAt  DateTime?
 
-  history              SyncHistory[]
+  history SyncHistory[]
 
   @@index([connectionId, createdAt])
   @@index([status, createdAt])
@@ -3159,29 +3212,65 @@ model SyncJob {
 }
 
 model SyncHistory {
-  id                   String   @id @default(cuid())
-  syncJobId            String
-  syncJob              SyncJob  @relation(fields: [syncJobId], references: [id], onDelete: Cascade)
-  externalId           String?
-  changeType           String
-  detail               Json     @default("{}")
-  createdAt            DateTime @default(now())
+  id         String   @id @default(cuid())
+  syncJobId  String
+  syncJob    SyncJob  @relation(fields: [syncJobId], references: [id], onDelete: Cascade)
+  externalId String?
+  changeType String
+  detail     Json     @default("{}")
+  createdAt  DateTime @default(now())
 
   @@index([syncJobId])
   @@map("sync_history")
 }
 
 model ExternalWebhookEvent {
-  id                   String             @id @default(cuid())
-  connectionId         String?
-  connection           ExternalConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
-  platform             ExternalPlatform
-  eventType            String
-  payload              Json               @default("{}")
-  processedAt          DateTime?
-  createdAt            DateTime           @default(now())
+  id           String              @id @default(cuid())
+  connectionId String?
+  connection   ExternalConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+  platform     ExternalPlatform
+  eventType    String
+  payload      Json                @default("{}")
+  processedAt  DateTime?
+  createdAt    DateTime            @default(now())
 
   @@index([platform, createdAt])
   @@index([connectionId])
   @@map("external_webhook_event")
+}
+
+enum ContentReportStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+}
+
+/// Signalement « Signaler » (app + web) : produit, boutique, compte, story,
+/// live, commentaire, message… Revu par l'owner / admin plateforme.
+
+model ContentReport {
+  id           String              @id @default(cuid())
+  reporterId   String
+  reporter     User                @relation("ContentReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  /// PRODUCT | SHOP | USER | STORY | LIVE | COMMENT | LIVE_CHAT | MESSAGE | CONVERSATION | WANTED | EVENT
+  targetType   String
+  targetId     String
+  /// Compte visé (propriétaire du contenu), résolu côté serveur.
+  targetUserId String?
+  /// SCAM | COUNTERFEIT | PROHIBITED | SEXUAL | MINOR_SAFETY | VIOLENCE | HATE | SPAM | IMPERSONATION | IP | PRIVACY | OTHER
+  reason       String
+  details      String?
+  /// Libellé / extrait figé au moment du signalement (le contenu peut disparaître).
+  snapshot     Json?
+  status       ContentReportStatus @default(OPEN)
+  resolution   String?
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+  @@index([reporterId, createdAt])
+  @@map("content_report")
 }

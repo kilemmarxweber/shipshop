@@ -22,6 +22,7 @@ import { cn, formatMoney } from "@/lib/utils";
 import { AlertTriangle, Loader2, Package, RefreshCw } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -34,6 +35,9 @@ type ShopAccess = {
   verified: boolean;
   canPreorder: boolean;
   preorderBlock: "FEATURE_OFF" | "SHOP_NOT_VERIFIED" | "PILOT_OFF" | null;
+  isActive?: boolean;
+  /** PREORDER_REFUND_OVERDUE : suspendue, avance non rendue à temps */
+  suspendedReason?: string | null;
 };
 
 /** Avance versée au vendeur et pas encore reprise. */
@@ -79,6 +83,10 @@ type DealRow = {
   sellerAdvanceFeeCents: number | null;
   sellerAdvancedAt: string | null;
   sellerAdvanceReclaimedAt: string | null;
+  /** Annulée, remboursement en attente : l'avance doit revenir avant la date limite */
+  refundDueAt?: string | null;
+  refundDueDeadline?: string | null;
+  refundDueSuspendedAt?: string | null;
   product: { id: string; title: string; images: string[] };
   buyer: { id: string; name: string | null; image: string | null };
   fulfillment: {
@@ -151,6 +159,8 @@ type Dashboard = {
   shops: ShopAccess[];
   counts: Record<string, number>;
   deals: DealRow[];
+  /** Annulées dont le remboursement attend l'avance du vendeur */
+  refundsDue?: DealRow[];
   needs: Need[];
   supplies: Supply[];
   attention: {
@@ -214,6 +224,7 @@ function text(value: string | undefined) {
 }
 
 export function PreorderSellerDashboard() {
+  const router = useRouter();
   const [data, setData] = useState<Dashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -297,11 +308,26 @@ export function PreorderSellerDashboard() {
     setBusy(`${deal.id}:${action}`);
     const result = await postPreorder(`/api/shipdeals/${deal.id}/preorder`, { action, ...body });
     setBusy(null);
+    const due = result.ok
+      ? (result.data as { refundDue?: { deadline?: string } | null }).refundDue
+      : null;
+    if (due) {
+      // annulation enregistrée, mais l'acheteur attend que l'avance revienne
+      toast.warning(
+        `Annulation enregistrée. Remboursement en attente : rechargez votre portefeuille avant le ${formatDay(due.deadline ?? null) ?? "délai indiqué"}, sinon vos boutiques seront suspendues.`,
+        {
+          duration: 12_000,
+          action: { label: "Portefeuille", onClick: () => router.push("/wallet") },
+        },
+      );
+      refresh();
+      return true;
+    }
     if (!result.ok) {
-      if (result.code === "SELLER_FUNDS_INSUFFICIENT") {
+      if (result.code === "SELLER_FUNDS_INSUFFICIENT" || result.code === "REFUND_DUE") {
         toast.error(result.error, {
           duration: 10_000,
-          action: { label: "Portefeuille", onClick: () => window.location.assign("/wallet") },
+          action: { label: "Portefeuille", onClick: () => router.push("/wallet") },
         });
       } else {
         toast.error(result.error);
@@ -727,8 +753,57 @@ export function PreorderSellerDashboard() {
     { key: "cancel", label: "Annulations demandées", count: data.attention.cancelRequests, onClick: () => filterStage("CANCEL_REQUESTED") },
   ].filter((item) => item.count > 0);
 
+  const refundsDue = data.refundsDue ?? [];
+  const dueTotals = new Map<string, number>();
+  for (const row of refundsDue) {
+    dueTotals.set(row.currency, (dueTotals.get(row.currency) ?? 0) + (row.sellerAdvanceCents ?? 0));
+  }
+  const dueDeadline = refundsDue
+    .map((row) => row.refundDueDeadline)
+    .filter((value): value is string => Boolean(value))
+    .sort()[0];
+
   return (
     <div className="space-y-5">
+      {refundsDue.length ? (
+        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900" role="alert">
+          <p className="flex items-center gap-2 font-semibold">
+            <AlertTriangle className="size-4 shrink-0" aria-hidden />
+            {refundsDue.length > 1
+              ? `${refundsDue.length} remboursements en attente`
+              : "Remboursement en attente"}
+          </p>
+          <p className="mt-1 text-xs leading-relaxed">
+            Précommande annulée alors que votre portefeuille ne couvrait plus l’avance reçue. Rechargez-le de{" "}
+            <strong>
+              {[...dueTotals.entries()].map(([currency, cents]) => formatMoney(cents, currency)).join(" + ")}
+            </strong>
+            {dueDeadline ? (
+              <>
+                {" "}avant le <strong>{formatDay(dueDeadline)}</strong>
+              </>
+            ) : null}
+            : l’acheteur est alors remboursé automatiquement. D’ici là, retraits, transferts et nouvelles
+            précommandes sont bloqués ; passé ce délai, vos boutiques sont suspendues jusqu’au remboursement.
+          </p>
+          <ul className="mt-2 space-y-0.5 text-xs">
+            {refundsDue.map((row) => (
+              <li key={row.id}>
+                {row.product.title} · {row.buyer.name ?? "Acheteur"} ·{" "}
+                {formatMoney(row.sellerAdvanceCents ?? 0, row.currency)}
+                {row.refundDueSuspendedAt ? " · délai dépassé" : ""}
+              </li>
+            ))}
+          </ul>
+          <Link
+            href="/wallet"
+            className="mt-3 inline-flex h-8 items-center rounded-lg bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700"
+          >
+            Recharger mon portefeuille
+          </Link>
+        </div>
+      ) : null}
+
       {/* Accès et réglages par boutique */}
       <div className="space-y-2">
         {data.shops.map((shop) => (
@@ -745,6 +820,12 @@ export function PreorderSellerDashboard() {
                   </span>
                 ) : null}
               </p>
+              {shop.suspendedReason === "PREORDER_REFUND_OVERDUE" ? (
+                <p className="mt-0.5 text-xs font-medium text-red-700">
+                  Boutique suspendue : une avance de précommande n’a pas été rendue à temps. Elle est
+                  réactivée dès que l’acheteur est remboursé.
+                </p>
+              ) : null}
               {shop.preorderBlock ? (
                 <p className="mt-0.5 text-xs text-zinc-500">
                   {BLOCK_MESSAGE[shop.preorderBlock]}

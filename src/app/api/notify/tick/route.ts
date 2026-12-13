@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { purgeOldLocations } from "@/lib/delivery/service";
 import { checkPushReceipts, processDueJobs } from "@/lib/notify/engine";
+import { runRefundDueJob } from "@/lib/shipdeal-preorder/refund-due-job";
 
 function authorized(req: Request) {
   const secret = process.env.NOTIFY_WORKER_SECRET?.trim();
@@ -26,5 +27,9 @@ export async function POST(req: Request) {
   }));
   const url = new URL(req.url);
   const purged = url.searchParams.get("purge") === "1" ? await purgeOldLocations() : null;
-  return NextResponse.json({ jobs, receipts, purged });
+  // Remboursements de précommande en attente (avance vendeur à rendre)
+  const refundsDue = await runRefundDueJob().catch((error) => ({
+    error: error instanceof Error ? error.message : "refunds_due",
+  }));
+  return NextResponse.json({ jobs, receipts, purged, refundsDue });
 }

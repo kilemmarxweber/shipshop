@@ -69,8 +69,20 @@ Sorties : CANCEL_REQUESTED → CANCELLED → REFUNDED ; UNAVAILABLE → REFUNDED
 
 ## 4. Argent
 
-- **Paiement du produit** : à la précommande, depuis le portefeuille interne, comme tous les achats. L'argent reste **bloqué jusqu'à la remise**, puis il est versé au vendeur par le mécanisme existant (`releaseEscrowToSeller`).
-  - C'est un blocage interne au portefeuille ShipShop. Il ne faut pas le présenter comme un séquestre réglementé.
+- **Paiement du produit** : à la précommande, depuis le portefeuille interne, comme tous les achats.
+- **Avance au vendeur vérifié** (`advance.ts`, migration `20261212140000_shipdeal_seller_advance`) : la précommande est réservée aux boutiques vérifiées, qui reçoivent le **prix net tout de suite** pour préparer la commande.
+  - Au paiement : commission calculée comme pour une vente (palier de volume, ShipRewards) et figée sur `ShipDeal` (`sellerAdvanceCents`, `sellerAdvanceFeeCents`, `sellerAdvanceFeeBps`, `sellerAdvancedAt`). Le net est crédité au compartiment Ventes du vendeur (`ESCROW_RELEASE`, référence `ADV-SD-…`, `metadata.preorderAdvance`). Il est retirable aussitôt.
+  - À la remise : `releaseEscrowToSeller` ne recrédite pas le vendeur. Il inscrit la commission figée en trésorerie (`PlatformFee` SALE de la commande de remise), puis paie le livreur et clôt la précommande.
+  - Annulation, indisponible, ou commande de remise annulée : l'avance est reprise sur le portefeuille du vendeur (`ADJUSTMENT`, référence `ADV-CLW-…`, `sellerAdvanceReclaimedAt`), puis l'acheteur est remboursé en entier. La commission n'étant pas encore en trésorerie, rien d'autre à annuler.
+  - Portefeuille vendeur insuffisant (`refund-due.ts`, migration `20261212160000_shipdeal_refund_due`) :
+    - annulation vendeur, indisponible ou annulation acceptée : l'annulation est enregistrée (unités et remise demandée libérées). Le remboursement de l'acheteur est mis en attente : `refundDueAt`, `refundDueDeadline` = maintenant + `SHIPDEAL_REFUND_DUE_DAYS` (7 jours par défaut, de 1 à 60). Avis `refundPending` à l'acheteur, `refundDue` au vendeur. La route renvoie `refundDue: { missingCents, deadline }`.
+    - pendant le délai : retraits (`/api/wallet/withdraw`) et transferts (`/api/wallet/transfer`) refusés (`409 REFUND_DUE`). Nouvelles précommandes refusées, à la création comme au paiement (`409 REFUND_DUE`).
+    - relance `runRefundDueJob` : worker `scripts/notify-worker.mts` toutes les 5 min, `/api/notify/tick`, et ouverture du tableau de bord vendeur. Dès que le portefeuille couvre l'avance : reprise, remboursement intégral, étape `REFUNDED`.
+    - délai dépassé : boutiques du vendeur suspendues (`isActive = false`, `suspendedReason = PREORDER_REFUND_OVERDUE`, une seule fois par précommande, `refundDueSuspendedAt`). Avis `sellerSuspended` et `refundOverdue`. Réactivation automatique quand plus aucun remboursement n'est en retard (avis `shopReactivated`).
+    - commande de remise annulée (circuit commande) : la reprise reste refusée (`409 SELLER_FUNDS_INSUFFICIENT`). La commande reste active et le colis peut encore être remis.
+    - le délai de 7 jours est écrit dans les CGU (art. 15.9), la politique vendeur, le guide, le lexique et l'assistant : changer `SHIPDEAL_REFUND_DUE_DAYS` impose de corriger ces textes.
+  - Précommandes payées avant cette règle (`sellerAdvancedAt` nul) : ancien circuit, argent en attente puis versé à la remise.
+  - Cette avance n'est pas un séquestre réglementé et ne doit pas être présentée comme tel.
 - **Livraison** : les frais sont calculés par `quoteShipping` quand le colis est prêt, présentés à l'acheteur, puis débités **à part** (`kind = DELIVERY`) s'il accepte. Le produit n'est jamais facturé une deuxième fois.
 - **Annulation ou indisponibilité** : remboursement tracé dans le portefeuille, avec `refundedAt`, `refundedCents` et l'événement `REFUNDED`.
 

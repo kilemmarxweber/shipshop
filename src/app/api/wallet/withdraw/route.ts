@@ -22,6 +22,7 @@ import {
 import { creditTreasury } from "@/lib/platform-ledger";
 import { prisma } from "@/lib/prisma";
 import { getOrCreateWallet, getSession } from "@/lib/session";
+import { refundDueBlockMessage } from "@/lib/shipdeal-preorder/refund-due";
 import { applyBucketDelta, getBucketCents } from "@/lib/wallet-buckets";
 import { after, NextResponse } from "next/server";
 import { z, ZodError } from "zod";
@@ -41,6 +42,12 @@ export async function POST(req: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  }
+
+  // Avance de précommande à rendre : le solde sert d'abord à rembourser l'acheteur.
+  const refundDue = await refundDueBlockMessage(prisma, session.user.id);
+  if (refundDue) {
+    return NextResponse.json({ error: refundDue, code: "REFUND_DUE" }, { status: 409 });
   }
 
   let key = "";

@@ -15,6 +15,7 @@ import {
   loadPreorderAccess,
   PREORDER_BLOCK_MESSAGE,
 } from "@/lib/shipdeal-preorder/flags";
+import { assertNoRefundDue } from "@/lib/shipdeal-preorder/refund-due";
 import { payPreorder, validateVariant } from "@/lib/shipdeal-preorder/service";
 import { randomBytes } from "node:crypto";
 
@@ -297,6 +298,9 @@ export function serializeShipDeal(deal: ShipDealWithRelations) {
     /** Prix déjà versé à la boutique vérifiée pour préparer la commande
      *  (montant net non exposé : la commission reste côté vendeur). */
     sellerAdvanced: Boolean(deal.sellerAdvancedAt && !deal.sellerAdvanceReclaimedAt),
+    /** Annulée, remboursement en attente que la boutique rende l'avance */
+    refundDueAt: deal.refundDueAt?.toISOString() ?? null,
+    refundDueDeadline: deal.refundDueDeadline?.toISOString() ?? null,
     supply: deal.supply
       ? {
           id: deal.supply.id,
@@ -561,6 +565,8 @@ export async function createSellerOffer(
         403,
       );
     }
+    // Une avance reste à rendre à un acheteur : pas de nouvelle précommande.
+    await assertNoRefundDue(tx, conversation.shop.ownerUserId);
     if (product.status !== "ACTIVE" && product.status !== "SOLD") {
       throw shipDealError("Produit indisponible", "UNAVAILABLE");
     }

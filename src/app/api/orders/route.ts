@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isInsufficientFunds, purchaseProduct } from "@/lib/checkout";
+import { announceLivePurchases } from "@/lib/growth/live-purchase";
 import { notifyOrderEvent } from "@/lib/messaging/notify";
 import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
@@ -253,6 +254,8 @@ export async function POST(req: Request) {
           ).order
         : undefined;
     if (order) {
+      // Achat direct pendant le live de la boutique : annoncé à tout le live.
+      void announceLivePurchases(session.user.id, [order.id]);
       void import("@/lib/delivery/service")
         .then(({ notifyShopNewOrder }) => notifyShopNewOrder(order.id))
         .catch(console.error);

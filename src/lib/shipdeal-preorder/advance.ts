@@ -185,7 +185,11 @@ export async function activeAdvanceForOrder(
 /**
  * Reprend l'avance sur le portefeuille du vendeur avant de rembourser
  * l'acheteur. Puise d'abord dans le compartiment Ventes, puis dans les
- * autres. Retourne le montant repris (0 s'il n'y avait pas d'avance).
+ * autres.
+ *
+ * Portefeuille insuffisant : rien n'est écrit. Avec `onInsufficient:
+ * "report"`, retourne le montant manquant (l'appelant met le remboursement
+ * en attente) ; sinon lève SELLER_FUNDS_INSUFFICIENT.
  */
 export async function reclaimSellerAdvance(
   tx: Tx,
@@ -196,13 +200,16 @@ export async function reclaimSellerAdvance(
     /** Qui déclenche (déduit de actorUserId sinon) : le message d'erreur
      *  s'adresse au vendeur ou à l'acheteur. */
     by?: "seller" | "other";
+    onInsufficient?: "throw" | "report";
   },
-) {
+): Promise<{ reclaimedCents: number; missingCents: number }> {
   const deal = await tx.shipDeal.findUniqueOrThrow({
     where: { id: input.dealId },
     include: { shop: { select: { ownerUserId: true } } },
   });
-  if (!deal.sellerAdvancedAt || deal.sellerAdvanceReclaimedAt) return 0;
+  if (!deal.sellerAdvancedAt || deal.sellerAdvanceReclaimedAt) {
+    return { reclaimedCents: 0, missingCents: 0 };
+  }
   const netCents = deal.sellerAdvanceCents ?? 0;
   const sellerId = deal.shop.ownerUserId;
   const now = new Date();
@@ -215,6 +222,9 @@ export async function reclaimSellerAdvance(
       : null;
     const available = locked ? walletCents(locked, currency) : 0;
     if (!locked || available < netCents) {
+      if (input.onInsufficient === "report") {
+        return { reclaimedCents: 0, missingCents: netCents - available };
+      }
       const missing = formatMoney(netCents - available, currency);
       const bySeller = input.by
         ? input.by === "seller"
@@ -261,5 +271,5 @@ export async function reclaimSellerAdvance(
     actorUserId: input.actorUserId ?? null,
     meta: { sellerAdvanceReclaimed: { netCents, reason: input.reason.slice(0, 300) } },
   });
-  return netCents;
+  return { reclaimedCents: netCents, missingCents: 0 };
 }

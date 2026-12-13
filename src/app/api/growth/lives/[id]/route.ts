@@ -8,6 +8,7 @@ import {
     isLiveBackdropUploadUrl,
 } from "@/lib/growth/live-backdrops";
 import { listLiveCatalogProducts } from "@/lib/growth/live-catalog";
+import { isLiveShopProduct, resolveLiveShop } from "@/lib/growth/live-shop";
 import { computeLiveEngagement } from "@/lib/growth/live-engagement";
 import {
     LIVE_GUEST_MAX_ON_STAGE,
@@ -27,6 +28,8 @@ import {
     parseLiveOverlays,
     readCatalogState,
     readLastGiftBurst,
+    readPurchaseBursts,
+    transientOverlayRows,
     withCatalogOverlay,
     withGiftBurst,
 } from "@/lib/growth/live-overlays";
@@ -343,8 +346,10 @@ export async function GET(
     catalogOpen: catalogOpenCol,
     presentedProductId: presentedCol,
   });
+  // Boutique qui diffuse : nom/logo du live et seul catalogue autorisé.
+  const shop = await resolveLiveShop(live);
   const catalogProducts = catalog.catalogOpen
-    ? (await listLiveCatalogProducts(live.userId)).products
+    ? (await listLiveCatalogProducts(shop?.id)).products
     : [];
   return NextResponse.json({
     live: publicLive({
@@ -362,6 +367,9 @@ export async function GET(
       catalogScrollY: catalog.scrollY,
       catalogProducts,
       lastGiftBurst: readLastGiftBurst(overlaysRaw),
+      // Achats récents des viewers : effet + nom du client chez tout le monde.
+      purchaseBursts: readPurchaseBursts(overlaysRaw),
+      shop,
       chats: [...live.chats].reverse(),
       guests,
       publishers,
@@ -390,6 +398,7 @@ export async function POST(
       select: {
         id: true,
         userId: true,
+        productId: true,
         status: true,
         plannedMinutes: true,
         pausedAt: true,
@@ -646,6 +655,16 @@ export async function POST(
         : json.presentedProductId === null
           ? null
           : undefined;
+    const liveShop = await resolveLiveShop(live);
+    if (
+      presented &&
+      (!liveShop || !(await isLiveShopProduct(liveShop.id, presented)))
+    ) {
+      return NextResponse.json(
+        { error: "Seuls les produits de ta boutique passent dans le live" },
+        { status: 400 },
+      );
+    }
     const current = await withDbRetry(() =>
       prisma.creatorLive.findUnique({
         where: { id },
@@ -675,13 +694,18 @@ export async function POST(
         presentedId,
         scrollY,
       );
+      // Garde les cadeaux / achats pas encore vus par les viewers.
+      const stored = [
+        ...overlays,
+        ...transientOverlayRows(current?.overlays),
+      ] as Prisma.InputJsonValue;
       let updated: Record<string, unknown> = { overlays };
       try {
         updated = await withDbRetry(() =>
           prisma.creatorLive.update({
             where: { id },
             data: {
-              overlays,
+              overlays: stored,
               catalogOpen: open,
               presentedProductId: presentedId,
               ...(presentedId ? { productId: presentedId } : {}),
@@ -694,7 +718,7 @@ export async function POST(
           prisma.creatorLive.update({
             where: { id },
             data: {
-              overlays,
+              overlays: stored,
               ...(presentedId ? { productId: presentedId } : {}),
               lastHeartbeatAt: new Date(),
             },
@@ -717,12 +741,14 @@ export async function POST(
       }
       const catalogProducts =
         open && !quiet
-          ? (await listLiveCatalogProducts(live.userId)).products
+          ? (await listLiveCatalogProducts(liveShop?.id)).products
           : undefined;
       return NextResponse.json({
         live: publicLive({
           ...updated,
           overlays,
+          lastGiftBurst: readLastGiftBurst(stored),
+          purchaseBursts: readPurchaseBursts(stored),
           catalogOpen: open,
           presentedProductId: presentedId,
           catalogScrollY: scrollY,
@@ -753,6 +779,32 @@ export async function POST(
         { status: 400 },
       );
     }
+    // Cartes produit sur la scène : uniquement des produits de la boutique.
+    const productIds = [
+      ...new Set(
+        parsed.data.flatMap((o) => (o.kind === "product" ? [o.productId] : [])),
+      ),
+    ];
+    if (productIds.length) {
+      const liveShop = await resolveLiveShop(live);
+      const owned = liveShop
+        ? await withDbRetry(() =>
+            prisma.product.count({
+              where: {
+                id: { in: productIds },
+                shopId: liveShop.id,
+                status: "ACTIVE",
+              },
+            }),
+          )
+        : 0;
+      if (owned !== productIds.length) {
+        return NextResponse.json(
+          { error: "Seuls les produits de ta boutique passent dans le live" },
+          { status: 400 },
+        );
+      }
+    }
     const featuredProductId = parsed.data.find(
       (o) => o.kind === "product",
     )?.productId;
@@ -774,7 +826,10 @@ export async function POST(
         prisma.creatorLive.update({
           where: { id },
           data: {
-            overlays,
+            overlays: [
+              ...overlays,
+              ...transientOverlayRows(current?.overlays),
+            ] as Prisma.InputJsonValue,
             ...(featuredProductId ? { productId: featuredProductId } : {}),
             lastHeartbeatAt: new Date(),
           },
@@ -1760,6 +1815,13 @@ export async function POST(
       return NextResponse.json({ error: "Live terminé" }, { status: 400 });
     }
     const parsed = chatSchema.parse(json);
+    // Réservé aux annonces d'achat posées par le serveur (pas d'imitation).
+    if (/^\s*🛍️\s*vient d'acheter/iu.test(parsed.body)) {
+      return NextResponse.json(
+        { error: "Message réservé aux achats du live" },
+        { status: 400 },
+      );
+    }
     const message = await withDbRetry(() =>
       prisma.liveChatMessage.create({
         data: {

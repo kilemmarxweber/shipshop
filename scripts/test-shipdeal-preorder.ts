@@ -39,6 +39,8 @@ async function main() {
   const svc = await import("../src/lib/shipdeal-preorder/service");
   const { sendPreorderNotices } = await import("../src/lib/shipdeal-preorder/notify");
   const { assertCanManageShop } = await import("../src/lib/shop-access");
+  const refundDue = await import("../src/lib/shipdeal-preorder/refund-due");
+  const { runRefundDueJob } = await import("../src/lib/shipdeal-preorder/refund-due-job");
 
   const tag = `sd2t-${Date.now().toString(36)}`;
   const results: { name: string; ok: boolean; error?: string }[] = [];
@@ -588,55 +590,74 @@ async function main() {
   });
 
   // ─── 10. Indisponible → remboursement intégral ─────────────────────
-  await step("portefeuille vendeur insuffisant → SELLER_FUNDS_INSUFFICIENT, rien remboursé ni modifié", async () => {
-    const before = await usd(b3.id);
-    const stageBefore = (await deal(d3.id)).stage;
+  const drainSeller = async () => {
     const w = await prisma.wallet.findUniqueOrThrow({ where: { userId: seller.id } });
     // le vendeur a dépensé l'avance (retrait) : il ne reste que 1,00 $
     await prisma.wallet.update({
       where: { id: w.id },
       data: { usdCents: 100, balanceCents: 100, buyerUsdCents: 0, vendorUsdCents: 100, courierUsdCents: 0 },
     });
+    return w;
+  };
+  const restoreSeller = (w: Awaited<ReturnType<typeof drainSeller>>) =>
+    prisma.wallet.update({
+      where: { id: w.id },
+      data: {
+        usdCents: w.usdCents,
+        balanceCents: w.balanceCents,
+        buyerUsdCents: w.buyerUsdCents,
+        vendorUsdCents: w.vendorUsdCents,
+        courierUsdCents: w.courierUsdCents,
+      },
+    });
+  let d3Advance = 0;
+  await step("portefeuille vendeur insuffisant → annulation enregistrée, remboursement en attente, retraits et précommandes bloqués", async () => {
+    const before = await usd(b3.id);
+    d3Advance = (await deal(d3.id)).sellerAdvanceCents ?? 0;
+    const w = await drainSeller();
     try {
-      await expectCode(
-        tx((t) => svc.cancelPreorderBySeller(t, { dealId: d3.id, actorUserId: seller.id, reason: "Rupture", unavailable: true })),
-        "SELLER_FUNDS_INSUFFICIENT",
-      );
-      assert.equal(await usd(b3.id), before, "acheteur non remboursé à moitié");
+      const r = await tx((t) => svc.cancelPreorderBySeller(t, { dealId: d3.id, actorUserId: seller.id, reason: "Rupture fournisseur", unavailable: true }));
+      assert.equal(r.refundCents, 0);
+      assert.ok(r.refundDue, "remboursement en attente");
+      const days = (r.refundDue!.deadline.getTime() - Date.now()) / 86_400_000;
+      assert.ok(days > 6.9 && days < 7.1, `délai de 7 jours (${days.toFixed(2)})`);
+      assert.deepEqual(r.notices.map((n) => `${n.kind}:${n.to}`).sort(), ["refundDue:seller", "refundPending:buyer"]);
+      assert.equal(await usd(b3.id), before, "acheteur pas encore remboursé");
       assert.equal(await usd(seller.id), 100, "vendeur non débité");
       const row = await deal(d3.id);
-      assert.equal(row.stage, stageBefore, "étape inchangée");
+      assert.equal(row.stage, "UNAVAILABLE");
+      assert.ok(row.refundDueAt && row.refundDueDeadline);
       assert.equal(row.sellerAdvanceReclaimedAt, null);
+      assert.equal(await prisma.shipDealAllocation.count({ where: { shipDealId: d3.id, status: "ACTIVE" } }), 0);
+      assert.ok(await refundDue.refundDueBlockMessage(prisma, seller.id), "retraits et transferts bloqués");
+      await expectCode(offer(c3.id, "Noir"), "REFUND_DUE");
+      // portefeuille toujours vide : la relance attend
+      const wait = await tx((t) => svc.settleDueRefund(t, { dealId: d3.id }));
+      assert.equal(wait.status, "waiting");
+      assert.equal(await usd(b3.id), before);
     } finally {
-      await prisma.wallet.update({
-        where: { id: w.id },
-        data: {
-          usdCents: w.usdCents,
-          balanceCents: w.balanceCents,
-          buyerUsdCents: w.buyerUsdCents,
-          vendorUsdCents: w.vendorUsdCents,
-          courierUsdCents: w.courierUsdCents,
-        },
-      });
+      await restoreSeller(w);
     }
   });
-  await step("produit indisponible → avance reprise, remboursement intégral, une seule fois", async () => {
+  await step("fonds revenus → acheteur remboursé automatiquement, avance reprise une fois", async () => {
     const before = await usd(b3.id);
     const sellerBefore = await usd(seller.id);
-    const advance = (await deal(d3.id)).sellerAdvanceCents ?? 0;
-    const r = await tx((t) => svc.cancelPreorderBySeller(t, { dealId: d3.id, actorUserId: seller.id, reason: "Rupture fournisseur", unavailable: true }));
-    assert.equal(r.refundCents, 4500);
+    const r = await runRefundDueJob({ shopIds: [shop.id] });
+    assert.equal(r.refunded, 1, JSON.stringify(r));
     assert.equal(await usd(b3.id), before + 4500);
-    assert.equal(await usd(seller.id), sellerBefore - advance, "avance reprise une fois");
+    assert.equal(await usd(seller.id), sellerBefore - d3Advance, "avance reprise");
     const row = await deal(d3.id);
     assert.equal(row.stage, "REFUNDED");
     assert.equal(row.refundedCents, 4500);
+    assert.equal(await refundDue.refundDueBlockMessage(prisma, seller.id), null, "plus rien de bloqué");
+    const again = await runRefundDueJob({ shopIds: [shop.id] });
+    assert.equal(again.checked, 0);
     await expectCode(
       tx((t) => svc.cancelPreorderBySeller(t, { dealId: d3.id, actorUserId: seller.id, reason: "x", unavailable: true })),
       "NOT_CANCELLABLE",
     );
     assert.equal(await usd(b3.id), before + 4500);
-    assert.equal(await usd(seller.id), sellerBefore - advance, "pas de seconde reprise");
+    assert.equal(await usd(seller.id), sellerBefore - d3Advance, "pas de seconde reprise");
     assert.equal(await prisma.shipDealPayment.count({ where: { shipDealId: d3.id, status: "REFUNDED" } }), 1);
   });
 
@@ -708,6 +729,39 @@ async function main() {
     assert.equal((await prisma.product.findUniqueOrThrow({ where: { id: multi.id } })).quantity, 2);
     await tx((t) => checkout.cancelOrder(t, b3.id, r.order.id));
     assert.equal((await prisma.product.findUniqueOrThrow({ where: { id: multi.id } })).quantity, 5);
+  });
+
+  // ─── 13. Avance non rendue à temps → suspension, puis réactivation ─
+  await step("délai dépassé → boutiques du vendeur suspendues, une seule fois ; autre vendeur intact", async () => {
+    const d8 = await offer(c3.id, "Noir");
+    await pay(d8.token, b3.id);
+    const before = await usd(b3.id);
+    const w = await drainSeller();
+    try {
+      const r = await tx((t) => svc.cancelPreorderBySeller(t, { dealId: d8.id, actorUserId: seller.id, reason: "Fournisseur disparu", unavailable: true }));
+      assert.ok(r.refundDue);
+      await prisma.shipDeal.update({ where: { id: d8.id }, data: { refundDueDeadline: new Date(Date.now() - 60_000) } });
+      const first = await runRefundDueJob({ shopIds: [shop.id] });
+      assert.equal(first.suspended, 1, JSON.stringify(first));
+      const s1 = await prisma.shop.findUniqueOrThrow({ where: { id: shop.id } });
+      assert.equal(s1.isActive, false);
+      assert.equal(s1.suspendedReason, refundDue.REFUND_OVERDUE_REASON);
+      assert.ok((await deal(d8.id)).refundDueSuspendedAt);
+      assert.equal((await prisma.shop.findUniqueOrThrow({ where: { id: otherShop.id } })).isActive, true);
+      const second = await runRefundDueJob({ shopIds: [shop.id] });
+      assert.equal(second.suspended, 0, "pas de seconde suspension");
+      assert.equal(second.waiting, 1);
+      assert.equal(await usd(b3.id), before, "toujours en attente");
+    } finally {
+      await restoreSeller(w);
+    }
+    const settled = await runRefundDueJob({ shopIds: [shop.id] });
+    assert.equal(settled.refunded, 1, JSON.stringify(settled));
+    assert.equal(await usd(b3.id), before + 4500, "remboursé dès le rechargement");
+    const s2 = await prisma.shop.findUniqueOrThrow({ where: { id: shop.id } });
+    assert.equal(s2.isActive, true, "boutique réactivée");
+    assert.equal(s2.suspendedReason, null);
+    assert.equal((await deal(d8.id)).stage, "REFUNDED");
   });
 
   // ─── Bilan ─────────────────────────────────────────────────────────

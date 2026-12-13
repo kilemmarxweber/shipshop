@@ -6,21 +6,26 @@
  * - traite la file `notification_job` toutes les 3 s (SKIP LOCKED : on peut
  *   lancer plusieurs workers sans doublon) ;
  * - lit les reçus Expo toutes les 5 min (ticket ≠ livraison) ;
- * - purge les positions GPS au-delà de DELIVERY_GPS_RETENTION_DAYS, 1 fois/heure.
+ * - purge les positions GPS au-delà de DELIVERY_GPS_RETENTION_DAYS, 1 fois/heure ;
+ * - relance les remboursements de précommande en attente (avance vendeur à
+ *   rendre, délai puis suspension), toutes les 5 min.
  *
  * `--once` : un seul passage puis sortie (test, cron).
  */
 import "dotenv/config";
 import { purgeOldLocations } from "../src/lib/delivery/service";
 import { checkPushReceipts, processDueJobs } from "../src/lib/notify/engine";
+import { runRefundDueJob } from "../src/lib/shipdeal-preorder/refund-due-job";
 
 const JOB_INTERVAL_MS = 3_000;
 const RECEIPT_INTERVAL_MS = 5 * 60_000;
 const PURGE_INTERVAL_MS = 60 * 60_000;
+const REFUND_DUE_INTERVAL_MS = 5 * 60_000;
 
 let stopping = false;
 let lastReceipts = 0;
 let lastPurge = 0;
+let lastRefundDue = 0;
 
 async function tick() {
   const now = Date.now();
@@ -37,6 +42,11 @@ async function tick() {
     lastPurge = now;
     const purged = await purgeOldLocations();
     if (purged) console.log("[notify-worker] gps purged", purged);
+  }
+  if (now - lastRefundDue > REFUND_DUE_INTERVAL_MS) {
+    lastRefundDue = now;
+    const due = await runRefundDueJob();
+    if (due.checked) console.log("[notify-worker] preorder refunds due", JSON.stringify(due));
   }
 }
 

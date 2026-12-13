@@ -104,10 +104,10 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "body": [
           "Une boutique vérifiée peut te proposer un produit qui n’est pas encore en stock.",
           "1. Le ShipDeal porte la mention « Précommande » et une date de disponibilité estimée (pas une garantie).",
-          "2. Tu paies le produit maintenant ; ton argent reste bloqué jusqu’à la remise.",
+          "2. Tu paies le produit maintenant : la somme est versée à la boutique vérifiée pour qu’elle prépare ta commande.",
           "3. Suis les étapes dans Profil > Mes commandes > Précommandes : approvisionnement, réception, colis prêt.",
           "4. Quand ton colis est prêt, choisis le retrait en boutique (QR de remise) ou la livraison : les frais te sont présentés, tu les acceptes et tu les paies à part.",
-          "5. Tu peux demander l’annulation avant la remise. Si le vendeur l’accepte, ou si le produit est indisponible, tu es remboursé."
+          "5. Tu peux demander l’annulation avant la remise. Si le vendeur l’accepte, ou si le produit est indisponible, tu es remboursé en entier sur ton portefeuille. Si la boutique doit d’abord rendre la somme reçue, ton remboursement est mis en attente : il se fait automatiquement dès qu’elle l’a rendue, et la boutique est suspendue si elle ne l’a pas fait sous 7 jours."
         ]
       },
       {
@@ -146,7 +146,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "3. Publie tes produits depuis l’onglet Publier : photos ou vidéo, prix, stock, options.",
           "4. Suis tes commandes dans Profil > Outils vendeur. Prépare, remets, et fais scanner le QR du client.",
           "5. Tes gains arrivent dans le compartiment Ventes à la confirmation de réception (commission de 5 % au plus) et se retirent gratuitement.",
-          "6. Pour vendre plus : promotions ShipRewards, ShipDeal, ShipBoost, stories, lives et ShipCreator. Tout est expliqué dans la Politique vendeur."
+          "6. Pour vendre plus : promotions ShipRewards, ShipDeal, ShipBoost, stories, lives et ShipCreator. Réduction, ShipBoost et commission Créateur se règlent dans Profil > Paramètres > Ma boutique > Mes produits > « Promo & boost », ou depuis la fiche de ton produit (bloc « Promo et visibilité »). Tout est expliqué dans la Politique vendeur."
         ]
       },
       {
@@ -178,6 +178,14 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• Utilise un mot de passe robuste et unique ; ne partage jamais tes codes de vérification ni ton code Mobile Money.",
           "• Vérifie tes connexions dans Profil > Paramètres > Sécurité et autorisations.",
           "• Signale toute activité suspecte à ShipShop@klambocore.com."
+        ]
+      },
+      {
+        "title": "Signaler un contenu ou un compte",
+        "body": [
+          "• Touche l’icône drapeau « Signaler » : sur la fiche d’un produit, la page d’une boutique, une story, un live, une conversation ou une demande « Je cherche ». Pour un commentaire, touche « Signaler » sous le commentaire.",
+          "• Choisis le motif, ajoute des précisions si tu veux (numéro de commande, ce qui s’est passé) et envoie.",
+          "• Ton signalement est confidentiel : la personne signalée ne sait pas qui l’a envoyé. En cas de danger immédiat, contacte aussi les autorités."
         ]
       },
       {
@@ -213,7 +221,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Précommande ShipDeal",
         "body": [
-          "Un ShipDeal pour un produit pas encore en stock, proposé seulement par une boutique vérifiée. Tu paies le produit maintenant ; ton argent reste bloqué jusqu’à la remise. La date affichée est une estimation. Quand ton colis est prêt, tu es prévenu et tu choisis le retrait en boutique ou la livraison (frais calculés à ce moment, payés à part). Produit indisponible ou annulation acceptée : tu es remboursé. Où : Profil > Mes commandes > Précommandes, ou le lien du ShipDeal dans Messages."
+          "Un ShipDeal pour un produit pas encore en stock, proposé seulement par une boutique vérifiée. Tu paies le produit maintenant : la somme est versée à la boutique vérifiée pour préparer ta commande. La date affichée est une estimation. Quand ton colis est prêt, tu es prévenu et tu choisis le retrait en boutique ou la livraison (frais calculés à ce moment, payés à part). Produit indisponible ou annulation acceptée : tu es remboursé en entier sur ton portefeuille, automatiquement, dès que la boutique a rendu la somme reçue (7 jours au plus, sinon elle est suspendue). Où : Profil > Mes commandes > Précommandes, ou le lien du ShipDeal dans Messages."
         ]
       },
       {
@@ -237,13 +245,13 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Outil Réduction",
         "body": [
-          "L’outil qui crée une promotion officielle sur un produit : pourcentage, durée (période ou définitif). Le prix barré est calculé par ShipShop sur les prix des 14 derniers jours, pour éviter les fausses réductions. Où : sur le site ShipShop, page du produit, bloc « Réduction ShipRewards »."
+          "L’outil qui crée une promotion officielle sur un produit : pourcentage, durée (période ou définitif). Le prix barré est calculé par ShipShop sur les prix des 14 derniers jours, pour éviter les fausses réductions. Où : dans l’application, Profil > Paramètres > Ma boutique > Mes produits > « Promo & boost » (ou bloc « Promo et visibilité » sur la fiche du produit), onglet « Réduction » ; aussi sur le site, page du produit."
         ]
       },
       {
         "title": "ShipBoost",
         "body": [
-          "La mise en avant payante d’un produit dans le fil « Pour toi » d’une zone (ville, commune, quartier ou avenue). Le produit apparaît environ une carte sur six avec la mention « Sponsorisé ». De 3 $US pour 1 jour à 800 $US pour 1 an. Le vendeur voit les vues et les clics. Où : sur le site ShipShop, page du produit, bloc ShipBoost."
+          "La mise en avant payante d’un produit dans le fil « Pour toi » d’une zone (ville, commune, quartier ou avenue). Le produit apparaît environ une carte sur six avec la mention « Sponsorisé ». De 3 $US pour 1 jour à 800 $US pour 1 an. Le vendeur voit les vues et les clics. Où : dans l’application, Profil > Paramètres > Ma boutique > Mes produits > « Promo & boost », onglet « ShipBoost » ; aussi sur le site, page du produit."
         ]
       },
       {
@@ -255,7 +263,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "ShipCreator",
         "body": [
-          "Le programme qui rémunère les créateurs. Le vendeur fixe une commission sur un produit (jusqu’à 50 %) ; le créateur partage le lien du produit et touche cette commission quand la vente vient de son lien et que le client confirme la réception."
+          "Le programme qui rémunère les créateurs. Le vendeur fixe une commission sur un produit (jusqu’à 50 %) ; le créateur partage le lien du produit et touche cette commission quand la vente vient de son lien et que le client confirme la réception. Où : pour le vendeur, Profil > Paramètres > Ma boutique > Mes produits > « Promo & boost », onglet « ShipCreator »."
         ]
       },
       {
@@ -361,7 +369,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Créer une promotion",
         "body": [
-          "• La réduction se crée depuis le site ShipShop (https://shipshop.klambocore.com) : ouvrez un produit que vous gérez, puis le bloc « Réduction ShipRewards ». Choisissez le pourcentage (1 à 90 %), puis « Période » (avec une date de fin) ou « Définitif », et activez. Vous pouvez arrêter la promotion à tout moment.",
+          "• La réduction se crée dans l’application (Profil > Paramètres > Ma boutique > Mes produits, bouton « Promo & boost », ou sur la fiche de votre produit, bloc « Promo et visibilité ») ou sur le site ShipShop (page du produit), onglet « Réduction ». Choisissez le pourcentage (1 à 90 %), puis une durée (de 24 heures à 30 jours) ou « Sans fin », et activez. Vous pouvez arrêter la promotion à tout moment.",
           "• Une seule promotion active par produit. Durée minimale : 1 heure.",
           "• Le prix barré est le prix de référence calculé par ShipShop : le prix pratiqué 14 jours avant, ou le dernier prix de vente des 14 derniers jours s’il est plus bas. Remonter un prix juste avant une promotion ne sert donc à rien.",
           "• Le prix vert, seul facturé, est le prix de référence moins la réduction."
@@ -424,7 +432,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• de payer via le Portefeuille ShipShop et le Mobile Money, et de suivre les commandes et les livraisons ;",
           "• de promouvoir des produits (outil Réduction, ShipRewards, ShipBoost, ShipCreator) et d’utiliser des outils vendeur (ShipPro, ShipConnect) ;",
           "• d’acheter des billets d’événements, de participer à des challenges et d’envoyer des cadeaux pendant les lives.",
-          "Principe du paiement ShipShop : l’argent est bloqué à la commande, puis versé au Vendeur quand le Client confirme la réception."
+          "Principe du paiement ShipShop : l’argent est bloqué à la commande, puis versé au Vendeur quand le Client confirme la réception. Seule exception : la précommande ShipDeal d’une boutique vérifiée (article 15)."
         ]
       },
       {
@@ -624,9 +632,9 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "4. L’offre est personnelle : seul le Client destinataire peut la payer, par le lien sécurisé ShipShop. Un ShipDeal payé sur un produit en stock devient aussitôt une commande normale : Solde bloqué, QR de remise, Commission. Les articles 9 à 13 s’appliquent. La précommande suit les points 6 à 9.",
           "5. Négocier dans l’application puis payer en dehors est interdit et n’ouvre aucune protection (article 10.8).",
           "6. Précommande. Seule une boutique vérifiée (identité du Vendeur contrôlée et approuvée par ShipShop) et autorisée par ShipShop peut proposer un ShipDeal en précommande, pour un produit pas encore en stock.",
-          "7. Le Client paie le prix du produit à l’avance. Ce montant reste bloqué jusqu’à la remise ; ce blocage interne à ShipShop n’est pas un séquestre réglementé. La date de disponibilité indiquée est une estimation, pas un engagement de délai ; le Vendeur informe le Client de tout retard.",
+          "7. Le Client paie le prix du produit à l’avance. Ce montant n’est pas bloqué jusqu’à la remise : dès le paiement, il est versé au Vendeur, moins la Commission, sur son Portefeuille, pour lui permettre de se procurer ou de fabriquer le produit. La date de disponibilité indiquée est une estimation, pas un engagement de délai ; le Vendeur informe le Client de tout retard.",
           "8. La commande de remise n’est créée que lorsque le colis est prêt : le Client choisit alors le retrait en boutique ou la livraison. Les frais de livraison sont calculés à ce moment, présentés au Client et payés séparément ; le produit n’est jamais facturé deux fois.",
-          "9. Si le produit est indisponible, ou si le Vendeur accepte une demande d’annulation faite avant la remise, le Client est remboursé du prix payé dans son Portefeuille. Après la remise, les articles 9 à 13 s’appliquent."
+          "9. Si le produit est indisponible, ou si le Vendeur accepte une demande d’annulation faite avant la remise, la somme versée au Vendeur est reprise sur son Portefeuille et le Client est remboursé de l’intégralité du prix payé dans son Portefeuille. Si le Portefeuille du Vendeur ne couvre pas cette somme, l’annulation est enregistrée et le remboursement du Client est mis en attente : le Vendeur dispose de 7 jours pour recharger son Portefeuille. Pendant ce délai, ses retraits, ses transferts et ses nouvelles précommandes sont bloqués. Dès que son Portefeuille couvre la somme, le Client est remboursé automatiquement. Passé ce délai, les boutiques du Vendeur sont suspendues jusqu’au remboursement du Client, sans préjudice des autres mesures prévues à l’article 25 et des recours du Client. Après la remise, les articles 9 à 13 s’appliquent."
         ]
       },
       {
@@ -861,7 +869,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "11. Signalement, modération et sanctions",
         "body": [
-          "Tout utilisateur peut signaler une annonce, un compte, un avis, une story, un live ou un message par e-mail à ShipShop@klambocore.com. ShipShop examine chaque signalement et ne révèle pas l’identité de la personne qui signale.",
+          "Tout utilisateur connecté peut signaler un contenu avec le bouton « Signaler » (icône drapeau) : sur la fiche d’un produit, la page d’une boutique, une story, un live, un commentaire (lien « Signaler » sous le commentaire), une conversation ou une demande « Je cherche ». Il choisit un motif (mineur en danger, contenu sexuel, violence, haine ou harcèlement, arnaque, produit interdit, contrefaçon, usurpation, atteinte à ses droits, données personnelles, spam, autre) et peut ajouter des précisions. Il est aussi possible d’écrire à ShipShop@klambocore.com. ShipShop examine chaque signalement, traite en priorité ceux qui concernent des mineurs, un contenu sexuel ou des violences, et ne révèle pas l’identité de la personne qui signale. Le contenu peut être masqué ou supprimé et le compte suspendu selon le barème ci-dessous.",
           "Les photos et vidéos sont aussi analysées automatiquement pour détecter les contenus interdits. Un contenu peut être bloqué automatiquement ; vous pouvez contester auprès du support, et une personne de l’équipe réexamine la décision.",
           "Les sanctions dépendent de la gravité et de la répétition :",
           "| Légère | Exemples : Annonce incomplète, doublon, réponse lente, absence à un rendez-vous | Mesures possibles : Avertissement, retrait de l’annonce, baisse de visibilité",
@@ -912,7 +920,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• ShipPoints, ShipCash, promotions et ShipBoost des Vendeurs, ventes apportées par un Créateur (ShipCreator) ;",
           "• billets achetés et scans à l’entrée ;",
           "• questions posées à l’assistant ShipShop ;",
-          "• échanges avec le service client, réclamations et litiges.",
+          "• échanges avec le service client, réclamations et litiges ;",
+          "• signalements envoyés avec le bouton « Signaler » : contenu ou compte signalé, motif, précisions, date. Le contenu signalé (titre, extrait de message ou de commentaire) est conservé tel qu’il était au moment du signalement.",
           "# Paiements",
           "• références et statut des transactions, montants, dates, moyens de paiement utilisés, numéro Mobile Money de dépôt ou de retrait ;",
           "• soldes et opérations du Portefeuille (Recharges, Ventes, Livraisons).",
@@ -940,6 +949,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "| Diffuser les lives, stories, cadeaux et challenges | Exécution du contrat",
           "| Répondre à l’assistance, traiter les litiges et réclamations | Exécution du contrat, intérêt légitime",
           "| Analyser automatiquement les photos et vidéos pour bloquer les contenus interdits | Intérêt légitime, obligation légale",
+          "| Traiter les signalements et modérer les contenus et comptes signalés | Intérêt légitime, obligation légale",
           "| Protéger les comptes, prévenir la fraude et le blanchiment | Intérêt légitime, obligation légale",
           "| Personnaliser le fil et la recherche à partir de votre activité | Consentement (retirable à tout moment)",
           "| Montrer aux Vendeurs des statistiques agrégées (demandes « Je cherche », pics d’achat) | Intérêt légitime",
@@ -999,6 +1009,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "| Pièces d’identité et documents de vérification | Durée du compte + 1 an",
           "| Commandes, paiements, factures | 10 ans (obligations comptables OHADA)",
           "| Messages et preuves liés à un litige | Jusqu’à la clôture du litige + 5 ans",
+          "| Signalements et décisions de modération | 3 ans après la décision ; supprimés avec le compte de la personne qui a signalé",
           "| Stories | 72 heures, puis suppression automatique",
           "| Position des Livreurs pendant les courses | 30 jours, puis suppression automatique",
           "| Codes de vérification et liens de connexion | Quelques minutes (15 minutes au plus), puis inutilisables",
@@ -1129,7 +1140,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "ShipRewards – Créer une promotion",
         "body": [
-          "• La réduction se crée depuis le site ShipShop (https://shipshop.klambocore.com) : ouvrez un produit que vous gérez, puis le bloc « Réduction ShipRewards ». Choisissez le pourcentage (1 à 90 %), puis « Période » (avec une date de fin) ou « Définitif », et activez. Vous pouvez arrêter la promotion à tout moment.",
+          "• La réduction se crée dans l’application (Profil > Paramètres > Ma boutique > Mes produits, bouton « Promo & boost », ou sur la fiche de votre produit, bloc « Promo et visibilité ») ou sur le site ShipShop (page du produit), onglet « Réduction ». Choisissez le pourcentage (1 à 90 %), puis une durée (de 24 heures à 30 jours) ou « Sans fin », et activez. Vous pouvez arrêter la promotion à tout moment.",
           "• Une seule promotion active par produit. Durée minimale : 1 heure.",
           "• Le prix barré est le prix de référence calculé par ShipShop : le prix pratiqué 14 jours avant, ou le dernier prix de vente des 14 derniers jours s’il est plus bas. Remonter un prix juste avant une promotion ne sert donc à rien.",
           "• Le prix vert, seul facturé, est le prix de référence moins la réduction."
@@ -1181,18 +1192,19 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• Elle est réservée aux boutiques vérifiées : votre identité vendeur (KYC) doit être approuvée, et l’équipe ShipShop doit avoir activé la précommande pour votre boutique. Si la vérification est retirée, aucune nouvelle précommande ne peut être envoyée ni payée ; celles déjà payées vont jusqu’à la remise.",
           "• Dans le ShipDeal, choisissez « Précommande » : variante exacte (couleur, taille), quantité, prix négocié et date de disponibilité estimée. Aucun frais de livraison à l’avance : ils sont calculés quand le colis est prêt et payés à part.",
           "• La date est une estimation, jamais une garantie. En cas de retard, indiquez la nouvelle date et le motif : le Client est prévenu.",
-          "• L’argent du Client reste bloqué jusqu’à la remise, puis il vous est versé, moins la commission, comme pour une vente normale.",
+          "• Dès que le Client paie, le prix net (commission déduite) est versé sur votre portefeuille vendeur pour préparer la commande : achat ou fabrication du produit. Le prix du produit ne vous est pas versé une seconde fois à la remise.",
           "• Suivez tout dans l’espace vendeur, rubrique Précommandes : lots d’approvisionnement, réceptions (quantités reçues, acceptées, endommagées), attribution des unités à chaque Client, colis prêts.",
           "• Une unité reçue ne rend aucune précommande prête tant qu’elle n’est pas contrôlée et attribuée à ce Client (même produit, même variante). Ne déclarez un colis prêt que s’il est physiquement en boutique.",
           "• Le Client choisit alors le retrait en boutique (QR de remise) ou la livraison. Pour une livraison, vous indiquez les frais ; le Client les accepte et les paie à part.",
-          "• Produit introuvable : déclarez-le indisponible, le Client est remboursé intégralement. Une demande d’annulation faite avant la remise est acceptée (remboursement) ou refusée avec un motif."
+          "• Produit introuvable : déclarez-le indisponible, le Client est remboursé intégralement. Une demande d’annulation faite avant la remise est acceptée (remboursement) ou refusée avec un motif.",
+          "• Tout remboursement reprend sur votre portefeuille la somme déjà reçue pour cette précommande. Gardez-la disponible. Si votre portefeuille ne la couvre pas, l’annulation est enregistrée, mais le Client attend son remboursement : vous avez 7 jours pour recharger votre portefeuille. D’ici là, vos retraits, vos transferts et vos nouvelles précommandes sont bloqués. Dès que votre portefeuille couvre la somme, le Client est remboursé automatiquement. Passé ce délai, vos boutiques sont suspendues ; elles sont réactivées dès que le Client est remboursé."
         ]
       },
       {
         "title": "ShipBoost – Mettre un produit en avant",
         "body": [
           "• ShipBoost affiche votre produit dans le fil « Pour toi » d’une zone que vous choisissez (ville, commune, quartier ou avenue), environ une carte sur six, avec la mention « Sponsorisé ».",
-          "• Il s’achète depuis le site ShipShop, sur la page du produit (bloc ShipBoost), et se paie avec votre Portefeuille. Le prix est converti dans la devise de la boutique.",
+          "• Il s’achète dans l’application (Profil > Paramètres > Ma boutique > Mes produits, bouton « Promo & boost », ou sur la fiche de votre produit, bloc « Promo et visibilité ») ou sur le site ShipShop (page du produit), onglet « ShipBoost », et se paie avec votre Portefeuille. Le prix est converti dans la devise de la boutique. Sans zone choisie, le boost couvre toutes les zones.",
           "| 1 jour | 3 $US",
           "| 3 jours | 9 $US",
           "| 7 jours (le plus choisi) | 25 $US",
@@ -1214,7 +1226,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "ShipCreator – Vendre avec des créateurs",
         "body": [
-          "• Sur le site ShipShop, dans les outils du produit, fixez une commission Créateur (de 0 à 50 % du prix).",
+          "• Fixez une commission Créateur (de 0 à 50 % du prix) dans l’application (Profil > Paramètres > Ma boutique > Mes produits, bouton « Promo & boost », ou sur la fiche de votre produit, bloc « Promo et visibilité ») ou sur le site ShipShop (page du produit), onglet « ShipCreator ». À 0 %, le produit n’est pas proposé aux créateurs.",
           "• Un Créateur ajoute le produit à ShipCreator et partage le lien de la fiche. Si la vente vient de ce lien, sa commission est retenue sur votre versement, à la confirmation de remise.",
           "• Aucune commission n’est due sur une commande annulée ou remboursée."
         ]
@@ -1315,7 +1327,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Signalement d’un contenu illicite",
         "body": [
-          "Tout contenu, produit, live ou compte illicite peut être signalé par e-mail à ShipShop@klambocore.com, en indiquant le lien ou le nom du contenu. Voir la Politique d’utilisation."
+          "Tout contenu, produit, live ou compte illicite peut être signalé avec le bouton « Signaler » (icône drapeau) présent dans l’application et sur le site : fiche produit, page boutique, story, live, commentaire, conversation et demande « Je cherche ». Il peut aussi être signalé par e-mail à ShipShop@klambocore.com, en indiquant le lien ou le nom du contenu. Voir la Politique d’utilisation."
         ]
       },
       {

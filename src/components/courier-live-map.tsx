@@ -5,10 +5,10 @@ import {
   MapContainer,
   Marker,
   Polyline,
-  TileLayer,
   useMap,
 } from "react-leaflet";
 import L from "leaflet";
+import { MapTileLayer } from "@/components/map-tile-layer";
 import { bearingDeg } from "@/lib/browser-geolocation";
 import { cn } from "@/lib/utils";
 import "leaflet/dist/leaflet.css";
@@ -165,10 +165,7 @@ export default function CourierLiveMap({
           scrollWheelZoom
           className="h-full w-full z-0"
         >
-          <TileLayer
-            attribution="&copy; OpenStreetMap"
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
+          <MapTileLayer />
           {destination && (
             <Marker
               position={[destination.lat, destination.lng]}

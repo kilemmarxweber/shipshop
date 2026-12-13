@@ -174,3 +174,91 @@ export function withGiftBurst(raw: unknown, amountCents: number) {
   });
   return list;
 }
+
+/** Effets de scène éphémères gardés dans `overlays` (hors overlays éditables). */
+const TRANSIENT_KINDS = new Set(["giftburst", "purchaseburst"]);
+
+function transientKind(item: unknown) {
+  if (!item || typeof item !== "object") return null;
+  const kind = (item as { kind?: unknown }).kind;
+  return typeof kind === "string" && TRANSIENT_KINDS.has(kind) ? kind : null;
+}
+
+/**
+ * Cadeaux / achats en cours d'annonce : à remettre quand le diffuseur réécrit
+ * ses overlays ou le catalogue, sinon l'effet ne part pas chez les viewers.
+ */
+export function transientOverlayRows(raw: unknown): unknown[] {
+  return overlayList(raw).filter((item) => transientKind(item) !== null);
+}
+
+/** Achat annoncé à tout le live : nom du client, produit, prix. */
+export type LivePurchaseBurst = {
+  id: string;
+  buyerName: string;
+  buyerImage: string | null;
+  productId: string;
+  productTitle: string;
+  productImage: string | null;
+  amountCents: number;
+  currency: string;
+  quantity: number;
+  at: number;
+};
+
+/** « Marie Kabila » → « Marie K. » : le prénom suffit pour encourager. */
+export function livePurchaseBuyerName(name: string | null | undefined) {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "Un client";
+  const first = parts[0].slice(0, 24);
+  const last = parts.length > 1 ? parts[parts.length - 1] : "";
+  return last ? `${first} ${last.charAt(0).toUpperCase()}.` : first;
+}
+
+/** Nombre d'achats récents gardés (plusieurs clients entre deux polls). */
+export const LIVE_PURCHASE_QUEUE = 6;
+
+function text(value: unknown, max: number) {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+export function readPurchaseBursts(raw: unknown): LivePurchaseBurst[] {
+  return overlayList(raw)
+    .flatMap((item): LivePurchaseBurst[] => {
+      if (transientKind(item) !== "purchaseburst") return [];
+      const row = item as Record<string, unknown>;
+      const id = text(row.id, 80);
+      const productTitle = text(row.productTitle, 120);
+      const amount = Number(row.amountCents);
+      if (!id || !productTitle || !Number.isFinite(amount)) return [];
+      return [
+        {
+          id,
+          buyerName: text(row.buyerName, 40) || "Un client",
+          buyerImage: text(row.buyerImage, 500) || null,
+          productId: text(row.productId, 64),
+          productTitle,
+          productImage: text(row.productImage, 500) || null,
+          amountCents: Math.max(0, Math.round(amount)),
+          currency: text(row.currency, 8) || "USD",
+          quantity: Math.max(1, Math.round(Number(row.quantity) || 1)),
+          at: Number(row.at) || 0,
+        },
+      ];
+    })
+    .sort((a, b) => a.at - b.at)
+    .slice(-LIVE_PURCHASE_QUEUE);
+}
+
+/** Ajoute un achat à la file (les ids déjà annoncés sont ignorés). */
+export function withPurchaseBurst(raw: unknown, burst: LivePurchaseBurst) {
+  const list = overlayList(raw);
+  const known = readPurchaseBursts(list);
+  if (known.some((row) => row.id === burst.id)) return null;
+  const keep = known.slice(-(LIVE_PURCHASE_QUEUE - 1));
+  return [
+    ...list.filter((item) => transientKind(item) !== "purchaseburst"),
+    ...keep.map((row) => ({ kind: "purchaseburst", ...row })),
+    { kind: "purchaseburst", ...burst },
+  ];
+}

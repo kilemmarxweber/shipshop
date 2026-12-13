@@ -15,6 +15,7 @@ import { ProductCommerceTools } from "@/components/product-commerce-tools";
 import { ProductImageCarousel } from "@/components/product-image-carousel";
 import { ProductImageZoom } from "@/components/product-image-zoom";
 import { ProductPriceTag } from "@/components/product-price-tag";
+import { ReportButton } from "@/components/report-button";
 import { ShareMenu } from "@/components/share-menu";
 import { ShopBrand } from "@/components/shop-brand";
 import { ShopHoursNotice } from "@/components/shop-hours-notice";
@@ -566,6 +567,9 @@ function ProductInner() {
               >
                 <MessageCircle className="size-3.5" />
               </button>
+              {!isOwner ? (
+                <ReportButton targetType="PRODUCT" targetId={product.id} />
+              ) : null}
             </div>
           </div>
         </div>

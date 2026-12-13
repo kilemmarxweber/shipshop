@@ -52,6 +52,9 @@ export type BuyerPreorderDeal = {
   orderId: string | null;
   /** Prix déjà versé à la boutique vérifiée pour préparer la commande */
   sellerAdvanced?: boolean;
+  /** Annulée, remboursement en attente que la boutique rende l'avance */
+  refundDueAt?: string | null;
+  refundDueDeadline?: string | null;
   fulfillments: PreorderFulfillment[];
 };
 
@@ -346,7 +349,11 @@ export function PreorderBuyerPanel<T extends BuyerPreorderDeal>({
             ? ` ${formatMoney(deal.refundedCents, currency)} remboursés sur votre portefeuille.`
             : stage === "REFUNDED"
               ? " Remboursement effectué sur votre portefeuille."
-              : " Le remboursement est en cours."}
+              : deal.refundDueAt
+                ? ` Remboursement en attente : la boutique doit d’abord rendre l’avance reçue${
+                    deal.refundDueDeadline ? `, au plus tard le ${formatDay(deal.refundDueDeadline)}` : ""
+                  }. Vous serez remboursé en entier, automatiquement, sur votre portefeuille. Passé ce délai, la boutique est suspendue et le support ShipShop suit votre dossier.`
+                : " Le remboursement est en cours."}
         </p>
       ) : null}
 

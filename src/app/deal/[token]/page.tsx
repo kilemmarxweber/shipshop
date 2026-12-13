@@ -51,6 +51,9 @@ type ShipDealPayload = {
   refundedCents: number;
   /** Prix déjà versé à la boutique vérifiée (ShipDeal 2.0) */
   sellerAdvanced?: boolean;
+  /** Annulée, remboursement en attente que la boutique rende l'avance */
+  refundDueAt?: string | null;
+  refundDueDeadline?: string | null;
   fulfillments: PreorderFulfillment[];
   product: {
     id: string;

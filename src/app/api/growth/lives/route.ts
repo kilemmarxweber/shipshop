@@ -1,8 +1,10 @@
-import { hasActiveBadge, refreshAccountBadges } from "@/lib/growth/badges";
 import { enrichLiveTeasers } from "@/lib/growth/enrich-live-teasers";
 import { endActiveLivesForHost } from "@/lib/growth/live-backdrop-purge";
 import { notifySubscribersLiveStarted } from "@/lib/growth/live-notify";
-import { assertChipShopOwner } from "@/lib/kyc";
+import {
+  latestShopProductId,
+  listSellerLiveShops,
+} from "@/lib/growth/live-shop";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { NextResponse } from "next/server";
@@ -52,15 +54,12 @@ export async function POST(req: Request) {
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
-  await refreshAccountBadges(session.user.id);
-  const allowed = await hasActiveBadge(session.user.id, "INFLUENCER");
-  const { isPlatformOwner } = await assertChipShopOwner(session.user.id);
-  if (!allowed && !isPlatformOwner) {
+  // Live ouvert à tous les vendeurs (boutique active), sans badge ni seuil
+  // d'abonnés. Réservé aux vendeurs : il présente les produits de sa boutique.
+  const shops = await listSellerLiveShops(session.user.id);
+  if (!shops.length) {
     return NextResponse.json(
-      {
-        error:
-          "Live réservé aux comptes Influenceur (2 000 abonnés + KYC) ou owner",
-      },
+      { error: "Le live est réservé aux vendeurs : crée ta boutique d'abord" },
       { status: 403 },
     );
   }
@@ -68,6 +67,8 @@ export async function POST(req: Request) {
     const raw = (await req.json().catch(() => ({}))) as {
       title?: string;
       productId?: string | null;
+      /** Boutique qui diffuse (vendeur avec plusieurs boutiques). */
+      shopId?: string | null;
       /** true = viewers peuvent demander à monter (défaut : live host-only) */
       allowGuests?: boolean;
     };
@@ -76,6 +77,37 @@ export async function POST(req: Request) {
       title,
       productId: raw.productId ?? null,
     });
+    let shop = shops[0];
+    if (raw.shopId) {
+      const picked = shops.find((row) => row.id === raw.shopId);
+      if (!picked) {
+        return NextResponse.json(
+          { error: "Cette boutique n'est pas la tienne" },
+          { status: 403 },
+        );
+      }
+      shop = picked;
+    }
+    let productId = body.productId ?? null;
+    if (productId) {
+      const product = await withDbRetry(() =>
+        prisma.product.findUnique({
+          where: { id: productId! },
+          select: { shopId: true },
+        }),
+      );
+      const owned = shops.find((row) => row.id === product?.shopId);
+      if (!owned || (raw.shopId && owned.id !== raw.shopId)) {
+        return NextResponse.json(
+          { error: "Seuls les produits de ta boutique passent en live" },
+          { status: 403 },
+        );
+      }
+      shop = owned;
+    } else {
+      // Fixe la boutique du live (catalogue, nom, logo) via son dernier produit.
+      productId = await latestShopProductId(shop.id);
+    }
     const guestJoinLocked = raw.allowGuests !== true;
     await endActiveLivesForHost(session.user.id);
     const live = await withDbRetry(() =>
@@ -83,7 +115,7 @@ export async function POST(req: Request) {
         data: {
           userId: session.user.id,
           title: body.title,
-          productId: body.productId ?? null,
+          productId,
           status: "LIVE",
           lastHeartbeatAt: new Date(),
           plannedMinutes: 60,
@@ -92,10 +124,11 @@ export async function POST(req: Request) {
         },
       }),
     );
-    // Cloche abonnés — n’bloque pas le démarrage live
+    // Abonnés de la boutique (et du vendeur) : cloche + push, sans bloquer.
     void notifySubscribersLiveStarted({
       hostUserId: session.user.id,
-      hostName: session.user.name ?? "Créateur",
+      hostName: shop.name || session.user.name || "Boutique",
+      shopId: shop.id,
       liveId: live.id,
       liveTitle: live.title,
     });

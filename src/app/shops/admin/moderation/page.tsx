@@ -8,6 +8,7 @@ import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { PageLoader } from "@/components/page-loader";
 import { useConfirmDialog } from "@/components/use-confirm-dialog";
+import { ContentReportsAdmin } from "@/components/content-reports-admin";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -118,13 +119,15 @@ export default function AdminModerationPage() {
 
   return (
     <div className="px-4 pb-8 pt-2 md:px-8">
-      <h1 className="font-heading text-lg font-bold">Modération médias</h1>
+      <h1 className="font-heading text-lg font-bold">Modération</h1>
       <p className="mt-1 text-xs text-muted-foreground">
-        Scans NSFW catalogue. Les fichiers refusés ne sont pas stockés. Pas
-        d&apos;auto-réactivation.
+        Signalements des utilisateurs et scans NSFW du catalogue. Les fichiers
+        refusés ne sont pas stockés. Pas d&apos;auto-réactivation.
       </p>
 
-      <h2 className="mt-6 font-heading text-sm font-bold">Comptes désactivés</h2>
+      <ContentReportsAdmin onChanged={() => void load()} />
+
+      <h2 className="mt-8 font-heading text-sm font-bold">Comptes désactivés</h2>
       {disabled.length === 0 ? (
         <p className="mt-2 text-xs text-muted-foreground">Aucun compte gelé.</p>
       ) : (

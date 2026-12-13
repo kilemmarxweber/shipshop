@@ -45,7 +45,13 @@ import {
   type Tx,
 } from "./core";
 import { loadPreorderAccess, PREORDER_BLOCK_MESSAGE } from "./flags";
-import type { PreorderNotice } from "./notify";
+import { formatEta, type PreorderNotice } from "./notify";
+import {
+  assertNoRefundDue,
+  reactivateSellerShopsIfClear,
+  refundDueDeadlineFrom,
+  suspendSellerShops,
+} from "./refund-due";
 import {
   ALLOCATABLE_STAGES,
   canDeclareReady,
@@ -135,6 +141,8 @@ export async function payPreorder(
   if (shop.ownerUserId && shop.ownerUserId === buyerId) {
     throw preorderError("Auto-achat interdit", "SELF_PURCHASE", 403);
   }
+  // Vendeur qui doit encore rendre une avance : pas de nouvelle avance.
+  await assertNoRefundDue(tx, shop.ownerUserId, "buyer");
   if (deal.product.status !== "ACTIVE" && deal.product.status !== "SOLD") {
     throw preorderError("Produit indisponible", "UNAVAILABLE", 409);
   }
@@ -1090,7 +1098,8 @@ function assertBuyer(deal: ShipDeal, buyerId: string) {
 /**
  * Commande de remise (Order SHIPDEAL) : le produit est déjà payé, seule la
  * livraison éventuelle s'ajoute. Elle suit ensuite le circuit existant
- * (QR, livreur, confirmation, versement au vendeur via releaseEscrowToSeller).
+ * (QR, livreur, confirmation). À la remise, releaseEscrowToSeller enregistre
+ * la commission ; le vendeur vérifié a déjà reçu le prix net (avance).
  */
 async function createHandoverOrder(
   tx: Tx,
@@ -1177,7 +1186,9 @@ async function createHandoverOrder(
       status,
       note:
         input.type === "PICKUP"
-          ? "Précommande ShipDeal prête — retrait en boutique. Le vendeur est payé à la remise."
+          ? deal.sellerAdvancedAt
+            ? "Précommande ShipDeal prête — retrait en boutique. Prix déjà versé à la boutique vérifiée."
+            : "Précommande ShipDeal prête — retrait en boutique. Le vendeur est payé à la remise."
           : courierNote
             ? `Précommande ShipDeal · livraison payée · ${courierNote}`
             : "Précommande ShipDeal · livraison payée — en attente d'un livreur",
@@ -1549,19 +1560,14 @@ export async function withdrawDelivery(
 
 // ─── Annulation et remboursement ─────────────────────────────────────
 
-async function refundPreorder(
+type RefundDue = { missingCents: number; deadline: Date };
+
+/** Crédite l'acheteur de tout ce qu'il a payé, puis étape REFUNDED. */
+async function creditBuyerRefund(
   tx: Tx,
   deal: ShipDeal,
-  input: { actorUserId: string; reason: string },
+  input: { actorUserId: string | null; reason: string },
 ) {
-  // L'avance versée au vendeur est reprise d'abord : si son portefeuille ne
-  // la couvre pas, tout est annulé (l'acheteur n'est jamais remboursé à moitié).
-  await reclaimSellerAdvance(tx, {
-    dealId: deal.id,
-    actorUserId: input.actorUserId,
-    reason: input.reason,
-    by: "seller",
-  });
   const payments = await tx.shipDealPayment.findMany({
     where: { shipDealId: deal.id, status: "SUCCESS" },
   });
@@ -1600,6 +1606,29 @@ async function refundPreorder(
     where: { shipDealId: deal.id, status: "SUCCESS" },
     data: { status: "REFUNDED", refundedAt: now },
   });
+  await moveStage(tx, deal, "REFUNDED", "SYSTEM", {
+    actorUserId: input.actorUserId,
+    event: "REFUNDED",
+    meta: { refundCents, currency },
+    data: { refundedAt: now, refundedCents: refundCents },
+  });
+  return refundCents;
+}
+
+/**
+ * Précommande annulée (étape CANCELLED / UNAVAILABLE déjà posée) : unités et
+ * remise demandée libérées, avance reprise au vendeur, acheteur remboursé.
+ *
+ * Portefeuille vendeur insuffisant : l'annulation reste enregistrée, mais le
+ * remboursement attend que le vendeur rende l'avance (délai, puis
+ * suspension : `refund-due.ts`). L'acheteur n'est jamais remboursé à moitié.
+ */
+async function refundPreorder(
+  tx: Tx,
+  deal: ShipDeal,
+  input: { actorUserId: string; reason: string },
+): Promise<{ refundCents: number; due: RefundDue | null }> {
+  const now = new Date();
   await releaseAllAllocations(tx, {
     shipDealId: deal.id,
     actorUserId: input.actorUserId,
@@ -1609,14 +1638,119 @@ async function refundPreorder(
     where: { shipDealId: deal.id, status: { in: ["REQUESTED", "QUOTED"] } },
     data: { status: "CANCELLED", cancelledAt: now },
   });
-  const fresh = await tx.shipDeal.findUniqueOrThrow({ where: { id: deal.id } });
-  await moveStage(tx, fresh, "REFUNDED", "SYSTEM", {
+  const reclaim = await reclaimSellerAdvance(tx, {
+    dealId: deal.id,
     actorUserId: input.actorUserId,
-    event: "REFUNDED",
-    meta: { refundCents, currency },
-    data: { refundedAt: now, refundedCents: refundCents },
+    reason: input.reason,
+    by: "seller",
+    onInsufficient: "report",
   });
-  return refundCents;
+  if (reclaim.missingCents > 0) {
+    const deadline = refundDueDeadlineFrom(now);
+    await tx.shipDeal.update({
+      where: { id: deal.id },
+      data: { refundDueAt: now, refundDueDeadline: deadline },
+    });
+    await addEvent(tx, {
+      shipDealId: deal.id,
+      type: "MESSAGE",
+      actorUserId: input.actorUserId,
+      meta: {
+        refundDue: {
+          missingCents: reclaim.missingCents,
+          deadline: deadline.toISOString(),
+          reason: input.reason.slice(0, 300),
+        },
+      },
+    });
+    return { refundCents: 0, due: { missingCents: reclaim.missingCents, deadline } };
+  }
+  const fresh = await tx.shipDeal.findUniqueOrThrow({ where: { id: deal.id } });
+  const refundCents = await creditBuyerRefund(tx, fresh, input);
+  return { refundCents, due: null };
+}
+
+/** Avis d'un remboursement mis en attente (acheteur + vendeur). */
+function refundDueNotices(dealId: string, due: RefundDue): Notices {
+  const deadline = formatEta(due.deadline);
+  return [
+    { dealId, kind: "refundPending", to: "buyer", vars: { deadline } },
+    { dealId, kind: "refundDue", to: "seller", vars: { deadline } },
+  ];
+}
+
+/**
+ * Relance d'un remboursement en attente (tâche périodique, `refund-due-job`).
+ * Portefeuille du vendeur suffisant : avance reprise, acheteur remboursé,
+ * boutiques réactivées si plus rien n'est en retard. Sinon, délai dépassé :
+ * boutiques du vendeur suspendues (une seule fois par précommande).
+ */
+export async function settleDueRefund(
+  tx: Tx,
+  input: { dealId: string; now?: Date },
+): Promise<{
+  status: "noop" | "refunded" | "suspended" | "waiting";
+  refundCents: number;
+  notices: Notices;
+}> {
+  const now = input.now ?? new Date();
+  const deal = await lockShipDeal(tx, input.dealId);
+  if (
+    deal.mode !== "PREORDER" ||
+    !deal.refundDueAt ||
+    (deal.stage !== "CANCELLED" && deal.stage !== "UNAVAILABLE")
+  ) {
+    return { status: "noop", refundCents: 0, notices: [] };
+  }
+  const shop = await tx.shop.findUnique({
+    where: { id: deal.shopId },
+    select: { ownerUserId: true },
+  });
+  const owner = shop?.ownerUserId ?? null;
+  const reason = deal.cancelReason || "Précommande annulée";
+  const reclaim = await reclaimSellerAdvance(tx, {
+    dealId: deal.id,
+    actorUserId: null,
+    reason,
+    by: "seller",
+    onInsufficient: "report",
+  });
+  if (reclaim.missingCents === 0) {
+    const fresh = await tx.shipDeal.findUniqueOrThrow({ where: { id: deal.id } });
+    const refundCents = await creditBuyerRefund(tx, fresh, { actorUserId: null, reason });
+    const reactivated = owner ? await reactivateSellerShopsIfClear(tx, owner, now) : 0;
+    const notices: Notices = [
+      { dealId: deal.id, kind: deal.stage === "UNAVAILABLE" ? "unavailable" : "refunded", to: "buyer" },
+    ];
+    if (reactivated > 0) notices.push({ dealId: deal.id, kind: "shopReactivated", to: "seller" });
+    return { status: "refunded", refundCents, notices };
+  }
+  if (
+    owner &&
+    deal.refundDueDeadline &&
+    deal.refundDueDeadline.getTime() <= now.getTime() &&
+    !deal.refundDueSuspendedAt
+  ) {
+    const shops = await suspendSellerShops(tx, owner, now);
+    await tx.shipDeal.update({
+      where: { id: deal.id },
+      data: { refundDueSuspendedAt: now },
+    });
+    await addEvent(tx, {
+      shipDealId: deal.id,
+      type: "MESSAGE",
+      meta: { sellerSuspended: { shops, reason: "PREORDER_REFUND_OVERDUE" } },
+    });
+    return {
+      status: "suspended",
+      refundCents: 0,
+      notices: [
+        { dealId: deal.id, kind: "sellerSuspended", to: "seller" },
+        { dealId: deal.id, kind: "refundOverdue", to: "buyer" },
+      ],
+    };
+  }
+  return { status: "waiting", refundCents: 0, notices: [] };
 }
 
 /** Demande d'annulation par l'acheteur (décision du vendeur ensuite). */
@@ -1659,10 +1793,13 @@ export async function resolveCancelRequest(
       meta: { byBuyerRequest: true, reason },
       data: { cancelledAt: new Date() },
     });
-    const refundCents = await refundPreorder(tx, cancelled, { actorUserId: input.actorUserId, reason });
+    const outcome = await refundPreorder(tx, cancelled, { actorUserId: input.actorUserId, reason });
     return {
-      refundCents,
-      notices: [{ dealId: deal.id, kind: "refunded", to: "buyer" }] as Notices,
+      refundCents: outcome.refundCents,
+      refundDue: outcome.due,
+      notices: outcome.due
+        ? refundDueNotices(deal.id, outcome.due)
+        : ([{ dealId: deal.id, kind: "refunded", to: "buyer" }] as Notices),
     };
   }
   const request = await tx.shipDealEvent.findFirst({
@@ -1680,6 +1817,7 @@ export async function resolveCancelRequest(
   });
   return {
     refundCents: 0,
+    refundDue: null,
     notices: [
       {
         dealId: deal.id,
@@ -1695,7 +1833,8 @@ export async function resolveCancelRequest(
 /**
  * Le vendeur annule (ou déclare le produit indisponible) : l'avance est
  * reprise sur son portefeuille, puis l'acheteur est remboursé en entier,
- * de façon traçable, sur son solde.
+ * de façon traçable, sur son solde. Portefeuille insuffisant : annulation
+ * enregistrée, remboursement en attente (`refundDue`).
  */
 export async function cancelPreorderBySeller(
   tx: Tx,
@@ -1714,11 +1853,14 @@ export async function cancelPreorderBySeller(
     meta: { reason },
     data: { cancelledAt: new Date(), cancelReason: reason.slice(0, 500) },
   });
-  const refundCents = await refundPreorder(tx, moved, { actorUserId: input.actorUserId, reason });
+  const outcome = await refundPreorder(tx, moved, { actorUserId: input.actorUserId, reason });
   return {
-    refundCents,
-    notices: [
-      { dealId: deal.id, kind: input.unavailable ? "unavailable" : "refunded", to: "buyer" },
-    ] as Notices,
+    refundCents: outcome.refundCents,
+    refundDue: outcome.due,
+    notices: outcome.due
+      ? refundDueNotices(deal.id, outcome.due)
+      : ([
+          { dealId: deal.id, kind: input.unavailable ? "unavailable" : "refunded", to: "buyer" },
+        ] as Notices),
   };
 }

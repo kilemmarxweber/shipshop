@@ -54,6 +54,9 @@ const dealRowSelect = {
   sellerAdvanceFeeCents: true,
   sellerAdvancedAt: true,
   sellerAdvanceReclaimedAt: true,
+  refundDueAt: true,
+  refundDueDeadline: true,
+  refundDueSuspendedAt: true,
   product: { select: { id: true, title: true, images: true } },
   buyer: { select: { id: true, name: true, image: true } },
   fulfillments: {
@@ -114,6 +117,10 @@ export function serializePreorderRow(deal: DealRow, now = new Date()) {
     sellerAdvanceFeeCents: deal.sellerAdvancedAt ? (deal.sellerAdvanceFeeCents ?? 0) : null,
     sellerAdvancedAt: iso(deal.sellerAdvancedAt),
     sellerAdvanceReclaimedAt: iso(deal.sellerAdvanceReclaimedAt),
+    /** Annulée, remboursement en attente : l'avance doit revenir avant refundDueDeadline */
+    refundDueAt: iso(deal.refundDueAt),
+    refundDueDeadline: iso(deal.refundDueDeadline),
+    refundDueSuspendedAt: iso(deal.refundDueSuspendedAt),
     product: deal.product,
     buyer: deal.buyer,
     fulfillment: deal.fulfillments[0] ?? null,
@@ -233,7 +240,7 @@ export async function loadSellerDashboard(shopIds: string[], stage?: ShipDealSta
   // Après paiement, le statut reste PAID : c'est `stage` qui fait foi.
   const base = { shopId: { in: shopIds }, mode: "PREORDER" as const, status: "PAID" as const };
 
-  const [byStage, deals, waiting, supplies, shops] = await Promise.all([
+  const [byStage, deals, waiting, supplies, shops, refundsDue] = await Promise.all([
     withDbRetry(() =>
       prisma.shipDeal.groupBy({
         by: ["stage"],
@@ -275,8 +282,25 @@ export async function loadSellerDashboard(shopIds: string[], stage?: ShipDealSta
           currency: true,
           shipDealPreorderEnabled: true,
           shipDealAutoReady: true,
+          isActive: true,
+          suspendedAt: true,
+          suspendedReason: true,
           owner: { select: { sellerKyc: { select: { status: true } } } },
         },
+      }),
+    ),
+    // Annulées dont le remboursement attend que le vendeur rende l'avance
+    withDbRetry(() =>
+      prisma.shipDeal.findMany({
+        where: {
+          shopId: { in: shopIds },
+          mode: "PREORDER",
+          refundDueAt: { not: null },
+          stage: { in: ["CANCELLED", "UNAVAILABLE"] },
+        },
+        orderBy: [{ refundDueDeadline: "asc" }],
+        take: 100,
+        select: dealRowSelect,
       }),
     ),
   ]);
@@ -351,6 +375,7 @@ export async function loadSellerDashboard(shopIds: string[], stage?: ShipDealSta
     }),
     counts,
     deals: rows,
+    refundsDue: refundsDue.map((deal) => serializePreorderRow(deal, now)),
     needs: [...needs.values()]
       .map((need) => ({ ...need, uncoveredQty: Math.max(0, need.neededQty - need.incomingQty - need.unallocatedQty) }))
       .sort((a, b) => b.uncoveredQty - a.uncoveredQty || b.neededQty - a.neededQty),
@@ -366,6 +391,7 @@ export async function loadSellerDashboard(shopIds: string[], stage?: ShipDealSta
       ).length,
       deliveryToQuote: rows.filter((r) => r.stage === "DELIVERY_REQUESTED").length,
       cancelRequests: rows.filter((r) => r.stage === "CANCEL_REQUESTED").length,
+      refundsDue: refundsDue.length,
     },
   };
 }
