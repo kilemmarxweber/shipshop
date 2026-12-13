@@ -269,7 +269,9 @@ function useMinuteClock() {
 
 function EtaCard({ view }: { view: TrackingView }) {
   const now = useMinuteClock();
-  const active = isActiveStage(view.stage);
+  // Commande confirmée, colis pas encore récupéré : estimation « ≈ ».
+  const planned = view.etaKind === "plan";
+  const active = isActiveStage(view.stage) || planned;
   const eta = formatEtaMin(view.etaMinutes);
   const distance = formatDistanceM(view.distanceM);
   const minutesAgo = view.position
@@ -284,7 +286,7 @@ function EtaCard({ view }: { view: TrackingView }) {
             {active ? "Livraison estimée" : view.stageLabel}
           </p>
           <div className="mt-0.5 flex items-center gap-2.5">
-            <span className="text-2xl font-extrabold leading-none">{active && eta ? eta : "—"}</span>
+            <span className="text-2xl font-extrabold leading-none">{active && eta ? `${planned ? "≈ " : ""}${eta}` : "—"}</span>
             {active && distance && (
               <>
                 <span className="h-5 w-px bg-[#E5E7EB]" />

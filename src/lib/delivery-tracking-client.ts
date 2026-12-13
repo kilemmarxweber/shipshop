@@ -47,6 +47,8 @@ export type TrackingView = {
   distanceM: number | null;
   etaMinutes: number | null;
   etaAt: string | null;
+  /** live : GPS du livreur ; plan : estimation avant récupération du colis. */
+  etaKind?: "live" | "plan" | null;
   proximityLevel: number;
   courier: { name: string; photoUrl: string | null; phone: string | null } | null;
   timeline: {

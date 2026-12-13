@@ -17,6 +17,24 @@ import type { TrackingRole } from "./service";
 /** Au-delà, la position est considérée comme perdue (affichée « signal perdu »). */
 const POSITION_STALE_MS = 2 * 60_000;
 
+/**
+ * Avant la récupération du colis, l'heure d'arrivée passe par la boutique :
+ * livreur → boutique, remise du colis, puis boutique → client.
+ */
+const PRE_PICKUP: ReadonlySet<DeliveryStage> = new Set([
+  "PENDING",
+  "ASSIGNED",
+  "COURIER_ARRIVING_AT_STORE",
+]);
+/** Aucun livreur encore : temps habituel pour qu'un livreur accepte et arrive. */
+const SEARCH_ALLOWANCE_MIN = 20;
+/** Livreur attribué mais sans position récente. */
+const PICKUP_ALLOWANCE_MIN = 15;
+/** Remise du colis à la boutique. */
+const HANDOVER_MIN = 5;
+/** Position du livreur utilisable pour le trajet vers la boutique. */
+const COURIER_FRESH_MS = 10 * 60_000;
+
 const TIMELINE: { key: DeliveryStage; label: string }[] = [
   { key: "PENDING", label: "Commande confirmée" },
   { key: "PICKED_UP", label: "Colis récupéré" },
@@ -107,6 +125,39 @@ export async function buildTrackingView(order: TrackingOrder, role: TrackingRole
     route = { path: r.path, distanceM: r.distanceM, etaMinutes: r.etaMinutes, source: r.source };
   }
 
+  // Avant la récupération : estimation recalculée à chaque lecture (elle
+  // descend avec le temps), et jamais « livreur → client » en ligne droite.
+  let plan: { etaMinutes: number; distanceM: number } | null = null;
+  if (
+    !route &&
+    destination &&
+    order.fulfillmentType === "DELIVERY" &&
+    PRE_PICKUP.has(stage) &&
+    !order.trackingEndedAt
+  ) {
+    const shopAt = { lat: order.shop.lat, lng: order.shop.lng };
+    const toBuyer = await routeBetween(shopAt, destination);
+    const courier = order.courier;
+    const courierAt =
+      stage !== "PENDING" &&
+      courier?.lastLat != null &&
+      courier.lastLng != null &&
+      courier.lastSeenAt != null &&
+      now - courier.lastSeenAt.getTime() < COURIER_FRESH_MS
+        ? { lat: courier.lastLat, lng: courier.lastLng }
+        : null;
+    const toShop = courierAt
+      ? (await routeBetween(courierAt, shopAt)).etaMinutes
+      : stage === "PENDING"
+        ? SEARCH_ALLOWANCE_MIN
+        : PICKUP_ALLOWANCE_MIN;
+    plan = {
+      etaMinutes: toShop + HANDOVER_MIN + toBuyer.etaMinutes,
+      distanceM: toBuyer.distanceM,
+    };
+  }
+  const etaMinutes = route?.etaMinutes ?? plan?.etaMinutes ?? order.etaMinutes ?? null;
+
   const rank = stageRank(stage);
   const failed = stage === "DELIVERY_FAILED" || stage === "RETURNED" || stage === "CANCELLED";
   const timeline = TIMELINE.map((step, index) => {
@@ -153,9 +204,14 @@ export async function buildTrackingView(order: TrackingOrder, role: TrackingRole
     destination,
     position,
     route,
-    distanceM: route?.distanceM ?? (order.courierDistanceKm != null ? Math.round(order.courierDistanceKm * 1000) : null),
-    etaMinutes: route?.etaMinutes ?? order.etaMinutes ?? null,
-    etaAt: order.etaAt,
+    distanceM:
+      route?.distanceM ??
+      plan?.distanceM ??
+      (order.courierDistanceKm != null ? Math.round(order.courierDistanceKm * 1000) : null),
+    etaMinutes,
+    etaAt: plan || route ? new Date(now + (etaMinutes ?? 0) * 60_000) : order.etaAt,
+    /** live : position GPS du livreur ; plan : estimation avant récupération. */
+    etaKind: route ? ("live" as const) : plan ? ("plan" as const) : null,
     proximityLevel: order.proximityLevel,
     courier: order.courier
       ? {
