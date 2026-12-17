@@ -1,0 +1,115 @@
+/**
+ * Tâche périodique : nouvelle recherche de livreur pour les commandes en
+ * livraison payées sans livreur (personne de libre au moment du paiement).
+ * Lancée par le worker de notifications (scripts/notify-worker.mts, toutes
+ * les 2 min) et par /api/notify/tick.
+ *
+ * - même choix qu'au paiement (findBestCourier) : le livreur le plus proche
+ *   de la boutique, qui doit d'abord y récupérer le colis ;
+ * - attribution conditionnelle (toujours payée, toujours sans livreur) : un
+ *   vendeur qui attribue à la main au même moment garde la main, et deux
+ *   workers ne se doublent pas ;
+ * - notifications (client, livreur) après validation, comme l'attribution
+ *   manuelle.
+ */
+import { releaseShippingToCourier } from "@/lib/checkout";
+import { findBestCourier, formatCourierAssignNote } from "@/lib/courier-match";
+import { notifyCourierJob, notifyOrderEvent } from "@/lib/messaging/notify";
+import { prisma, withDbRetry } from "@/lib/prisma";
+
+/** Laisse le vendeur attribuer lui-même juste après le paiement. */
+export const COURIER_RETRY_GRACE_MS = 2 * 60_000;
+/** Au-delà, la commande est trop ancienne pour une attribution automatique. */
+export const COURIER_RETRY_MAX_AGE_MS = 3 * 24 * 60 * 60_000;
+/** Commande sortie du circuit : plus de recherche. */
+const STOPPED_STAGES = ["DELIVERY_FAILED", "RETURNED", "CANCELLED"];
+
+export async function runCourierRetryJob(opts: { limit?: number; now?: Date } = {}) {
+  const now = opts.now ?? new Date();
+  const waiting = await withDbRetry(() =>
+    prisma.order.findMany({
+      where: {
+        fulfillmentType: "DELIVERY",
+        status: "PAID",
+        courierId: null,
+        deliveryLat: { not: null },
+        deliveryLng: { not: null },
+        createdAt: {
+          lte: new Date(now.getTime() - COURIER_RETRY_GRACE_MS),
+          gte: new Date(now.getTime() - COURIER_RETRY_MAX_AGE_MS),
+        },
+        OR: [{ deliveryStage: null }, { deliveryStage: { notIn: STOPPED_STAGES } }],
+      },
+      // Les plus anciennes d'abord : elles attendent depuis le plus longtemps.
+      orderBy: { createdAt: "asc" },
+      take: opts.limit ?? 25,
+      select: {
+        id: true,
+        shopId: true,
+        zoneId: true,
+        deliveryLat: true,
+        deliveryLng: true,
+        deliveryCommune: true,
+        zone: { select: { kind: true } },
+      },
+    }),
+  );
+
+  const summary = { checked: waiting.length, assigned: 0, waiting: 0, failed: 0 };
+  const assigned: string[] = [];
+  for (const order of waiting) {
+    if (order.deliveryLat == null || order.deliveryLng == null) continue;
+    try {
+      const best = await findBestCourier({
+        destLat: order.deliveryLat,
+        destLng: order.deliveryLng,
+        commune: order.deliveryCommune,
+        remoteZone: order.zone?.kind === "REMOTE",
+        shopId: order.shopId,
+        zoneId: order.zoneId,
+      });
+      if (!best) {
+        summary.waiting += 1;
+        continue;
+      }
+      const note = `${formatCourierAssignNote(best.courier, best.eta, best.reason)} · nouvelle recherche automatique`;
+      const done = await withDbRetry(() =>
+        prisma.$transaction(async (tx) => {
+          const claimed = await tx.order.updateMany({
+            where: { id: order.id, status: "PAID", courierId: null },
+            data: {
+              courierId: best.courier.id,
+              status: "ASSIGNED",
+              courierDistanceKm: best.eta.distanceKm,
+              etaMinutes: best.eta.etaMinutes,
+              etaAt: best.eta.etaAt,
+            },
+          });
+          if (claimed.count === 0) return false;
+          await tx.deliveryEvent.create({
+            data: { orderId: order.id, status: "ASSIGNED", note, actorUserId: null },
+          });
+          const fresh = await tx.order.findUnique({
+            where: { id: order.id },
+            select: { escrowReleasedAt: true },
+          });
+          if (fresh?.escrowReleasedAt) await releaseShippingToCourier(tx, order.id);
+          return true;
+        }),
+      );
+      if (done) {
+        summary.assigned += 1;
+        assigned.push(order.id);
+      }
+    } catch (error) {
+      summary.failed += 1;
+      console.error("[courier-retry]", order.id, error);
+    }
+  }
+
+  // Comme l'attribution manuelle : le client est prévenu, le livreur reçoit la course.
+  await Promise.allSettled(
+    assigned.flatMap((id) => [notifyOrderEvent(id, "COURIER_ASSIGNED"), notifyCourierJob(id)]),
+  );
+  return summary;
+}

@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { runCourierRetryJob } from "@/lib/delivery/courier-retry-job";
 import { purgeOldLocations } from "@/lib/delivery/service";
 import { checkPushReceipts, processDueJobs } from "@/lib/notify/engine";
 import { runRefundDueJob } from "@/lib/shipdeal-preorder/refund-due-job";
@@ -31,5 +32,9 @@ export async function POST(req: Request) {
   const refundsDue = await runRefundDueJob().catch((error) => ({
     error: error instanceof Error ? error.message : "refunds_due",
   }));
-  return NextResponse.json({ jobs, receipts, purged, refundsDue });
+  // Commandes payées toujours sans livreur : nouvelle recherche
+  const courierRetry = await runCourierRetryJob().catch((error) => ({
+    error: error instanceof Error ? error.message : "courier_retry",
+  }));
+  return NextResponse.json({ jobs, receipts, purged, refundsDue, courierRetry });
 }

@@ -8,11 +8,14 @@
  * - lit les reçus Expo toutes les 5 min (ticket ≠ livraison) ;
  * - purge les positions GPS au-delà de DELIVERY_GPS_RETENTION_DAYS, 1 fois/heure ;
  * - relance les remboursements de précommande en attente (avance vendeur à
- *   rendre, délai puis suspension), toutes les 5 min.
+ *   rendre, délai puis suspension), toutes les 5 min ;
+ * - cherche à nouveau un livreur pour les commandes payées qui n'en ont pas,
+ *   toutes les 2 min.
  *
  * `--once` : un seul passage puis sortie (test, cron).
  */
 import "dotenv/config";
+import { runCourierRetryJob } from "../src/lib/delivery/courier-retry-job";
 import { purgeOldLocations } from "../src/lib/delivery/service";
 import { checkPushReceipts, processDueJobs } from "../src/lib/notify/engine";
 import { runRefundDueJob } from "../src/lib/shipdeal-preorder/refund-due-job";
@@ -21,11 +24,13 @@ const JOB_INTERVAL_MS = 3_000;
 const RECEIPT_INTERVAL_MS = 5 * 60_000;
 const PURGE_INTERVAL_MS = 60 * 60_000;
 const REFUND_DUE_INTERVAL_MS = 5 * 60_000;
+const COURIER_RETRY_INTERVAL_MS = 2 * 60_000;
 
 let stopping = false;
 let lastReceipts = 0;
 let lastPurge = 0;
 let lastRefundDue = 0;
+let lastCourierRetry = 0;
 
 async function tick() {
   const now = Date.now();
@@ -47,6 +52,11 @@ async function tick() {
     lastRefundDue = now;
     const due = await runRefundDueJob();
     if (due.checked) console.log("[notify-worker] preorder refunds due", JSON.stringify(due));
+  }
+  if (now - lastCourierRetry > COURIER_RETRY_INTERVAL_MS) {
+    lastCourierRetry = now;
+    const retry = await runCourierRetryJob();
+    if (retry.checked) console.log("[notify-worker] courier retry", JSON.stringify(retry));
   }
 }
 

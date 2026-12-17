@@ -337,7 +337,7 @@ export default function VendorOrdersPage() {
   async function assignCourier(orderId: string, courierId?: string) {
     const { res, data } = await fetchJson<{
       error?: string;
-      eta?: { etaText: string; distanceKm: number };
+      eta?: { etaText: string; distanceKm: number; pickupKm?: number };
       order?: {
         courier?: { name: string; address?: string | null } | null;
       };
@@ -356,7 +356,9 @@ export default function VendorOrdersPage() {
       : "Livreur";
     toast.success(
       data?.eta
-        ? `${who} · ${data.eta.distanceKm} km · ETA ${data.eta.etaText}`
+        ? data.eta.pickupKm != null
+          ? `${who} · à ${data.eta.pickupKm} km de la boutique · livraison ≈ ${data.eta.etaText}`
+          : `${who} · ${data.eta.distanceKm} km · ETA ${data.eta.etaText}`
         : `${who} assigné`,
     );
     loadOrders(shopId);

@@ -1,4 +1,4 @@
-import { estimateCourierEta, type EtaResult } from "@/lib/delivery-eta";
+import { estimateCourierEta, estimateViaShop, type EtaResult } from "@/lib/delivery-eta";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { haversineKm } from "@/lib/shipping";
 
@@ -18,15 +18,19 @@ export type CourierProposal = {
   reason: "FREE" | "SAME_AREA" | "NEAREST_BUSY";
   activeOrders: number;
   sameCommuneOrders: number;
-  eta: EtaResult;
+  /** Boutique connue : trajet complet, et `pickupKm` = livreur → boutique. */
+  eta: EtaResult & { viaShop?: boolean; pickupKm?: number };
   score: number;
 };
 
 /**
  * Propose un livreur selon position GPS + disponibilité :
- * 1) dispo sans course active, le plus proche de la destination
- * 2) sinon course vers la même commune (groupage)
- * 3) sinon le moins chargé / plus proche
+ * 1) dispo sans course active, le plus proche de la BOUTIQUE (il doit
+ *    d'abord y récupérer le colis) ;
+ * 2) sinon course vers la même commune (groupage) ;
+ * 3) sinon le moins chargé / plus proche.
+ * Un livreur occupé part de sa prochaine adresse de livraison.
+ * Sans boutique connue : distance à la destination (ancien calcul).
  *
  * Scope : livreurs de la boutique + livreurs plateforme (shopId null).
  */
@@ -51,6 +55,14 @@ export async function proposeCouriers(input: {
     }),
   );
   if (couriers.length === 0) return [];
+
+  const shopId = input.shopId;
+  const shopAt = shopId
+    ? await withDbRetry(() =>
+        prisma.shop.findUnique({ where: { id: shopId }, select: { lat: true, lng: true } }),
+      )
+    : null;
+  const dest = { lat: input.destLat, lng: input.destLng };
 
   const activeOrders = await withDbRetry(() =>
     prisma.order.findMany({
@@ -113,14 +125,25 @@ export async function proposeCouriers(input: {
       }
     } else {
       reason = "NEAREST_BUSY";
+      // Occupé : il ne sera libre qu'après sa livraison en cours.
+      const next = busy?.dests[0];
+      if (shopAt && next) {
+        fromLat = next.lat;
+        fromLng = next.lng;
+      }
     }
 
-    const eta = estimateCourierEta(fromLat, fromLng, input.destLat, input.destLng, {
-      remoteZone: input.remoteZone,
-    });
+    const eta: CourierProposal["eta"] = shopAt
+      ? estimateViaShop({ lat: fromLat, lng: fromLng }, shopAt, dest, {
+          remoteZone: input.remoteZone,
+        })
+      : estimateCourierEta(fromLat, fromLng, input.destLat, input.destLng, {
+          remoteZone: input.remoteZone,
+        });
 
-    // Score plus bas = meilleur (distance + charge)
-    let score = eta.distanceKm + eta.etaMinutes / 10;
+    // Score plus bas = meilleur (distance jusqu'au colis + durée + charge)
+    const reachKm = eta.pickupKm ?? eta.distanceKm;
+    let score = reachKm + eta.etaMinutes / 10;
     if (reason === "FREE") score -= 50;
     if (reason === "SAME_AREA") score -= 30;
     score += activeCount * 8;
@@ -183,7 +206,13 @@ export function courierDistanceKm(
 
 export function formatCourierAssignNote(
   courier: { name: string; address?: string | null },
-  eta: { distanceKm: number; etaText?: string; etaMinutes?: number },
+  eta: {
+    distanceKm: number;
+    etaText?: string;
+    etaMinutes?: number;
+    viaShop?: boolean;
+    pickupKm?: number;
+  },
   reason?: string,
 ) {
   const addr = courier.address?.trim();
@@ -193,7 +222,7 @@ export function formatCourierAssignNote(
   return [
     `Livreur auto: ${courier.name}`,
     addr ? `base ${addr}` : null,
-    `${eta.distanceKm} km`,
+    eta.pickupKm != null ? `${eta.pickupKm} km de la boutique` : `${eta.distanceKm} km`,
     etaPart ? `ETA ${etaPart}` : null,
     reason ? `(${reason})` : null,
   ]

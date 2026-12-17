@@ -49,6 +49,40 @@ export function estimateCourierEta(
   return { distanceKm, etaMinutes, etaAt, trafficFactor: factor, etaText };
 }
 
+/** Remise du colis à la boutique (minutes). */
+export const HANDOVER_MIN = 5;
+
+/**
+ * Livraison complète : le livreur va d'abord à la boutique, récupère le
+ * colis, puis va chez le client. `distanceKm` et `etaMinutes` = trajet
+ * complet ; `pickupKm` = livreur → boutique (c'est lui qui départage les
+ * livreurs) ; `deliveryKm` = boutique → client.
+ */
+export function estimateViaShop(
+  from: { lat: number; lng: number },
+  shop: { lat: number; lng: number },
+  dest: { lat: number; lng: number },
+  opts?: { remoteZone?: boolean; now?: Date },
+): EtaResult & { pickupKm: number; deliveryKm: number; viaShop: true } {
+  const now = opts?.now ?? new Date();
+  const pickup = estimateCourierEta(from.lat, from.lng, shop.lat, shop.lng, opts);
+  const drop = estimateCourierEta(shop.lat, shop.lng, dest.lat, dest.lng, opts);
+  const etaMinutes = pickup.etaMinutes + HANDOVER_MIN + drop.etaMinutes;
+  return {
+    distanceKm: Math.round((pickup.distanceKm + drop.distanceKm) * 10) / 10,
+    pickupKm: pickup.distanceKm,
+    deliveryKm: drop.distanceKm,
+    etaMinutes,
+    etaAt: new Date(now.getTime() + etaMinutes * 60_000),
+    trafficFactor: pickup.trafficFactor,
+    etaText:
+      etaMinutes < 60
+        ? `${etaMinutes} min`
+        : `${Math.floor(etaMinutes / 60)} h ${etaMinutes % 60} min`,
+    viaShop: true,
+  };
+}
+
 export function metersBetween(
   lat1: number,
   lng1: number,

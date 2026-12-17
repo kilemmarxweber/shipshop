@@ -133,12 +133,12 @@ export async function POST(
       if (!courier || !courier.isAvailable || courier.archivedAt) {
         return NextResponse.json({ error: "Livreur indisponible" }, { status: 400 });
       }
-      const { estimateCourierEta } = await import("@/lib/delivery-eta");
-      eta = estimateCourierEta(
-        courier.lastLat ?? courier.lat,
-        courier.lastLng ?? courier.lng,
-        order.deliveryLat,
-        order.deliveryLng,
+      const { estimateViaShop } = await import("@/lib/delivery-eta");
+      // Trajet complet : livreur → boutique (récupération) → client.
+      eta = estimateViaShop(
+        { lat: courier.lastLat ?? courier.lat, lng: courier.lastLng ?? courier.lng },
+        { lat: order.shop.lat, lng: order.shop.lng },
+        { lat: order.deliveryLat, lng: order.deliveryLng },
         { remoteZone: order.zone?.kind === "REMOTE" },
       );
       assignNote = formatCourierAssignNote(
