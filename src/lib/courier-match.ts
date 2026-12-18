@@ -51,6 +51,15 @@ export async function proposeCouriers(input: {
         ...(input.shopId
           ? { OR: [{ shopId: input.shopId }, { shopId: null }] }
           : {}),
+        // Partenariat suspendu ou terminé : ses livreurs ne sont plus proposés.
+        AND: [
+          {
+            OR: [
+              { companyId: null },
+              { company: { isActive: true, endedAt: null } },
+            ],
+          },
+        ],
       },
     }),
   );

@@ -111,6 +111,9 @@ model User {
   notificationPreference NotificationPreference?
   deletionRequest        AccountDeletionRequest?
   contentReports         ContentReport[]         @relation("ContentReporter")
+  courierCompanies       CourierCompanyMember[]  @relation("CourierCompanyMember")
+  customerNotes          ShopCustomerNote[]      @relation("ShopCustomerNoteCustomer")
+  customerNotesWritten   ShopCustomerNote[]      @relation("ShopCustomerNoteAuthor")
 
   @@unique([email])
   @@map("user")
@@ -350,6 +353,7 @@ model Shop {
   stories          ShopStory[]
   shipDealSupplies ShipDealSupply[]
   stockMovements   StockMovement[]
+  customerNotes    ShopCustomerNote[]
 
   /// Deux boutiques ne peuvent pas porter le même nom (plateforme)
   @@unique([organizationId, slug])
@@ -873,19 +877,70 @@ model ShopDeliveryRate {
   @@map("shop_delivery_rate")
 }
 
+/// Partenaire de livraison : créé par l'équipe ShipShop, il ajoute ses livreurs.
+/// Statut : actif (isActive), suspendu (isActive = false), terminé (endedAt).
 model CourierCompany {
-  id        String    @id @default(cuid())
-  legalName String
-  rccm      String?
-  idnat     String?
-  phone     String?
-  email     String?
-  isActive  Boolean   @default(true)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  couriers  Courier[]
+  id           String                 @id @default(cuid())
+  legalName    String
+  rccm         String?
+  idnat        String?
+  phone        String?
+  email        String?
+  isActive     Boolean                @default(true)
+  /// Logo ou photo (chemin /uploads/…)
+  logoUrl      String?
+  /// Nom du responsable affiché
+  contactName  String?
+  address      String?
+  /// Zone de couverture (communes, villes), texte libre
+  coverage     String?
+  /// Suspension temporaire : plus de nouvelles courses pour ses livreurs
+  suspendedAt  DateTime?
+  /// Fin du partenariat : livreurs et historique conservés
+  endedAt      DateTime?
+  /// Motif de la dernière suspension ou de la fin
+  statusReason String?
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+  couriers     Courier[]
+  members      CourierCompanyMember[]
 
   @@map("courier_company")
+}
+
+/// Compte ShipShop qui gère un partenaire de livraison (ajoute ses livreurs).
+model CourierCompanyMember {
+  id            String         @id @default(cuid())
+  companyId     String
+  company       CourierCompany @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User           @relation("CourierCompanyMember", fields: [userId], references: [id], onDelete: Cascade)
+  /// owner (responsable) | manager
+  role          String         @default("manager")
+  addedByUserId String?
+  createdAt     DateTime       @default(now())
+
+  @@unique([companyId, userId])
+  @@index([userId])
+  @@map("courier_company_member")
+}
+
+/// Note interne d'une boutique sur un client : jamais montrée au client.
+model ShopCustomerNote {
+  id             String    @id @default(cuid())
+  shopId         String
+  shop           Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  customerUserId String
+  customer       User      @relation("ShopCustomerNoteCustomer", fields: [customerUserId], references: [id], onDelete: Cascade)
+  authorUserId   String?
+  author         User?     @relation("ShopCustomerNoteAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+  body           String
+  createdAt      DateTime  @default(now())
+  /// Retirée par la boutique (gardée pour la traçabilité)
+  deletedAt      DateTime?
+
+  @@index([shopId, customerUserId, createdAt])
+  @@map("shop_customer_note")
 }
 
 model Courier {

@@ -71,6 +71,8 @@ export default function ShopDeliveryPage() {
   const [zones, setZones] = useState<ZoneRef[]>([]);
   const [rates, setRates] = useState<Rate[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
+  /** Les livreurs se gèrent par l'équipe ShipShop (ou leur partenaire) : une boutique consulte. */
+  const [canManageCouriers, setCanManageCouriers] = useState(false);
   const { confirm, ConfirmDialog } = useConfirmDialog();
   const [newCourier, setNewCourier] = useState({
     name: "",
@@ -91,12 +93,14 @@ export default function ShopDeliveryPage() {
     const { res, data } = await fetchJson<{
       couriers?: Courier[];
       shops?: ShopOpt[];
+      scope?: string;
       error?: string;
     }>(`/api/shops/delivery/couriers${q}`);
     if (!res.ok) {
       toast.error(data?.error ?? "Impossible de charger les livreurs");
       return;
     }
+    setCanManageCouriers(data?.scope === "platform");
     setCouriers(data?.couriers ?? []);
     if (data?.shops?.length) {
       setShops(data.shops);
@@ -320,6 +324,13 @@ export default function ShopDeliveryPage() {
 
       {tab === "couriers" && (
         <div className="space-y-4">
+          {!canManageCouriers && (
+            <p className="rounded-xl bg-muted/60 p-3 text-xs text-muted-foreground">
+              Les livreurs sont gérés par l&apos;équipe ShipShop et les partenaires de
+              livraison. Vous voyez ici ceux qui travaillent pour votre boutique.
+            </p>
+          )}
+          {canManageCouriers && (
           <div className="space-y-2 rounded-xl border border-dashed border-border p-3">
             <p className="text-xs font-semibold">Ajouter un livreur</p>
             <div className="grid grid-cols-2 gap-2">
@@ -389,6 +400,7 @@ export default function ShopDeliveryPage() {
               Ajouter
             </Button>
           </div>
+          )}
 
           {couriers.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
@@ -415,7 +427,7 @@ export default function ShopDeliveryPage() {
                   </div>
                   <button
                     type="button"
-                    disabled={busyId === c.id}
+                    disabled={busyId === c.id || !canManageCouriers}
                     onClick={() =>
                       void patchCourier(c.id, {
                         isAvailable: !c.isAvailable,
@@ -430,16 +442,18 @@ export default function ShopDeliveryPage() {
                   >
                     {c.isAvailable ? "Dispo" : "Off"}
                   </button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className="px-2 text-destructive"
-                    disabled={busyId === c.id}
-                    onClick={() => void deleteCourier(c.id)}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </Button>
+                  {canManageCouriers && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="px-2 text-destructive"
+                      disabled={busyId === c.id}
+                      onClick={() => void deleteCourier(c.id)}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>

@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
   canManageShopDelivery,
-  requirePlatformDeliveryAdmin,
+  courierManageAccess,
 } from "@/lib/delivery-access";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { logSecurityEvent } from "@/lib/security/security-events";
 import { getSession } from "@/lib/session";
 
 const patchSchema = z.object({
@@ -29,29 +30,20 @@ const patchSchema = z.object({
   idBackUrl: z.string().max(500).optional().nullable(),
 });
 
-async function assertCourierAccess(userId: string, courierId: string) {
-  const courier = await withDbRetry(() =>
-    prisma.courier.findUnique({ where: { id: courierId } }),
-  );
-  if (!courier) {
-    return { ok: false as const, status: 404, error: "Livreur introuvable" };
-  }
-  const platform = await requirePlatformDeliveryAdmin(userId);
-  if (platform.ok) return { ok: true as const, courier, platform: true };
-
-  if (!courier.shopId) {
-    return {
-      ok: false as const,
-      status: 403,
-      error: "Livreur plateforme — admin uniquement",
-    };
-  }
-  const access = await canManageShopDelivery(userId, courier.shopId);
-  if (!access.ok) {
-    return { ok: false as const, status: access.status, error: access.error };
-  }
-  return { ok: true as const, courier, platform: false };
-}
+/** Ce qu'un partenaire peut changer seul ; le reste revient à ShipShop. */
+const PARTNER_FIELDS = new Set([
+  "name",
+  "phone",
+  "address",
+  "lat",
+  "lng",
+  "zoneId",
+  "isAvailable",
+  "email",
+  "firstName",
+  "lastName",
+  "postnom",
+]);
 
 export async function PATCH(
   req: Request,
@@ -62,13 +54,22 @@ export async function PATCH(
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
   const { id } = await ctx.params;
-  const access = await assertCourierAccess(session.user.id, id);
+  const access = await courierManageAccess(session.user.id, id);
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status });
   }
 
   try {
     const body = patchSchema.parse(await req.json());
+    if (access.role === "partner") {
+      const refused = Object.keys(body).filter((key) => !PARTNER_FIELDS.has(key));
+      if (refused.length > 0) {
+        return NextResponse.json(
+          { error: "Champ réservé à l'équipe ShipShop", fields: refused },
+          { status: 403 },
+        );
+      }
+    }
     if (body.shopId !== undefined && body.shopId !== null) {
       const shopAccess = await canManageShopDelivery(
         session.user.id,
@@ -145,13 +146,29 @@ export async function DELETE(
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
   const { id } = await ctx.params;
-  const access = await assertCourierAccess(session.user.id, id);
+  const access = await courierManageAccess(session.user.id, id);
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status });
+  }
+  // Supprimer la fiche reste réservé à l'équipe ShipShop ; un partenaire
+  // retire le livreur de sa flotte (le compte et l'historique restent).
+  if (access.role !== "platform") {
+    return NextResponse.json(
+      { error: "Suppression réservée à l'équipe ShipShop" },
+      { status: 403 },
+    );
   }
 
   try {
     await withDbRetry(() => prisma.courier.delete({ where: { id } }));
+    logSecurityEvent({
+      type: "courier.deleted",
+      severity: "moderate",
+      userId: session.user.id,
+      endpoint: "/api/shops/delivery/couriers/[id]",
+      method: "DELETE",
+      detail: { courierId: id },
+    });
     return NextResponse.json({ ok: true });
   } catch (error) {
     const message =
