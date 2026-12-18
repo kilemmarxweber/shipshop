@@ -37,6 +37,9 @@ export class DeliveryError extends Error {
   constructor(
     message: string,
     public readonly status: number,
+    /** Code stable pour l'app (ex. PARCEL_SCAN_REQUIRED). */
+    public readonly code?: string,
+    public readonly details?: Record<string, unknown>,
   ) {
     super(message);
   }
@@ -256,7 +259,7 @@ export async function trackingRole(
   return isOwner ? "admin" : null;
 }
 
-async function courierForUser(userId: string) {
+export async function courierForUser(userId: string) {
   const courier = await withDbRetry(() =>
     prisma.courier.findUnique({ where: { userId } }),
   );
@@ -277,6 +280,8 @@ export type CourierActionInput = {
   incidentType?: string | null;
   lat?: number | null;
   lng?: number | null;
+  /** Retrait validé par le scan de l'étiquette colis (route pickup-scan). */
+  pickupScan?: { labelId: string; method: "QR" | "CODE"; parcelCode: string };
 };
 
 export async function applyCourierAction(input: CourierActionInput) {
@@ -296,6 +301,27 @@ export async function applyCourierAction(input: CourierActionInput) {
     );
   }
   const to: DeliveryStage = COURIER_RULES[input.action].to;
+  // Étiquette colis préparée par la boutique : le retrait passe par son scan
+  // (pas par le bouton « Colis récupéré », ni par « Démarrer » sans retrait).
+  if (
+    !input.pickupScan &&
+    (input.action === "pickup" ||
+      (input.action === "start" && !order.courierPickedUpAt))
+  ) {
+    const label = await withDbRetry(() =>
+      prisma.parcelLabel.findUnique({
+        where: { orderId: order.id },
+        select: { scannedAt: true },
+      }),
+    );
+    if (label && !label.scannedAt) {
+      throw new DeliveryError(
+        "Scannez l'étiquette du colis à la boutique pour confirmer le retrait",
+        409,
+        "PARCEL_SCAN_REQUIRED",
+      );
+    }
+  }
   const now = new Date();
   const position =
     input.lat != null && input.lng != null
@@ -405,6 +431,20 @@ export async function applyCourierAction(input: CourierActionInput) {
       if (updated.count !== 1) {
         throw new DeliveryError("La course a changé, réessayez", 409);
       }
+      if (input.pickupScan) {
+        // Un seul retrait par étiquette, même si deux confirmations se croisent.
+        const claimed = await tx.parcelLabel.updateMany({
+          where: { id: input.pickupScan.labelId, orderId: order.id, scannedAt: null },
+          data: {
+            scannedAt: now,
+            scannedByCourierId: courier.id,
+            scanMethod: input.pickupScan.method,
+          },
+        });
+        if (claimed.count !== 1) {
+          throw new DeliveryError("Ce colis a déjà été récupéré", 409, "ALREADY_PICKED_UP");
+        }
+      }
       await tx.deliveryEvent.create({
         data: {
           orderId: order.id,
@@ -415,7 +455,18 @@ export async function applyCourierAction(input: CourierActionInput) {
           actorUserId: input.userId,
           lat: position?.lat ?? null,
           lng: position?.lng ?? null,
-          meta: { action: input.action },
+          meta:
+            input.action === "pickup"
+              ? {
+                  action: input.action,
+                  // Traçabilité du retrait : méthode, référence, boutique, livreur.
+                  method: input.pickupScan?.method ?? "BUTTON",
+                  parcelCode: input.pickupScan?.parcelCode ?? null,
+                  shopId: order.shopId,
+                  courierId: courier.id,
+                  proof: Boolean(input.proofUrl),
+                }
+              : { action: input.action },
         },
       });
       if (input.action === "fail") {
@@ -429,6 +480,19 @@ export async function applyCourierAction(input: CourierActionInput) {
             photoUrl: input.proofUrl ?? null,
             lat: position?.lat ?? null,
             lng: position?.lng ?? null,
+          },
+        });
+      }
+      if (input.proofUrl && input.action === "pickup") {
+        await tx.deliveryProof.create({
+          data: {
+            orderId: order.id,
+            kind: "PICKUP_PHOTO",
+            url: input.proofUrl,
+            note: input.note?.slice(0, 500) || null,
+            lat: position?.lat ?? null,
+            lng: position?.lng ?? null,
+            createdByUserId: input.userId,
           },
         });
       }

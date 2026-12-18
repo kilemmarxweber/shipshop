@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { canStaffShop } from "@/lib/shop-access";
 
 const patchSchema = z.object({
   action: z.enum(["confirm_change", "reject", "resolve"]),
@@ -61,14 +62,9 @@ export async function PATCH(
       );
     }
 
-    const member = await withDbRetry(() =>
-      prisma.member.findFirst({
-        where: {
-          userId: session.user.id,
-          organizationId: issue.order.shop.organizationId,
-        },
-      }),
-    );
+    // Boutique (propriétaire) ou équipe ShipShop : pas « membre de
+    // l'organisation », que partagent tous les comptes de l'app.
+    const member = await canStaffShop(session.user.id, issue.order.shopId);
     if (!member) {
       return NextResponse.json({ error: "Réservé au vendeur" }, { status: 403 });
     }

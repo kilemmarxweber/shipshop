@@ -9,6 +9,7 @@ import { releaseShippingToCourier } from "@/lib/checkout";
 import { notifyCourierJob, notifyOrderEvent } from "@/lib/messaging/notify";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { canStaffShop } from "@/lib/shop-access";
 
 const schema = z.object({
   courierId: z.string().min(1).optional(),
@@ -34,6 +35,11 @@ export async function GET(
   );
   if (!order || order.fulfillmentType !== "DELIVERY") {
     return NextResponse.json({ error: "Commande livraison introuvable" }, { status: 404 });
+  }
+  // Propositions = noms, téléphones et positions des livreurs : boutique
+  // (propriétaire) et équipe ShipShop seulement.
+  if (!(await canStaffShop(session.user.id, order.shopId))) {
+    return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
   }
   if (order.deliveryLat == null || order.deliveryLng == null) {
     return NextResponse.json({ error: "Coordonnées livraison manquantes" }, { status: 400 });
@@ -78,15 +84,9 @@ export async function POST(
       return NextResponse.json({ error: "Commande sans livraison" }, { status: 400 });
     }
 
-    const member = await withDbRetry(() =>
-      prisma.member.findFirst({
-        where: {
-          userId: session.user.id,
-          organizationId: order.shop.organizationId,
-        },
-      }),
-    );
-    if (!member) {
+    // Pas « membre de l'organisation » : toutes les boutiques de l'app
+    // partagent l'organisation système, dont chaque compte est membre.
+    if (!(await canStaffShop(session.user.id, order.shopId))) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
 

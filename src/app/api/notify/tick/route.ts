@@ -4,6 +4,7 @@ import { runCourierRetryJob } from "@/lib/delivery/courier-retry-job";
 import { purgeOldLocations } from "@/lib/delivery/service";
 import { checkPushReceipts, processDueJobs } from "@/lib/notify/engine";
 import { runRefundDueJob } from "@/lib/shipdeal-preorder/refund-due-job";
+import { runBoostJob } from "@/lib/boost/job";
 
 function authorized(req: Request) {
   const secret = process.env.NOTIFY_WORKER_SECRET?.trim();
@@ -36,5 +37,9 @@ export async function POST(req: Request) {
   const courierRetry = await runCourierRetryJob().catch((error) => ({
     error: error instanceof Error ? error.message : "courier_retry",
   }));
-  return NextResponse.json({ jobs, receipts, purged, refundsDue, courierRetry });
+  // ShipBoost : statuts, attribution, alertes, rapports
+  const boost = await runBoostJob().catch((error) => ({
+    error: error instanceof Error ? error.message : "shipboost",
+  }));
+  return NextResponse.json({ jobs, receipts, purged, refundsDue, courierRetry, boost });
 }

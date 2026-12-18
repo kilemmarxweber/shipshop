@@ -102,6 +102,8 @@ type Product = {
   id: string;
   /** ShipBoost : mis en avant dans le fil. */
   sponsored?: boolean;
+  /** Jeton de placement ShipBoost (suivi des impressions visibles) */
+  boost?: { token: string; minMs?: number; minRatioPct?: number } | null;
   title: string;
   description: string | null;
   priceCents: number;
@@ -1133,7 +1135,7 @@ export default function FeedPage() {
 
               <div className="feed-buy-pad relative z-10 mt-auto px-3 pt-3 pr-14 text-white sm:px-4 sm:pr-16">
                 {p.sponsored ? (
-                  <SponsoredMark productId={p.id} className="mb-2" />
+                  <SponsoredMark productId={p.id} boost={p.boost} className="mb-2" />
                 ) : null}
                 <div className="mb-2 flex items-center gap-2">
                   <div className="min-w-0 flex-1">

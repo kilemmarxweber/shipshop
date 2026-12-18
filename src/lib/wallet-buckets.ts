@@ -122,6 +122,10 @@ export function drainBucketsData(
   order: WalletBucketName[] = ["BUYER", "VENDOR", "COURIER"],
 ) {
   let remaining = Math.max(0, amountCents);
+  // Jamais de solde négatif, même si les pots stockés dépassent le total.
+  if (walletCents(asBalances(wallet), currency) < remaining) {
+    throw new Error("Solde insuffisant");
+  }
   const data: Record<string, number> = {
     ...numericPatch(
       walletCreditData(

@@ -8,7 +8,8 @@ export type IdempotencyScope =
   | "CHECKOUT"
   | "ORDER"
   | "GIFT"
-  | "TICKET";
+  | "TICKET"
+  | "SHIPPRO";
 
 type Tx = Prisma.TransactionClient;
 

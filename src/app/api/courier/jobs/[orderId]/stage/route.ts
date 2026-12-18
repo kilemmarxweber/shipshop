@@ -53,7 +53,10 @@ export async function POST(
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
     if (error instanceof DeliveryError) {
-      return NextResponse.json({ error: error.message }, { status: error.status });
+      return NextResponse.json(
+        { error: error.message, code: error.code },
+        { status: error.status },
+      );
     }
     console.error("[courier stage]", error);
     return NextResponse.json({ error: "Action impossible" }, { status: 500 });

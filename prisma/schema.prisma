@@ -111,6 +111,9 @@ model User {
   notificationPreference NotificationPreference?
   deletionRequest        AccountDeletionRequest?
   contentReports         ContentReport[]         @relation("ContentReporter")
+  courierCompanies       CourierCompanyMember[]  @relation("CourierCompanyMember")
+  customerNotes          ShopCustomerNote[]      @relation("ShopCustomerNoteCustomer")
+  customerNotesWritten   ShopCustomerNote[]      @relation("ShopCustomerNoteAuthor")
 
   @@unique([email])
   @@map("user")
@@ -350,6 +353,7 @@ model Shop {
   stories          ShopStory[]
   shipDealSupplies ShipDealSupply[]
   stockMovements   StockMovement[]
+  customerNotes    ShopCustomerNote[]
 
   /// Deux boutiques ne peuvent pas porter le même nom (plateforme)
   @@unique([organizationId, slug])
@@ -873,19 +877,70 @@ model ShopDeliveryRate {
   @@map("shop_delivery_rate")
 }
 
+/// Partenaire de livraison : créé par l'équipe ShipShop, il ajoute ses livreurs.
+/// Statut : actif (isActive), suspendu (isActive = false), terminé (endedAt).
 model CourierCompany {
-  id        String    @id @default(cuid())
-  legalName String
-  rccm      String?
-  idnat     String?
-  phone     String?
-  email     String?
-  isActive  Boolean   @default(true)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  couriers  Courier[]
+  id           String                 @id @default(cuid())
+  legalName    String
+  rccm         String?
+  idnat        String?
+  phone        String?
+  email        String?
+  isActive     Boolean                @default(true)
+  /// Logo ou photo (chemin /uploads/…)
+  logoUrl      String?
+  /// Nom du responsable affiché
+  contactName  String?
+  address      String?
+  /// Zone de couverture (communes, villes), texte libre
+  coverage     String?
+  /// Suspension temporaire : plus de nouvelles courses pour ses livreurs
+  suspendedAt  DateTime?
+  /// Fin du partenariat : livreurs et historique conservés
+  endedAt      DateTime?
+  /// Motif de la dernière suspension ou de la fin
+  statusReason String?
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+  couriers     Courier[]
+  members      CourierCompanyMember[]
 
   @@map("courier_company")
+}
+
+/// Compte ShipShop qui gère un partenaire de livraison (ajoute ses livreurs).
+model CourierCompanyMember {
+  id            String         @id @default(cuid())
+  companyId     String
+  company       CourierCompany @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User           @relation("CourierCompanyMember", fields: [userId], references: [id], onDelete: Cascade)
+  /// owner (responsable) | manager
+  role          String         @default("manager")
+  addedByUserId String?
+  createdAt     DateTime       @default(now())
+
+  @@unique([companyId, userId])
+  @@index([userId])
+  @@map("courier_company_member")
+}
+
+/// Note interne d'une boutique sur un client : jamais montrée au client.
+model ShopCustomerNote {
+  id             String    @id @default(cuid())
+  shopId         String
+  shop           Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  customerUserId String
+  customer       User      @relation("ShopCustomerNoteCustomer", fields: [customerUserId], references: [id], onDelete: Cascade)
+  authorUserId   String?
+  author         User?     @relation("ShopCustomerNoteAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+  body           String
+  createdAt      DateTime  @default(now())
+  /// Retirée par la boutique (gardée pour la traçabilité)
+  deletedAt      DateTime?
+
+  @@index([shopId, customerUserId, createdAt])
+  @@map("shop_customer_note")
 }
 
 model Courier {
@@ -1288,6 +1343,7 @@ model Order {
   deliveryLocations DeliveryLocation[]
   deliveryProofs    DeliveryProof[]
   deliveryIncidents DeliveryIncident[]
+  parcelLabel       ParcelLabel?
 
   @@index([buyerId, createdAt])
   @@index([buyerId, status, createdAt])
@@ -1331,15 +1387,236 @@ model ShopBoost {
   targetAvenue   String?
   startsAt       DateTime @default(now())
   endsAt         DateTime
+  /// Impressions VISIBLES (≥ 50 % de la carte à l'écran pendant ≥ 1 s), comptées
+  /// par /api/boost/track sur jeton signé — jamais à la réponse de l'API.
   impressions    Int      @default(0)
   clicks         Int      @default(0)
   source         String   @default("PAID")
   createdAt      DateTime @default(now())
 
+  // ─── ShipBoost v2 : ciblage, objectif, pacing, statistiques ───
+  /// Code pays ISO (CD, CG, AO…) ; null = tous pays
+  targetCountry     String?
+  targetProvince    String?
+  /// Rayon autour d'un point choisi par le vendeur (jamais la position d'un client)
+  targetLat         Float?
+  targetLng         Float?
+  targetRadiusKm    Float?
+  /// true = zone stricte : aucun élargissement de secours
+  geoStrict         Boolean   @default(false)
+  /// VISIBILITY | TRAFFIC | SALES
+  objective         String    @default("VISIBILITY")
+  /// Objectif d'impressions visibles (estimation, jamais garanti)
+  goalImpressions   Int?
+  /// ACTIVE | PAUSED | SUSPENDED | COMPLETED
+  status            String    @default("ACTIVE")
+  statusReason      String?
+  statusAt          DateTime?
+  /// Poids admin (1 = normal)
+  priority          Float     @default(1)
+  /// Opportunités : fois où l'API a placé l'article dans un fil (≠ impression)
+  served            Int       @default(0)
+  /// Visiteurs uniques avec au moins une impression visible
+  reach             Int       @default(0)
+  visibleSec        Int       @default(0)
+  productViews      Int       @default(0)
+  likes             Int       @default(0)
+  shares            Int       @default(0)
+  comments          Int       @default(0)
+  shopVisits        Int       @default(0)
+  addToCarts        Int       @default(0)
+  orders            Int       @default(0)
+  confirmedOrders   Int       @default(0)
+  cancelledOrders   Int       @default(0)
+  revenueCents      Int       @default(0)
+  firstImpressionAt DateTime?
+  /// Bits des alertes vendeur déjà envoyées (voir src/lib/boost/alerts.ts)
+  alertsSent        Int       @default(0)
+  endedAt           DateTime?
+  updatedAt         DateTime  @default(now()) @updatedAt
+
+  exposures    BoostUserExposure[]
+  impressionsV BoostImpression[]
+  interactions BoostInteraction[]
+  conversions  BoostConversion[]
+  dailyStats   BoostDailyStat[]
+  report       BoostReport?
+
   @@index([productId, endsAt])
   @@index([shopId, endsAt])
   @@index([targetCity, targetCommune, targetQuartier, targetAvenue], map: "shop_boost_targetCity_targetCommune_targetQuartier_targ_idx")
+  @@index([status, endsAt])
   @@map("shop_boost")
+}
+
+/// Historique de diffusion d'une campagne pour UN visiteur (règle 5–10 scrolls,
+/// plafonds de fréquence). `viewer` = HMAC de l'identité : jamais en clair.
+model BoostUserExposure {
+  id             String    @id @default(cuid())
+  boostId        String
+  boost          ShopBoost @relation(fields: [boostId], references: [id], onDelete: Cascade)
+  viewer         String
+  served         Int       @default(0)
+  impressions    Int       @default(0)
+  clicks         Int       @default(0)
+  /// Position du fil (contenus servis à ce visiteur) au dernier placement
+  lastPosition   Int?
+  /// Contenus à parcourir avant de pouvoir revenir (tiré entre min et max)
+  nextGap        Int       @default(0)
+  /// Jour UTC des compteurs journaliers (AAAA-MM-JJ)
+  dayKey         String?
+  dayServed      Int       @default(0)
+  dayImpressions Int       @default(0)
+  dayClicks      Int       @default(0)
+  /// Zone grossière du dernier placement (ville / commune / quartier, sans coordonnées)
+  zoneCity       String?
+  zoneCommune    String?
+  zoneQuartier   String?
+  firstSeenAt    DateTime?
+  lastSeenAt     DateTime?
+  lastServedAt   DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@unique([boostId, viewer])
+  @@index([viewer, lastServedAt])
+  @@map("boost_user_exposure")
+}
+
+/// Position de fil par visiteur (contenus servis) + garde-fous anti-abus.
+model BoostViewer {
+  viewer     String   @id
+  position   Int      @default(0)
+  hourKey    String?
+  hourEvents Int      @default(0)
+  /// Activité anormale : ses événements ne sont plus comptés
+  flaggedAt  DateTime?
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  @@map("boost_viewer")
+}
+
+/// Une impression visible réelle. `serveId` = jeton du placement : une seule
+/// impression par placement, même si le client renvoie l'événement.
+model BoostImpression {
+  id           String    @id @default(cuid())
+  boostId      String
+  boost        ShopBoost @relation(fields: [boostId], references: [id], onDelete: Cascade)
+  viewer       String
+  serveId      String    @unique
+  position     Int?
+  /// Contenus parcourus depuis l'apparition précédente (null = première)
+  scrollsSince Int?
+  /// N-ième impression de cette campagne pour ce visiteur
+  repeat       Int       @default(1)
+  visibleMs    Int
+  ratioPct     Int
+  platform     String
+  zoneCity     String?
+  zoneCommune  String?
+  zoneQuartier String?
+  servedAt     DateTime
+  createdAt    DateTime  @default(now())
+
+  @@index([boostId, createdAt])
+  @@index([viewer, boostId, createdAt])
+  @@map("boost_impression")
+}
+
+/// Clic, vue de fiche, like, partage, commentaire, visite boutique, panier.
+/// `dedupeKey` unique : une action n'est comptée qu'une fois.
+model BoostInteraction {
+  id        String    @id @default(cuid())
+  boostId   String
+  boost     ShopBoost @relation(fields: [boostId], references: [id], onDelete: Cascade)
+  viewer    String
+  /// CLICK | PRODUCT_VIEW | LIKE | SHARE | COMMENT | SHOP_VISIT | ADD_TO_CART
+  kind      String
+  dedupeKey String    @unique
+  serveId   String?
+  /// CLIENT (jeton signé vérifié) | SERVER (ligne métier relue par le job)
+  source    String    @default("SERVER")
+  createdAt DateTime  @default(now())
+
+  @@index([boostId, kind, createdAt])
+  @@index([viewer, boostId, createdAt])
+  @@map("boost_interaction")
+}
+
+/// Commande attribuée à UNE campagne (orderId unique : jamais comptée deux fois).
+/// Lue depuis la table des commandes par le job : la commande n'est pas modifiée.
+model BoostConversion {
+  id          String    @id @default(cuid())
+  boostId     String
+  boost       ShopBoost @relation(fields: [boostId], references: [id], onDelete: Cascade)
+  orderId     String    @unique
+  productId   String
+  viewer      String
+  /// CLICK (après clic) | VIEW (après simple exposition)
+  attribution String
+  touchAt     DateTime
+  orderedAt   DateTime
+  amountCents Int
+  currency    String
+  /// PENDING (payée, pas encore reçue) | CONFIRMED (reçue) | CANCELLED
+  status      String    @default("PENDING")
+  confirmedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now()) @updatedAt
+
+  @@index([boostId, status])
+  @@index([status, orderedAt])
+  @@map("boost_conversion")
+}
+
+/// Agrégat journalier par campagne (tableau de bord, rapport, archivage).
+model BoostDailyStat {
+  id           String    @id @default(cuid())
+  boostId      String
+  boost        ShopBoost @relation(fields: [boostId], references: [id], onDelete: Cascade)
+  /// AAAA-MM-JJ (UTC)
+  day          String
+  served       Int       @default(0)
+  impressions  Int       @default(0)
+  reach        Int       @default(0)
+  clicks       Int       @default(0)
+  engagements  Int       @default(0)
+  conversions  Int       @default(0)
+  revenueCents Int       @default(0)
+
+  @@unique([boostId, day])
+  @@map("boost_daily_stat")
+}
+
+/// Rapport figé à la fin de la campagne (chiffres réels, estimations à part).
+model BoostReport {
+  id          String    @id @default(cuid())
+  boostId     String    @unique
+  boost       ShopBoost @relation(fields: [boostId], references: [id], onDelete: Cascade)
+  data        Json
+  generatedAt DateTime  @default(now())
+
+  @@map("boost_report")
+}
+
+/// Réglages ShipBoost versionnés : chaque modification crée une version (historique).
+model BoostConfiguration {
+  id          String   @id @default(cuid())
+  version     Int      @unique
+  values      Json
+  changedById String?
+  reason      String?
+  createdAt   DateTime @default(now())
+
+  @@map("boost_configuration")
+}
+
+/// Curseurs des jobs ShipBoost (attribution, alertes, archivage).
+model BoostJobState {
+  key       String   @id
+  at        DateTime
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@map("boost_job_state")
 }
 
 model ProductCreatorShare {
@@ -1734,7 +2011,7 @@ model DeliveryProof {
   id              String   @id @default(cuid())
   orderId         String
   order           Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  /// PHOTO | CODE | QR
+  /// PHOTO | CODE | QR | PICKUP_PHOTO (photo du colis au retrait en boutique)
   kind            String
   url             String?
   note            String?
@@ -1745,6 +2022,32 @@ model DeliveryProof {
 
   @@index([orderId, createdAt])
   @@map("delivery_proof")
+}
+
+/// Étiquette colis ShipDelivery. La boutique l'affiche ou l'imprime quand le
+/// colis est prêt, et le livreur assigné la scanne au retrait. Le QR ne contient
+/// qu'un jeton aléatoire : aucune donnée personnelle. Le jeton et le code ne
+/// sont jamais envoyés au livreur, sinon il pourrait valider sans le colis.
+model ParcelLabel {
+  id                 String    @id @default(cuid())
+  orderId            String    @unique
+  order              Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// Jeton du QR (`SHIPSHOP-PARCEL:<token>`)
+  token              String    @unique
+  /// Référence de secours, saisie à la main (SS-XXXX-XXXX)
+  code               String    @unique
+  /// Colis prêt à être récupéré (null : étiquette préparée, colis pas prêt)
+  readyAt            DateTime?
+  readyByUserId      String
+  /// Retrait confirmé par le scan du livreur (une seule fois)
+  scannedAt          DateTime?
+  scannedByCourierId String?
+  /// QR | CODE
+  scanMethod         String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@map("parcel_label")
 }
 
 model DeliveryIncident {

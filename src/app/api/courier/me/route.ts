@@ -36,6 +36,8 @@ export async function GET() {
         product: { select: { title: true, images: true, currency: true } },
         shop: { select: { name: true, slug: true, logoUrl: true, lat: true, lng: true } },
         buyer: { select: { name: true, phone: true } },
+        // État seulement : le jeton et la référence restent à la boutique.
+        parcelLabel: { select: { readyAt: true, scannedAt: true } },
       },
       orderBy: { createdAt: "desc" },
     }),
@@ -50,11 +52,19 @@ export async function GET() {
   );
 
   const currency = parseCurrency(wallet.currency);
-  const withStage = jobs.map((job) => {
+  const withStage = jobs.map(({ parcelLabel, ...job }) => {
     const stage = currentStage(job);
     return {
       ...job,
       buyer: { ...job.buyer, phone: reachablePhone(job.buyer.phone) },
+      // null : pas d'étiquette, retrait par le bouton « Colis récupéré ».
+      parcel: parcelLabel
+        ? {
+            ready: Boolean(parcelLabel.readyAt),
+            readyAt: parcelLabel.readyAt,
+            scannedAt: parcelLabel.scannedAt,
+          }
+        : null,
       stage,
       stageLabel: STAGE_LABEL_FR[stage],
       gpsActive:

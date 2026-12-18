@@ -19,6 +19,7 @@ export const DELIVERY_EVENTS = [
   "DELIVERY_CANCELLED",
   "DELIVERY_RETURNED",
   "COURIER_NEW_JOB",
+  "COURIER_PARCEL_READY",
   "ORDER_PICKUP_READY",
   "ORDER_PICKED_UP",
   "ORDER_CONFIRM_RECEIPT",
@@ -48,7 +49,7 @@ const FR: Record<DeliveryEventType, Template> = {
   },
   DELIVERY_PICKED_UP: {
     title: "Colis récupéré",
-    body: "{courier} a récupéré votre colis chez {shop}.",
+    body: "Bonne nouvelle ! {courier} a récupéré votre colis chez {shop}.",
   },
   DELIVERY_STARTED: {
     title: "Votre colis est en route",
@@ -86,6 +87,10 @@ const FR: Record<DeliveryEventType, Template> = {
     title: "Nouvelle course",
     body: "{shop} · {product}",
   },
+  COURIER_PARCEL_READY: {
+    title: "Colis prêt à la boutique",
+    body: "{shop} a préparé {product}. Scannez l'étiquette au retrait.",
+  },
   ORDER_PICKUP_READY: {
     title: "Prêt au retrait",
     body: "{product} vous attend chez {shop}.",
@@ -106,7 +111,10 @@ const EN: Record<DeliveryEventType, Template> = {
     title: "Courier at the shop",
     body: "{courier} is at {shop} to pick up your parcel.",
   },
-  DELIVERY_PICKED_UP: { title: "Parcel picked up", body: "{courier} picked up your parcel at {shop}." },
+  DELIVERY_PICKED_UP: {
+    title: "Parcel picked up",
+    body: "Good news! {courier} picked up your parcel at {shop}.",
+  },
   DELIVERY_STARTED: {
     title: "Your parcel is on the way",
     body: "{courier} is on the way. Estimated arrival: ~{eta}.",
@@ -128,6 +136,10 @@ const EN: Record<DeliveryEventType, Template> = {
   DELIVERY_CANCELLED: { title: "Delivery cancelled", body: "The delivery of {product} was cancelled." },
   DELIVERY_RETURNED: { title: "Parcel returned", body: "{product} was returned to {shop}." },
   COURIER_NEW_JOB: { title: "New delivery job", body: "{shop} · {product}" },
+  COURIER_PARCEL_READY: {
+    title: "Parcel ready at the shop",
+    body: "{shop} has prepared {product}. Scan the label at pickup.",
+  },
   ORDER_PICKUP_READY: { title: "Ready for pickup", body: "{product} is waiting for you at {shop}." },
   ORDER_PICKED_UP: { title: "Parcel collected", body: "{product} was collected at {shop}." },
   ORDER_CONFIRM_RECEIPT: {
@@ -144,7 +156,7 @@ const PT: Record<DeliveryEventType, Template> = {
   },
   DELIVERY_PICKED_UP: {
     title: "Encomenda recolhida",
-    body: "{courier} recolheu a sua encomenda em {shop}.",
+    body: "Boa notícia! {courier} recolheu a sua encomenda em {shop}.",
   },
   DELIVERY_STARTED: {
     title: "A sua encomenda está a caminho",
@@ -173,6 +185,10 @@ const PT: Record<DeliveryEventType, Template> = {
   DELIVERY_CANCELLED: { title: "Entrega cancelada", body: "A entrega de {product} foi cancelada." },
   DELIVERY_RETURNED: { title: "Encomenda devolvida", body: "{product} foi devolvido a {shop}." },
   COURIER_NEW_JOB: { title: "Nova entrega", body: "{shop} · {product}" },
+  COURIER_PARCEL_READY: {
+    title: "Encomenda pronta na loja",
+    body: "{shop} preparou {product}. Leia a etiqueta na recolha.",
+  },
   ORDER_PICKUP_READY: { title: "Pronto para levantar", body: "{product} espera por si em {shop}." },
   ORDER_PICKED_UP: { title: "Encomenda levantada", body: "{product} foi levantado em {shop}." },
   ORDER_CONFIRM_RECEIPT: {

@@ -435,6 +435,13 @@ export async function POST(
 
   const isHost = live.userId === session.user.id;
 
+  // App mobile ≤ 1.0.x : l'invité sur scène envoyait « camera » / « mic »
+  // (réservés au host) et recevait un 403 silencieux — ses boutons ne
+  // changeaient rien côté serveur. Ce sont ses propres réglages.
+  if (!isHost && (json.action === "camera" || json.action === "mic")) {
+    json.action = json.action === "camera" ? "guest_camera" : "guest_mic";
+  }
+
   async function guestsPayload() {
     return listLiveGuests(id);
   }

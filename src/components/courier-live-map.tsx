@@ -1,14 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  MapContainer,
-  Marker,
-  Polyline,
-  useMap,
-} from "react-leaflet";
+import { Marker, Polyline, useMap } from "react-leaflet";
 import L from "leaflet";
 import { MapTileLayer } from "@/components/map-tile-layer";
+import { SafeMapContainer } from "@/components/safe-map-container";
 import { bearingDeg } from "@/lib/browser-geolocation";
 import { cn } from "@/lib/utils";
 import "leaflet/dist/leaflet.css";
@@ -95,13 +91,17 @@ export default function CourierLiveMap({
       toLat: String(destination.lat),
       toLng: String(destination.lng),
     });
-    fetch(`/api/directions?${q}`)
+    // Réponse ignorée si la position a changé ou si la carte est démontée/masquée.
+    const ctrl = new AbortController();
+    fetch(`/api/directions?${q}`, { signal: ctrl.signal })
       .then((r) => r.json())
       .then((json) => {
+        if (ctrl.signal.aborted) return;
         setSegments(Array.isArray(json.segments) ? json.segments : []);
         setRouteNote(typeof json.note === "string" ? json.note : null);
       })
       .catch(() => undefined);
+    return () => ctrl.abort();
   }, [mode, courier?.lat, courier?.lng, destination?.lat, destination?.lng]);
 
   // Interpolation douce entre positions GPS
@@ -159,7 +159,7 @@ export default function CourierLiveMap({
   return (
     <div className={cn("relative overflow-hidden rounded-2xl border border-border", className)}>
       <div className="h-[280px]">
-        <MapContainer
+        <SafeMapContainer
           center={[center.lat, center.lng]}
           zoom={14}
           scrollWheelZoom
@@ -199,11 +199,12 @@ export default function CourierLiveMap({
                       }}
                     />
                   )}
-              <FitBounds a={display} b={destination} />
-              <FollowCourier point={display} />
+              {/* Cadrage sur la vraie position GPS, pas à chaque image de l'animation. */}
+              <FitBounds a={courier ?? display} b={destination} />
+              <FollowCourier point={courier ?? display} />
             </>
           )}
-        </MapContainer>
+        </SafeMapContainer>
       </div>
       <div className="absolute bottom-3 left-3 right-3 z-[500] flex flex-wrap gap-2 rounded-xl bg-black/70 px-3 py-2 text-[11px] backdrop-blur">
         <span className="font-semibold text-primary">

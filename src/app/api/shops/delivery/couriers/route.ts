@@ -83,8 +83,18 @@ export async function GET(req: Request) {
     }),
   );
 
+  // Une boutique consulte ses livreurs sans leurs pièces d'identité.
+  const visible = platform.ok
+    ? couriers
+    : couriers.map((courier) => ({
+        ...courier,
+        passportPhotoUrl: null,
+        idFrontUrl: null,
+        idBackUrl: null,
+      }));
+
   return NextResponse.json({
-    couriers,
+    couriers: visible,
     shops,
     scope: platform.ok ? "platform" : "shop",
   });

@@ -458,6 +458,7 @@ function OrderInner() {
       {order.fulfillmentType === "DELIVERY" && order.status !== "PENDING" && (
         <div className="mt-4">
           <DeliveryTrackingPanel
+            key={order.id}
             orderId={order.id}
             fallbackShopName={order.shop.name}
             onStageChange={reloadOrder}

@@ -19,18 +19,22 @@ import { runCourierRetryJob } from "../src/lib/delivery/courier-retry-job";
 import { purgeOldLocations } from "../src/lib/delivery/service";
 import { checkPushReceipts, processDueJobs } from "../src/lib/notify/engine";
 import { runRefundDueJob } from "../src/lib/shipdeal-preorder/refund-due-job";
+import { runBoostJob } from "../src/lib/boost/job";
 
 const JOB_INTERVAL_MS = 3_000;
 const RECEIPT_INTERVAL_MS = 5 * 60_000;
 const PURGE_INTERVAL_MS = 60 * 60_000;
 const REFUND_DUE_INTERVAL_MS = 5 * 60_000;
 const COURIER_RETRY_INTERVAL_MS = 2 * 60_000;
+/** ShipBoost : statuts, attribution, alertes, rapports, archivage. */
+const BOOST_INTERVAL_MS = 60_000;
 
 let stopping = false;
 let lastReceipts = 0;
 let lastPurge = 0;
 let lastRefundDue = 0;
 let lastCourierRetry = 0;
+let lastBoost = 0;
 
 async function tick() {
   const now = Date.now();
@@ -57,6 +61,20 @@ async function tick() {
     lastCourierRetry = now;
     const retry = await runCourierRetryJob();
     if (retry.checked) console.log("[notify-worker] courier retry", JSON.stringify(retry));
+  }
+  if (now - lastBoost > BOOST_INTERVAL_MS) {
+    lastBoost = now;
+    try {
+      const boost = await runBoostJob();
+      const busy =
+        boost.orders.attributed ||
+        boost.alerts.sent ||
+        boost.reports.generated ||
+        Object.values(boost.statuses).some(Boolean);
+      if (busy) console.log("[notify-worker] shipboost", JSON.stringify(boost));
+    } catch (error) {
+      console.error("[notify-worker] shipboost failed", error);
+    }
   }
 }
 

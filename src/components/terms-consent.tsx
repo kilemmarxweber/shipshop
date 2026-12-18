@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
-type TermsTab = "cgu" | "confidentialite";
+export type TermsTab = "cgu" | "confidentialite";
 
 /** Forme de /api/legal/:slug (texte en vigueur, sans l'embarquer ici). */
 type LegalDocJson = {
@@ -38,7 +38,7 @@ function loadDoc(slug: TermsTab) {
   return pending;
 }
 
-function useTermsDoc(slug: TermsTab, enabled: boolean) {
+export function useTermsDoc(slug: TermsTab, enabled: boolean) {
   const [state, setState] = useState<{
     slug: TermsTab;
     doc: LegalDocJson | null;
@@ -62,7 +62,7 @@ function useTermsDoc(slug: TermsTab, enabled: boolean) {
   return { doc: current?.doc ?? null, failed: current ? !current.doc : false };
 }
 
-function formatDate(iso: string, locale: string) {
+export function formatTermsDate(iso: string, locale: string) {
   const date = new Date(`${iso}T12:00:00`);
   if (Number.isNaN(date.getTime())) return iso;
   return date.toLocaleDateString(locale, {
@@ -159,7 +159,7 @@ export function TermsSheet({
                 <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
                   {t("auth.termsVersion")
                     .replace("{v}", doc.version)
-                    .replace("{date}", formatDate(doc.updatedAt, locale))}
+                    .replace("{date}", formatTermsDate(doc.updatedAt, locale))}
                 </p>
                 {locale !== "fr" && t("auth.termsFrenchOnly") ? (
                   <p className="mt-0.5 text-xs text-muted-foreground">

@@ -61,6 +61,8 @@ type Props = {
   product: BuyProductTarget | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Live : ne pas couper le son de la page (voix du vendeur). */
+  keepPageAudio?: boolean;
 };
 
 const emptyFulfillment = (): FulfillmentState => ({
@@ -78,7 +80,12 @@ const emptyFulfillment = (): FulfillmentState => ({
   distanceKm: null,
 });
 
-export function BuyProductSheet({ product, open, onOpenChange }: Props) {
+export function BuyProductSheet({
+  product,
+  open,
+  onOpenChange,
+  keepPageAudio = false,
+}: Props) {
   const { t } = useI18n();
   const router = useRouter();
   const { data: session } = authClient.useSession();
@@ -111,9 +118,10 @@ export function BuyProductSheet({ product, open, onOpenChange }: Props) {
   const [shopHours, setShopHours] = useState<ShopHoursFields | null>(null);
 
   useEffect(() => {
+    if (keepPageAudio) return;
     holdFeedAudio(open);
     return () => holdFeedAudio(false);
-  }, [open]);
+  }, [open, keepPageAudio]);
 
   useEffect(() => {
     if (!open || !product) return;

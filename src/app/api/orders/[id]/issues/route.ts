@@ -4,6 +4,7 @@ import { ISSUE_TYPE_LABELS, ISSUE_WINDOW_MS } from "@/lib/handover";
 import { scheduleNewMessagePush } from "@/lib/notify/message-push";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { canStaffShop } from "@/lib/shop-access";
 
 const createSchema = z.object({
   type: z.enum([
@@ -209,14 +210,9 @@ export async function GET(
   }
 
   const isBuyer = order.buyerId === session.user.id;
-  const member = await withDbRetry(() =>
-    prisma.member.findFirst({
-      where: {
-        userId: session.user.id,
-        organizationId: order.shop.organizationId,
-      },
-    }),
-  );
+  // Boutique (propriétaire) ou équipe ShipShop : pas « membre de
+  // l'organisation », que partagent tous les comptes de l'app.
+  const member = isBuyer || (await canStaffShop(session.user.id, order.shopId));
   if (!isBuyer && !member) {
     return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
   }

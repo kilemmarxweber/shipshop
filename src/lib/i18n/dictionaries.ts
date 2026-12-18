@@ -93,6 +93,15 @@ export type Messages = {
     termsLoadFailed: string;
     termsSocialNotice: string;
     termsPrivacyLink: string;
+    termsFirstTitle: string;
+    termsUpdateTitle: string;
+    termsFirstText: string;
+    termsUpdateText: string;
+    termsReadAction: string;
+    termsAcceptNow: string;
+    termsAccepting: string;
+    termsOutdated: string;
+    termsAcceptFailed: string;
     socialNotLinked: string;
     socialUnavailable: string;
     socialFailed: string;
@@ -893,6 +902,15 @@ const fr: Messages = {
     termsLoadFailed: "Texte indisponible pour le moment. Tu peux le lire sur la page {link}.",
     termsSocialNotice: "En continuant avec Google, Facebook ou TikTok, tu acceptes les {terms} et la {privacy}.",
     termsPrivacyLink: "Politique de confidentialité",
+    termsFirstTitle: "Accepte les CGU",
+    termsUpdateTitle: "Nos CGU ont changé",
+    termsFirstText: "Pour continuer à utiliser ShipShop, lis et accepte les conditions générales d’utilisation (version {v} du {date}).",
+    termsUpdateText: "Une nouvelle version des conditions générales d’utilisation est en vigueur (version {v} du {date}). Lis-la et accepte-la pour continuer à utiliser ShipShop.",
+    termsReadAction: "Lire les CGU",
+    termsAcceptNow: "J’accepte",
+    termsAccepting: "Enregistrement…",
+    termsOutdated: "Les CGU viennent d’être mises à jour : relis la dernière version.",
+    termsAcceptFailed: "Enregistrement impossible. Réessaie.",
     socialNotLinked: "Cet e-mail a déjà un compte ShipShop : connecte-toi avec ton e-mail ou ton numéro. Tu pourras relier {provider} dans l’app (Paramètres → Comptes connectés).",
     socialUnavailable: "Connexion {provider} indisponible pour le moment.",
     socialFailed: "Connexion avec {provider} impossible. Réessaie.",
@@ -1704,6 +1722,15 @@ const en: Messages = {
     termsLoadFailed: "Text unavailable right now. You can read it on the {link} page.",
     termsSocialNotice: "By continuing with Google, Facebook or TikTok, you accept the {terms} and the {privacy}.",
     termsPrivacyLink: "Privacy Policy",
+    termsFirstTitle: "Accept the Terms",
+    termsUpdateTitle: "Our Terms have changed",
+    termsFirstText: "To keep using ShipShop, read and accept the Terms of Use (version {v} of {date}).",
+    termsUpdateText: "A new version of the Terms of Use is in force (version {v} of {date}). Read and accept it to keep using ShipShop.",
+    termsReadAction: "Read the Terms",
+    termsAcceptNow: "I accept",
+    termsAccepting: "Saving…",
+    termsOutdated: "The Terms have just been updated: read the latest version.",
+    termsAcceptFailed: "Could not save. Try again.",
     socialNotLinked: "This email already has a ShipShop account: sign in with your email or number. You can link {provider} in the app (Settings → Connected accounts).",
     socialUnavailable: "{provider} sign-in is unavailable right now.",
     socialFailed: "Couldn’t sign in with {provider}. Try again.",
@@ -2513,6 +2540,15 @@ const pt: Messages = {
     termsLoadFailed: "Texto indisponível de momento. Podes lê-lo na página {link}.",
     termsSocialNotice: "Ao continuar com Google, Facebook ou TikTok, aceitas os {terms} e a {privacy}.",
     termsPrivacyLink: "Política de Privacidade",
+    termsFirstTitle: "Aceita os Termos",
+    termsUpdateTitle: "Os nossos Termos mudaram",
+    termsFirstText: "Para continuares a usar a ShipShop, lê e aceita os Termos de Utilização (versão {v} de {date}).",
+    termsUpdateText: "Está em vigor uma nova versão dos Termos de Utilização (versão {v} de {date}). Lê-a e aceita-a para continuares a usar a ShipShop.",
+    termsReadAction: "Ler os Termos",
+    termsAcceptNow: "Aceito",
+    termsAccepting: "A guardar…",
+    termsOutdated: "Os Termos acabaram de ser atualizados: lê a versão mais recente.",
+    termsAcceptFailed: "Não foi possível guardar. Tenta novamente.",
     socialNotLinked: "Este e-mail já tem uma conta ShipShop: entra com o teu e-mail ou número. Podes ligar {provider} na app (Definições → Contas ligadas).",
     socialUnavailable: "Entrada com {provider} indisponível de momento.",
     socialFailed: "Não foi possível entrar com {provider}. Tenta de novo.",

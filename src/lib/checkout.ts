@@ -33,10 +33,9 @@ import {
     shouldRefundShipping,
     vendorNetCents,
 } from "@/lib/platform-fees";
-import { creditTreasury, reverseSaleFee } from "@/lib/platform-ledger";
+import { creditTreasury } from "@/lib/platform-ledger";
 import { quoteShipping } from "@/lib/shipping";
 import {
-    clawbackShipRewards,
     grantShipCashOnEscrow,
     rewardFeeBps,
 } from "@/lib/shiprewards/grant";
@@ -653,7 +652,18 @@ async function refundOrderInternal(
     order.pickupReceipt?.redeemedAt,
     order.pickupReceipt?.scannedAt,
   );
-  if (!cancellable && !order.escrowReleasedAt) {
+  // Réception confirmée = vendeur payé : la commande est close, pour
+  // l'acheteur comme pour le vendeur. Un problème après remise passe par
+  // « Signaler un souci ». Avant, `escrowReleasedAt` levait ce contrôle :
+  // l'acheteur était remboursé en gardant l'article, le stock remontait, et
+  // la reprise sur le vendeur (pot Ventes seul, montant recalculé, sans
+  // verrou) échouait en « Solde du pot insuffisant ».
+  if (order.escrowReleasedAt) {
+    throw new Error(
+      "Remise confirmée : le vendeur a été payé, la commande est close et ne peut plus être annulée ni remboursée. Un problème après remise passe par « Signaler un souci ».",
+    );
+  }
+  if (!cancellable) {
     if (order.status === "DELIVERED" || order.status === "PICKED_UP") {
       throw new Error("Commande déjà livrée — annulation impossible");
     }
@@ -670,14 +680,14 @@ async function refundOrderInternal(
   }
 
   const currency = parseCurrency(order.product.currency);
-  const shopFx = shopFxRates();
   const productRefund = refundProductCents(order);
   const shipRefund = shouldRefundShipping(order) ? order.shippingCents : 0;
   const refundCents = productRefund + shipRefund;
 
   // Précommande : le vendeur vérifié a reçu le prix net dès le paiement.
   // On reprend exactement cette avance (refus si son portefeuille ne la
-  // couvre pas), au lieu de la reprise générique ci-dessous.
+  // couvre pas). Sans avance, le vendeur n'a encore rien reçu : l'acheteur
+  // est remboursé sur l'argent retenu, sans reprise.
   const advance =
     order.purchaseType === "SHIPDEAL" && productRefund > 0
       ? await activeAdvanceForOrder(tx, order.id)
@@ -688,75 +698,6 @@ async function refundOrderInternal(
       actorUserId: opts.actorUserId,
       reason: opts.note,
     });
-    if (order.escrowReleasedAt) {
-      await reverseSaleFee(tx, order.id);
-      const owner = await tx.shop.findUnique({
-        where: { id: order.shopId },
-        select: { ownerUserId: true },
-      });
-      if (owner?.ownerUserId) {
-        await clawbackShipRewards(
-          tx,
-          {
-            id: order.id,
-            shopId: order.shopId,
-            productCents: order.productCents,
-            compareAtCents: order.compareAtCents,
-            promoPercent: order.promoPercent,
-            promoId: order.promoId,
-          },
-          owner.ownerUserId,
-          currency,
-        );
-      }
-    }
-  } else if (order.escrowReleasedAt && productRefund > 0) {
-    const shop = await tx.shop.findUnique({
-      where: { id: order.shopId },
-      select: { ownerUserId: true },
-    });
-    const sellerId = shop?.ownerUserId;
-    if (sellerId) {
-      const vendorWallet = await tx.wallet.findUnique({
-        where: { userId: sellerId },
-      });
-      if (vendorWallet) {
-        const net = vendorNetCents(order.productCents, currency, shopFx);
-        await tx.wallet.update({
-          where: { id: vendorWallet.id },
-          data: applyBucketDelta(vendorWallet, currency, -net, "VENDOR"),
-        });
-        await tx.walletTransaction.create({
-          data: {
-            walletId: vendorWallet.id,
-            type: "ADJUSTMENT",
-            amountCents: -net,
-            currency,
-            balanceAfterCents: walletCents(vendorWallet, currency) - net,
-            provider: "INTERNAL",
-            status: "SUCCESS",
-            reference: `CLW-${order.id.slice(0, 8)}`,
-            metadata: { orderId: order.id, clawback: true },
-          },
-        });
-      }
-    }
-    await reverseSaleFee(tx, order.id);
-    if (sellerId) {
-      await clawbackShipRewards(
-        tx,
-        {
-          id: order.id,
-          shopId: order.shopId,
-          productCents: order.productCents,
-          compareAtCents: order.compareAtCents,
-          promoPercent: order.promoPercent,
-          promoId: order.promoId,
-        },
-        sellerId,
-        currency,
-      );
-    }
   }
 
   const wallet = await tx.wallet.findUnique({

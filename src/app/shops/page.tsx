@@ -36,6 +36,10 @@ import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { authClient } from "@/lib/auth-client";
 import { uploadCompressedMedia } from "@/lib/compress-media";
 import { fetchJson } from "@/lib/fetch-json";
+import {
+  clearPaymentIdempotencyKey,
+  paymentIdempotencyKey,
+} from "@/lib/payments/idempotency-client";
 import { DEFAULT_FX, parseCurrency, type AppCurrency } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { KeyRound, Pencil, Plus, Radio, Search, Users } from "lucide-react";
@@ -118,6 +122,7 @@ export default function ShopsPage() {
     "member" | "admin"
   >("member");
   const [resetBusyId, setResetBusyId] = useState<string | null>(null);
+  const [proBusyId, setProBusyId] = useState<string | null>(null);
   const { confirm, ConfirmDialog } = useConfirmDialog();
   const [shopQuery, setShopQuery] = useState("");
   const activatedOrg = useRef<string | null>(null);
@@ -352,6 +357,40 @@ export default function ShopsPage() {
     loadSeller();
   }
 
+  /** ShipPro : confirmation, un seul envoi à la fois, même clé si on réessaie. */
+  async function buyPro(shop: Shop) {
+    const active = Boolean(shop.proUntil && new Date(shop.proUntil) > new Date());
+    const ok = await confirm({
+      title: active ? "Prolonger ShipPro de 30 jours ?" : "Activer ShipPro ?",
+      description: `10 $US (convertis dans la devise de ${shop.name}) seront débités du portefeuille du propriétaire de la boutique.${active ? " Les 30 jours s'ajoutent à la date de fin actuelle." : ""}`,
+      confirmLabel: active ? "Prolonger" : "Activer",
+    });
+    if (!ok) return;
+    const intent = `shippro:${shop.id}`;
+    setProBusyId(shop.id);
+    const { res, data } = await fetchJson<{
+      error?: string;
+      proUntil?: string;
+    }>(`/api/shops/${shop.slug}/pro`, {
+      method: "POST",
+      headers: { "Idempotency-Key": paymentIdempotencyKey(intent) },
+    });
+    setProBusyId(null);
+    // Réponse reçue : nouvelle clé au prochain achat. Réseau coupé : on garde
+    // la clé, le prochain essai ne débite pas deux fois.
+    if (data) clearPaymentIdempotencyKey(intent);
+    if (!res.ok) {
+      toast.error(data?.error ?? "ShipPro impossible");
+      return;
+    }
+    toast.success(
+      data?.proUntil
+        ? `ShipPro actif jusqu'au ${new Date(data.proUntil).toLocaleDateString("fr-FR")}`
+        : "ShipPro activé 30 jours",
+    );
+    loadSeller();
+  }
+
   async function resetMemberPassword(user: {
     id: string;
     name: string;
@@ -489,6 +528,12 @@ export default function ShopsPage() {
                 className="inline-flex h-7 items-center rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-[0.8rem] font-medium whitespace-nowrap text-primary"
               >
                 KPI
+              </Link>
+              <Link
+                href="/shops/admin/boost"
+                className="inline-flex h-7 items-center rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-[0.8rem] font-medium whitespace-nowrap text-primary"
+              >
+                ShipBoost
               </Link>
               <Link
                 href="/shops/admin/cis"
@@ -763,22 +808,14 @@ export default function ShopsPage() {
               <button
                 type="button"
                 className="col-span-3 inline-flex h-7 items-center justify-center rounded-lg border border-border text-[0.8rem] font-medium"
-                onClick={async () => {
-                  const { res, data } = await fetchJson<{
-                    error?: string;
-                    proUntil?: string;
-                  }>(`/api/shops/${shop.slug}/pro`, { method: "POST" });
-                  if (!res.ok) {
-                    toast.error(data?.error ?? "ShipPro impossible");
-                    return;
-                  }
-                  toast.success("ShipPro activé 30 jours (10 $US) — optionnel");
-                  loadSeller();
-                }}
+                disabled={proBusyId === shop.id}
+                onClick={() => void buyPro(shop)}
               >
-                {shop.proUntil && new Date(shop.proUntil) > new Date()
-                  ? "ShipPro actif"
-                  : "ShipPro 10 $/mois"}
+                {proBusyId === shop.id
+                  ? "…"
+                  : shop.proUntil && new Date(shop.proUntil) > new Date()
+                    ? `ShipPro actif jusqu'au ${new Date(shop.proUntil).toLocaleDateString("fr-FR")} · prolonger`
+                    : "ShipPro 10 $/mois"}
               </button>
               <Link
                 href={`/shop/${shop.slug}`}

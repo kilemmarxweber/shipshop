@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { MapContainer, Marker, Polyline, useMap } from "react-leaflet";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Marker, Polyline, useMap } from "react-leaflet";
 import L from "leaflet";
 import { LocateFixed } from "lucide-react";
 import { MapTileLayer } from "@/components/map-tile-layer";
+import { SafeMapContainer } from "@/components/safe-map-container";
 import { bearingDeg } from "@/lib/browser-geolocation";
 import type { LatLng } from "@/lib/delivery-tracking-client";
 import "leaflet/dist/leaflet.css";
@@ -107,6 +108,7 @@ export default function TrackingMap({
   const display = courier ? animated : null;
   const [heading, setHeading] = useState(courier?.heading ?? 90);
   const [follow, setFollow] = useState(true);
+  const stopFollow = useCallback(() => setFollow(false), []);
   const displayRef = useRef<LatLng | null>(courier);
 
   // Glissement doux entre deux positions GPS.
@@ -173,7 +175,7 @@ export default function TrackingMap({
         .ss-rider-pulse { animation: ss-rider-pulse 1.8s ease-out infinite }
         @media (prefers-reduced-motion: reduce) { .ss-rider-pulse { animation: none } }
       `}</style>
-      <MapContainer
+      <SafeMapContainer
         center={[center.lat, center.lng]}
         zoom={14}
         scrollWheelZoom
@@ -201,8 +203,8 @@ export default function TrackingMap({
         {destination && <Marker position={[destination.lat, destination.lng]} icon={destIcon} />}
         {display && <Marker position={[display.lat, display.lng]} icon={icon} zIndexOffset={1000} />}
         <FitOnce points={fitPoints} follow={follow} />
-        <StopFollowOnDrag onDrag={() => setFollow(false)} />
-      </MapContainer>
+        <StopFollowOnDrag onDrag={stopFollow} />
+      </SafeMapContainer>
       {!follow && fitPoints.length > 0 && (
         <button
           type="button"

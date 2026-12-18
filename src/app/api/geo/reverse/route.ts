@@ -172,5 +172,7 @@ export async function GET(req: Request) {
 
   // Code pays ISO (ex. « CD ») : sert à pré-choisir l'indicatif téléphonique.
   const countryCode = (streetLevel.address?.country_code ?? "").toUpperCase();
-  return NextResponse.json({ ...parsed, countryCode });
+  // Province (ciblage ShipBoost) : Kinshasa est ville et province.
+  const province = isKin ? "Kinshasa" : (streetLevel.address?.state ?? "").trim();
+  return NextResponse.json({ ...parsed, countryCode, province });
 }

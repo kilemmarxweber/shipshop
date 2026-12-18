@@ -44,6 +44,13 @@ export type BoostZoneTarget = {
   targetCommune: string | null;
   targetQuartier: string | null;
   targetAvenue: string | null;
+  /** ShipBoost v2 (optionnels : anciens appels inchangés) */
+  targetCountry?: string | null;
+  targetProvince?: string | null;
+  targetLat?: number | null;
+  targetLng?: number | null;
+  targetRadiusKm?: number | null;
+  geoStrict?: boolean;
 };
 
 function norm(value?: string | null) {
@@ -58,16 +65,31 @@ function norm(value?: string | null) {
 
 /** Clé stable d'une zone (même zone = prolongation, pas un 2e boost). */
 export function boostZoneKey(zone: Partial<BoostZoneTarget>) {
-  return [
+  const base = [
     norm(zone.targetCity),
     norm(zone.targetCommune),
     norm(zone.targetQuartier),
     norm(zone.targetAvenue),
   ].join("|");
+  // Champs v2 ajoutés seulement s'ils sont renseignés : les clés des zones
+  // existantes ne changent pas (prolongation toujours reconnue). Le pays n'y
+  // entre pas : la ville, obligatoire, le détermine déjà.
+  const extra = [
+    norm(zone.targetProvince),
+    zone.targetRadiusKm && zone.targetLat != null && zone.targetLng != null
+      ? `${zone.targetLat.toFixed(3)},${zone.targetLng.toFixed(3)},${zone.targetRadiusKm}`
+      : "",
+    zone.geoStrict ? "strict" : "",
+  ];
+  return extra.some(Boolean) ? `${base}|${extra.join("|")}` : base;
 }
 
 export function boostZoneLabel(zone: Partial<BoostZoneTarget>) {
   const parts = [
+    zone.targetProvince &&
+    norm(zone.targetProvince) !== norm(zone.targetCity)
+      ? zone.targetProvince
+      : null,
     zone.targetCity,
     zone.targetCommune,
     zone.targetQuartier,
@@ -75,5 +97,6 @@ export function boostZoneLabel(zone: Partial<BoostZoneTarget>) {
   ]
     .map((v) => v?.trim())
     .filter(Boolean);
-  return parts.length ? parts.join(" · ") : "Toutes zones";
+  const label = parts.length ? parts.join(" · ") : "Toutes zones";
+  return zone.targetRadiusKm ? `${label} · ${zone.targetRadiusKm} km` : label;
 }

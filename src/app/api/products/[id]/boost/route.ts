@@ -14,6 +14,10 @@ import {
 import { lockWallet } from "@/lib/payments/ledger";
 import { drainBucketsData } from "@/lib/wallet-buckets";
 import { parseCurrency, shopFxRates, walletCents } from "@/lib/money";
+import { loadBoostConfig } from "@/lib/boost/config";
+import { summarizeCampaign } from "@/lib/boost/campaigns";
+import { normCountry } from "@/lib/boost/geo";
+import { invalidateCampaignCache } from "@/lib/boost/serve";
 
 const zoneSchema = z.object({
   country: z.string().max(80).optional().nullable(),
@@ -21,6 +25,14 @@ const zoneSchema = z.object({
   commune: z.string().max(80).optional().nullable(),
   quartier: z.string().max(80).optional().nullable(),
   avenue: z.string().max(120).optional().nullable(),
+  /** ShipBoost v2 — tous optionnels (anciennes versions de l'app inchangées) */
+  province: z.string().max(80).optional().nullable(),
+  /** Rayon autour d'un point choisi par le vendeur (sa boutique, un lieu) */
+  lat: z.number().min(-90).max(90).optional().nullable(),
+  lng: z.number().min(-180).max(180).optional().nullable(),
+  radiusKm: z.number().min(0.5).max(100).optional().nullable(),
+  /** Zone stricte : aucun élargissement de secours */
+  strict: z.boolean().optional(),
 });
 
 const schema = z.object({
@@ -39,6 +51,9 @@ const schema = z.object({
    * l'affichage et le paiement (taux, zones), on refuse au lieu de débiter.
    */
   expectedTotalCents: z.number().int().min(0).optional(),
+  /** Objectif d'impressions visibles choisi (sinon estimé d'après la durée) */
+  goalImpressions: z.number().int().min(100).max(10_000_000).optional(),
+  objective: z.enum(["VISIBILITY", "TRAFFIC", "SALES"]).optional(),
 });
 
 function cleanPart(value?: string | null) {
@@ -60,11 +75,19 @@ function normalizeZones(body: z.infer<typeof schema>): BoostZoneTarget[] {
   const unique = new Map<string, BoostZoneTarget>();
   for (const z of raw) {
     const country = cleanPart(z.country);
+    const radius =
+      z.radiusKm && typeof z.lat === "number" && typeof z.lng === "number"
+        ? { targetLat: z.lat, targetLng: z.lng, targetRadiusKm: z.radiusKm }
+        : {};
     const zone: BoostZoneTarget = {
       targetCity: cleanPart(z.city),
       targetCommune: cleanPart(z.commune),
       targetQuartier: cleanPart(z.quartier),
       targetAvenue: cleanPart(z.avenue),
+      targetCountry: normCountry(country)?.toUpperCase() ?? null,
+      targetProvince: cleanPart(z.province),
+      ...radius,
+      geoStrict: Boolean(z.strict),
     };
     const hasAny =
       Boolean(country) ||
@@ -120,11 +143,18 @@ async function loadContext(productId: string, userId: string) {
 
 function rowZone(row: Record<string, unknown>): BoostZoneTarget {
   const s = (v: unknown) => (typeof v === "string" ? v : null);
+  const n = (v: unknown) => (typeof v === "number" ? v : null);
   return {
     targetCity: s(row.targetCity),
     targetCommune: s(row.targetCommune),
     targetQuartier: s(row.targetQuartier),
     targetAvenue: s(row.targetAvenue),
+    targetCountry: s(row.targetCountry),
+    targetProvince: s(row.targetProvince),
+    targetLat: n(row.targetLat),
+    targetLng: n(row.targetLng),
+    targetRadiusKm: n(row.targetRadiusKm),
+    geoStrict: row.geoStrict === true,
   };
 }
 
@@ -143,10 +173,11 @@ export async function GET(
   const { product, currency, fx } = ctx;
 
   const now = new Date();
-  const [rows, wallet, totals] = await Promise.all([
+  const cfg = await loadBoostConfig();
+  const [rows, wallet, totals, history] = await Promise.all([
     withDbRetry(() =>
       prisma.shopBoost.findMany({
-        where: { productId: id, endsAt: { gt: now } },
+        where: { productId: id, endsAt: { gt: now }, status: { not: "COMPLETED" } },
         orderBy: { endsAt: "desc" },
       }),
     ),
@@ -161,6 +192,14 @@ export async function GET(
         where: { productId: id },
         _sum: { impressions: true, clicks: true, budgetCents: true },
         _count: { _all: true },
+      }),
+    ),
+    withDbRetry(() =>
+      prisma.shopBoost.findMany({
+        where: { productId: id, OR: [{ endsAt: { lte: now } }, { status: "COMPLETED" }] },
+        orderBy: { endsAt: "desc" },
+        take: 20,
+        include: { report: { select: { id: true } } },
       }),
     ),
   ]);
@@ -183,8 +222,17 @@ export async function GET(
         impressions: row.impressions,
         clicks: row.clicks,
         source: row.source,
+        // v2 : progression, statut, estimations (non garanties)
+        campaign: summarizeCampaign(row, cfg, now),
       };
     }),
+    /** Campagnes terminées (rapport disponible) */
+    history: history.map((row) => ({
+      ...summarizeCampaign(row, cfg, now),
+      hasReport: Boolean(row.report),
+    })),
+    /** Objectif estimé par jour et par zone (estimation, jamais garantie) */
+    goalPerDay: cfg.goalPerDay,
     lifetime: {
       boosts: totals._count._all,
       impressions: totals._sum.impressions ?? 0,
@@ -244,6 +292,13 @@ export async function POST(
     );
   }
   const addMs = pack.days * 86_400_000;
+  // Objectif d'impressions : plafonné au double de l'estimation de la durée
+  // (un pack court ne peut pas réclamer l'audience d'un long).
+  const boostCfg = await loadBoostConfig();
+  const goalFor =
+    body.goalImpressions != null
+      ? Math.min(body.goalImpressions, pack.days * boostCfg.goalPerDay * 2)
+      : null;
 
   try {
     const result = await prisma.$transaction(async (tx) => {
@@ -312,6 +367,16 @@ export async function POST(
               endsAt: new Date(existing.endsAt.getTime() + addMs),
               days: { increment: pack.days },
               budgetCents: { increment: unitCents },
+              // Objectif choisi : il s'ajoute (sinon il reste estimé d'après la durée).
+              ...(existing.goalImpressions != null || goalFor !== null
+                ? {
+                    goalImpressions:
+                      (existing.goalImpressions ?? existing.days * boostCfg.goalPerDay) +
+                      (goalFor ?? pack.days * boostCfg.goalPerDay),
+                  }
+                : {}),
+              // Campagne suspendue ou en pause : la prolongation la relance.
+              ...(existing.status === "PAUSED" ? {} : { status: "ACTIVE", statusReason: null }),
             },
           });
           extended += 1;
@@ -331,6 +396,8 @@ export async function POST(
             days: pack.days,
             ...(PRISMA_FEATURES.shopBoostZoneTargeting ? zone : {}),
             endsAt: new Date(now.getTime() + addMs),
+            objective: body.objective ?? "VISIBILITY",
+            goalImpressions: goalFor,
           },
         });
         created += 1;
@@ -343,6 +410,7 @@ export async function POST(
       return { boosts: out, extended, created, balanceAfterCents: next };
     });
 
+    invalidateCampaignCache();
     return NextResponse.json({
       ...result,
       boostCount: rows.length,

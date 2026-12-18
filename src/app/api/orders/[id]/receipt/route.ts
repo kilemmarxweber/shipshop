@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { qrImageUrl } from "@/lib/handover";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { canStaffShop } from "@/lib/shop-access";
 
 /**
  * Reçu client = QR à présenter (pas les détails complets).
@@ -34,14 +35,9 @@ export async function GET(
   }
 
   const isBuyer = order.buyerId === session.user.id;
-  const member = await withDbRetry(() =>
-    prisma.member.findFirst({
-      where: {
-        userId: session.user.id,
-        organizationId: order.shop.organizationId,
-      },
-    }),
-  );
+  // Boutique (propriétaire) ou équipe ShipShop : pas « membre de
+  // l'organisation », que partagent tous les comptes de l'app.
+  const member = await canStaffShop(session.user.id, order.shopId);
   if (!isBuyer && !member) {
     return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
   }

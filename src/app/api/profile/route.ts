@@ -10,6 +10,7 @@ import {
   reachablePhone,
 } from "@/lib/phone";
 import { getSession } from "@/lib/session";
+import { CURRENT_TERMS_VERSION, needsTermsAcceptance } from "@/lib/terms";
 import { isPublicUploadPath } from "@/lib/upload-url";
 
 const schema = z.object({
@@ -54,13 +55,17 @@ export async function GET() {
           image: true,
           locale: true,
           theme: true,
+          termsVersion: true,
           sellerKyc: { select: { status: true } },
         },
       }),
     );
     // Compte TikTok (sans e-mail) : ne pas afficher l'adresse fictive.
     const needsEmail = isPlaceholderEmail(user?.email);
-    const { sellerKyc, ...account } = user ?? { sellerKyc: null };
+    const { sellerKyc, termsVersion, ...account } = user ?? {
+      sellerKyc: null,
+      termsVersion: null,
+    };
     return NextResponse.json({
       user: user
         ? {
@@ -76,6 +81,9 @@ export async function GET() {
       needsEmail,
       /** Question obligatoire à poser (ancien compte, réseau social). */
       needsBirthDate: Boolean(user && !user.birthDate),
+      /** CGU à accepter (ancien compte ou nouvelle version publiée). */
+      needsTerms: Boolean(user) && needsTermsAcceptance(termsVersion),
+      terms: { current: CURRENT_TERMS_VERSION, accepted: termsVersion ?? null },
       claimProvider: placeholderProvider(user?.email),
     });
   } catch (error) {

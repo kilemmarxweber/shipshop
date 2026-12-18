@@ -72,6 +72,30 @@ function removeRemoteTrack(
   return { ...prev, [identity]: existing };
 }
 
+export type PublishMuted = { video: boolean; audio: boolean };
+
+/**
+ * Signale cam / micro coupés à LiveKit (pas seulement `track.enabled`) :
+ * les viewers (app incluse) voient « caméra coupée » au lieu d'une image
+ * noire. Pistes fournies par la page → mute() ne stoppe pas la caméra.
+ */
+async function applyPublishMuted(room: Room, want: PublishMuted | null) {
+  if (!want || room.state !== ConnectionState.Connected) return;
+  for (const pub of [
+    ...room.localParticipant.trackPublications.values(),
+  ] as LocalTrackPublication[]) {
+    if (!pub.track || isScreenShareSource(pub.source)) continue;
+    const muted = pub.kind === Track.Kind.Video ? want.video : want.audio;
+    if (pub.isMuted === muted) continue;
+    try {
+      if (muted) await pub.mute();
+      else await pub.unmute();
+    } catch {
+      /* best effort : la piste reste coupée via enabled */
+    }
+  }
+}
+
 function isScreenShareSource(source: Track.Source) {
   return (
     source === Track.Source.ScreenShare ||
@@ -118,6 +142,7 @@ export function useLiveSfu(opts: {
   const isPublisherRef = useRef(isPublisher);
   isPublisherRef.current = isPublisher;
   const failRef = useRef<(reason: string, error?: unknown) => void>(() => {});
+  const publishMutedRef = useRef<PublishMuted | null>(null);
 
   useEffect(() => {
     if (!enabled || !peerId || !liveId) {
@@ -262,6 +287,7 @@ export function useLiveSfu(opts: {
             return;
           }
         }
+        await applyPublishMuted(r, publishMutedRef.current);
       };
 
       publishLockRef.current = publishLockRef.current
@@ -445,6 +471,7 @@ export function useLiveSfu(opts: {
           return;
         }
       }
+      if (!cancelled) await applyPublishMuted(room, publishMutedRef.current);
     })();
 
     return () => {
@@ -477,6 +504,18 @@ export function useLiveSfu(opts: {
     }
   }, []);
 
+  /** null = ne rien signaler (host : comportement inchangé). */
+  const setPublishMuted = useCallback((next: PublishMuted | null) => {
+    const prev = publishMutedRef.current;
+    publishMutedRef.current = next;
+    const room = roomRef.current;
+    if (!next || !room) return;
+    if (prev && prev.video === next.video && prev.audio === next.audio) return;
+    publishLockRef.current = publishLockRef.current
+      .then(() => applyPublishMuted(room, publishMutedRef.current))
+      .catch(() => {});
+  }, []);
+
   const sendFacePose = useCallback((pose: FacePose) => {
     const room = roomRef.current;
     if (!room || room.state !== ConnectionState.Connected) return;
@@ -497,6 +536,7 @@ export function useLiveSfu(opts: {
     connectionQuality,
     remoteFacePose,
     sendFacePose,
+    setPublishMuted,
     startScreenShare,
     stopScreenShare,
   };

@@ -90,6 +90,8 @@ type Product = {
   shop?: { id: string; name: string; logoUrl?: string | null };
   boosted?: boolean;
   sponsored?: boolean;
+  /** Jeton de placement ShipBoost (suivi des impressions visibles) */
+  boost?: { token: string; minMs?: number; minRatioPct?: number } | null;
 };
 
 const CATEGORY_ICON: Record<string, LucideIcon> = {
@@ -1211,7 +1213,7 @@ function DiscoverCardInfo({
         </p>
       ) : null}
       {product.sponsored ? (
-        <SponsoredMark productId={product.id} className="mb-1.5" />
+        <SponsoredMark productId={product.id} boost={product.boost} className="mb-1.5" />
       ) : null}
       <SellerMeta
         name={product.shop?.name ?? product.title}

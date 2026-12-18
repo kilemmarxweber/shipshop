@@ -1,14 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
-import {
-  MapContainer,
-  Marker,
-  useMap,
-  useMapEvents,
-} from "react-leaflet";
+import { Marker, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import { MapTileLayer } from "@/components/map-tile-layer";
+import { SafeMapContainer } from "@/components/safe-map-container";
 import { cn } from "@/lib/utils";
 import "leaflet/dist/leaflet.css";
 
@@ -70,7 +66,7 @@ export default function AddressMapPicker({
         className,
       )}
     >
-      <MapContainer
+      <SafeMapContainer
         center={[latitude, longitude]}
         zoom={zoom}
         scrollWheelZoom
@@ -90,7 +86,7 @@ export default function AddressMapPicker({
         />
         <ClickHandler onChange={onChange} />
         <RecenterMap latitude={latitude} longitude={longitude} zoom={zoom} />
-      </MapContainer>
+      </SafeMapContainer>
     </div>
   );
 }

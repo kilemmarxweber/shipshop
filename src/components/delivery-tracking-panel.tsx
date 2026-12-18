@@ -70,11 +70,13 @@ export function DeliveryTrackingPanel({
     stageCb.current = onStageChange;
   }, [onStageChange]);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     const { res, data } = await fetchJson<{ tracking?: TrackingView }>(
       `/api/orders/${orderId}/tracking`,
-      { cache: "no-store" },
+      { cache: "no-store", signal },
     );
+    // Panneau démonté, masqué ou passé à une autre commande : on ignore.
+    if (signal?.aborted) return null;
     if (!res.ok || !data?.tracking) {
       setError(true);
       return null;
@@ -88,13 +90,19 @@ export function DeliveryTrackingPanel({
   }, [orderId]);
 
   // Rythme adaptatif : 4 s pendant la course, 15 s avant, arrêt après.
-  // En pause quand l'onglet est caché.
+  // En pause quand l'onglet est caché. Une seule boucle à la fois : la
+  // requête en cours est annulée au démontage (ou quand la page est masquée).
   useEffect(() => {
+    const ctrl = new AbortController();
     let timer: ReturnType<typeof setTimeout> | null = null;
-    let cancelled = false;
+    let running = false;
     async function tick() {
-      const next = await load().catch(() => null);
-      if (cancelled) return;
+      timer = null;
+      if (running || ctrl.signal.aborted) return;
+      running = true;
+      const next = await load(ctrl.signal).catch(() => null);
+      running = false;
+      if (ctrl.signal.aborted) return;
       const wait = trackingRefreshMs(next);
       if (wait != null && !document.hidden) timer = setTimeout(tick, wait);
     }
@@ -102,14 +110,14 @@ export function DeliveryTrackingPanel({
       if (document.hidden) {
         if (timer) clearTimeout(timer);
         timer = null;
-      } else if (!timer) {
+      } else if (!timer && !running) {
         void tick();
       }
     }
     void tick();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      cancelled = true;
+      ctrl.abort();
       if (timer) clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };

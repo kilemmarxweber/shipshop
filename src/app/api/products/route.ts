@@ -33,11 +33,14 @@ import { prisma, PRISMA_FEATURES, withDbRetry } from "@/lib/prisma";
 import { enforceApiSecurity, PUBLIC_CATALOG_HARD_MAX } from "@/lib/security";
 import { getSession } from "@/lib/session";
 import { expireDuePromos } from "@/lib/shiprewards/grant";
-import { BOOST_FEED_EVERY } from "@/lib/shop-boost";
+import { matchBoostZone } from "@/lib/boost/geo";
+import { serveBoosts, type ServedBoost } from "@/lib/boost/serve";
+import { resolveViewer } from "@/lib/boost/viewer";
+import { requestClientIp } from "@/lib/auth-login-security";
 import { assertCanManageShop, managedShopsWhere } from "@/lib/shop-access";
 import { SOLD_ORDER_STATUS_FILTER, soldOrdersCount } from "@/lib/sold-orders";
 import { isAllowedProductMediaUrl } from "@/lib/upload-file.server";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 
 type ZoneBoostRow = {
@@ -46,6 +49,11 @@ type ZoneBoostRow = {
   targetCommune: string | null;
   targetQuartier: string | null;
   targetAvenue: string | null;
+  targetCountry?: string | null;
+  targetProvince?: string | null;
+  targetLat?: number | null;
+  targetLng?: number | null;
+  targetRadiusKm?: number | null;
 };
 
 function isUnknownTargetCityError(error: unknown) {
@@ -53,60 +61,29 @@ function isUnknownTargetCityError(error: unknown) {
   return message.includes("Unknown field `targetCity`");
 }
 
-function normZone(value?: string | null) {
-  return value
-    ?.trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-}
-
 function nullableString(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
+function nullableNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** Zone du boost ↔ zone du visiteur (correspondance exacte, voir lib/boost/geo). */
 function isBoostInViewerZone(
-  boost:
-    | {
-        targetCity: string | null;
-        targetCommune: string | null;
-        targetQuartier: string | null;
-        targetAvenue: string | null;
-      }
-    | {
-        targetCity?: null;
-        targetCommune?: null;
-        targetQuartier?: null;
-        targetAvenue?: null;
-      },
+  boost: Partial<ZoneBoostRow>,
   viewer: {
+    country?: string | null;
+    province?: string | null;
     city?: string | null;
     commune?: string | null;
     quartier?: string | null;
     avenue?: string | null;
+    lat?: number | null;
+    lng?: number | null;
   },
 ) {
-  const targets = {
-    city: normZone(boost.targetCity),
-    commune: normZone(boost.targetCommune),
-    quartier: normZone(boost.targetQuartier),
-    avenue: normZone(boost.targetAvenue),
-  };
-  const hasTarget = Boolean(
-    targets.city || targets.commune || targets.quartier || targets.avenue,
-  );
-  if (!hasTarget) return true;
-  const current = {
-    city: normZone(viewer.city),
-    commune: normZone(viewer.commune),
-    quartier: normZone(viewer.quartier),
-    avenue: normZone(viewer.avenue),
-  };
-  if (targets.city && targets.city !== current.city) return false;
-  if (targets.commune && targets.commune !== current.commune) return false;
-  if (targets.quartier && targets.quartier !== current.quartier) return false;
-  if (targets.avenue && targets.avenue !== current.avenue) return false;
-  return true;
+  return matchBoostZone(boost, viewer, { allowPartial: false, allowFallback: false }).ok;
 }
 
 async function loadActiveBoosts(productIds: string[]): Promise<ZoneBoostRow[]> {
@@ -116,6 +93,8 @@ async function loadActiveBoosts(productIds: string[]): Promise<ZoneBoostRow[]> {
       prisma.shopBoost.findMany({
         where: {
           productId: { in: productIds },
+          status: "ACTIVE",
+          startsAt: { lte: new Date() },
           endsAt: { gt: new Date() },
         },
         select: PRISMA_FEATURES.shopBoostZoneTargeting
@@ -125,6 +104,11 @@ async function loadActiveBoosts(productIds: string[]): Promise<ZoneBoostRow[]> {
               targetCommune: true,
               targetQuartier: true,
               targetAvenue: true,
+              targetCountry: true,
+              targetProvince: true,
+              targetLat: true,
+              targetLng: true,
+              targetRadiusKm: true,
             }
           : { productId: true },
       }),
@@ -137,6 +121,11 @@ async function loadActiveBoosts(productIds: string[]): Promise<ZoneBoostRow[]> {
         targetCommune: nullableString(record.targetCommune),
         targetQuartier: nullableString(record.targetQuartier),
         targetAvenue: nullableString(record.targetAvenue),
+        targetCountry: nullableString(record.targetCountry),
+        targetProvince: nullableString(record.targetProvince),
+        targetLat: nullableNumber(record.targetLat),
+        targetLng: nullableNumber(record.targetLng),
+        targetRadiusKm: nullableNumber(record.targetRadiusKm),
       };
     });
   } catch (error) {
@@ -159,76 +148,6 @@ async function loadActiveBoosts(productIds: string[]): Promise<ZoneBoostRow[]> {
       targetAvenue: null,
     }));
   }
-}
-
-/**
- * Produits boostés éligibles pour ce viewer (zone + catégorie), les moins
- * vus d'abord : rotation équitable entre vendeurs, un peu d'aléa entre pairs.
- */
-async function pickSponsoredProductIds(input: {
-  exclude: string[];
-  category: string | null;
-  viewer: Parameters<typeof isBoostInViewerZone>[1];
-  viewerUserId: string | null;
-  take: number;
-}): Promise<string[]> {
-  const rows = await withDbRetry(() =>
-    prisma.shopBoost.findMany({
-      where: {
-        endsAt: { gt: new Date() },
-        productId: { notIn: input.exclude },
-        product: {
-          status: "ACTIVE",
-          quantity: { gt: 0 },
-          wantedRequestId: null,
-          ...(input.category ? { category: input.category } : {}),
-        },
-        ...(input.viewerUserId
-          ? { shop: { NOT: { ownerUserId: input.viewerUserId } } }
-          : {}),
-      },
-      select: PRISMA_FEATURES.shopBoostZoneTargeting
-        ? {
-            productId: true,
-            impressions: true,
-            targetCity: true,
-            targetCommune: true,
-            targetQuartier: true,
-            targetAvenue: true,
-          }
-        : { productId: true, impressions: true },
-      take: 300,
-    }),
-  );
-  const best = new Map<string, number>();
-  for (const row of rows) {
-    const record = row as Record<string, unknown>;
-    const zone = {
-      targetCity: nullableString(record.targetCity),
-      targetCommune: nullableString(record.targetCommune),
-      targetQuartier: nullableString(record.targetQuartier),
-      targetAvenue: nullableString(record.targetAvenue),
-    };
-    if (!isBoostInViewerZone(zone, input.viewer)) continue;
-    // Moins vus d'abord, avec assez d'aléa pour faire tourner les vendeurs.
-    const score = Math.log1p(row.impressions) + Math.random() * 1.5;
-    const prev = best.get(row.productId);
-    if (prev === undefined || score < prev) best.set(row.productId, score);
-  }
-  const picked = [...best.entries()]
-    .sort((a, b) => a[1] - b[1])
-    .slice(0, input.take)
-    .map(([id]) => id);
-  if (picked.length) {
-    // Compte l'affichage : la rotation avance réellement (sans bloquer).
-    void prisma.shopBoost
-      .updateMany({
-        where: { productId: { in: picked }, endsAt: { gt: new Date() } },
-        data: { impressions: { increment: 1 } },
-      })
-      .catch(() => undefined);
-  }
-  return picked;
 }
 
 const createSchema = z.object({
@@ -283,10 +202,14 @@ export async function GET(req: Request) {
         ? { lat: nearLat, lng: nearLng }
         : null;
     const nearZone = {
+      country: searchParams.get("nearCountry"),
+      province: searchParams.get("nearProvince"),
       city: nearCity,
       commune: nearCommune,
       quartier: nearQuartier,
       avenue: nearAvenue,
+      lat: near?.lat ?? null,
+      lng: near?.lng ?? null,
     };
     const isSearch = Boolean(q?.trim());
     const blocked = await enforceApiSecurity({
@@ -817,9 +740,12 @@ export async function GET(req: Request) {
       );
     }
 
-    // ShipBoost : un produit sponsorisé de la zone toutes les N cartes, même
-    // s'il est ancien (avant, le boost ne réordonnait que la page chargée).
+    // ShipBoost : moteur de diffusion (zone, pacing, historique du visiteur,
+    // réapparition après 5–10 contenus, plafonds). Rien n'est compté comme
+    // impression ici : seulement des opportunités, l'impression visible arrive
+    // par /api/boost/track avec le jeton signé.
     const sponsoredIds = new Set<string>();
+    const boostByRow = new Map<string, ServedBoost>();
     if (
       !following &&
       !liked &&
@@ -830,43 +756,75 @@ export async function GET(req: Request) {
       products.length >= 3
     ) {
       try {
-        const slots = Math.max(1, Math.floor(products.length / BOOST_FEED_EVERY));
-        const pickedIds = await pickSponsoredProductIds({
-          exclude: [...products.map((p) => p.id), ...skipIds],
-          category,
-          viewer: nearZone,
-          viewerUserId: session?.user.id ?? null,
-          take: slots,
-        });
-        if (pickedIds.length) {
-          const extra = await withDbRetry(() =>
-            prisma.product.findMany({
-              where: {
-                id: { in: pickedIds },
-                status: "ACTIVE",
-                quantity: { gt: 0 },
-                wantedRequestId: null,
-              },
-              include: feedInclude,
+        const identity = resolveViewer(
+          req.headers,
+          session?.user.id ?? null,
+          requestClientIp({ request: req }),
+        );
+        // Sans position : pays déclaré au profil (jamais de coordonnées).
+        let zone = nearZone;
+        if (!nearCity && !near && session) {
+          const declared = await withDbRetry(() =>
+            prisma.user.findUnique({
+              where: { id: session.user.id },
+              select: { countryCode: true },
             }),
-          );
-          const byId = new Map(extra.map((p) => [p.id, p]));
-          // Pas de doublon visuel : même titre déjà sur la page → ignoré.
-          const pageTitles = new Set(
-            products.map((p) => p.title.trim().toLowerCase()),
-          );
-          const ordered = pickedIds
-            .map((pid) => byId.get(pid))
-            .filter((p): p is (typeof extra)[number] => Boolean(p))
-            .filter((p) => !pageTitles.has(p.title.trim().toLowerCase()));
-          const merged = [...products];
-          ordered.forEach((p, index) => {
-            const at = Math.min(merged.length, 2 + index * BOOST_FEED_EVERY);
-            merged.splice(at, 0, p);
-            sponsoredIds.add(p.id);
-          });
-          products = merged;
+          ).catch(() => null);
+          if (declared?.countryCode) zone = { ...nearZone, country: declared.countryCode };
         }
+        const served = await serveBoosts({
+          identity,
+          zone,
+          organic: products.map((p) => ({
+            id: p.id,
+            shopId: p.shopId,
+            category: p.category ?? null,
+          })),
+          category,
+          tasteCategories: taste ? new Set(taste.categories.keys()) : undefined,
+        });
+        const injectIds = served.inject.map((b) => b.productId);
+        const extra = injectIds.length
+          ? await withDbRetry(() =>
+              prisma.product.findMany({
+                where: {
+                  id: { in: injectIds },
+                  status: "ACTIVE",
+                  quantity: { gt: 0 },
+                  wantedRequestId: null,
+                },
+                include: feedInclude,
+              }),
+            )
+          : [];
+        const byId = new Map(extra.map((p) => [p.id, p]));
+        // Pas de doublon visuel : même titre déjà sur la page → ignoré.
+        const pageTitles = new Set(
+          products.map((p) => p.title.trim().toLowerCase()),
+        );
+        const merged: Array<(typeof products)[number] & { __row?: string }> = [
+          ...products,
+        ];
+        for (const slot of served.inject) {
+          const p = byId.get(slot.productId);
+          if (!p || pageTitles.has(p.title.trim().toLowerCase())) continue;
+          merged.splice(Math.min(merged.length, slot.index ?? merged.length), 0, {
+            ...p,
+            __row: slot.rowKey,
+          });
+          sponsoredIds.add(p.id);
+          boostByRow.set(slot.rowKey, slot);
+        }
+        for (const slot of served.labelled) {
+          sponsoredIds.add(slot.productId);
+          boostByRow.set(slot.rowKey, slot);
+        }
+        products = merged;
+        after(() =>
+          served.persist().catch((error) =>
+            console.error("[products] boost persist", error instanceof Error ? error.message : error),
+          ),
+        );
       } catch (error) {
         // Le sponsoring ne doit jamais casser le fil.
         console.error("[products] sponsored injection skipped", error);
@@ -930,8 +888,12 @@ export async function GET(req: Request) {
     );
 
     const mapped = products.map((p) => {
-      const { _count, ...rest } = p;
+      const { _count, __row, ...rest } = p as typeof p & { __row?: string };
       const { _count: shopCount, ...shopRest } = p.shop;
+      // Jeton de placement signé (suivi des impressions visibles) ; rowKey
+      // distingue un même article revenu plus loin dans le fil.
+      const rowKey = __row ?? p.id;
+      const slot = boostByRow.get(rowKey);
       return {
         ...rest,
         likesCount: _count.likes,
@@ -941,6 +903,17 @@ export async function GET(req: Request) {
         viewsCount: viewsMap.get(p.id) ?? 0,
         likedByMe: likedIds.has(p.id),
         sponsored: sponsoredIds.has(p.id) || boostedIds.has(p.id),
+        ...(slot
+          ? {
+              rowKey,
+              boost: {
+                id: slot.boostId,
+                token: slot.token,
+                minMs: slot.minMs,
+                minRatioPct: slot.minRatioPct,
+              },
+            }
+          : {}),
         shop: {
           ...shopRest,
           followersCount: shopCount.followers,
