@@ -1,36 +1,38 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import { QrCode, ScanLine, XCircle } from "lucide-react";
-import { toast } from "sonner";
-import { authClient } from "@/lib/auth-client";
-import { fetchJson } from "@/lib/fetch-json";
-import { QrScanCamera } from "@/components/qr-scan-camera";
-import { parseHandoverQrPayload } from "@/lib/handover";
-import { resolveSaleFeeCents } from "@/lib/platform-fee-math";
-import {
-  CANCEL_REASONS,
-  type CancelReasonCode,
-  isOrderCancellable,
-} from "@/lib/order-cancel";
-import { formatMoney, cn } from "@/lib/utils";
-import { orderStatusLabel } from "@/lib/order-status-label";
+import { usePageBack } from "@/components/back-nav-context";
 import { useI18n } from "@/components/i18n-provider";
-import { notifyWalletUpdated } from "@/lib/wallet-events";
+import { QrScanCamera } from "@/components/qr-scan-camera";
+import { HandoverSteps, useHandover } from "@/components/seller/handover-steps";
+import { ParcelLabelDialog, type ParcelLabelOrder } from "@/components/seller/parcel-label-dialog";
+import { ShopMultiPicker } from "@/components/seller/shop-multi-picker";
+import { ShopOrdersBlock } from "@/components/seller/shop-orders-block";
+import { ShipButton } from "@/components/ship-button";
+import { ShopHoursNotice } from "@/components/shop-hours-notice";
+import type { ShopPickerShop } from "@/components/shop-picker";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { FullScreen } from "@/components/ui/full-screen";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { fetchJson } from "@/lib/fetch-json";
+import { CANCEL_REASONS, isOrderCancellable, type CancelReasonCode } from "@/lib/order-cancel";
 import {
   ORDER_UPDATED_EVENT,
   ORDER_UPDATED_STORAGE_KEY,
   notifyOrdersChanged,
 } from "@/lib/order-events";
-import { ShopHoursNotice } from "@/components/shop-hours-notice";
+import { orderStatusLabel } from "@/lib/order-status-label";
+import { resolveSaleFeeCents } from "@/lib/platform-fee-math";
 import type { ShopHoursFields } from "@/lib/shop-hours";
-import { ShopPicker } from "@/components/shop-picker";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { useRequireSession } from "@/lib/use-require-session";
+import { cn, formatMoney } from "@/lib/utils";
+import { notifyWalletUpdated } from "@/lib/wallet-events";
+import { ChevronLeft, Loader2, Package, QrCode, X } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 
-type Shop = { id: string; name: string } & ShopHoursFields;
+type Shop = ShopPickerShop & { logoUrl?: string | null } & ShopHoursFields;
 type Courier = {
   id: string;
   name: string;
@@ -38,15 +40,16 @@ type Courier = {
   address?: string | null;
   isAvailable: boolean;
 };
+type ShopCount = { shopId: string; total: number; open: number };
 type Order = {
   id: string;
+  shopId: string;
   status: string;
   totalCents: number;
   amountCents: number;
   productCents?: number;
   saleFeeCents?: number;
   saleFeeBps?: number;
-  shippingCents: number;
   fulfillmentType: string;
   deliveryCommune: string | null;
   deliveryAddress: string | null;
@@ -64,278 +67,197 @@ type Order = {
     redeemedAt: string | null;
     scannedAt: string | null;
   } | null;
-  handover?: {
-    id: string;
-    code: string;
-    completedAt: string | null;
-  } | null;
+  handover?: { id: string; code: string; completedAt: string | null } | null;
 };
+type OrdersData = { scope: string; orders: Order[]; shopCounts: ShopCount[] };
 
+const EMPTY_ORDERS: Order[] = [];
+/** Commandes montrées dans le bloc d'une boutique avant « Voir les… ». */
+const PER_BLOCK = 3;
+const BLOCKS_STEP = 8;
+const ORDERS_STEP = 20;
+/** Même liste que le compteur « en cours » du serveur. */
+const OPEN_STATUSES = new Set([
+  "PAID",
+  "ASSIGNED",
+  "FULFILLING",
+  "OUT_FOR_DELIVERY",
+  "READY_FOR_PICKUP",
+  "AWAITING_CONFIRM",
+]);
+const REASONS = Object.entries(CANCEL_REASONS) as [CancelReasonCode, { label: string }][];
+const CHIP =
+  "ss-press inline-flex min-h-9 cursor-pointer items-center rounded-[10px] border px-3 text-xs font-bold disabled:opacity-50";
 
+/**
+ * Commandes de la boutique, comme dans l'app : remise par scan du QR client
+ * ou code saisi, une ou plusieurs boutiques à la fois (un bloc chacune).
+ */
 export default function VendorOrdersPage() {
+  usePageBack({ fallbackHref: "/profile/settings/seller" });
   const { t } = useI18n();
-  const { data: session } = authClient.useSession();
-  const [shops, setShops] = useState<Shop[]>([]);
-  const [shopId, setShopId] = useState("");
-  const [orders, setOrders] = useState<Order[]>([]);
+  const { session } = useRequireSession();
+  const userId = session?.user?.id;
+  const [shops, setShops] = useState<Shop[] | null>(null);
+  const [platform, setPlatform] = useState(false);
+  const [failed, setFailed] = useState(false);
+  /** Boutiques choisies ; vide = toutes. */
+  const [picked, setPicked] = useState<string[]>([]);
+  /** Choix avant « Voir les… commandes » d'un bloc, pour y revenir. */
+  const [before, setBefore] = useState<string[]>([]);
+  const [data, setData] = useState<OrdersData | null>(null);
+  const [limit, setLimit] = useState({ blocks: BLOCKS_STEP, orders: ORDERS_STEP });
   const [couriers, setCouriers] = useState<Courier[]>([]);
-  const [pickupCodes, setPickupCodes] = useState<Record<string, string>>({});
   const [scanInput, setScanInput] = useState("");
-  const [scanBusy, setScanBusy] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [labelOrder, setLabelOrder] = useState<ParcelLabelOrder | null>(null);
   const [cancelOrderId, setCancelOrderId] = useState<string | null>(null);
-  const [cancelReason, setCancelReason] =
-    useState<CancelReasonCode>("OUT_OF_STOCK");
-  const [cancelNote, setCancelNote] = useState("");
-  const [cancelBusy, setCancelBusy] = useState(false);
-  const [pickItems, setPickItems] = useState<{
-    handoverId: string;
-    qrPayload?: string;
-    code?: string;
-    items: { id: string; title: string; images: string[] }[];
-  } | null>(null);
-  const [showFirstSale, setShowFirstSale] = useState(false);
+  const [coachSeen, setCoachSeen] = useState(false);
+  const latest = useRef("");
 
-  async function loadShops() {
-    const res = await fetch("/api/shops?mine=1");
-    const json = await res.json();
-    setShops(json.shops ?? []);
-    if (json.shops?.[0]) setShopId(json.shops[0].id);
-  }
+  const chosen = useMemo(
+    () => (shops ?? []).filter((shop) => picked.length === 0 || picked.includes(shop.id)),
+    [shops, picked],
+  );
+  // Une seule boutique : liste simple. Plusieurs : un bloc par boutique.
+  const activeShop = chosen.length === 1 ? chosen[0]! : null;
+  const scope = activeShop
+    ? activeShop.id
+    : chosen.length === 0
+      ? ""
+      : picked.length
+        ? chosen.map((shop) => shop.id).sort().join(",")
+        : "all";
 
-  async function loadOrders(id: string) {
-    const { data } = await fetchJson<{ orders?: Order[] }>(
-      `/api/orders?shopId=${id}&status=all`,
+  const loadShops = useCallback(async () => {
+    const { res, data: next } = await fetchJson<{ shops?: Shop[]; isPlatformOwner?: boolean }>(
+      "/api/shops?mine=1",
+    );
+    if (!res.ok) {
+      setFailed(true);
+      return;
+    }
+    setFailed(false);
+    setShops(next?.shops ?? []);
+    setPlatform(Boolean(next?.isPlatformOwner));
+  }, []);
+
+  const loadOrders = useCallback(async () => {
+    if (!scope) return;
+    const { res, data: next } = await fetchJson<{ orders?: Order[]; shopCounts?: ShopCount[] }>(
+      `/api/orders?shopId=${encodeURIComponent(scope)}&status=all`,
       { cache: "no-store" },
     );
-    setOrders(data?.orders ?? []);
-  }
-
-  useEffect(() => {
-    if (session) {
-      loadShops();
-      fetchJson<{ couriers?: Courier[] }>("/api/couriers").then(({ data }) =>
-        setCouriers(data?.couriers ?? []),
-      );
+    // Réponse d'un choix de boutiques déjà quitté.
+    if (latest.current !== scope) return;
+    if (!res.ok) {
+      setFailed(true);
+      return;
     }
-  }, [session]);
+    setFailed(false);
+    setData({ scope, orders: next?.orders ?? [], shopCounts: next?.shopCounts ?? [] });
+  }, [scope]);
 
   useEffect(() => {
-    if (!shopId) return;
-    void loadOrders(shopId);
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== "visible") return;
-      void loadOrders(shopId);
-    }, 4000);
-    const onShow = () => {
-      if (document.visibilityState === "visible") void loadOrders(shopId);
-    };
-    const onOrders = () => {
-      if (document.visibilityState !== "visible") return;
-      void loadOrders(shopId);
+    if (!userId) return;
+    void loadShops();
+    void fetchJson<{ couriers?: Courier[] }>("/api/couriers").then(({ data: next }) =>
+      setCouriers((next?.couriers ?? []).filter((courier) => courier.isAvailable)),
+    );
+  }, [userId, loadShops]);
+
+  useEffect(() => {
+    latest.current = scope;
+    if (!scope) return;
+    const refresh = () => {
+      if (document.visibilityState === "visible") void loadOrders();
     };
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== ORDER_UPDATED_STORAGE_KEY || !event.newValue) return;
-      onOrders();
+      if (event.key === ORDER_UPDATED_STORAGE_KEY && event.newValue) refresh();
     };
-    document.addEventListener("visibilitychange", onShow);
-    window.addEventListener(ORDER_UPDATED_EVENT, onOrders);
+    refresh();
+    const timer = window.setInterval(refresh, 4000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener(ORDER_UPDATED_EVENT, refresh);
     window.addEventListener("storage", onStorage);
     return () => {
       window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onShow);
-      window.removeEventListener(ORDER_UPDATED_EVENT, onOrders);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener(ORDER_UPDATED_EVENT, refresh);
       window.removeEventListener("storage", onStorage);
     };
-  }, [shopId]);
+  }, [scope, loadOrders]);
 
-  useEffect(() => {
-    if (!shopId || orders.length === 0) return;
-    const key = `first-sale-coach:${shopId}`;
-    if (localStorage.getItem(key)) return;
-    const open = orders.filter(
-      (o) =>
-        !["CANCELLED", "REFUNDED", "DELIVERED", "PICKED_UP"].includes(o.status),
-    );
-    if (open.length > 0 && orders.length <= 3) {
-      setShowFirstSale(true);
-    }
-  }, [shopId, orders]);
+  const current = data?.scope === scope ? data : null;
+  const orders = current?.orders ?? EMPTY_ORDERS;
+  const handover = useHandover(orders, notifyOrdersChanged);
 
-  async function confirmHandover(input: {
-    orderId?: string;
-    code?: string;
-    qrPayload?: string;
-  }) {
-    setScanBusy(true);
-    const { res, data } = await fetchJson<{
-      error?: string;
-      status?: string;
-      message?: string;
-      needsItem?: boolean;
-      handoverId?: string;
-      items?: { id: string; title: string; images: string[] }[];
-      order?: {
-        id: string;
-        status: string;
-        pickupReceipt?: {
-          code?: string;
-          scannedAt?: string | null;
-          redeemedAt?: string | null;
-        } | null;
-      };
-    }>("/api/orders/confirm-handover", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
-    setScanBusy(false);
-    if (!res.ok) {
-      toast.error(data?.error ?? "Validation impossible");
-      return;
+  // Blocs : d'abord les boutiques qui ont des commandes en cours, puis la plus
+  // récemment active (les commandes arrivent déjà de la plus récente).
+  const blocks = useMemo(() => {
+    const byShop = new Map<string, Order[]>();
+    for (const order of orders) {
+      const list = byShop.get(order.shopId);
+      if (list) list.push(order);
+      else byShop.set(order.shopId, [order]);
     }
-    if (data?.needsItem && data.handoverId && data.items) {
-      setPickItems({
-        handoverId: data.handoverId,
-        qrPayload: input.qrPayload,
-        code: input.code,
-        items: data.items,
-      });
-      return;
-    }
-    toast.success(data?.message ?? `Remise → ${data?.status}`);
-    setScanInput("");
-    setScannerOpen(false);
-    setPickItems(null);
-    const scanned = data?.order;
-    if (scanned?.id) {
-      setOrders((prev) =>
-        prev.map((row) =>
-          row.id === scanned.id
-            ? {
-                ...row,
-                status: scanned.status || "AWAITING_CONFIRM",
-                pickupReceipt: {
-                  code:
-                    scanned.pickupReceipt?.code ??
-                    row.pickupReceipt?.code ??
-                    "",
-                  scannedAt:
-                    scanned.pickupReceipt?.scannedAt ??
-                    new Date().toISOString(),
-                  redeemedAt: scanned.pickupReceipt?.redeemedAt ?? null,
-                },
-              }
-            : row,
-        ),
+    const recency = new Map([...byShop.keys()].map((id, index) => [id, index]));
+    const counts = new Map((current?.shopCounts ?? []).map((row) => [row.shopId, row]));
+    const rank = (id: string) => recency.get(id) ?? Number.MAX_SAFE_INTEGER;
+    return chosen
+      .filter((shop) => picked.length > 0 || counts.has(shop.id))
+      .map((shop) => {
+        const list = byShop.get(shop.id) ?? EMPTY_ORDERS;
+        const isOpen = (order: Order) => OPEN_STATUSES.has(order.status);
+        return {
+          shop,
+          open: counts.get(shop.id)?.open ?? 0,
+          total: counts.get(shop.id)?.total ?? 0,
+          preview: [...list.filter(isOpen), ...list.filter((o) => !isOpen(o))].slice(0, PER_BLOCK),
+        };
+      })
+      .sort(
+        (a, b) =>
+          Number(b.open > 0) - Number(a.open > 0) || rank(a.shop.id) - rank(b.shop.id),
       );
-    }
-    notifyOrdersChanged(scanned?.id ?? input.orderId);
-    if (shopId) await loadOrders(shopId);
+  }, [orders, current?.shopCounts, chosen, picked]);
+
+  function choose(ids: string[], from: string[] = []) {
+    setBefore(from);
+    setPicked(ids);
+    setLimit({ blocks: BLOCKS_STEP, orders: ORDERS_STEP });
   }
 
-  async function applyScannedValue(raw: string) {
-    const value = raw.trim();
-    if (!value) return;
-    const parsed = parseHandoverQrPayload(value);
-    if (parsed) {
-      await confirmHandover({ qrPayload: value });
-      return;
-    }
-    const match = orders.find(
-      (o) =>
-        o.pickupReceipt &&
-        !o.pickupReceipt.redeemedAt &&
-        (o.pickupReceipt.code.toUpperCase() === value.toUpperCase() ||
-          o.handover?.code.toUpperCase() === value.toUpperCase()),
-    );
-    if (match) {
-      await confirmHandover({
-        orderId: match.handover ? undefined : match.id,
-        code: value,
-      });
-      return;
-    }
-    toast.error("QR / code non reconnu");
+  function closeHandover() {
+    // Code refusé : on le garde, il suffit souvent de corriger une lettre.
+    if (handover.phase.kind !== "error") setScanInput("");
+    handover.reset();
   }
 
-  async function onScanSubmit() {
-    const raw = scanInput.trim();
-    if (!raw) return;
-    const parsed = parseHandoverQrPayload(raw);
-    if (parsed) {
-      await confirmHandover({ qrPayload: raw });
-      return;
-    }
-    // Saisie code seul : chercher dans les commandes chargées
-    const match = orders.find(
-      (o) =>
-        o.pickupReceipt &&
-        !o.pickupReceipt.redeemedAt &&
-        (o.pickupReceipt.code.toUpperCase() === raw.toUpperCase() ||
-          o.handover?.code.toUpperCase() === raw.toUpperCase()),
-    );
-    if (!match) {
-      toast.error("Code introuvable dans les commandes ouvertes");
-      return;
-    }
-    await confirmHandover({
-      orderId: match.handover ? undefined : match.id,
-      code: raw,
-    });
+  function closeAll() {
+    closeHandover();
+    setScannerOpen(false);
   }
 
-  async function setStatus(
-    orderId: string,
-    status: string,
-    extra?: { pickupCode?: string; courierId?: string },
-  ) {
-    const { res, data } = await fetchJson<{ error?: string }>(
+  async function setStatus(orderId: string, status: string) {
+    const { res, data: next } = await fetchJson<{ error?: string }>(
       `/api/orders/${orderId}/events`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, ...extra }),
+        body: JSON.stringify({ status }),
       },
     );
     if (!res.ok) {
-      toast.error(data?.error ?? "Échec");
+      toast.error(next?.error ?? "Échec");
       return;
     }
-    toast.success(`Statut → ${status}`);
-    loadOrders(shopId);
-  }
-
-  async function vendorCancel() {
-    if (!cancelOrderId) return;
-    setCancelBusy(true);
-    const { res, data } = await fetchJson<{
-      error?: string;
-      message?: string;
-      conversationId?: string;
-    }>(`/api/orders/${cancelOrderId}/vendor-cancel`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        reason: cancelReason,
-        note: cancelNote.trim() || undefined,
-      }),
-    });
-    setCancelBusy(false);
-    if (!res.ok) {
-      toast.error(data?.error ?? "Annulation impossible");
-      return;
-    }
-    toast.success(data?.message ?? "Commande annulée — client remboursé");
-    notifyWalletUpdated();
-    setCancelOrderId(null);
-    setCancelNote("");
-    setCancelReason("OUT_OF_STOCK");
-    if (shopId) loadOrders(shopId);
+    toast.success(`Statut : ${orderStatusLabel(t, status)}`);
+    void loadOrders();
   }
 
   async function assignCourier(orderId: string, courierId?: string) {
-    const { res, data } = await fetchJson<{
+    const { res, data: next } = await fetchJson<{
       error?: string;
       eta?: { etaText: string; distanceKm: number; pickupKm?: number };
       order?: {
@@ -347,448 +269,508 @@ export default function VendorOrdersPage() {
       body: JSON.stringify(courierId ? { courierId } : { auto: true }),
     });
     if (!res.ok) {
-      toast.error(data?.error ?? "Assignation impossible");
+      toast.error(next?.error ?? "Assignation impossible");
       return;
     }
-    const c = data?.order?.courier;
+    const c = next?.order?.courier;
     const who = c
       ? `${c.name}${c.address ? ` · ${c.address}` : ""}`
       : "Livreur";
     toast.success(
-      data?.eta
-        ? data.eta.pickupKm != null
-          ? `${who} · à ${data.eta.pickupKm} km de la boutique · livraison ≈ ${data.eta.etaText}`
-          : `${who} · ${data.eta.distanceKm} km · ETA ${data.eta.etaText}`
+      next?.eta
+        ? next.eta.pickupKm != null
+          ? `${who} · à ${next.eta.pickupKm} km de la boutique · livraison ≈ ${next.eta.etaText}`
+          : `${who} · ${next.eta.distanceKm} km · ETA ${next.eta.etaText}`
         : `${who} assigné`,
     );
-    loadOrders(shopId);
+    void loadOrders();
   }
 
-  if (!session) {
-    return (
-      <div className="px-5 py-16 text-center">
-        <Link href="/auth/login" className="text-primary">
-          Connexion
-        </Link>
-      </div>
+  /** Une commande, dans la liste simple comme dans le bloc d'une boutique. */
+  function renderOrder(o: Order) {
+    const redeemed = Boolean(o.pickupReceipt?.redeemedAt);
+    const awaitingClient =
+      o.status === "AWAITING_CONFIRM" || Boolean(o.pickupReceipt?.scannedAt && !redeemed);
+    const date = (iso: string | null | undefined) => (iso ? new Date(iso) : null);
+    const canCancel = isOrderCancellable(
+      o.status,
+      date(o.pickupReceipt?.redeemedAt),
+      date(o.pickupReceipt?.scannedAt),
     );
+    const closed = !OPEN_STATUSES.has(o.status) && o.status !== "FAILED";
+    const delivering = o.fulfillmentType === "DELIVERY" && !redeemed && !awaitingClient && !closed;
+    const net =
+      o.productCents == null
+        ? null
+        : Math.max(
+            0,
+            o.productCents - resolveSaleFeeCents(o.productCents, o.saleFeeCents, o.saleFeeBps),
+          );
+    return (
+      <article key={o.id} className="flex flex-col gap-2.5 rounded-2xl border border-border bg-card p-3">
+        <div className="flex gap-2.5">
+          {o.product.images[0] ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={o.product.images[0]} alt="" className="size-12 shrink-0 rounded-xl object-cover" />
+          ) : (
+            <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-muted">
+              <Package className="size-5 text-muted-foreground" />
+            </span>
+          )}
+          <div className="min-w-0 flex-1 space-y-0.5 text-xs text-muted-foreground">
+            <div className="flex items-start gap-2">
+              <h3 className="min-w-0 flex-1 truncate text-sm font-extrabold text-foreground">
+                {o.product.title}
+              </h3>
+              <span
+                className={cn(
+                  "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold",
+                  OPEN_STATUSES.has(o.status) ? "bg-primary/15 text-primary" : "bg-muted",
+                )}
+              >
+                {orderStatusLabel(t, o.status)}
+              </span>
+            </div>
+            <p className="truncate">
+              {o.buyer.name} · {o.contactPhone || o.buyer.phone || "—"}
+            </p>
+            <p>
+              {o.fulfillmentType === "DELIVERY" ? "Livraison" : "Retrait en boutique"} ·{" "}
+              {formatMoney(o.totalCents || o.amountCents)}
+              {net === null ? null : ` · net ${formatMoney(net)}`}
+            </p>
+            {o.deliveryAddress ? (
+              <p>{[o.deliveryCommune, o.deliveryAddress].filter(Boolean).join(" — ")}</p>
+            ) : null}
+            {o.courier ? (
+              <p className="font-semibold text-trust">
+                Livreur : {o.courier.name}
+                {o.courier.phone ? ` · ${o.courier.phone}` : ""}
+              </p>
+            ) : null}
+            {awaitingClient ? (
+              <p className="font-semibold text-amber-600 dark:text-amber-400">
+                Remis : le client doit confirmer dans ShipShop
+              </p>
+            ) : null}
+            {redeemed ? <p className="font-semibold text-trust">Livré, confirmé par le client</p> : null}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <Link href={`/orders/${o.id}`} className={cn(CHIP, "border-border no-underline hover:bg-muted")}>
+            Suivi
+          </Link>
+          {o.pickupReceipt && !redeemed && !awaitingClient && !closed ? (
+            <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              className={cn(CHIP, "gap-1.5 border-transparent bg-primary text-primary-foreground")}
+            >
+              <QrCode className="size-3.5" />
+              Remettre
+            </button>
+          ) : null}
+          {delivering ? (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  setLabelOrder({
+                    id: o.id,
+                    productTitle: o.product.title,
+                    shopName: shops?.find((shop) => shop.id === o.shopId)?.name,
+                  })
+                }
+                className={cn(CHIP, "border-transparent bg-trust text-trust-foreground")}
+              >
+                Étiquette colis
+              </button>
+              <button
+                type="button"
+                onClick={() => void assignCourier(o.id)}
+                className={cn(CHIP, "border-transparent bg-muted")}
+              >
+                Auto-livreur
+              </button>
+              {couriers.length > 0 ? (
+                <select
+                  aria-label="Choisir le livreur"
+                  value=""
+                  onChange={(event) => {
+                    if (event.target.value) void assignCourier(o.id, event.target.value);
+                  }}
+                  className="h-9 max-w-full min-w-0 cursor-pointer rounded-[10px] border border-border bg-card px-2 text-xs font-bold sm:max-w-44"
+                >
+                  <option value="">{o.courier ? "Changer de livreur" : "Choisir un livreur"}</option>
+                  {couriers.map((courier) => (
+                    <option key={courier.id} value={courier.id}>
+                      {courier.name}
+                      {courier.address ? ` — ${courier.address}` : ""}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => void setStatus(o.id, "OUT_FOR_DELIVERY")}
+                className={cn(CHIP, "border-transparent bg-muted")}
+              >
+                En livraison
+              </button>
+              <button
+                type="button"
+                onClick={() => void setStatus(o.id, "FAILED")}
+                className={cn(CHIP, "border-transparent bg-muted")}
+              >
+                Échec
+              </button>
+            </>
+          ) : null}
+          {canCancel ? (
+            <button
+              type="button"
+              onClick={() => setCancelOrderId(o.id)}
+              className={cn(CHIP, "border-live/40 text-live hover:bg-live/10")}
+            >
+              Annuler
+            </button>
+          ) : null}
+        </div>
+      </article>
+    );
+  }
+
+  const allLabel = platform ? "Toutes les boutiques" : "Toutes mes boutiques";
+  const many = (shops?.length ?? 0) > 1;
+  const firstSale =
+    Boolean(activeShop) &&
+    orders.length > 0 &&
+    orders.length <= 3 &&
+    orders.some((order) => OPEN_STATUSES.has(order.status));
+
+  function body() {
+    if (failed && !current) {
+      return (
+        <div role="alert" className="mx-auto flex w-full max-w-sm flex-col gap-3.5 py-8 text-center">
+          <p className="text-sm leading-5 text-muted-foreground">
+            Commandes impossibles à charger. Vérifie ta connexion.
+          </p>
+          <ShipButton
+            label="Réessayer"
+            variant="ghost"
+            onClick={() => void (shops ? loadOrders() : loadShops())}
+          />
+        </div>
+      );
+    }
+    if (!shops || (scope && !current)) {
+      return (
+        <div role="status" aria-label="Chargement" className="flex justify-center py-10">
+          <Loader2 className="size-7 animate-spin text-primary" />
+        </div>
+      );
+    }
+    if (shops.length === 0) {
+      return (
+        <div className="mx-auto flex w-full max-w-sm flex-col gap-3.5 py-8 text-center">
+          <p className="text-sm text-muted-foreground">Tu n’as pas encore de boutique.</p>
+          <ShipButton label="Ouvrir ma boutique" href="/onboarding" />
+        </div>
+      );
+    }
+    const more = (remaining: number, onMore: () => void) =>
+      remaining > 0 ? (
+        <ShipButton label={`Voir plus (${remaining})`} variant="ghost" onClick={onMore} />
+      ) : null;
+    if (!activeShop && blocks.length > 0) {
+      return (
+        <>
+          <div className="grid items-start gap-3 lg:grid-cols-2">
+            {blocks.slice(0, limit.blocks).map(({ shop, open, total, preview }) => (
+              <ShopOrdersBlock
+                key={shop.id}
+                name={shop.name}
+                ownerName={platform ? shop.owner?.name : null}
+                logoUrl={shop.logoUrl}
+                open={open}
+                total={total}
+                onSeeAll={total > preview.length ? () => choose([shop.id], picked) : undefined}
+              >
+                {preview.map(renderOrder)}
+              </ShopOrdersBlock>
+            ))}
+          </div>
+          {more(blocks.length - limit.blocks, () =>
+            setLimit((prev) => ({ ...prev, blocks: prev.blocks + BLOCKS_STEP })),
+          )}
+        </>
+      );
+    }
+    if (orders.length === 0) {
+      return <p className="py-10 text-center text-sm text-muted-foreground">Aucune commande</p>;
+    }
+    return (
+      <>
+        <div className="grid items-start gap-3 lg:grid-cols-2">
+          {orders.slice(0, limit.orders).map(renderOrder)}
+        </div>
+        {more(orders.length - limit.orders, () =>
+          setLimit((prev) => ({ ...prev, orders: prev.orders + ORDERS_STEP })),
+        )}
+      </>
+    );
+  }
+
+  const codeForm = (
+    <form
+      className="flex items-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        handover.submit(scanInput, "typed");
+      }}
+    >
+      <Input
+        value={scanInput}
+        onChange={(event) => setScanInput(event.target.value)}
+        placeholder="CS-AB12CD"
+        aria-label="Code de remise"
+        autoCapitalize="characters"
+        autoComplete="off"
+        spellCheck={false}
+        className="h-12 flex-1 rounded-xl bg-card px-3.5"
+      />
+      <ShipButton
+        type="submit"
+        label="Valider"
+        variant="green"
+        disabled={!scanInput.trim() || !current}
+        className="w-auto shrink-0"
+      />
+    </form>
+  );
+
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 pb-8 md:px-8">
+      <div>
+        <h1 className="font-heading text-[26px] leading-tight font-extrabold">Commandes boutique</h1>
+        <p className="mt-1 text-xs text-muted-foreground">Scan QR / code pour confirmer la remise</p>
+        <ShopHoursNotice hours={activeShop} className="mt-2" />
+      </div>
+
+      <section
+        aria-label="Valider une remise"
+        className="flex flex-col gap-2.5 rounded-2xl border border-primary/35 bg-primary/10 p-3.5"
+      >
+        <h2 className="text-xs font-extrabold text-primary">Valider une remise</h2>
+        <div className="grid gap-2.5 md:grid-cols-2 md:items-end md:gap-4">
+          <ShipButton
+            label="Scanner le QR du client"
+            icon={QrCode}
+            disabled={!scope}
+            onClick={() => setScannerOpen(true)}
+          />
+          <div className="flex flex-col gap-2">
+            <p className="text-xs text-muted-foreground">Ou saisis le code écrit sous le QR :</p>
+            {codeForm}
+          </div>
+        </div>
+        <p className="text-[11px] text-muted-foreground">
+          Après confirmation, le client ne peut plus demander de remboursement.
+        </p>
+      </section>
+
+      {firstSale && activeShop && !coachSeen ? (
+        <FirstSaleCoach key={activeShop.id} shopId={activeShop.id} onDone={() => setCoachSeen(true)} />
+      ) : null}
+
+      {many ? (
+        <ShopMultiPicker
+          shops={shops!}
+          value={picked}
+          onChange={(ids) => choose(ids)}
+          allLabel={allLabel}
+          showOwner={platform}
+        />
+      ) : null}
+      {many && activeShop ? (
+        <button
+          type="button"
+          onClick={() => choose(before)}
+          className="flex min-h-10 cursor-pointer items-center gap-1.5 self-start pr-3 text-[13px] font-bold"
+        >
+          <ChevronLeft className="size-4 text-muted-foreground" />
+          {before.length > 0 ? `Retour aux ${before.length} boutiques choisies` : allLabel}
+        </button>
+      ) : null}
+
+      {body()}
+
+      <FullScreen
+        open={scannerOpen || handover.phase.kind !== "idle"}
+        onClose={() => {
+          if (handover.phase.kind !== "checking") closeAll();
+        }}
+        label="Remise d’une commande"
+      >
+        {handover.phase.kind !== "idle" ? (
+          <HandoverSteps
+            handover={handover}
+            againLabel={scannerOpen ? "Scanner la commande suivante" : "Commande suivante"}
+            onAgain={closeHandover}
+            onClose={closeAll}
+          />
+        ) : scannerOpen ? (
+          <div className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-3.5">
+            <div className="flex items-center gap-3">
+              <h2 className="min-w-0 flex-1 text-xl font-extrabold">Scanner le QR du client</h2>
+              <button
+                type="button"
+                onClick={closeAll}
+                aria-label="Fermer le scanner"
+                className="grid size-10 cursor-pointer place-items-center rounded-full bg-muted"
+              >
+                <X className="size-5" />
+              </button>
+            </div>
+            <p className="text-sm leading-5 text-muted-foreground">
+              Le client ouvre sa commande et montre son « Code de remise ». Place-le dans le cadre.
+            </p>
+            <QrScanCamera
+              className="flex-1"
+              onScan={(value) => handover.submit(value, "camera")}
+            />
+            <p className="text-sm text-muted-foreground">
+              Le QR ne passe pas ? Saisis le code écrit dessous.
+            </p>
+            {codeForm}
+          </div>
+        ) : null}
+      </FullScreen>
+
+      <ParcelLabelDialog order={labelOrder} onClose={() => setLabelOrder(null)} />
+      <CancelDialog
+        key={cancelOrderId ?? "none"}
+        orderId={cancelOrderId}
+        onClose={() => setCancelOrderId(null)}
+        onDone={() => {
+          setCancelOrderId(null);
+          void loadOrders();
+        }}
+      />
+    </div>
+  );
+}
+
+/** Première vente d'une boutique : les trois étapes, une seule fois. */
+function FirstSaleCoach({ shopId, onDone }: { shopId: string; onDone: () => void }) {
+  const key = `first-sale-coach:${shopId}`;
+  const [seen] = useState(() => {
+    try {
+      return Boolean(localStorage.getItem(key));
+    } catch {
+      return true;
+    }
+  });
+  if (seen) return null;
+  return (
+    <section className="rounded-2xl border border-trust/40 bg-trust/10 p-4">
+      <h2 className="text-base font-extrabold">Première vente</h2>
+      <ol className="mt-2 list-decimal space-y-1 pl-4 text-sm">
+        <li>Scanne le QR du client</li>
+        <li>Choisis l’article remis s’il y en a plusieurs</li>
+        <li>Le client confirme : tu es payé</li>
+      </ol>
+      <p className="mt-2 text-[13px] leading-[18px] text-muted-foreground">
+        L’argent reste bloqué jusqu’à la confirmation du client.
+      </p>
+      <ShipButton
+        label="J’ai compris"
+        variant="green"
+        className="mt-3"
+        onClick={() => {
+          try {
+            localStorage.setItem(key, "1");
+          } catch {
+            /* navigation privée */
+          }
+          onDone();
+        }}
+      />
+    </section>
+  );
+}
+
+function CancelDialog({
+  orderId,
+  onClose,
+  onDone,
+}: {
+  orderId: string | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [reason, setReason] = useState<CancelReasonCode>("OUT_OF_STOCK");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    if (!orderId) return;
+    setBusy(true);
+    const { res, data } = await fetchJson<{ error?: string; message?: string }>(
+      `/api/orders/${orderId}/vendor-cancel`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason, note: note.trim() || undefined }),
+      },
+    );
+    setBusy(false);
+    if (!res.ok) {
+      toast.error(data?.error ?? "Annulation impossible");
+      return;
+    }
+    toast.success(data?.message ?? "Commande annulée — client remboursé");
+    notifyWalletUpdated();
+    onDone();
   }
 
   return (
-    <div className="px-4 pb-6 pt-0 md:px-8">
-      <div className="mb-4">
-        <h1 className="font-heading text-xl font-bold">Commandes boutique</h1>
-        <p className="text-xs text-muted-foreground">
-          Scan QR / code pour confirmer la remise
-        </p>
-        <ShopHoursNotice
-          hours={shops.find((s) => s.id === shopId)}
-          className="mt-2"
-        />
-      </div>
-      {showFirstSale ? (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4">
-          <div className="w-full max-w-sm rounded-3xl border border-trust/40 bg-background p-5">
-            <p className="font-heading text-lg font-bold">Première vente</p>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Scanne le QR du client, remets le colis. L’argent reste bloqué
-              jusqu’à sa confirmation. Un QR = ta boutique, article par
-              article.
-            </p>
-            <ol className="mt-4 list-decimal space-y-1 pl-4 text-sm">
-              <li>Scanne le QR boutique</li>
-              <li>Choisis l’article remis s’il y en a plusieurs</li>
-              <li>Le client confirme — tu es payé</li>
-            </ol>
-            <Button
-              className="mt-5 h-11 w-full font-bold"
-              onClick={() => {
-                if (shopId) localStorage.setItem(`first-sale-coach:${shopId}`, "1");
-                setShowFirstSale(false);
-              }}
-            >
-              J’ai compris — scanner
-            </Button>
-          </div>
-        </div>
-      ) : null}
-
-      <div className="mb-5 rounded-2xl border border-primary/30 bg-primary/10 p-4">
-        <p className="mb-2 flex items-center gap-2 text-xs font-bold text-primary">
-          <ScanLine className="size-4" />
-          Valider une remise (QR ou code)
-        </p>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Input
-            value={scanInput}
-            onChange={(e) => setScanInput(e.target.value)}
-            placeholder='Collez le JSON QR ou saisissez le code (ex. "AB12CD")'
-            className="bg-surface-2 text-xs"
-          />
-          <div className="flex shrink-0 gap-2">
-            <Button
+    <Dialog open={orderId !== null} onOpenChange={(open) => !open && !busy && onClose()}>
+      <DialogContent showCloseButton={false} className="rounded-[20px] p-5">
+        <DialogTitle className="text-lg font-extrabold">Annuler la commande</DialogTitle>
+        <DialogDescription className="-mt-2">
+          Le client sera remboursé et recevra un message d’excuse avec le motif.
+        </DialogDescription>
+        <div role="radiogroup" aria-label="Motif" className="flex flex-wrap gap-1.5">
+          {REASONS.map(([code, meta]) => (
+            <button
+              key={code}
               type="button"
-              variant="secondary"
-              disabled={scanBusy}
-              className="h-9 flex-1 cursor-pointer sm:flex-none"
-              onClick={() => setScannerOpen(true)}
+              role="radio"
+              aria-checked={reason === code}
+              onClick={() => setReason(code)}
+              className={cn(
+                CHIP,
+                "border-transparent",
+                reason === code ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+              )}
             >
-              <ScanLine className="mr-1 size-4" />
-              Scanner
-            </Button>
-            <Button
-              disabled={scanBusy || !scanInput.trim()}
-              className="h-9 flex-1 cursor-pointer sm:flex-none"
-              onClick={onScanSubmit}
-            >
-              <QrCode className="mr-1 size-4" />
-              {scanBusy ? "…" : "Confirmer"}
-            </Button>
-          </div>
+              {meta.label}
+            </button>
+          ))}
         </div>
-        <p className="mt-2 text-[10px] text-muted-foreground">
-          Après confirmation, le client ne peut plus demander de remboursement.
-          Un QR boutique reste actif jusqu’au dernier article remis ou annulé.
-        </p>
-        {pickItems ? (
-          <div className="mt-3 space-y-2 rounded-xl border border-border bg-background p-3">
-            <p className="text-xs font-semibold">Quel article tu remets ?</p>
-            {pickItems.items.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                disabled={scanBusy}
-                onClick={() =>
-                  void confirmHandover({
-                    orderId: item.id,
-                    qrPayload: pickItems.qrPayload,
-                    code: pickItems.code,
-                  })
-                }
-                className="flex w-full items-center gap-2 rounded-xl border border-border px-2 py-2 text-left"
-              >
-                <div
-                  className="size-10 shrink-0 rounded-lg bg-cover bg-center"
-                  style={{ backgroundImage: `url(${item.images[0] ?? ""})` }}
-                />
-                <span className="text-sm font-semibold">{item.title}</span>
-              </button>
-            ))}
-          </div>
-        ) : null}
-      </div>
-
-      <ShopPicker
-        className="mb-4 max-w-sm"
-        shops={shops}
-        value={shopId}
-        hideWhenSingle={false}
-        onChange={setShopId}
-      />
-
-      {cancelOrderId && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center">
-          <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-5 shadow-xl">
-            <p className="font-heading text-sm font-bold">
-              Annuler la commande
-            </p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              Le client sera remboursé et recevra un message d&apos;excuse avec
-              le motif.
-            </p>
-            <select
-              value={cancelReason}
-              onChange={(e) =>
-                setCancelReason(e.target.value as CancelReasonCode)
-              }
-              className="mt-3 h-10 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm"
-            >
-              {(
-                Object.entries(CANCEL_REASONS) as [
-                  CancelReasonCode,
-                  (typeof CANCEL_REASONS)[CancelReasonCode],
-                ][]
-              ).map(([code, meta]) => (
-                <option key={code} value={code}>
-                  {meta.label}
-                </option>
-              ))}
-            </select>
-            <Textarea
-              value={cancelNote}
-              onChange={(e) => setCancelNote(e.target.value)}
-              placeholder="Précision optionnelle (ex. rupture fournisseur…)"
-              className="mt-2 min-h-20 bg-surface-2 text-sm"
-            />
-            <div className="mt-4 flex gap-2">
-              <Button
-                variant="ghost"
-                className="flex-1 cursor-pointer"
-                disabled={cancelBusy}
-                onClick={() => {
-                  setCancelOrderId(null);
-                  setCancelNote("");
-                }}
-              >
-                Retour
-              </Button>
-              <Button
-                variant="destructive"
-                className="flex-1 cursor-pointer"
-                disabled={cancelBusy}
-                onClick={vendorCancel}
-              >
-                {cancelBusy ? "…" : "Annuler & rembourser"}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <ul className="space-y-3">
-        {orders.map((o) => {
-          const redeemed = Boolean(o.pickupReceipt?.redeemedAt);
-          const awaitingClient =
-            o.status === "AWAITING_CONFIRM" ||
-            Boolean(o.pickupReceipt?.scannedAt && !redeemed);
-          const delivered =
-            o.status === "DELIVERED" || o.status === "PICKED_UP" || redeemed;
-          const canCancel = isOrderCancellable(
-            o.status,
-            o.pickupReceipt?.redeemedAt
-              ? new Date(o.pickupReceipt.redeemedAt)
-              : null,
-            o.pickupReceipt?.scannedAt
-              ? new Date(o.pickupReceipt.scannedAt)
-              : null,
-          );
-          return (
-            <li
-              key={o.id}
-              className="rounded-2xl border border-border bg-surface p-4"
-            >
-              <div className="flex gap-3">
-                <div
-                  className="size-12 rounded-xl bg-cover bg-center"
-                  style={{ backgroundImage: `url(${o.product.images[0]})` }}
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{o.product.title}</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {o.buyer.name} · {o.contactPhone || o.buyer.phone || "—"}
-                  </p>
-                  <p className="text-xs">
-                    <span
-                      className={cn(
-                        "rounded px-1.5 py-0.5 text-[10px] font-bold",
-                        "bg-primary/15 text-primary",
-                      )}
-                    >
-                      {orderStatusLabel(t, o.status)}
-                    </span>{" "}
-                    · {o.fulfillmentType} ·{" "}
-                    {formatMoney(o.totalCents || o.amountCents)}
-                    {o.productCents != null && (
-                      <span className="ml-1 text-muted-foreground">
-                        · net vendeur{" "}
-                        {formatMoney(
-                          Math.max(
-                            0,
-                            o.productCents -
-                              resolveSaleFeeCents(
-                                o.productCents,
-                                o.saleFeeCents,
-                                o.saleFeeBps,
-                              ),
-                          ),
-                        )}
-                      </span>
-                    )}
-                    {awaitingClient && (
-                      <span className="ml-1 text-amber-400">
-                        · Attente confirmation client
-                      </span>
-                    )}
-                    {redeemed && (
-                      <span className="ml-1 text-trust">· Livré SUCCESS</span>
-                    )}
-                  </p>
-                  {o.deliveryAddress && (
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      {o.deliveryCommune} — {o.deliveryAddress}
-                    </p>
-                  )}
-                  {o.courier && (
-                    <div className="mt-0.5 space-y-0.5 text-[11px] text-trust">
-                      <p>
-                        Livreur: {o.courier.name}
-                        {o.courier.phone ? ` · ${o.courier.phone}` : ""}
-                      </p>
-                      {o.courier.address && (
-                        <p className="text-muted-foreground">
-                          Base: {o.courier.address}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Link
-                  href={`/orders/${o.id}`}
-                  className="rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-semibold"
-                >
-                  Suivi
-                </Link>
-
-                {o.fulfillmentType === "DELIVERY" && !redeemed && !awaitingClient && (
-                  <>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="cursor-pointer"
-                      onClick={() => assignCourier(o.id)}
-                    >
-                      Auto-livreur
-                    </Button>
-                    <select
-                      className="h-8 rounded-lg border border-border bg-surface-2 px-2 text-[11px]"
-                      defaultValue=""
-                      onChange={(e) => {
-                        if (e.target.value) assignCourier(o.id, e.target.value);
-                      }}
-                    >
-                      <option value="">Changer livreur…</option>
-                      {couriers
-                        .filter((c) => c.isAvailable)
-                        .map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                            {c.address ? ` — ${c.address}` : ""}
-                          </option>
-                        ))}
-                    </select>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="cursor-pointer"
-                      onClick={() => setStatus(o.id, "OUT_FOR_DELIVERY")}
-                    >
-                      En livraison
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="cursor-pointer"
-                      onClick={() => setStatus(o.id, "FAILED")}
-                    >
-                      Échec
-                    </Button>
-                  </>
-                )}
-
-                {awaitingClient && (
-                  <p className="w-full rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-200">
-                    QR scanné. Statut vendeur passera à{" "}
-                    <strong>DELIVERED SUCCESS</strong> après confirmation du
-                    client dans Chip Shop.
-                  </p>
-                )}
-
-                {o.pickupReceipt && !redeemed && !awaitingClient && (
-                  <div className="flex w-full flex-wrap items-center gap-2">
-                    <Input
-                      placeholder="Code client / QR"
-                      value={pickupCodes[o.id] ?? ""}
-                      onChange={(e) =>
-                        setPickupCodes((p) => ({
-                          ...p,
-                          [o.id]: e.target.value,
-                        }))
-                      }
-                      className="h-8 max-w-[180px] bg-surface-2 text-xs"
-                    />
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="cursor-pointer"
-                      disabled={scanBusy}
-                      onClick={() => setScannerOpen(true)}
-                    >
-                      <ScanLine className="mr-1 size-3.5" />
-                      Scanner
-                    </Button>
-                    <Button
-                      size="sm"
-                      className="cursor-pointer"
-                      disabled={scanBusy}
-                      onClick={() => {
-                        const raw = (pickupCodes[o.id] ?? "").trim();
-                        if (!raw) {
-                          toast.error("Saisissez le code ou collez le QR");
-                          return;
-                        }
-                        if (parseHandoverQrPayload(raw)) {
-                          confirmHandover({ qrPayload: raw });
-                        } else {
-                          confirmHandover({ orderId: o.id, code: raw });
-                        }
-                      }}
-                    >
-                      <QrCode className="mr-1 size-3.5" />
-                      Confirmer remise
-                    </Button>
-                  </div>
-                )}
-
-                {canCancel && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="cursor-pointer border-destructive/40 text-destructive"
-                    onClick={() => {
-                      setCancelOrderId(o.id);
-                      setCancelReason("OUT_OF_STOCK");
-                      setCancelNote("");
-                    }}
-                  >
-                    <XCircle className="mr-1 size-3.5" />
-                    Annuler
-                  </Button>
-                )}
-
-                {delivered && (
-                  <span className="flex items-center gap-1 text-[11px] text-trust">
-                    Remise validée — annulation / remboursement fermés
-                  </span>
-                )}
-
-                {(o.status === "CANCELLED" || o.status === "REFUNDED") && (
-                  <span className="text-[11px] text-muted-foreground">
-                    Commande {o.status === "CANCELLED" ? "annulée" : "remboursée"}
-                  </span>
-                )}
-              </div>
-            </li>
-          );
-        })}
-        {orders.length === 0 && (
-          <p className="py-10 text-center text-sm text-muted-foreground">
-            Aucune commande
-          </p>
-        )}
-      </ul>
-
-      {scannerOpen ? (
-        <QrScanCamera
-          onClose={() => setScannerOpen(false)}
-          onScan={(value) => {
-            setScannerOpen(false);
-            void applyScannedValue(value);
-          }}
+        <Textarea
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          placeholder="Précision optionnelle"
+          aria-label="Précision optionnelle"
+          className="min-h-20 rounded-xl bg-muted"
         />
-      ) : null}
-    </div>
+        <div className="flex flex-col gap-2">
+          <ShipButton label="Annuler et rembourser" variant="danger" busy={busy} onClick={() => void submit()} />
+          <ShipButton label="Garder la commande" variant="ghost" disabled={busy} onClick={onClose} />
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

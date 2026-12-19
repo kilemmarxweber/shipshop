@@ -19,8 +19,8 @@ type ContactRow = {
   invitedAt?: string | null;
 };
 
-/** Commandes et abonnements lus au maximum, les plus récents d'abord. */
-const MAX_ROWS = 2000;
+/** Commandes lues pour citer les articles achetés, les plus récentes d'abord. */
+const RECENT_ORDERS = 2000;
 
 /**
  * Contacts du vendeur :
@@ -75,23 +75,26 @@ export async function GET(req: Request) {
       }),
     );
 
-    const [orders, follows, invitations] = await Promise.all([
+    const [totals, orders, follows, invitations] = await Promise.all([
+      // Compté par la base : aucun acheteur n'est oublié, même ancien.
+      withDbRetry(() =>
+        prisma.order.groupBy({
+          by: ["buyerId"],
+          where: { shopId: { in: shopIds } },
+          _count: { _all: true },
+          _sum: { productCents: true, amountCents: true, totalCents: true },
+        }),
+      ),
       withDbRetry(() =>
         prisma.order.findMany({
           where: { shopId: { in: shopIds } },
           select: {
             buyerId: true,
-            productCents: true,
-            amountCents: true,
-            totalCents: true,
             shopId: true,
             product: { select: { title: true } },
-            buyer: {
-              select: { id: true, name: true, email: true, phone: true },
-            },
           },
           orderBy: { createdAt: "desc" },
-          take: MAX_ROWS,
+          take: RECENT_ORDERS,
         }),
       ),
       withDbRetry(() =>
@@ -105,7 +108,6 @@ export async function GET(req: Request) {
             },
           },
           orderBy: { createdAt: "desc" },
-          take: MAX_ROWS,
         }),
       ),
       withDbRetry(() =>
@@ -123,40 +125,47 @@ export async function GET(req: Request) {
       ),
     ]);
 
-    const buyerMap = new Map<
+    const buyerUsers = await withDbRetry(() =>
+      prisma.user.findMany({
+        where: { id: { in: totals.map((t) => t.buyerId) } },
+        select: { id: true, name: true, email: true, phone: true },
+      }),
+    );
+    const buyerById = new Map(buyerUsers.map((u) => [u.id, u]));
+    const recent = new Map<
       string,
-      ContactRow & { productSet: Set<string> }
+      { shopName: string | null; titles: Set<string> }
     >();
     for (const o of orders) {
-      const existing = buyerMap.get(o.buyer.id);
-      const spent = o.productCents || o.amountCents || o.totalCents || 0;
-      if (existing) {
-        existing.ordersCount = (existing.ordersCount ?? 0) + 1;
-        existing.totalSpentCents = (existing.totalSpentCents ?? 0) + spent;
-        existing.productSet.add(o.product.title);
-        if (!existing.shopName && shopNameById.get(o.shopId)) {
-          existing.shopName = shopNameById.get(o.shopId) ?? null;
-        }
-      } else {
-        buyerMap.set(o.buyer.id, {
-          id: o.buyer.id,
-          name: o.buyer.name,
-          email: o.buyer.email,
-          phone: reachablePhone(o.buyer.phone),
-          kind: "buyer",
+      const seen = recent.get(o.buyerId);
+      if (seen) seen.titles.add(o.product.title);
+      else
+        recent.set(o.buyerId, {
           shopName: shopNameById.get(o.shopId) ?? null,
-          ordersCount: 1,
-          totalSpentCents: spent,
-          productSet: new Set([o.product.title]),
+          titles: new Set([o.product.title]),
         });
-      }
     }
 
-    const buyers: ContactRow[] = [...buyerMap.values()]
-      .map(({ productSet, ...rest }) => ({
-        ...rest,
-        productTitles: [...productSet].slice(0, 8),
-      }))
+    const buyers: ContactRow[] = totals
+      .flatMap((t): ContactRow[] => {
+        const user = buyerById.get(t.buyerId);
+        if (!user) return [];
+        const sum = t._sum;
+        return [
+          {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            phone: reachablePhone(user.phone),
+            kind: "buyer",
+            shopName: recent.get(user.id)?.shopName ?? null,
+            ordersCount: t._count._all,
+            totalSpentCents:
+              sum.productCents || sum.amountCents || sum.totalCents || 0,
+            productTitles: [...(recent.get(user.id)?.titles ?? [])].slice(0, 8),
+          },
+        ];
+      })
       .sort((a, b) => (b.ordersCount ?? 0) - (a.ordersCount ?? 0));
 
     const followerMap = new Map<string, ContactRow>();

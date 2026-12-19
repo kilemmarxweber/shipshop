@@ -2,11 +2,33 @@ import { NextResponse } from "next/server";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { haversineKm } from "@/lib/shipping";
 import { getSession } from "@/lib/session";
+import { listManagedShops } from "@/lib/delivery-access";
+
+/**
+ * Ce qu'un vendeur voit pour choisir un livreur. Jamais les pièces d'identité,
+ * l'e-mail ni la position en direct.
+ */
+const COURIER_CHOICE = {
+  id: true,
+  name: true,
+  phone: true,
+  address: true,
+  lat: true,
+  lng: true,
+  isAvailable: true,
+  shopId: true,
+  zone: { select: { commune: true, kind: true } },
+} as const;
 
 export async function GET(req: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  }
+
+  // Réservé à ceux qui assignent des livreurs : vendeurs et équipe ShipShop.
+  if ((await listManagedShops(session.user.id)).length === 0) {
+    return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
   }
 
   const { searchParams } = new URL(req.url);
@@ -15,7 +37,8 @@ export async function GET(req: Request) {
 
   const couriers = await withDbRetry(() =>
     prisma.courier.findMany({
-      include: { zone: { select: { commune: true, kind: true } } },
+      where: { archivedAt: null },
+      select: COURIER_CHOICE,
       orderBy: { name: "asc" },
     }),
   );

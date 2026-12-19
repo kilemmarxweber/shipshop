@@ -54,8 +54,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     "title": "Aide et guide d’utilisation",
     "label": "Aide et guide",
     "intro": "ShipShop est un réseau social de commerce : tu découvres des produits en vidéo, tu achètes en quelques touches et tu suis ta livraison jusqu’à chez toi. Ce guide explique les gestes essentiels. Les mots propres à ShipShop sont expliqués dans le Lexique.",
-    "version": "1.1",
-    "updatedAt": "2026-12-12",
+    "version": "1.2",
+    "updatedAt": "2026-12-19",
     "sections": [
       {
         "title": "Créer un compte et se connecter",
@@ -364,8 +364,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     "title": "Programme ShipRewards",
     "label": "Programme ShipRewards",
     "intro": "Baisse un prix avec l’outil Réduction : tu gagnes des ShipPoints, du ShipCash à la réception et une mise en avant gratuite. Un simple changement de prix ne compte pas.",
-    "version": "1.0",
-    "updatedAt": "2026-12-12",
+    "version": "1.1",
+    "updatedAt": "2026-12-19",
     "sections": [
       {
         "title": "Créer une promotion",
@@ -418,8 +418,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     "title": "Conditions générales d’utilisation",
     "label": "Conditions générales (CGU)",
     "intro": "Ces CGU forment un ensemble avec la Politique d’utilisation, la Politique vendeur, la Politique de confidentialité et les Mentions légales. Le Lexique ShipShop explique les noms de nos services ; il n’ajoute aucune obligation. En cas de contradiction, une disposition légale impérative l’emporte toujours sur ces documents.",
-    "version": "1.2",
-    "updatedAt": "2026-12-12",
+    "version": "1.3",
+    "updatedAt": "2026-12-19",
     "sections": [
       {
         "title": "Article 1 – Objet",
@@ -1091,8 +1091,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     "title": "Politique vendeur",
     "label": "Politique vendeur",
     "intro": "Cette politique s’applique à toute personne qui vend sur ShipShop. Elle fait partie des Conditions générales d’utilisation (CGU), avec la Politique d’utilisation. Elle explique comment ouvrir sa boutique, être payé, et utiliser les outils vendeur : outil Réduction et ShipRewards, ShipDeal, ShipBoost, ShipPro, ShipCreator et ShipConnect.",
-    "version": "1.0",
-    "updatedAt": "2026-12-12",
+    "version": "1.1",
+    "updatedAt": "2026-12-19",
     "sections": [
       {
         "title": "Ouvrir et faire vérifier sa boutique",
