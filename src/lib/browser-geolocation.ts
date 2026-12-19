@@ -83,6 +83,10 @@ export async function getCurrentGeoCoords(): Promise<BrowserGeoCoords> {
 
 export type ReverseGeocodeResult = {
   city: string;
+  /** Ville du référentiel ; null si elle n'y figure pas. */
+  cityId: string | null;
+  /** Pays ISO du point. */
+  countryCode?: string;
   commune: string;
   quartier: string;
   avenue: string;
@@ -104,6 +108,8 @@ export async function reverseGeocode(
   }
   return {
     city: data.city?.trim() || "",
+    cityId: data.cityId ?? null,
+    countryCode: data.countryCode,
     commune: data.commune?.trim() || "",
     quartier: data.quartier?.trim() || "",
     avenue: data.avenue?.trim() || "",

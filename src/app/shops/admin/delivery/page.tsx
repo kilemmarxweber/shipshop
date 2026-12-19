@@ -2,11 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Bike, MapPin, Plus, Save, Trash2 } from "lucide-react";
+import { Bike, Globe2, MapPin, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { formatMoney, cn } from "@/lib/utils";
+import { AdminGeoPanel } from "@/components/admin-geo-panel";
+import { AdminNewZone } from "@/components/admin-new-zone";
+import { CitySelect, findCity, useCities } from "@/components/city-select";
 import { PageLoader } from "@/components/page-loader";
 import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -17,6 +20,8 @@ type PricingMode = "PER_KM" | "FLAT_ZONE" | "COMMUNE" | "BUS_STOP";
 
 type Zone = {
   id: string;
+  cityId: string;
+  city?: { id: string; name: string; countryIso: string };
   name: string;
   commune: string;
   kind: "CENTER" | "REMOTE";
@@ -63,7 +68,9 @@ const MODES: { value: PricingMode; label: string }[] = [
 
 export default function AdminDeliveryPage() {
   const { data: session } = authClient.useSession();
-  const [tab, setTab] = useState<"zones" | "couriers">("zones");
+  const [tab, setTab] = useState<"zones" | "couriers" | "geo">("zones");
+  const { cities } = useCities();
+  const [zoneCityId, setZoneCityId] = useState<string | null>(null);
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [zones, setZones] = useState<Zone[]>([]);
@@ -262,6 +269,10 @@ export default function AdminDeliveryPage() {
     );
   }
 
+  // Sans choix : la ville de la première zone connue.
+  const zoneCity = findCity(cities, zoneCityId ?? zones[0]?.cityId);
+  const cityZones = zones.filter((z) => z.cityId === (zoneCity?.id ?? zoneCityId));
+
   return (
     <div className="space-y-4 px-4 py-4 pb-24">
       <div>
@@ -298,11 +309,47 @@ export default function AdminDeliveryPage() {
           <Bike className="size-3.5" />
           Livreurs
         </button>
+        <button
+          type="button"
+          onClick={() => setTab("geo")}
+          className={cn(
+            "inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold",
+            tab === "geo"
+              ? "bg-primary text-primary-foreground"
+              : "border border-border",
+          )}
+        >
+          <Globe2 className="size-3.5" />
+          Villes
+        </button>
       </div>
+
+      {tab === "geo" && (
+        <AdminGeoPanel
+          onOpenZones={(id) => {
+            setZoneCityId(id);
+            setTab("zones");
+          }}
+        />
+      )}
+
+      {tab === "zones" && (
+        <div className="space-y-2">
+          <CitySelect cityId={zoneCity?.id} onChange={(c) => setZoneCityId(c.id)} />
+          {zoneCity ? (
+            <AdminNewZone key={zoneCity.id} city={zoneCity} onCreated={() => void load()} />
+          ) : null}
+        </div>
+      )}
 
       {tab === "zones" && (
         <ul className="space-y-2">
-          {zones.map((z) => {
+          {cityZones.length === 0 ? (
+            <li className="py-6 text-center text-sm text-muted-foreground">
+              Aucune zone dans cette ville : la livraison y est fermée.
+            </li>
+          ) : null}
+          {cityZones.map((z) => {
             const open = editZone?.id === z.id;
             const draft = open ? editZone : z;
             return (
@@ -591,6 +638,7 @@ export default function AdminDeliveryPage() {
                   .filter((z) => z.isActive)
                   .map((z) => (
                     <option key={z.id} value={z.id}>
+                      {z.city ? `${z.city.name} · ` : ""}
                       {z.commune}
                     </option>
                   ))}

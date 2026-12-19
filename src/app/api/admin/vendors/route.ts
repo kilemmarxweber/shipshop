@@ -8,10 +8,14 @@ import { getSession } from "@/lib/session";
 
 /**
  * Liste plateforme :
- * - vendors = boutiques (+ proprio)
+ * - vendors = toutes les boutiques (+ proprio), quelle que soit leur
+ *   organisation : sinon leurs vendeurs passeraient pour des clients
  * - clients = members sans aucune boutique (pas vendeurs)
+ *
+ * Sans les articles (trop lourd sur toute la plateforme) : `?shopId=` donne
+ * ceux d'une boutique.
  */
-export async function GET() {
+export async function GET(req: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
@@ -25,11 +29,41 @@ export async function GET() {
     );
   }
 
+  const shopId = new URL(req.url).searchParams.get("shopId");
+
   try {
-    const [shops, members] = await Promise.all([
+    if (shopId) {
+      const products = await withDbRetry(() =>
+        prisma.product.findMany({
+          where: { shopId },
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            status: true,
+            priceCents: true,
+            currency: true,
+            quantity: true,
+            category: true,
+            images: true,
+            location: true,
+            _count: { select: { orders: true } },
+          },
+          orderBy: { updatedAt: "desc" },
+        }),
+      );
+      return NextResponse.json({
+        products: products.map(({ _count, ...product }) => ({
+          ...product,
+          ordersCount: _count.orders,
+          canDelete: _count.orders === 0,
+        })),
+      });
+    }
+
+    const [shops, productCounts, members] = await Promise.all([
       withDbRetry(() =>
         prisma.shop.findMany({
-          where: { organizationId: org.id },
           select: {
             id: true,
             name: true,
@@ -60,23 +94,14 @@ export async function GET() {
                 orders: true,
               },
             },
-            products: {
-              select: {
-                id: true,
-                title: true,
-                description: true,
-                status: true,
-                priceCents: true,
-                quantity: true,
-                category: true,
-                images: true,
-                location: true,
-                _count: { select: { orders: true } },
-              },
-              orderBy: { updatedAt: "desc" },
-            },
           },
           orderBy: { createdAt: "desc" },
+        }),
+      ),
+      withDbRetry(() =>
+        prisma.product.groupBy({
+          by: ["shopId", "status"],
+          _count: { _all: true },
         }),
       ),
       withDbRetry(() =>
@@ -125,23 +150,21 @@ export async function GET() {
       deletionRequests.map((row) => [row.userId, row.requestedAt]),
     );
 
+    const statusByShop = new Map<string, Record<string, number>>();
+    for (const row of productCounts) {
+      const byStatus = statusByShop.get(row.shopId) ?? {};
+      byStatus[row.status] = row._count._all;
+      statusByShop.set(row.shopId, byStatus);
+    }
+
     const vendors = shops.map((shop) => {
-      const byStatus: Record<string, number> = {};
-      for (const p of shop.products) {
-        byStatus[p.status] = (byStatus[p.status] ?? 0) + 1;
-      }
-      const { products, _count, owner, ...rest } = shop;
+      const { _count, owner, ...rest } = shop;
       const ownerMember = owner ? memberByUserId.get(owner.id) : null;
       return {
         ...rest,
         productsCount: _count.products,
         ordersCount: _count.orders,
-        productsByStatus: byStatus,
-        products: products.map(({ _count: pc, ...p }) => ({
-          ...p,
-          ordersCount: pc.orders,
-          canDelete: pc.orders === 0,
-        })),
+        productsByStatus: statusByShop.get(shop.id) ?? {},
         owner: owner
           ? {
               id: owner.id,
@@ -223,7 +246,7 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 
-  const { isOwner, org } = await assertChipShopOwner(session.user.id);
+  const { isOwner } = await assertChipShopOwner(session.user.id);
   if (!isOwner) {
     return NextResponse.json(
       { error: "Réservé à l'owner ou à un admin Chip Shop" },
@@ -234,8 +257,8 @@ export async function PATCH(req: Request) {
   try {
     const body = patchSchema.parse(await req.json());
     const shop = await withDbRetry(() =>
-      prisma.shop.findFirst({
-        where: { id: body.shopId, organizationId: org.id },
+      prisma.shop.findUnique({
+        where: { id: body.shopId },
       }),
     );
     if (!shop) {

@@ -63,6 +63,8 @@ export function inKinshasa(
   lng: number,
 ) {
   if (a["ISO3166-2-lvl4"] === "CD-KN") return true;
+  // Brazzaville est dans le même rectangle, mais dans un autre pays.
+  if (a.country_code && a.country_code.toUpperCase() !== "CD") return false;
   if (
     [a.state, a.county, a.region, a.municipality].some((v) =>
       isKinshasaLabel(v),

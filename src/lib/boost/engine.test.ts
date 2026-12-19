@@ -18,6 +18,8 @@ import { signServeToken, verifyServeToken } from "./viewer";
 import { ALERT, nextAlert } from "./alerts";
 import { conversionStatusFor, engagementDedupeKey, lastTouch } from "./job";
 import { recommendationsFor } from "./report";
+import { eventTime } from "./track";
+import { creditedSheetMs, SHEET_VISIT_MAX_MS } from "../product-sheet";
 
 const cfg: BoostConfig = { ...DEFAULT_BOOST_CONFIG };
 const NOW = new Date("2026-12-18T12:00:00Z");
@@ -341,6 +343,23 @@ function simulate(
   const k1 = engagementDedupeKey("LIKE", "b1", "v", NOW);
   const k2 = engagementDedupeKey("LIKE", "b1", "v", new Date(NOW.getTime() + 3 * DAY));
   assert.equal(k1, k2);
+}
+
+/* ---------- Temps sur la fiche et heure des événements ---------- */
+{
+  assert.equal(creditedSheetMs({ deltaMs: 10_000, elapsedMs: null, durationMs: 0 }), 10_000);
+  assert.equal(creditedSheetMs({ deltaMs: 10_000, elapsedMs: 10_050, durationMs: 10_000 }), 10_000);
+  assert.equal(creditedSheetMs({ deltaMs: 20_000, elapsedMs: 100, durationMs: 0 }), 1_600, "jamais plus que le temps écoulé");
+  assert.equal(creditedSheetMs({ deltaMs: 600_000, elapsedMs: null, durationMs: 0 }), 20_000, "tranche plafonnée");
+  assert.equal(creditedSheetMs({ deltaMs: 10_000, elapsedMs: 10_000, durationMs: SHEET_VISIT_MAX_MS - 2_000 }), 2_000, "visite plafonnée");
+  assert.equal(creditedSheetMs({ deltaMs: -5, elapsedMs: -9_000, durationMs: 0 }), 0);
+
+  const servedAt = NOW.getTime() / 1000 - 60;
+  const seen = NOW.getTime() - 5_000;
+  assert.equal(eventTime({ servedAt }, { at: seen }, NOW), seen, "heure de la vue, pas de l'envoi");
+  assert.equal(eventTime({ servedAt }, { at: 0 }, NOW), servedAt * 1000, "jamais avant l'envoi de la carte");
+  assert.equal(eventTime({ servedAt }, { at: NOW.getTime() + DAY }, NOW), NOW.getTime(), "jamais dans le futur");
+  assert.equal(eventTime({ servedAt }, {}, NOW), NOW.getTime());
 }
 
 /* ---------- Réglages et rapport ---------- */

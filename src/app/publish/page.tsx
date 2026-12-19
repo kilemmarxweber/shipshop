@@ -2,7 +2,7 @@
 
 import { usePageBack } from "@/components/back-nav-context";
 import { useI18n, type MessagePath } from "@/components/i18n-provider";
-import { type AddressState } from "@/components/kinshasa-address-form";
+import { EMPTY_ADDRESS, type AddressState } from "@/components/kinshasa-address-form";
 import { MediaUploader } from "@/components/media-uploader";
 import { MyStorySheet } from "@/components/my-story-sheet";
 import { PageLoader } from "@/components/page-loader";
@@ -126,13 +126,7 @@ function PublishInner() {
   const [quantity, setQuantity] = useState("1");
   const [category, setCategory] = useState("Tech");
   const [description, setDescription] = useState("");
-  const [address, setAddress] = useState<AddressState>({
-    city: "Kinshasa",
-    commune: "",
-    quartier: "",
-    avenue: "",
-    parcelle: "",
-  });
+  const [address, setAddress] = useState<AddressState>(EMPTY_ADDRESS);
   const [colors, setColors] = useState<string[]>([]);
   const [sizes, setSizes] = useState<string[]>([]);
   const [soundtrackId, setSoundtrackId] = useState<string | null>(null);
@@ -188,7 +182,7 @@ function PublishInner() {
     try {
       const geo = await reverseGeocode(lat, lng);
       setAddress({
-        city: geo.city?.trim() || "Kinshasa",
+        city: geo.city?.trim() || "",
         commune: geo.commune ?? "",
         quartier: geo.quartier ?? "",
         avenue: "",
@@ -332,13 +326,7 @@ function PublishInner() {
       setQuantity("1");
       setCategory("Tech");
       setDescription("");
-      setAddress({
-        city: "Kinshasa",
-        commune: "",
-        quartier: "",
-        avenue: "",
-        parcelle: "",
-      });
+      setAddress(EMPTY_ADDRESS);
       setColors([]);
       setSizes([]);
       setSoundtrackId(null);

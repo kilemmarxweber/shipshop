@@ -96,19 +96,22 @@ export async function GET() {
     );
   }
 
+  // Toutes organisations confondues : une boutique hors de l'organisation
+  // plateforme fait quand même de son propriétaire un vendeur.
   const shopCounts = await withDbRetry(() =>
     prisma.shop.groupBy({
-      by: ["ownerUserId"],
-      where: {
-        organizationId: org.id,
-        ownerUserId: { not: null },
-      },
+      by: ["ownerUserId", "isActive"],
+      where: { ownerUserId: { not: null } },
       _count: { _all: true },
     }),
   );
-  const shopsByUser = new Map(
-    shopCounts.map((row) => [row.ownerUserId, row._count._all]),
-  );
+  const shopsByUser = new Map<string | null, number>();
+  const liveUsers = new Set<string | null>();
+  for (const row of shopCounts) {
+    const known = shopsByUser.get(row.ownerUserId) ?? 0;
+    shopsByUser.set(row.ownerUserId, known + row._count._all);
+    if (row.isActive) liveUsers.add(row.ownerUserId);
+  }
 
   return NextResponse.json({
     organizationId: org.id,
@@ -133,6 +136,8 @@ export async function GET() {
         shopCount: shops,
         kind: shops > 0 ? "vendor" : "buyer",
         isMe: m.userId === session.user.id,
+        /** Tout vendeur dont une boutique est active peut lancer un live. */
+        canGoLive: liveUsers.has(m.userId),
         liveAccessGranted: Boolean(m.user.liveAccessGrantedAt),
       };
     }),

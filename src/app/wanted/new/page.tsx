@@ -13,6 +13,7 @@ import { useI18n } from "@/components/i18n-provider";
 import { usePageBack } from "@/components/back-nav-context";
 import { MediaUploader } from "@/components/media-uploader";
 import {
+  EMPTY_ADDRESS,
   KinshasaAddressForm,
   type AddressState,
 } from "@/components/kinshasa-address-form";
@@ -58,13 +59,7 @@ export default function NewWantedPage() {
   const { t } = useI18n();
   const { data: session } = authClient.useSession();
   const [products, setProducts] = useState<ProductDraft[]>([emptyDraft()]);
-  const [address, setAddress] = useState<AddressState>({
-    city: "Kinshasa",
-    commune: "",
-    quartier: "",
-    avenue: "",
-    parcelle: "",
-  });
+  const [address, setAddress] = useState<AddressState>(EMPTY_ADDRESS);
   const [loading, setLoading] = useState(false);
 
   usePageBack({ fallbackHref: "/publish" });
@@ -127,6 +122,10 @@ export default function NewWantedPage() {
       });
     }
 
+    if (!address.city.trim()) {
+      toast.error("Choisissez votre ville");
+      return;
+    }
     setLoading(true);
     const { res, data } = await fetchJson<{
       request?: { id: string };
@@ -137,7 +136,7 @@ export default function NewWantedPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         items,
-        city: address.city || "Kinshasa",
+        city: address.city,
         commune: address.commune || null,
         quartier: address.quartier || null,
         avenue: address.avenue || null,
@@ -155,13 +154,7 @@ export default function NewWantedPage() {
         : "Demande visible pour tout le monde",
     );
     setProducts([emptyDraft()]);
-    setAddress({
-      city: "Kinshasa",
-      commune: "",
-      quartier: "",
-      avenue: "",
-      parcelle: "",
-    });
+    setAddress(EMPTY_ADDRESS);
     router.refresh();
   }
 

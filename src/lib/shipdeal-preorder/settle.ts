@@ -65,6 +65,54 @@ export async function onShipDealOrderSettled(tx: Tx, orderId: string) {
 }
 
 /**
+ * Remboursement décidé par l'équipe ShipShop après la remise : la
+ * précommande passe en « remboursée ». Les unités sont chez l'acheteur :
+ * rien ne revient dans le stock réservé.
+ */
+export async function onShipDealSupportRefunded(
+  tx: Tx,
+  input: { orderId: string; actorUserId: string; refundCents: number },
+) {
+  const deal = await tx.shipDeal.findUnique({
+    where: { orderId: input.orderId },
+  });
+  if (!deal || deal.mode !== "PREORDER" || deal.stage === "REFUNDED") {
+    return null;
+  }
+  const now = new Date();
+  await tx.shipDealPayment.updateMany({
+    where: { shipDealId: deal.id, status: "SUCCESS" },
+    data: { status: "REFUNDED", refundedAt: now },
+  });
+  if (
+    !isPreorderStage(deal.stage) ||
+    !canTransitionStage(deal.stage, "REFUNDED", "SYSTEM")
+  ) {
+    await addEvent(tx, {
+      shipDealId: deal.id,
+      type: "MESSAGE",
+      actorUserId: input.actorUserId,
+      meta: {
+        warning: "support_refund_unexpected_stage",
+        stage: deal.stage,
+        orderId: input.orderId,
+      },
+    });
+    return null;
+  }
+  return moveStage(tx, deal, "REFUNDED", "SYSTEM", {
+    actorUserId: input.actorUserId,
+    event: "REFUNDED",
+    meta: {
+      orderId: input.orderId,
+      refundCents: input.refundCents,
+      supportDecision: true,
+    },
+    data: { refundedAt: now, refundedCents: input.refundCents },
+  });
+}
+
+/**
  * La commande de remise est annulée et remboursée par le moteur de commandes
  * (produit + livraison rendus à l'acheteur) : la précommande est clôturée
  * comme remboursée et ses unités libérées.

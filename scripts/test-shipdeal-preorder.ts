@@ -41,6 +41,7 @@ async function main() {
   const { assertCanManageShop } = await import("../src/lib/shop-access");
   const refundDue = await import("../src/lib/shipdeal-preorder/refund-due");
   const { runRefundDueJob } = await import("../src/lib/shipdeal-preorder/refund-due-job");
+  const orderRefund = await import("../src/lib/order-refund");
 
   const tag = `sd2t-${Date.now().toString(36)}`;
   const results: { name: string; ok: boolean; error?: string }[] = [];
@@ -536,6 +537,28 @@ async function main() {
       assert.ok(fee, "commission enregistrée à la remise");
     }
     assert.equal((await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).quantity, 0);
+  });
+  await step("souci après remise → le support rembourse : avance reprise en entier, précommande « remboursée »", async () => {
+    const row = await deal(d1.id);
+    const before = { seller: await usd(seller.id), buyer: await usd(b1.id) };
+    const issue = await prisma.orderIssue.create({
+      data: { orderId: row.orderId!, buyerId: b1.id, shopId: shop.id, type: "DEFECT", description: "Article cassé à l'arrivée" },
+    });
+    const r = await tx((t) => orderRefund.decideOrderRefund(t, { issueId: issue.id, supportUserId: other.id, note: "Photo reçue" }));
+    assert.equal(r.status, "refunded");
+    assert.equal(r.plan.sellerNetCents, row.sellerAdvanceCents);
+    assert.equal(await usd(b1.id), before.buyer + 9000);
+    assert.equal(await usd(seller.id), before.seller - r.plan.sellerDueCents);
+    const after = await deal(d1.id);
+    assert.equal(after.stage, "REFUNDED");
+    assert.ok(after.sellerAdvanceReclaimedAt);
+    assert.equal((await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).quantity, 0, "stock inchangé");
+    // remise dans l'état attendu par la suite : le vendeur garde son solde
+    await prisma.$transaction(async (t) => {
+      const { applyBucketDelta } = await import("../src/lib/wallet-buckets");
+      const w = await t.wallet.findUniqueOrThrow({ where: { userId: seller.id } });
+      await t.wallet.update({ where: { id: w.id }, data: applyBucketDelta(w, "USD", r.plan.sellerDueCents, "VENDOR") });
+    });
   });
 
   // ─── 9. Livraison payée à part ─────────────────────────────────────

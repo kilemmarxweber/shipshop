@@ -1,28 +1,14 @@
 "use client";
 
 import { usePageBack } from "@/components/back-nav-context";
-import { CurrencyPicker } from "@/components/currency-picker";
-import {
-    KinshasaAddressForm,
-    type AddressState,
-} from "@/components/kinshasa-address-form";
 import { ShopBrand } from "@/components/shop-brand";
-import { ShopFxRateField } from "@/components/shop-fx-rate-field";
 import {
-    EMPTY_SOCIAL_DRAFT,
     ShopSocialFields,
     socialDraftFromUrls,
     socialPayloadFromDraft,
     type ShopSocialDraft,
 } from "@/components/shop-social-fields";
 import { Button } from "@/components/ui/button";
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -33,16 +19,17 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { useConfirmDialog } from "@/components/use-confirm-dialog";
+import { ShopLocationEditor } from "@/components/shop-location-editor";
 import { authClient } from "@/lib/auth-client";
-import { uploadCompressedMedia } from "@/lib/compress-media";
+import { canResetPassword } from "@/lib/org-access";
 import { fetchJson } from "@/lib/fetch-json";
 import {
   clearPaymentIdempotencyKey,
   paymentIdempotencyKey,
 } from "@/lib/payments/idempotency-client";
-import { DEFAULT_FX, parseCurrency, type AppCurrency } from "@/lib/money";
+import { DEFAULT_FX, parseCurrency } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { KeyRound, Pencil, Plus, Radio, Search, Users } from "lucide-react";
+import { KeyRound, Pencil, Plus, Search, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -57,6 +44,12 @@ type Shop = {
   fxCdfPerUsd?: number;
   fxKwPerUsd?: number;
   isActive?: boolean;
+  cityId?: string | null;
+  commune?: string | null;
+  quartier?: string | null;
+  address?: string | null;
+  lat?: number;
+  lng?: number;
   owner?: { id: string; name: string; email: string } | null;
   _count?: { products: number };
   proUntil?: string | null;
@@ -75,7 +68,8 @@ type OrgMember = {
   shopCount: number;
   kind: "vendor" | "buyer";
   isMe?: boolean;
-  liveAccessGranted?: boolean;
+  /** Une boutique active suffit : le live est ouvert à tous les vendeurs. */
+  canGoLive?: boolean;
   user: { id: string; name: string; email: string; phone?: string | null };
 };
 
@@ -85,22 +79,8 @@ export default function ShopsPage() {
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [activeOrgId, setActiveOrgId] = useState<string>("");
   const [shops, setShops] = useState<Shop[]>([]);
-  const [shopName, setShopName] = useState("");
-  const [shopLogoUrl, setShopLogoUrl] = useState<string | null>(null);
-  const [shopCurrency, setShopCurrency] = useState<AppCurrency>("USD");
-  const [shopFxCdf, setShopFxCdf] = useState(DEFAULT_FX.cdfPerUsd);
-  const [shopFxConfirmed, setShopFxConfirmed] = useState(false);
-  const [shopAddress, setShopAddress] = useState<AddressState>({
-    city: "Kinshasa",
-    commune: "",
-    quartier: "",
-    avenue: "",
-    parcelle: "",
-  });
   const [fxDrafts, setFxDrafts] = useState<Record<string, number>>({});
   const [fxSavingId, setFxSavingId] = useState<string | null>(null);
-  const [createSocials, setCreateSocials] =
-    useState<ShopSocialDraft>(EMPTY_SOCIAL_DRAFT);
   const [socialDrafts, setSocialDrafts] = useState<
     Record<string, ShopSocialDraft>
   >({});
@@ -115,7 +95,6 @@ export default function ShopsPage() {
   const [isOrgOwner, setIsOrgOwner] = useState(false);
   const [roleSavingId, setRoleSavingId] = useState<string | null>(null);
   const [nameSavingId, setNameSavingId] = useState<string | null>(null);
-  const [liveSavingId, setLiveSavingId] = useState<string | null>(null);
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [editingMemberName, setEditingMemberName] = useState("");
   const [editingMemberRole, setEditingMemberRole] = useState<
@@ -127,6 +106,7 @@ export default function ShopsPage() {
   const [shopQuery, setShopQuery] = useState("");
   const activatedOrg = useRef<string | null>(null);
 
+  const myRole = members.find((m) => m.isMe)?.role;
   const visibleShops = useMemo(() => {
     const needle = shopQuery.trim().toLowerCase();
     if (!needle) return shops;
@@ -221,47 +201,6 @@ export default function ShopsPage() {
     await loadSeller();
   }
 
-  async function createShop() {
-    if (!shopFxConfirmed) {
-      toast.error("Validez le taux de change avant de créer la boutique");
-      return;
-    }
-    const res = await fetch("/api/shops", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        organizationId: activeOrgId || undefined,
-        name: shopName,
-        logoUrl: shopLogoUrl || undefined,
-        currency: shopCurrency,
-        fxCdfPerUsd: shopFxCdf,
-        fxConfirmed: shopFxConfirmed,
-        lat: shopAddress.lat ?? undefined,
-        lng: shopAddress.lng ?? undefined,
-        ...socialPayloadFromDraft(createSocials),
-      }),
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      toast.error(json.error);
-      return;
-    }
-    toast.success("Boutique créée");
-    setShopName("");
-    setShopLogoUrl(null);
-    setShopFxConfirmed(false);
-    setShopCurrency("USD");
-    setCreateSocials(EMPTY_SOCIAL_DRAFT);
-    setShopAddress({
-      city: "Kinshasa",
-      commune: "",
-      quartier: "",
-      avenue: "",
-      parcelle: "",
-    });
-    loadSeller();
-  }
-
   async function saveShopSocials(shop: Shop) {
     const draft = socialDrafts[shop.id] ?? socialDraftFromUrls(shop);
     setSocialSavingId(shop.id);
@@ -337,23 +276,6 @@ export default function ShopsPage() {
     setNameSavingId(null);
     toast.success("Profil mis à jour");
     setEditingMemberId(null);
-    loadSeller();
-  }
-
-  async function toggleMemberLiveAccess(memberId: string, liveAccess: boolean) {
-    setLiveSavingId(memberId);
-    const res = await fetch("/api/org/members", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ memberId, liveAccess }),
-    });
-    const json = await res.json();
-    setLiveSavingId(null);
-    if (!res.ok) {
-      toast.error(json.error ?? "Accès live non modifié");
-      return;
-    }
-    toast.success(liveAccess ? "Accès live accordé" : "Accès live retiré");
     loadSeller();
   }
 
@@ -518,6 +440,12 @@ export default function ShopsPage() {
                 Ledger
               </Link>
               <Link
+                href="/shops/admin/issues"
+                className="inline-flex h-7 items-center rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-[0.8rem] font-medium whitespace-nowrap text-primary"
+              >
+                Soucis après remise
+              </Link>
+              <Link
                 href="/shops/kyc"
                 className="inline-flex h-7 items-center rounded-lg border border-border px-2.5 text-[0.8rem] font-medium whitespace-nowrap"
               >
@@ -579,12 +507,6 @@ export default function ShopsPage() {
               </Link>
             </>
           ) : null}
-          <Link
-            href="/onboarding"
-            className="inline-flex h-7 items-center rounded-lg border border-border px-2.5 text-[0.8rem] font-medium whitespace-nowrap"
-          >
-            + Boutique
-          </Link>
         </div>
       </div>
 
@@ -615,90 +537,12 @@ export default function ShopsPage() {
 
       <div className="mb-4 flex items-center justify-between">
         <h2 className="font-heading text-sm font-semibold">Boutiques</h2>
-        <Dialog>
-          <DialogTrigger className="inline-flex h-7 items-center gap-1 rounded-lg bg-primary px-2.5 text-[0.8rem] font-medium text-primary-foreground">
-            <Plus className="size-4" /> Shop
-          </DialogTrigger>
-          <DialogContent className="bg-surface">
-            <DialogHeader>
-              <DialogTitle>Nouvelle boutique</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-3">
-              <div className="space-y-1">
-                <Label>Logo (optionnel)</Label>
-                <div className="flex items-center gap-3">
-                  {shopLogoUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={shopLogoUrl}
-                      alt=""
-                      className="size-14 rounded-xl object-cover"
-                    />
-                  ) : null}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = "";
-                      if (!file) return;
-                      try {
-                        const uploaded = await uploadCompressedMedia(
-                          file,
-                          "avatar",
-                        );
-                        setShopLogoUrl(uploaded.url);
-                      } catch (error) {
-                        toast.error(
-                          error instanceof Error
-                            ? error.message
-                            : "Logo impossible",
-                        );
-                      }
-                    }}
-                  />
-                </div>
-              </div>
-              <Input
-                value={shopName}
-                onChange={(e) => setShopName(e.target.value)}
-                placeholder="Nom de la boutique"
-                className="bg-surface-2"
-              />
-              <div className="space-y-1">
-                <Label>Monnaie</Label>
-                <CurrencyPicker
-                  value={shopCurrency}
-                  onChange={setShopCurrency}
-                />
-              </div>
-              <ShopFxRateField
-                cdfPerUsd={shopFxCdf}
-                onCdfPerUsd={setShopFxCdf}
-                requireConfirm
-                confirmed={shopFxConfirmed}
-                onConfirmed={setShopFxConfirmed}
-              />
-              <div className="space-y-1">
-                <Label>Localisation</Label>
-                <KinshasaAddressForm
-                  compact
-                  autoLocate
-                  value={shopAddress}
-                  onChange={setShopAddress}
-                />
-              </div>
-              <ShopSocialFields
-                value={createSocials}
-                onChange={setCreateSocials}
-                idPrefix="create-shop"
-              />
-              <Button onClick={createShop} className="w-full">
-                Créer
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
+        <Link
+          href="/onboarding"
+          className="inline-flex h-9 items-center gap-1 rounded-lg bg-primary px-3 text-[0.8rem] font-medium text-primary-foreground"
+        >
+          <Plus className="size-4" /> Nouvelle boutique
+        </Link>
       </div>
 
       {shops.length > 1 ? (
@@ -785,6 +629,9 @@ export default function ShopsPage() {
                   {fxSavingId === shop.id ? "…" : "Sauver"}
                 </Button>
               </div>
+            </div>
+            <div className="mt-3">
+              <ShopLocationEditor shop={shop} onSaved={() => void loadSeller()} />
             </div>
             <div className="mt-3 space-y-2">
               <ShopSocialFields
@@ -1009,7 +856,7 @@ export default function ShopsPage() {
                       ? `Vendeur · ${m.shopCount} boutique${m.shopCount > 1 ? "s" : ""}`
                       : "Acheteur"}
                   </span>
-                  {m.liveAccessGranted ? (
+                  {m.canGoLive ? (
                     <span className="ml-1 rounded-md bg-[#ff2d45]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#ff2d45]">
                       Live
                     </span>
@@ -1034,25 +881,7 @@ export default function ShopsPage() {
                       Nom / rôle
                     </Button>
                   ) : null}
-                  {isOrgOwner && m.role !== "owner" && m.kind === "vendor" ? (
-                    <Button
-                      size="sm"
-                      variant={m.liveAccessGranted ? "default" : "outline"}
-                      className={cn(
-                        "h-8 gap-1 text-xs",
-                        m.liveAccessGranted &&
-                          "bg-[#ff2d45] hover:bg-[#ff4056]",
-                      )}
-                      disabled={liveSavingId === m.id}
-                      onClick={() =>
-                        void toggleMemberLiveAccess(m.id, !m.liveAccessGranted)
-                      }
-                    >
-                      <Radio className="size-3" />
-                      {m.liveAccessGranted ? "Live on" : "Accès live"}
-                    </Button>
-                  ) : null}
-                  {isOwner ? (
+                  {canResetPassword(myRole, m.role) ? (
                     <Button
                       size="sm"
                       variant="outline"

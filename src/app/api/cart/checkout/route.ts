@@ -1,6 +1,7 @@
 import { isInsufficientFunds, purchaseProduct } from "@/lib/checkout";
 import { announceLivePurchases } from "@/lib/growth/live-purchase";
 import { notifyOrderEvent } from "@/lib/messaging/notify";
+import { notifyBuyerOrdersPaid, scheduleNotice } from "@/lib/notify/order-notices";
 import { walletEquivalentCents } from "@/lib/money";
 import {
     cartCheckoutFingerprint,
@@ -33,6 +34,7 @@ const coord = z
 
 const schema = z.object({
   fulfillmentType: z.enum(["DELIVERY", "PICKUP"]),
+  deliveryCityId: z.string().max(80).optional().nullable(),
   deliveryCity: z.string().max(80).optional().nullable(),
   deliveryAddress: z.string().max(400).optional().nullable(),
   deliveryCommune: z.string().max(120).optional().nullable(),
@@ -165,6 +167,7 @@ export async function POST(req: Request) {
       for (const shopId of shops) {
         await quoteShipping({
           shopId,
+          cityId: fulfillment.deliveryCityId,
           city: fulfillment.deliveryCity,
           commune: fulfillment.deliveryCommune,
           lat: fulfillment.deliveryLat,
@@ -403,6 +406,10 @@ export async function POST(req: Request) {
       );
     }
 
+    if (payload.orders?.length) {
+      const paidIds = payload.orders.map((order) => order.id);
+      scheduleNotice("orders paid", () => notifyBuyerOrdersPaid(paidIds));
+    }
     for (const order of payload.orders ?? []) {
       void import("@/lib/delivery/service")
         .then(({ notifyShopNewOrder }) => notifyShopNewOrder(order.id))

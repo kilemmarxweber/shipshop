@@ -1,4 +1,6 @@
 import { APP_CURRENCIES, DEFAULT_FX, parseFxRate } from "@/lib/money";
+import { shopLocationData } from "@/lib/geo/cities";
+import { shopLocationBodySchema } from "@/lib/geo/shop-location";
 import { prisma } from "@/lib/prisma";
 import { enforceApiSecurity } from "@/lib/security";
 import { getSession } from "@/lib/session";
@@ -26,6 +28,7 @@ const createSchema = z
     lat: z.number().min(-90).max(90).optional(),
     lng: z.number().min(-180).max(180).optional(),
   })
+  .merge(shopLocationBodySchema)
   .merge(shopSocialBodySchema)
   .merge(shopContactBodySchema);
 
@@ -121,10 +124,15 @@ export async function POST(req: Request) {
     if (existing) slug = `${slug}-${Date.now().toString(36)}`;
 
     const socials = normalizeShopSocials(body);
-    const contact = shopContactData(
-      body,
-      await accountCountryIso(session.user.id),
-    );
+    const countryIso = await accountCountryIso(session.user.id);
+    const contact = shopContactData(body, countryIso);
+    const location = await shopLocationData(body, { countryIso });
+    if (!("cityId" in location) || !location.cityId) {
+      return NextResponse.json(
+        { error: "Choisissez le pays et la ville de la boutique", code: "SHOP_CITY_REQUIRED" },
+        { status: 400 },
+      );
+    }
 
     const shop = await prisma.shop.create({
       data: {
@@ -143,9 +151,7 @@ export async function POST(req: Request) {
         instagramUrl: socials.instagramUrl,
         xUrl: socials.xUrl,
         ...contact,
-        ...(typeof body.lat === "number" && typeof body.lng === "number"
-          ? { lat: body.lat, lng: body.lng }
-          : {}),
+        ...location,
       },
     });
 

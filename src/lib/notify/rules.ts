@@ -18,6 +18,12 @@ export type NotifyCategory = (typeof NOTIFY_CATEGORIES)[number];
 export type NotifyPriority = "critical" | "high" | "normal" | "low";
 
 export type PreferenceRow = {
+  /** Interrupteur général (la sécurité passe toujours). */
+  enabled: boolean;
+  sound: boolean;
+  vibration: boolean;
+  /** false = le texte des messages n'apparaît pas dans la notification. */
+  messagePreview: boolean;
   messages: boolean;
   orders: boolean;
   delivery: boolean;
@@ -33,6 +39,10 @@ export type PreferenceRow = {
 };
 
 export const DEFAULT_PREFERENCES: PreferenceRow = {
+  enabled: true,
+  sound: true,
+  vibration: true,
+  messagePreview: true,
   messages: true,
   orders: true,
   delivery: true,
@@ -49,9 +59,9 @@ export const DEFAULT_PREFERENCES: PreferenceRow = {
 
 /** Une catégorie coupée bloque l'envoi. La sécurité n'est pas désactivable. */
 export function categoryAllowed(category: string, prefs: PreferenceRow) {
+  if (category === "security") return true;
+  if (!prefs.enabled) return false;
   switch (category) {
-    case "security":
-      return true;
     case "messages":
       return prefs.messages;
     case "orders":
@@ -163,7 +173,8 @@ export function decide(input: {
   return { action: "send" };
 }
 
-export function pushSound(priority: string, quiet: boolean) {
+export function pushSound(priority: string, quiet: boolean, soundOn = true) {
+  if (!soundOn) return null;
   if (priority === "critical") return "default";
   if (quiet) return null;
   return priority === "low" ? null : "default";
@@ -176,9 +187,57 @@ export function pushSound(priority: string, quiet: boolean) {
  */
 export const ANDROID_CHANNEL_VERSION = "v2";
 
-/** Canal Android (créé par l'app) par catégorie. */
-export function androidChannel(category: string) {
-  return `${baseAndroidChannel(category)}_${ANDROID_CHANNEL_VERSION}`;
+/**
+ * Android 8+ ignore le champ `sound` d'un push : seul le canal décide du son
+ * et de la vibration, et il est figé à sa création. Chaque réglage a donc sa
+ * variante de canal (créée par l'app, src/push-channels.ts) :
+ * `messages_v2` (son + vibration), `_snd` (son seul), `_vib` (vibration
+ * seule), `_off` (ni l'un ni l'autre : heures silencieuses).
+ */
+export function channelVariant(sound: boolean, vibration: boolean) {
+  if (sound) return vibration ? "" : "_snd";
+  return vibration ? "_vib" : "_off";
+}
+
+/** Canal Android (créé par l'app) selon la catégorie et les réglages. */
+export function androidChannel(
+  category: string,
+  opts: { sound?: boolean; vibration?: boolean; silent?: boolean } = {},
+) {
+  const variant = opts.silent
+    ? "_off"
+    : channelVariant(opts.sound ?? true, opts.vibration ?? true);
+  return `${baseAndroidChannel(category)}_${ANDROID_CHANNEL_VERSION}${variant}`;
+}
+
+/** Silence : heures calmes, sauf alerte critique (livreur arrivé, sécurité). */
+export function isSilentPush(priority: string, quiet: boolean) {
+  return quiet && priority !== "critical";
+}
+
+export type PullVerdict = "show" | "wait" | "drop";
+
+/**
+ * Transport `pull` (téléphone sans jeton push) : la notification a été
+ * acceptée à l'envoi, mais le téléphone vient la chercher plus tard. On
+ * revérifie donc, au moment de l'afficher, qu'elle est encore utile.
+ */
+export function pullDecision(input: {
+  category: string;
+  priority: string;
+  prefs: PreferenceRow;
+  now: Date;
+  expiresAt?: Date | null;
+  /** Conversation déjà lue / entrée de cloche déjà ouverte ailleurs. */
+  alreadyRead?: boolean;
+}): PullVerdict {
+  if (input.alreadyRead) return "drop";
+  if (input.expiresAt && input.expiresAt.getTime() <= input.now.getTime()) return "drop";
+  if (!categoryAllowed(input.category, input.prefs)) return "drop";
+  if (countsTowardDailyLimit(input.priority) && quietUntil(input.now, input.prefs)) {
+    return "wait";
+  }
+  return "show";
 }
 
 function baseAndroidChannel(category: string) {

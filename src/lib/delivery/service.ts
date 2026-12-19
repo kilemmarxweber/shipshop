@@ -6,6 +6,12 @@ import type { Prisma } from "@/generated/prisma/client";
 import { assertChipShopOwner } from "@/lib/kyc";
 import { notifyOrderEvent } from "@/lib/messaging/notify";
 import { enqueueNotificationSafe } from "@/lib/notify/engine";
+import {
+  notifyDeliveryIncident,
+  notifyPartner,
+  notifySellerSalePaid,
+  type PartnerNotice,
+} from "@/lib/notify/order-notices";
 import { dictionaries } from "@/lib/i18n/dictionaries";
 import { normalizeUserLocale } from "@/lib/user-locale";
 import type { NotifyPriority } from "@/lib/notify/rules";
@@ -205,12 +211,15 @@ export async function pushForLegacyOrderEvent(orderId: string, eventKey: string)
         distanceM: 100,
       });
     case "DELIVERED":
-      return notifyDelivery(order, "DELIVERY_COMPLETED", { suffix: "confirmed" });
+      // Le client vient de confirmer lui-même : rien à lui redemander.
+      await notifyPartner(order.id, undefined, "PARTNER_DELIVERED");
+      return notifySellerSalePaid(order.id);
     case "HANDOVER_SCANNED":
       return notifyDelivery(order, "ORDER_CONFIRM_RECEIPT");
     case "PICKUP_READY":
       return notifyDelivery(order, "ORDER_PICKUP_READY");
     case "PICKED_UP":
+      await notifySellerSalePaid(order.id);
       return notifyDelivery(order, "ORDER_PICKED_UP");
     default:
       return;
@@ -219,7 +228,9 @@ export async function pushForLegacyOrderEvent(orderId: string, eventKey: string)
 
 export async function notifyCourierNewJob(orderId: string) {
   const order = await loadOrder(orderId);
-  if (!order?.courier?.userId) return;
+  if (!order?.courier) return;
+  await notifyPartner(order.id, undefined, "PARTNER_NEW_PARCEL", { suffix: order.courier.id });
+  if (!order.courier.userId) return;
   const courierUser = await withDbRetry(() =>
     prisma.user.findUnique({
       where: { id: order.courier!.userId as string },
@@ -514,6 +525,12 @@ export async function applyCourierAction(input: CourierActionInput) {
 
   // Notifications (après commit)
   const fresh = (await loadOrder(order.id)) ?? order;
+  const partnerNotice = PARTNER_STEP[input.action];
+  if (partnerNotice) {
+    await notifyPartner(order.id, undefined, partnerNotice, {
+      incidentType: input.incidentType ?? undefined,
+    }).catch((error) => console.error("[notify] partner", error));
+  }
   switch (input.action) {
     case "arrive_store":
       await notifyDelivery(fresh, "DELIVERY_COURIER_AT_STORE", { push: false });
@@ -546,6 +563,14 @@ export async function applyCourierAction(input: CourierActionInput) {
   return { stage: to, from };
 }
 
+/** Étapes suivies par la société partenaire du livreur. */
+const PARTNER_STEP: Partial<Record<CourierAction, PartnerNotice>> = {
+  pickup: "PARTNER_PICKED_UP",
+  start: "PARTNER_IN_TRANSIT",
+  fail: "PARTNER_FAILED",
+  return: "PARTNER_RETURNED",
+};
+
 export async function reportIncident(input: {
   userId: string;
   orderId: string;
@@ -559,7 +584,7 @@ export async function reportIncident(input: {
     throw new DeliveryError("Course introuvable", 404);
   }
   if (!INCIDENT_LABEL_FR[input.type]) throw new DeliveryError("Motif inconnu", 400);
-  return withDbRetry(() =>
+  const incident = await withDbRetry(() =>
     prisma.deliveryIncident.create({
       data: {
         orderId: order.id,
@@ -573,6 +598,10 @@ export async function reportIncident(input: {
       },
     }),
   );
+  await notifyDeliveryIncident(order.id, incident).catch((error) =>
+    console.error("[notify] incident", error),
+  );
+  return incident;
 }
 
 // ─── GPS ─────────────────────────────────────────────────────────

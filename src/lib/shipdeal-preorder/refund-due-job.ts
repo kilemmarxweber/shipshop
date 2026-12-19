@@ -1,11 +1,13 @@
 /**
- * Tâche périodique : relance les remboursements de précommande en attente
- * (avance à rendre par le vendeur). Lancée par le worker de notifications
+ * Tâche périodique : relance les remboursements en attente de l'argent du
+ * vendeur (avance de précommande, puis remboursements après remise décidés
+ * par l'équipe ShipShop). Lancée par le worker de notifications
  * (scripts/notify-worker.mts, toutes les 5 min) et par /api/notify/tick.
  *
  * Chaque précommande est traitée dans sa propre transaction : un échec
  * n'empêche pas les suivantes. Les notifications partent après validation.
  */
+import { runOrderRefundJob } from "@/lib/order-refund";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { sendPreorderNotices, type PreorderNotice } from "./notify";
 import { settleDueRefund } from "./service";
@@ -46,5 +48,6 @@ export async function runRefundDueJob(
     }
   }
   if (notices.length) await sendPreorderNotices(notices);
-  return summary;
+  const orders = await runOrderRefundJob({ limit: opts.limit, now, shopIds: opts.shopIds });
+  return { ...summary, orders };
 }

@@ -57,6 +57,15 @@ export async function POST(
       return NextResponse.json({ error: "Accès vendeur requis" }, { status: 403 });
     }
 
+    // Argent rendu à l'acheteur : la commande est close. Sans ce contrôle, la
+    // boutique pouvait la remettre en route et être payée à la remise.
+    if (order.status === "CANCELLED" || order.status === "REFUNDED") {
+      return NextResponse.json(
+        { error: "Commande annulée ou remboursée : elle ne peut pas être reprise." },
+        { status: 409 },
+      );
+    }
+
     if (order.status === "AWAITING_CONFIRM") {
       return NextResponse.json(
         {

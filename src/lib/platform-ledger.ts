@@ -214,3 +214,70 @@ export async function reverseSaleFee(tx: Tx, orderId: string) {
   });
   return fee;
 }
+
+/** Annule la commission transport d'une commande (remboursement du transport). */
+export async function reverseShippingFee(tx: Tx, orderId: string) {
+  const fee = await tx.platformFee.findUnique({
+    where: { orderId_kind: { orderId, kind: "SHIPPING" } },
+  });
+  if (!fee || fee.reversedAt) return null;
+  const currency = parseCurrency(fee.currency);
+  await ensureTreasury(tx);
+  if (fee.amountCents > 0) {
+    await tx.platformTreasury.update({
+      where: { id: "chipshop" },
+      data: { [treasuryKey(currency)]: { decrement: fee.amountCents } },
+    });
+  }
+  await tx.platformFee.update({
+    where: { id: fee.id },
+    data: { reversedAt: new Date() },
+  });
+  await tx.paymentAudit.create({
+    data: {
+      actorType: "SYSTEM",
+      action: "PLATFORM_FEE_SHIPPING_REVERSE",
+      detail: { feeId: fee.id, orderId, amountCents: fee.amountCents, currency },
+    },
+  });
+  return fee;
+}
+
+/**
+ * ShipShop prend à sa charge une part d'un remboursement qu'il ne peut pas
+ * reprendre (ex. commission déjà dépensée par un créateur) : sortie de
+ * trésorerie écrite et tracée, jamais un crédit sans contrepartie.
+ */
+export async function absorbInTreasury(
+  tx: Tx,
+  input: {
+    amountCents: number;
+    currency: string;
+    reason: string;
+    orderId?: string | null;
+    actorUserId?: string | null;
+    detail?: Record<string, unknown>;
+  },
+) {
+  if (input.amountCents <= 0) return null;
+  const currency = parseCurrency(input.currency);
+  await ensureTreasury(tx);
+  await tx.platformTreasury.update({
+    where: { id: "chipshop" },
+    data: { [treasuryKey(currency)]: { decrement: input.amountCents } },
+  });
+  return tx.paymentAudit.create({
+    data: {
+      actorType: input.actorUserId ? "OWNER" : "SYSTEM",
+      actorUserId: input.actorUserId ?? null,
+      action: "ORDER_REFUND_ABSORBED",
+      detail: {
+        reason: input.reason,
+        orderId: input.orderId ?? null,
+        amountCents: input.amountCents,
+        currency,
+        ...(input.detail ?? {}),
+      } as Prisma.InputJsonValue,
+    },
+  });
+}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
+import { scheduleNewMessagePush } from "@/lib/notify/message-push";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { canStaffShop } from "@/lib/shop-access";
@@ -99,6 +100,7 @@ export async function PATCH(
 
         await ackUrgentMessages(tx, issueId);
 
+        let message: { id: string; conversationId: string; body: string } | null = null;
         if (issue.conversationId) {
           const reply =
             body.action === "confirm_change"
@@ -107,7 +109,7 @@ export async function PATCH(
                 ? `❌ Signalement refusé.${body.note ? `\n${body.note}` : ""}`
                 : `✔️ Signalement clôturé.${body.note ? `\n${body.note}` : ""}`;
 
-          await tx.message.create({
+          message = await tx.message.create({
             data: {
               conversationId: issue.conversationId,
               senderId: session.user.id,
@@ -115,6 +117,7 @@ export async function PATCH(
               kind: "ISSUE_RESOLUTION",
               orderIssueId: issueId,
             },
+            select: { id: true, conversationId: true, body: true },
           });
           await tx.conversation.update({
             where: { id: issue.conversationId },
@@ -131,11 +134,21 @@ export async function PATCH(
           },
         });
 
-        return next;
+        return { issue: next, message };
       }),
     );
 
-    return NextResponse.json({ issue: updated });
+    // Réponse au signalement : même alerte qu'un message de la boutique.
+    if (updated.message) {
+      scheduleNewMessagePush({
+        conversationId: updated.message.conversationId,
+        messageId: updated.message.id,
+        senderId: session.user.id,
+        body: updated.message.body,
+      });
+    }
+
+    return NextResponse.json({ issue: updated.issue });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Action impossible";

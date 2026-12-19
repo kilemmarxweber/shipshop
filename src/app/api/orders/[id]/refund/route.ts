@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { refundUndeliveredOrder } from "@/lib/checkout";
+import { notifyOrderCancelled, scheduleNotice } from "@/lib/notify/order-notices";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
@@ -19,6 +20,7 @@ export async function POST(
         refundUndeliveredOrder(tx, session.user.id, id),
       ),
     );
+    scheduleNotice("order refunded", () => notifyOrderCancelled(id, { by: "buyer" }));
     return NextResponse.json({
       order: result.order,
       balanceCents: result.balanceCents,

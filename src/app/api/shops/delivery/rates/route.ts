@@ -40,6 +40,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: access.error }, { status: access.status });
   }
 
+  const cityId = access.shop.cityId;
   const [rates, zones] = await Promise.all([
     withDbRetry(() =>
       prisma.shopDeliveryRate.findMany({
@@ -50,7 +51,7 @@ export async function GET(req: Request) {
     ),
     withDbRetry(() =>
       prisma.deliveryZone.findMany({
-        where: { isActive: true },
+        where: { isActive: true, ...(cityId ? { cityId } : {}) },
         orderBy: [{ kind: "asc" }, { commune: "asc" }],
         select: {
           id: true,

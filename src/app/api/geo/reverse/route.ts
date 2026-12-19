@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { listActiveCities, resolveCity } from "@/lib/geo/cities";
+import { nearestCity } from "@/lib/geo/match";
+import { KINSHASA_CITY_ID } from "@/lib/geo/referential";
 import { haversineKm } from "@/lib/shipping";
 import {
   inKinshasa,
@@ -11,13 +14,14 @@ import {
 } from "@/lib/nominatim-address";
 
 async function snapCommune(
+  cityId: string,
   lat: number,
   lng: number,
   osmCommune: string,
 ): Promise<string> {
   const zones = await withDbRetry(() =>
     prisma.deliveryZone.findMany({
-      where: { isActive: true },
+      where: { isActive: true, cityId },
       select: { commune: true, centerLat: true, centerLng: true },
     }),
   );
@@ -79,18 +83,18 @@ async function nominatimReverse(
 
 /** Fallback local si OSM est down — commune la plus proche via delivery zones. */
 async function offlineFallback(lat: number, lng: number) {
-  const commune = await snapCommune(lat, lng, "");
-  const inKinBox =
-    lat >= -4.55 && lat <= -4.2 && lng >= 15.1 && lng <= 15.55;
-  const city = inKinBox || commune ? "Kinshasa" : "";
+  const match = nearestCity(await listActiveCities(), { lat, lng });
+  const commune = match?.delivers ? await snapCommune(match.id, lat, lng, "") : "";
+  const city = match?.name ?? "";
   return {
     city,
-    commune: commune || "",
+    cityId: match?.id ?? null,
+    commune,
     quartier: "",
     avenue: "",
     houseNumber: "",
     displayName: [commune, city].filter(Boolean).join(", "),
-    countryCode: inKinBox ? "CD" : "",
+    countryCode: match?.countryIso ?? "",
     offline: true as const,
   };
 }
@@ -166,7 +170,7 @@ export async function GET(req: Request) {
   if (isKin) {
     parsed = {
       ...parsed,
-      commune: await snapCommune(lat, lng, parsed.commune),
+      commune: await snapCommune(KINSHASA_CITY_ID, lat, lng, parsed.commune),
     };
   }
 
@@ -174,5 +178,17 @@ export async function GET(req: Request) {
   const countryCode = (streetLevel.address?.country_code ?? "").toUpperCase();
   // Province (ciblage ShipBoost) : Kinshasa est ville et province.
   const province = isKin ? "Kinshasa" : (streetLevel.address?.state ?? "").trim();
-  return NextResponse.json({ ...parsed, countryCode, province });
+  // Ville du référentiel : par son nom, sinon par la position dans le pays.
+  const match =
+    (await resolveCity({ name: parsed.city, countryIso: countryCode })) ??
+    nearestCity(await listActiveCities(countryCode || null), { lat, lng }, countryCode);
+  return NextResponse.json({
+    ...parsed,
+    // Nom et identifiant désignent la même ville ; le lieu-dit exact reste
+    // dans `displayName`.
+    city: match?.name ?? parsed.city,
+    cityId: match?.id ?? null,
+    countryCode,
+    province,
+  });
 }

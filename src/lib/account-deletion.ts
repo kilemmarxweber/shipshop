@@ -98,6 +98,23 @@ export async function getDeletionTodos(
       expiresAt: { gt: now },
     },
   });
+  // Remboursement qui attend encore l'argent du vendeur : à verser par ce
+  // compte, ou à recevoir par lui.
+  const refundsPending =
+    (await db.orderRefund.count({
+      where: {
+        status: "PENDING_FUNDS",
+        OR: [{ sellerUserId: userId }, { buyerId: userId }],
+      },
+    })) +
+    (await db.shipDeal.count({
+      where: {
+        mode: "PREORDER",
+        refundDueAt: { not: null },
+        stage: { in: ["CANCELLED", "UNAVAILABLE"] },
+        OR: [{ shop: { ownerUserId: userId } }, { buyerUserId: userId }],
+      },
+    }));
   const shopOrders = await db.order.count({
     where: { shop: { ownerUserId: userId }, status: { in: [...OPEN_ORDER] } },
   });
@@ -132,7 +149,7 @@ export async function getDeletionTodos(
     { code: "orders", count: orders, blocking: true },
     { code: "issues", count: issues, blocking: true },
     { code: "wallet", count: pockets, blocking: true },
-    { code: "payments", count: withdrawals + movements, blocking: true },
+    { code: "payments", count: withdrawals + movements + refundsPending, blocking: true },
     { code: "shopOrders", count: shopOrders, blocking: true },
     { code: "events", count: events, blocking: true },
     { code: "deliveries", count: deliveries, blocking: true },
@@ -380,9 +397,11 @@ async function anonymize(
   // Goûts, activité, personnalisation
   await tx.cartItem.deleteMany(mine);
   await tx.productLike.deleteMany(mine);
+  await tx.productFavorite.deleteMany(mine);
   await tx.productShare.deleteMany(mine);
   await tx.productCreatorShare.deleteMany(mine);
   await tx.productDwell.deleteMany(mine);
+  await tx.productSheetVisit.deleteMany(mine);
   await tx.shopFollow.deleteMany(mine);
   await tx.userFollow.deleteMany({
     where: { OR: [{ followerId: userId }, { creatorId: userId }] },

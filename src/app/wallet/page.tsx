@@ -9,6 +9,7 @@ import { PhoneField } from "@/components/phone-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { WalletRefundDue } from "@/components/wallet-refund-due";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import {
@@ -546,6 +547,7 @@ export default function WalletPage() {
 
   return (
     <div className="mx-auto max-w-lg px-4 pb-6 pt-0">
+      <WalletRefundDue />
       <div className="rounded-3xl border border-border bg-card p-6">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Wallet className="size-4" />

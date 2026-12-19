@@ -5,7 +5,7 @@ import { usePageBack } from "@/components/back-nav-context";
 import { CurrencyPicker } from "@/components/currency-picker";
 import { FeedSoundtrackPlayer } from "@/components/feed-soundtrack-player";
 import { FoxDispatchOverlay } from "@/components/fox-dispatch-overlay";
-import { FulfillmentForm } from "@/components/fulfillment-form";
+import { FulfillmentForm, type FulfillmentState } from "@/components/fulfillment-form";
 import { useI18n } from "@/components/i18n-provider";
 import { InsufficientFundsSheet } from "@/components/insufficient-funds-sheet";
 import { MediaUploader } from "@/components/media-uploader";
@@ -117,19 +117,21 @@ function ProductInner() {
   const [balance, setBalance] = useState(0);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
-  const [fulfillment, setFulfillment] = useState({
-    fulfillmentType: "PICKUP" as "DELIVERY" | "PICKUP",
-    deliveryCity: "Kinshasa",
+  const [fulfillment, setFulfillment] = useState<FulfillmentState>({
+    fulfillmentType: "PICKUP",
+    deliveryCityId: null,
+    deliveryCity: "",
     deliveryAddress: "",
     deliveryCommune: "",
     deliveryQuartier: "",
     deliveryAvenue: "",
     deliveryParcelle: "",
-    deliveryLat: null as number | null,
-    deliveryLng: null as number | null,
+    deliveryLat: null,
+    deliveryLng: null,
     contactPhone: "",
     shippingCents: 0,
-    distanceKm: null as number | null,
+    distanceKm: null,
+    quoteError: null,
   });
   const [profilePhone, setProfilePhone] = useState("");
   const [commentsOpen, setCommentsOpen] = useState(
@@ -417,6 +419,10 @@ function ProductInner() {
       toast.error("Ville de livraison obligatoire");
       return;
     }
+    if (fulfillment.fulfillmentType === "DELIVERY" && fulfillment.quoteError) {
+      toast.error(fulfillment.quoteError);
+      return;
+    }
     setLoading("buy");
     const intent = `order:${id}`;
     const idempotencyKey = paymentIdempotencyKey(intent);
@@ -439,6 +445,7 @@ function ProductInner() {
         body: JSON.stringify({
           productId: id,
           fulfillmentType: fulfillment.fulfillmentType,
+          deliveryCityId: fulfillment.deliveryCityId || null,
           deliveryCity: fulfillment.deliveryCity || null,
           deliveryAddress: fulfillment.deliveryAddress || null,
           deliveryCommune: fulfillment.deliveryCommune || null,

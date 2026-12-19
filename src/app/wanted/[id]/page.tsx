@@ -17,6 +17,7 @@ import { MediaUploader } from "@/components/media-uploader";
 import { MediaThumb } from "@/components/media-thumb";
 import { ProductImageCarousel } from "@/components/product-image-carousel";
 import {
+  EMPTY_ADDRESS,
   KinshasaAddressForm,
   type AddressState,
 } from "@/components/kinshasa-address-form";
@@ -92,13 +93,7 @@ export default function WantedDetailPage() {
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
   const [images, setImages] = useState<string[]>([]);
-  const [address, setAddress] = useState<AddressState>({
-    city: "Kinshasa",
-    commune: "",
-    quartier: "",
-    avenue: "",
-    parcelle: "",
-  });
+  const [address, setAddress] = useState<AddressState>(EMPTY_ADDRESS);
   const [busy, setBusy] = useState(false);
   const [accepting, setAccepting] = useState<Offer | null>(null);
   const [intent, setIntent] = useState<"PICKUP" | "DELIVERY" | "SELLER_DROP">(
@@ -108,6 +103,7 @@ export default function WantedDetailPage() {
   const [waiver, setWaiver] = useState(false);
   const [contactPhone, setContactPhone] = useState("");
   const [shipCents, setShipCents] = useState(0);
+  const [shipError, setShipError] = useState<string | null>(null);
 
   usePageBack({ fallbackHref: "/wanted" });
 
@@ -149,30 +145,36 @@ export default function WantedDetailPage() {
   }, [id]);
 
   useEffect(() => {
-    if (!accepting || intent !== "DELIVERY") {
+    if (!accepting || intent !== "DELIVERY" || !address.city) {
       setShipCents(0);
+      setShipError(null);
       return;
     }
     const timer = window.setTimeout(() => {
-      void fetchJson<{ quote?: { shippingCents?: number } }>(
+      void fetchJson<{ quote?: { shippingCents?: number }; error?: string }>(
         "/api/shipping/quote",
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             shopId: accepting.shop.id,
-            city: address.city || "Kinshasa",
+            cityId: address.cityId ?? null,
+            city: address.city,
             commune: address.commune || null,
             lat: address.lat ?? null,
             lng: address.lng ?? null,
           }),
         },
-      ).then(({ data }) => setShipCents(data?.quote?.shippingCents ?? 0));
+      ).then(({ res, data }) => {
+        setShipCents(data?.quote?.shippingCents ?? 0);
+        setShipError(res.ok ? null : (data?.error ?? "Frais de transport indisponibles"));
+      });
     }, 400);
     return () => window.clearTimeout(timer);
   }, [
     accepting,
     intent,
+    address.cityId,
     address.city,
     address.commune,
     address.lat,
@@ -244,13 +246,7 @@ export default function WantedDetailPage() {
     setPhone("");
     setMessage("");
     setImages([]);
-    setAddress({
-      city: "Kinshasa",
-      commune: "",
-      quartier: "",
-      avenue: "",
-      parcelle: "",
-    });
+    setAddress(EMPTY_ADDRESS);
     notifyWantedUpdated(id);
     router.push("/");
   }
@@ -281,6 +277,10 @@ export default function WantedDetailPage() {
 
   async function checkout() {
     if (!accepting) return;
+    if (intent === "DELIVERY" && rail === "SHIPSHOP" && (!address.city || shipError)) {
+      toast.error(shipError ?? "Choisissez la ville de livraison");
+      return;
+    }
     if (rail === "OFF_PLATFORM" && !waiver) {
       toast.error(
         "Sans paiement ShipShop, pas de preuve ni de remboursement. Cochez l’avertissement.",
@@ -305,7 +305,7 @@ export default function WantedDetailPage() {
         paymentRail: rail,
         fulfillmentType: intent,
         waiver: rail === "OFF_PLATFORM" ? true : undefined,
-        deliveryCity: address.city || "Kinshasa",
+        deliveryCity: address.city || null,
         deliveryCommune: address.commune || null,
         deliveryQuartier: address.quartier || null,
         deliveryAvenue: address.avenue || null,
@@ -558,6 +558,11 @@ export default function WantedDetailPage() {
               ? ` + transport ${formatMoney(shipCents)}`
               : ""}
           </h2>
+          {intent === "DELIVERY" && shipError ? (
+            <p role="alert" className="text-xs text-amber-500">
+              {shipError}
+            </p>
+          ) : null}
           <p className="text-xs text-muted-foreground">
             Paiement ShipShop = traces, QR et 5 % à la remise, comme en boutique.
             Sans paiement ShipShop, pas de preuve ni de remboursement.

@@ -19,16 +19,17 @@ import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { usePromptDialog } from "@/components/use-prompt-dialog";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
+import { canResetPassword } from "@/lib/org-access";
 import { cn, formatMoney } from "@/lib/utils";
 import {
     Archive,
     CheckCircle2,
+    Gift,
     KeyRound,
     Package,
     Pencil,
     Power,
     PowerOff,
-    Radio,
     ShieldAlert,
     Store,
     Trash2,
@@ -68,7 +69,6 @@ type Vendor = {
   productsCount: number;
   ordersCount: number;
   productsByStatus: Record<string, number>;
-  products: ShopProduct[];
   owner: {
     id: string;
     name: string;
@@ -120,6 +120,22 @@ type RepublishPicker = {
 
 type Tab = "vendors" | "clients";
 
+/** Lignes affichées avant « Voir plus ». */
+const PAGE = 20;
+
+/** Articles d'une boutique : absents de la liste, trop lourds. */
+async function fetchShopProducts(shopId: string) {
+  const { res, data } = await fetchJson<{
+    products?: ShopProduct[];
+    error?: string;
+  }>(`/api/admin/vendors?shopId=${encodeURIComponent(shopId)}`);
+  if (!res.ok) {
+    toast.error(data?.error ?? "Articles non chargés");
+    return null;
+  }
+  return data?.products ?? [];
+}
+
 /** Le client a demandé la suppression de son compte depuis l'app. */
 function DeletionBadge({ at }: { at: string }) {
   return (
@@ -154,11 +170,13 @@ export default function AdminVendorsPage() {
   const [clients, setClients] = useState<Client[]>([]);
   const [tab, setTab] = useState<Tab>("vendors");
   const [q, setQ] = useState("");
+  const [shown, setShown] = useState(PAGE);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [productsPanel, setProductsPanel] = useState<ProductsPanel | null>(
     null,
   );
+  const [panelProducts, setPanelProducts] = useState<ShopProduct[]>([]);
   const [editing, setEditing] = useState<ShopProduct | null>(null);
   const [productBusy, setProductBusy] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
@@ -178,7 +196,9 @@ export default function AdminVendorsPage() {
   const [republishPicker, setRepublishPicker] =
     useState<RepublishPicker | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [isOrgOwner, setIsOrgOwner] = useState(false);
+  const [myRole, setMyRole] = useState<string | undefined>();
+  // Un admin ne change ni les rôles ni les cadeaux : le serveur le refuse.
+  const isOrgOwner = myRole === "owner";
 
   async function load() {
     const [{ res, data }, org] = await Promise.all([
@@ -189,7 +209,7 @@ export default function AdminVendorsPage() {
       }>("/api/admin/vendors"),
       fetchJson<{ myRole?: string; isOwner?: boolean }>("/api/org/members"),
     ]);
-    setIsOrgOwner(org.data?.myRole === "owner" || Boolean(org.data?.isOwner));
+    setMyRole(org.data?.myRole);
     if (res.status === 403) {
       setAllowed(false);
       setVendors([]);
@@ -206,6 +226,14 @@ export default function AdminVendorsPage() {
     setAllowed(true);
     setVendors(data?.vendors ?? []);
     setClients(data?.clients ?? []);
+  }
+
+  /** Après un changement d'article : la liste et le panneau ouvert. */
+  async function reloadProducts() {
+    if (productsPanel) {
+      setPanelProducts((await fetchShopProducts(productsPanel.shopId)) ?? []);
+    }
+    await load();
   }
 
   useEffect(() => {
@@ -263,17 +291,21 @@ export default function AdminVendorsPage() {
     load();
   }
 
-  function openProductsPanel(vendor: Vendor) {
-    if (!(vendor.products?.length > 0)) {
-      toast.message("Aucun produit pour cette boutique");
-      return;
-    }
+  async function openProductsPanel(vendor: Vendor) {
+    setBusyId(vendor.id);
+    const products = await fetchShopProducts(vendor.id);
+    setBusyId(null);
+    if (!products) return;
     setEditing(null);
+    setPanelProducts(products);
     setProductsPanel({ shopId: vendor.id, shopName: vendor.name });
   }
 
-  function openRepublishPicker(vendor: Vendor) {
-    const products = vendor.products ?? [];
+  async function openRepublishPicker(vendor: Vendor) {
+    setBusyId(vendor.id);
+    const products = await fetchShopProducts(vendor.id);
+    setBusyId(null);
+    if (!products) return;
     if (products.length === 0) {
       toast.message("Aucun produit pour cette boutique");
       return;
@@ -313,12 +345,6 @@ export default function AdminVendorsPage() {
     await shopAction(shopId, "activate_products", Array.from(selectedIds));
   }
 
-  const panelProducts = useMemo(() => {
-    if (!productsPanel) return [];
-    const vendor = vendors.find((v) => v.id === productsPanel.shopId);
-    return vendor?.products ?? [];
-  }, [productsPanel, vendors]);
-
   async function setProductStatus(id: string, status: "ACTIVE" | "HIDDEN") {
     setProductBusy(true);
     const { res, data } = await fetchJson<{ error?: string }>(
@@ -335,7 +361,7 @@ export default function AdminVendorsPage() {
       return;
     }
     toast.success(status === "HIDDEN" ? "Produit archivé" : "Produit republié");
-    await load();
+    await reloadProducts();
   }
 
   async function deleteProduct(p: ShopProduct) {
@@ -361,7 +387,7 @@ export default function AdminVendorsPage() {
     }
     toast.success("Produit supprimé");
     setEditing(null);
-    await load();
+    await reloadProducts();
   }
 
   async function saveProduct() {
@@ -391,7 +417,7 @@ export default function AdminVendorsPage() {
     }
     toast.success("Produit mis à jour");
     setEditing(null);
-    await load();
+    await reloadProducts();
   }
 
   async function archiveClient(c: Client) {
@@ -504,13 +530,14 @@ export default function AdminVendorsPage() {
     load();
   }
 
-  async function toggleLiveAccess(
+  /** Cadeaux hors live sans le badge Influenceur (`liveAccess` côté serveur). */
+  async function toggleGiftAccess(
     memberId: string,
     liveAccess: boolean,
     rowId: string,
   ) {
     if (!isOrgOwner) {
-      toast.error("Seul l'owner peut accorder l'accès live");
+      toast.error("Seul l'owner peut autoriser les cadeaux");
       return;
     }
     setBusyId(rowId);
@@ -524,10 +551,10 @@ export default function AdminVendorsPage() {
     );
     setBusyId(null);
     if (!res.ok) {
-      toast.error(data?.error ?? "Accès live non modifié");
+      toast.error(data?.error ?? "Cadeaux non modifiés");
       return;
     }
-    toast.success(liveAccess ? "Accès live accordé" : "Accès live retiré");
+    toast.success(liveAccess ? "Cadeaux autorisés" : "Cadeaux retirés");
     if (editingClient?.memberId === memberId) {
       setEditingClient({ ...editingClient, liveAccessGranted: liveAccess });
     }
@@ -753,14 +780,18 @@ export default function AdminVendorsPage() {
       <div className="mb-4">
         <h1 className="font-heading text-xl font-bold">Vendeurs & clients</h1>
         <p className="text-xs text-muted-foreground">
-          Clients = comptes sans boutique · Vendeurs = propriétaires de boutique
+          Vendeurs = propriétaires de boutique, le live leur est ouvert d&apos;office ·
+          Clients = comptes sans boutique
         </p>
       </div>
 
       <div className="mb-3 flex flex-wrap gap-1.5">
         <button
           type="button"
-          onClick={() => setTab("vendors")}
+          onClick={() => {
+            setTab("vendors");
+            setShown(PAGE);
+          }}
           className={cn(
             "rounded-lg px-3 py-1.5 text-[11px] font-semibold",
             tab === "vendors"
@@ -772,7 +803,10 @@ export default function AdminVendorsPage() {
         </button>
         <button
           type="button"
-          onClick={() => setTab("clients")}
+          onClick={() => {
+            setTab("clients");
+            setShown(PAGE);
+          }}
           className={cn(
             "rounded-lg px-3 py-1.5 text-[11px] font-semibold",
             tab === "clients"
@@ -787,7 +821,10 @@ export default function AdminVendorsPage() {
       <div className="mb-4">
         <Input
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setShown(PAGE);
+          }}
           placeholder={
             tab === "vendors"
               ? "Filtrer boutique, vendeur, email…"
@@ -799,7 +836,7 @@ export default function AdminVendorsPage() {
 
       {tab === "vendors" ? (
         <ul className="space-y-3">
-          {filteredVendors.map((v) => {
+          {filteredVendors.slice(0, shown).map((v) => {
             const busy = busyId === v.id;
             const kycStatus = v.owner?.kyc?.status ?? "NONE";
             return (
@@ -859,7 +896,7 @@ export default function AdminVendorsPage() {
                       {v.owner?.deletionRequestedAt ? (
                         <DeletionBadge at={v.owner.deletionRequestedAt} />
                       ) : null}
-                      {v.owner?.liveAccessGranted ? (
+                      {v.isActive ? (
                         <span className="rounded-full bg-[#ff2d45]/15 px-2 py-0.5 text-[10px] font-bold text-[#ff2d45]">
                           Live
                         </span>
@@ -934,7 +971,7 @@ export default function AdminVendorsPage() {
                     variant="outline"
                     className="gap-1"
                     disabled={busy || v.productsCount === 0}
-                    onClick={() => openProductsPanel(v)}
+                    onClick={() => void openProductsPanel(v)}
                   >
                     <Package className="size-3" />
                     Produits
@@ -945,7 +982,7 @@ export default function AdminVendorsPage() {
                     variant="outline"
                     className="gap-1"
                     disabled={busy || v.productsCount === 0}
-                    onClick={() => openRepublishPicker(v)}
+                    onClick={() => void openRepublishPicker(v)}
                   >
                     <CheckCircle2 className="size-3" />
                     Republier
@@ -1033,48 +1070,26 @@ export default function AdminVendorsPage() {
                               {role}
                             </Button>
                           ))}
-                          <Button
-                            size="sm"
-                            variant={
-                              v.owner.liveAccessGranted ? "default" : "outline"
-                            }
-                            className={cn(
-                              "gap-1",
-                              v.owner.liveAccessGranted &&
-                                "bg-[#ff2d45] hover:bg-[#ff4056]",
-                            )}
-                            disabled={busy || clientBusy}
-                            onClick={() =>
-                              void toggleLiveAccess(
-                                v.owner!.memberId!,
-                                !v.owner!.liveAccessGranted,
-                                v.id,
-                              )
-                            }
-                          >
-                            <Radio className="size-3" />
-                            {v.owner.liveAccessGranted
-                              ? "Live on"
-                              : "Accès live"}
-                          </Button>
                         </>
                       ) : null}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="gap-1"
-                        disabled={busy}
-                        onClick={() =>
-                          resetPassword(
-                            v.owner!.id,
-                            v.id,
-                            `${v.owner!.name} (${v.owner!.email})`,
-                          )
-                        }
-                      >
-                        <KeyRound className="size-3" />
-                        Reset MDP
-                      </Button>
+                      {canResetPassword(myRole, v.owner.role) ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="gap-1"
+                          disabled={busy}
+                          onClick={() =>
+                            resetPassword(
+                              v.owner!.id,
+                              v.id,
+                              `${v.owner!.name} (${v.owner!.email})`,
+                            )
+                          }
+                        >
+                          <KeyRound className="size-3" />
+                          Reset MDP
+                        </Button>
+                      ) : null}
                     </>
                   )}
                   {v.owner?.kyc?.status === "APPROVED" && v.owner.kyc.id && (
@@ -1101,7 +1116,7 @@ export default function AdminVendorsPage() {
         </ul>
       ) : (
         <ul className="space-y-3">
-          {filteredClients.map((c) => {
+          {filteredClients.slice(0, shown).map((c) => {
             const busy = busyId === c.id;
             return (
               <li
@@ -1123,11 +1138,6 @@ export default function AdminVendorsPage() {
                       <span className="rounded-full bg-muted/40 px-2 py-0.5 text-[10px] font-bold capitalize text-muted-foreground">
                         {c.role}
                       </span>
-                      {c.liveAccessGranted ? (
-                        <span className="rounded-full bg-[#ff2d45]/15 px-2 py-0.5 text-[10px] font-bold text-[#ff2d45]">
-                          Live
-                        </span>
-                      ) : null}
                       {c.disabledAt && (
                         <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-[10px] font-bold text-destructive">
                           Archivé
@@ -1174,26 +1184,6 @@ export default function AdminVendorsPage() {
                           {role}
                         </Button>
                       ))}
-                      <Button
-                        size="sm"
-                        variant={c.liveAccessGranted ? "default" : "outline"}
-                        className={cn(
-                          "gap-1",
-                          c.liveAccessGranted &&
-                            "bg-[#ff2d45] hover:bg-[#ff4056]",
-                        )}
-                        disabled={busy || clientBusy}
-                        onClick={() =>
-                          void toggleLiveAccess(
-                            c.memberId,
-                            !c.liveAccessGranted,
-                            c.id,
-                          )
-                        }
-                      >
-                        <Radio className="size-3" />
-                        {c.liveAccessGranted ? "Live on" : "Accès live"}
-                      </Button>
                     </>
                   ) : null}
                   {c.disabledAt ? (
@@ -1236,18 +1226,20 @@ export default function AdminVendorsPage() {
                     <Trash2 className="size-3" />
                     Supprimer
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="gap-1"
-                    disabled={busy || clientBusy}
-                    onClick={() =>
-                      resetPassword(c.id, c.id, `${c.name} (${c.email})`)
-                    }
-                  >
-                    <KeyRound className="size-3" />
-                    Reset MDP
-                  </Button>
+                  {canResetPassword(myRole, c.role) ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1"
+                      disabled={busy || clientBusy}
+                      onClick={() =>
+                        resetPassword(c.id, c.id, `${c.name} (${c.email})`)
+                      }
+                    >
+                      <KeyRound className="size-3" />
+                      Reset MDP
+                    </Button>
+                  ) : null}
                 </div>
               </li>
             );
@@ -1259,6 +1251,16 @@ export default function AdminVendorsPage() {
           )}
         </ul>
       )}
+      {(tab === "vendors" ? filteredVendors : filteredClients).length > shown ? (
+        <Button
+          variant="outline"
+          className="mt-3 w-full"
+          onClick={() => setShown((n) => n + PAGE)}
+        >
+          Voir plus (
+          {(tab === "vendors" ? filteredVendors : filteredClients).length - shown})
+        </Button>
+      ) : null}
 
       <Dialog
         open={!!republishPicker}
@@ -1632,36 +1634,27 @@ export default function AdminVendorsPage() {
               editingVendorOwner.memberId &&
               editingVendorOwner.role !== "owner" ? (
                 <div className="space-y-1">
-                  <Label>Accès live boutique</Label>
+                  <Label>Cadeaux hors live</Label>
                   <Button
                     type="button"
                     size="sm"
-                    variant={
-                      editingVendorOwner.liveAccessGranted
-                        ? "default"
-                        : "outline"
-                    }
-                    className={cn(
-                      "gap-1",
-                      editingVendorOwner.liveAccessGranted &&
-                        "bg-[#ff2d45] hover:bg-[#ff4056]",
-                    )}
+                    variant={editingVendorOwner.liveAccessGranted ? "default" : "outline"}
+                    className="gap-1"
                     disabled={clientBusy}
                     onClick={() =>
-                      void toggleLiveAccess(
+                      void toggleGiftAccess(
                         editingVendorOwner.memberId!,
                         !editingVendorOwner.liveAccessGranted,
                         editingVendorOwner.shopId,
                       )
                     }
                   >
-                    <Radio className="size-3" />
-                    {editingVendorOwner.liveAccessGranted
-                      ? "Live accordé — retirer"
-                      : "Accorder l'accès live"}
+                    <Gift className="size-3" />
+                    {editingVendorOwner.liveAccessGranted ? "Autorisés — retirer" : "Autoriser"}
                   </Button>
                   <p className="text-[11px] text-muted-foreground">
-                    Sans accès owner, le live suit le badge Influenceur.
+                    Reçoit des cadeaux sans le badge Influenceur. Le live, lui, est
+                    ouvert à tous les vendeurs.
                   </p>
                 </div>
               ) : null}
@@ -1754,34 +1747,27 @@ export default function AdminVendorsPage() {
               ) : null}
               {isOrgOwner && editingClient.role !== "owner" ? (
                 <div className="space-y-1">
-                  <Label>Accès live</Label>
+                  <Label>Cadeaux hors live</Label>
                   <Button
                     type="button"
                     size="sm"
-                    variant={
-                      editingClient.liveAccessGranted ? "default" : "outline"
-                    }
-                    className={cn(
-                      "gap-1",
-                      editingClient.liveAccessGranted &&
-                        "bg-[#ff2d45] hover:bg-[#ff4056]",
-                    )}
+                    variant={editingClient.liveAccessGranted ? "default" : "outline"}
+                    className="gap-1"
                     disabled={clientBusy}
                     onClick={() =>
-                      void toggleLiveAccess(
+                      void toggleGiftAccess(
                         editingClient.memberId,
                         !editingClient.liveAccessGranted,
                         editingClient.id,
                       )
                     }
                   >
-                    <Radio className="size-3" />
-                    {editingClient.liveAccessGranted
-                      ? "Live accordé — retirer"
-                      : "Accorder l'accès live"}
+                    <Gift className="size-3" />
+                    {editingClient.liveAccessGranted ? "Autorisés — retirer" : "Autoriser"}
                   </Button>
                   <p className="text-[11px] text-muted-foreground">
-                    Sans accès owner, le live suit le badge Influenceur.
+                    Reçoit des cadeaux sans le badge Influenceur. Le live, lui, est
+                    ouvert à tous les vendeurs.
                   </p>
                 </div>
               ) : null}

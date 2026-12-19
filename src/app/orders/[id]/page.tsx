@@ -107,6 +107,15 @@ type OrderDetail = {
     createdAt: string;
   }[];
   issues?: OrderIssue[];
+  supportRefund?: {
+    status: string;
+    refundCents: number;
+    shippingRefundCents: number;
+    sellerDueCents: number | null;
+    currency: string;
+    dueDeadline: string | null;
+    refundedAt: string | null;
+  } | null;
   buyerId?: string;
   buyer?: { id: string; name?: string | null };
 };
@@ -316,6 +325,7 @@ function OrderInner() {
   const canReport =
     (order.status === "DELIVERED" || order.status === "PICKED_UP") &&
     handedOver &&
+    !order.supportRefund &&
     !(order.issues ?? []).some((i) =>
       ["OPEN", "SELLER_REPLIED"].includes(i.status),
     );
@@ -339,6 +349,13 @@ function OrderInner() {
               : t("buy.held")}
         </p>
       </div>
+      {order.supportRefund && (
+        <SupportRefundCard
+          refund={order.supportRefund}
+          shippingCents={order.shippingCents}
+          isBuyer={isBuyer}
+        />
+      )}
       <div className="mb-4 grid grid-cols-3 gap-1 text-center text-[10px] font-semibold">
         <div
           className={cn(
@@ -741,12 +758,71 @@ function OrderInner() {
         </Button>
       )}
 
-      {handedOver && !canRefund && (
+      {handedOver && !canRefund && !order.supportRefund && (
         <p className="mt-4 text-center text-[11px] text-muted-foreground">
-          Remise confirmée — remboursement fermé. Utilisez « Signaler un souci »
-          si besoin.
+          Remise confirmée : l&apos;annulation est fermée. En cas de problème,
+          utilisez « Signaler un souci » : l&apos;équipe ShipShop peut accorder
+          un remboursement.
         </p>
       )}
+    </div>
+  );
+}
+
+/** Remboursement après remise décidé par l'équipe ShipShop. */
+function SupportRefundCard({
+  refund,
+  shippingCents,
+  isBuyer,
+}: {
+  refund: NonNullable<OrderDetail["supportRefund"]>;
+  shippingCents: number;
+  isBuyer: boolean;
+}) {
+  const amount = formatMoney(refund.refundCents, refund.currency);
+  const pending = refund.status === "PENDING_FUNDS";
+  const deadline = refund.dueDeadline
+    ? new Date(refund.dueDeadline).toLocaleDateString("fr-FR")
+    : null;
+  const due =
+    refund.sellerDueCents != null
+      ? formatMoney(refund.sellerDueCents, refund.currency)
+      : null;
+  return (
+    <div
+      className={cn(
+        "mb-4 rounded-2xl border p-4 text-sm",
+        pending
+          ? "border-amber-500/40 bg-amber-500/10"
+          : "border-trust/40 bg-trust/10",
+      )}
+      role="status"
+    >
+      <p className="font-semibold">
+        {pending
+          ? `Remboursement de ${amount} accordé`
+          : `${amount} remboursés${isBuyer ? " sur votre solde" : " au client"}`}
+      </p>
+      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+        {pending
+          ? isBuyer
+            ? `La boutique doit d'abord rendre l'argent de la vente${deadline ? `, au plus tard le ${deadline}` : ""}. Vous serez remboursé automatiquement.`
+            : `Il faut ${due ?? amount} sur votre portefeuille${deadline ? ` avant le ${deadline}` : ""}. Passé ce délai, vos boutiques sont suspendues.`
+          : "Décision de l'équipe ShipShop après le signalement."}
+        {shippingCents > 0
+          ? refund.shippingRefundCents > 0
+            ? " Les frais de livraison sont inclus : le livreur n'a pas récupéré l'article."
+            : " Les frais de livraison ne sont pas remboursés : le livreur avait récupéré l'article."
+          : ""}
+      </p>
+      {pending && !isBuyer ? (
+        <Link
+          href="/wallet"
+          className="mt-3 inline-flex h-8 items-center rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground"
+        >
+          Recharger mon portefeuille
+        </Link>
+      ) : null}
     </div>
   );
 }

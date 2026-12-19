@@ -44,6 +44,7 @@ model User {
   orders                 Order[]                 @relation("BuyerOrders")
   cartItems              CartItem[]
   likes                  ProductLike[]
+  favorites              ProductFavorite[]
   conversationsBuy       Conversation[]          @relation("ConversationBuyer")
   messagesSent           Message[]
   deliveryEvents         DeliveryEvent[]
@@ -65,6 +66,7 @@ model User {
   paymentAudits          PaymentAudit[]
   shopHandovers          ShopHandover[]
   productDwells          ProductDwell[]
+  productSheetVisits     ProductSheetVisit[]
   courierProfile         Courier?
   withdrawals            Withdrawal[]
   appNotices             AppNotice[]
@@ -114,6 +116,7 @@ model User {
   courierCompanies       CourierCompanyMember[]  @relation("CourierCompanyMember")
   customerNotes          ShopCustomerNote[]      @relation("ShopCustomerNoteCustomer")
   customerNotesWritten   ShopCustomerNote[]      @relation("ShopCustomerNoteAuthor")
+  addresses              UserAddress[]
 
   @@unique([email])
   @@map("user")
@@ -302,6 +305,13 @@ model Shop {
   fxRateUpdatedAt         DateTime?
   lat                     Float        @default(-4.305)
   lng                     Float        @default(15.311)
+  /// Ville de la boutique ; le pays et la province s'en déduisent.
+  /// Null = pas encore renseignée (déduite du GPS pour les devis).
+  cityId                  String?
+  city                    City?        @relation(fields: [cityId], references: [id], onDelete: SetNull)
+  commune                 String?
+  quartier                String?
+  address                 String?
   isActive                Boolean      @default(true)
   /// Vitrine auto pour céder un article d’occasion (sans boutique magasin)
   isOccasionStall         Boolean      @default(false)
@@ -360,6 +370,7 @@ model Shop {
   @@unique([name])
   @@index([organizationId])
   @@index([ownerUserId])
+  @@index([cityId])
   @@map("shop")
 }
 
@@ -500,10 +511,12 @@ model Product {
   orders           Order[]
   cartItems        CartItem[]
   likes            ProductLike[]
+  favorites        ProductFavorite[]
   comments         ProductComment[]
   conversations    Conversation[]
   shares           ProductShare[]
   dwells           ProductDwell[]
+  sheetVisits      ProductSheetVisit[]
   wantedOffer      WantedOffer?
   boosts           ShopBoost[]
   creatorShares    ProductCreatorShare[]
@@ -536,6 +549,39 @@ model ProductLike {
   @@unique([userId, productId])
   @@index([productId])
   @@map("product_like")
+}
+
+/// Favori : article gardé pour plus tard. Privé, sans message au vendeur
+/// (contrairement au « J'aime »), qui n'en voit que le nombre.
+model ProductFavorite {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
+  @@index([productId, createdAt])
+  @@map("product_favorite")
+}
+
+/// Visite de la fiche produit et temps réellement passé dessus. Une reprise
+/// dans les 30 min prolonge la même visite (voir src/lib/product-sheet.ts).
+model ProductSheetVisit {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  durationMs Int      @default(0)
+  startedAt  DateTime @default(now())
+  lastAt     DateTime @default(now())
+
+  @@index([userId, productId, lastAt])
+  @@index([productId])
+  @@index([lastAt])
+  @@map("product_sheet_visit")
 }
 
 /// Temps passé à regarder un produit (fiche ou feed).
@@ -794,10 +840,53 @@ model OrderIssue {
   resolvedAt     DateTime?
 
   messages Message[]
+  refund   OrderRefund?
 
   @@index([orderId, status])
   @@index([shopId, status])
   @@map("order_issue")
+}
+
+/// Remboursement APRÈS remise, décidé par l'équipe ShipShop sur un
+/// signalement (« Signaler un souci »). Montants figés à la décision.
+/// PENDING_FUNDS : le portefeuille du vendeur ne couvre pas encore ce qu'il
+/// a reçu pour la vente ; l'acheteur est remboursé dès qu'il le couvre
+/// (tâche périodique). Délai dépassé : boutiques du vendeur suspendues.
+model OrderRefund {
+  id                  String      @id @default(cuid())
+  orderId             String      @unique
+  order               Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  issueId             String?     @unique
+  issue               OrderIssue? @relation(fields: [issueId], references: [id], onDelete: SetNull)
+  shopId              String
+  buyerId             String
+  /// Vendeur payé à la remise (portefeuille repris)
+  sellerUserId        String
+  /// Membre de l'équipe ShipShop qui a décidé
+  decidedById         String
+  note                String?
+  currency            String
+  productRefundCents  Int
+  /// Transport remboursé seulement si le livreur n'a pas récupéré l'article
+  shippingRefundCents Int         @default(0)
+  /// Total versé à l'acheteur
+  refundCents         Int
+  /// À reprendre au vendeur : net versé à la remise + ShipCash
+  sellerDueCents      Int
+  /// PENDING_FUNDS | REFUNDED
+  status              String      @default("PENDING_FUNDS")
+  dueDeadline         DateTime?
+  suspendedAt         DateTime?
+  refundedAt          DateTime?
+  /// Détail figé (net vendeur, ShipCash, commission, créateur, livreur)
+  breakdown           Json?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  @@index([status, dueDeadline])
+  @@index([sellerUserId, status])
+  @@index([shopId, status])
+  @@map("order_refund")
 }
 
 // ─── Domain: cart ───────────────────────────────────────────────────
@@ -818,6 +907,92 @@ model CartItem {
 
 // ─── Domain: delivery zones & couriers ───────────────────────────────
 
+/// Pays du référentiel, clé ISO 3166-1 alpha-2 (CD, AO, CG…).
+model Country {
+  iso2      String     @id
+  iso3      String     @unique
+  name      String
+  /// ISO 4217
+  currency  String
+  dialCode  String
+  /// Fuseau IANA par défaut ; une province peut avoir le sien
+  timezone  String
+  isActive  Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  provinces Province[]
+  cities    City[]
+
+  @@map("geo_country")
+}
+
+/// Province, région ou département, clé ISO 3166-2 (CD-KN, AO-LUA…).
+model Province {
+  id         String   @id
+  countryIso String
+  country    Country  @relation(fields: [countryIso], references: [iso2], onDelete: Restrict)
+  name       String
+  timezone   String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  cities     City[]
+
+  @@unique([countryIso, name])
+  @@map("geo_province")
+}
+
+/// Ville du référentiel. La livraison locale y est ouverte dès qu'elle a au
+/// moins une zone de livraison active.
+model City {
+  /// Identifiant stable : pays + nom d'origine (CD-KINSHASA)
+  id         String         @id
+  countryIso String
+  country    Country        @relation(fields: [countryIso], references: [iso2], onDelete: Restrict)
+  provinceId String?
+  province   Province?      @relation(fields: [provinceId], references: [id], onDelete: Restrict)
+  name       String
+  /// Nom sans accent, en minuscules : recherche et doublons
+  slug       String
+  lat        Float
+  lng        Float
+  isActive   Boolean        @default(true)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  zones      DeliveryZone[]
+  shops      Shop[]
+  orders     Order[]
+  addresses  UserAddress[]
+
+  @@unique([countryIso, slug])
+  @@index([provinceId])
+  @@map("geo_city")
+}
+
+/// Adresse de livraison enregistrée par un client. Une seule par défaut.
+model UserAddress {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Maison, Bureau…
+  label        String?
+  cityId       String
+  city         City     @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  commune      String?
+  quartier     String?
+  avenue       String?
+  parcelle     String?
+  lat          Float?
+  lng          Float?
+  contactPhone String?
+  isDefault    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@map("user_address")
+}
+
 enum ZoneKind {
   CENTER
   REMOTE
@@ -833,7 +1008,10 @@ enum DeliveryPricingMode {
 model DeliveryZone {
   id             String              @id @default(cuid())
   name           String
-  commune        String              @unique
+  /// Unique dans sa ville (deux villes peuvent avoir une commune du même nom)
+  commune        String
+  cityId         String
+  city           City                @relation(fields: [cityId], references: [id], onDelete: Restrict)
   kind           ZoneKind
   pricingMode    DeliveryPricingMode @default(PER_KM)
   baseCents      Int
@@ -855,6 +1033,7 @@ model DeliveryZone {
   orders    Order[]
   shopRates ShopDeliveryRate[]
 
+  @@unique([cityId, commune])
   @@map("delivery_zone")
 }
 
@@ -1277,6 +1456,9 @@ model Order {
   amountCents         Int             @default(0)
   fulfillmentType     FulfillmentType @default(PICKUP)
   deliveryCity        String?
+  /// Ville du référentiel (null : commande antérieure ou ville inconnue)
+  deliveryCityId      String?
+  deliveryCityRef     City?           @relation(fields: [deliveryCityId], references: [id], onDelete: SetNull)
   deliveryAddress     String?
   deliveryCommune     String?
   deliveryQuartier    String?
@@ -1344,12 +1526,14 @@ model Order {
   deliveryProofs    DeliveryProof[]
   deliveryIncidents DeliveryIncident[]
   parcelLabel       ParcelLabel?
+  supportRefund     OrderRefund?
 
   @@index([buyerId, createdAt])
   @@index([buyerId, status, createdAt])
   @@index([shopId, status])
   @@index([status, createdAt])
   @@index([courierId])
+  @@index([deliveryCityId])
   @@index([handoverId])
   @@index([attributedCreatorId])
   @@index([shopId, purchaseType, status])
@@ -1421,6 +1605,10 @@ model ShopBoost {
   visibleSec        Int       @default(0)
   productViews      Int       @default(0)
   likes             Int       @default(0)
+  favorites         Int       @default(0)
+  /// Visites de la fiche et temps total passé dessus (secondes)
+  sheetVisits       Int       @default(0)
+  sheetSec          Int       @default(0)
   shares            Int       @default(0)
   comments          Int       @default(0)
   shopVisits        Int       @default(0)
@@ -1484,13 +1672,13 @@ model BoostUserExposure {
 
 /// Position de fil par visiteur (contenus servis) + garde-fous anti-abus.
 model BoostViewer {
-  viewer     String   @id
-  position   Int      @default(0)
+  viewer     String    @id
+  position   Int       @default(0)
   hourKey    String?
-  hourEvents Int      @default(0)
+  hourEvents Int       @default(0)
   /// Activité anormale : ses événements ne sont plus comptés
   flaggedAt  DateTime?
-  updatedAt  DateTime @default(now()) @updatedAt
+  updatedAt  DateTime  @default(now()) @updatedAt
 
   @@map("boost_viewer")
 }
@@ -1529,8 +1717,11 @@ model BoostInteraction {
   boostId   String
   boost     ShopBoost @relation(fields: [boostId], references: [id], onDelete: Cascade)
   viewer    String
-  /// CLICK | PRODUCT_VIEW | LIKE | SHARE | COMMENT | SHOP_VISIT | ADD_TO_CART
+  /// CLICK | PRODUCT_VIEW | SHEET_TIME | LIKE | FAVORITE | SHARE | COMMENT |
+  /// SHOP_VISIT | ADD_TO_CART
   kind      String
+  /// SHEET_TIME : durée de la visite (ms)
+  valueMs   Int?
   dedupeKey String    @unique
   serveId   String?
   /// CLIENT (jeton signé vérifié) | SERVER (ligne métier relue par le job)
@@ -2083,6 +2274,9 @@ model PushDevice {
   token          String    @unique
   /// ios | android
   platform       String
+  /// expo = push Expo (APNs / FCM) ; pull = le téléphone vient chercher ses
+  /// notifications (/api/push/inbox), jeton interne `pull:<uuid>`
+  transport      String    @default("expo")
   deviceName     String?
   appVersion     String?
   locale         String?
@@ -2149,6 +2343,7 @@ model PushDelivery {
   device           PushDevice      @relation(fields: [deviceId], references: [id], onDelete: Cascade)
   ticketId         String?
   /// ACCEPTED | DELIVERED_TO_PROVIDER | FAILED | OPENED
+  /// transport pull : WAITING (à retirer) | FETCHED (affichée) | EXPIRED
   status           String
   errorCode        String?
   receiptCheckedAt DateTime?
@@ -2158,12 +2353,17 @@ model PushDelivery {
   @@index([status, createdAt])
   @@index([ticketId])
   @@index([jobId])
+  @@index([deviceId, status, createdAt])
   @@map("push_delivery")
 }
 
 model NotificationPreference {
   userId          String   @id
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Interrupteur général (les alertes de sécurité passent toujours)
+  enabled         Boolean  @default(true)
+  sound           Boolean  @default(true)
+  vibration       Boolean  @default(true)
   messages        Boolean  @default(true)
   orders          Boolean  @default(true)
   delivery        Boolean  @default(true)

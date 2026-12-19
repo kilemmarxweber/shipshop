@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { DeliveryPricingMode, ZoneKind } from "@/generated/prisma/client";
+import { DeliveryPricingMode, Prisma, ZoneKind } from "@/generated/prisma/client";
 import { requirePlatformDeliveryAdmin } from "@/lib/delivery-access";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
@@ -74,6 +74,9 @@ export async function PATCH(
     );
     return NextResponse.json({ zone });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return NextResponse.json({ error: "Cette commune existe déjà dans la ville" }, { status: 409 });
+    }
     const message =
       error instanceof Error ? error.message : "Mise à jour impossible";
     return NextResponse.json({ error: message }, { status: 400 });

@@ -38,6 +38,11 @@ LEFT JOIN wallet_transaction clw
   ON clw.reference = 'CLW-' || LEFT(o.id, 8) AND clw.metadata ->> 'orderId' = o.id
 WHERE o."escrowReleasedAt" IS NOT NULL
   AND o.status IN ('CANCELLED', 'REFUNDED')
+  AND NOT EXISTS ( -- remboursements décidés par le support : normaux
+    SELECT 1 FROM wallet_transaction ref
+    WHERE ref.reference = 'REF-' || LEFT(o.id, 8)
+      AND ref.metadata ->> 'orderId' = o.id
+      AND ref.metadata ->> 'orderRefundId' IS NOT NULL)
 ORDER BY e."createdAt" DESC NULLS LAST
 LIMIT 200;
 -- declenche_par = 'acheteur' : remboursé en gardant l'article (à examiner).
@@ -49,6 +54,31 @@ FROM "order" o
 JOIN product p ON p.id = o."productId"
 WHERE o."escrowReleasedAt" IS NOT NULL
   AND o.status IN ('CANCELLED', 'REFUNDED')
+  AND NOT EXISTS ( -- remboursements décidés par le support : normaux
+    SELECT 1 FROM wallet_transaction ref
+    WHERE ref.reference = 'REF-' || LEFT(o.id, 8)
+      AND ref.metadata ->> 'orderId' = o.id
+      AND ref.metadata ->> 'orderRefundId' IS NOT NULL)
 GROUP BY p.currency;
+
+\echo '3. Commandes remboursées puis remises en route : vendeur payé quand même'
+SELECT o.id               AS commande,
+       s.slug             AS boutique,
+       o.status,
+       ref.currency,
+       ref."amountCents"  AS rembourse_acheteur,
+       ref."createdAt"    AS rembourse_le,
+       esc."amountCents"  AS verse_au_vendeur,
+       esc."createdAt"    AS vendeur_paye_le
+FROM wallet_transaction ref
+JOIN "order" o ON o.id = ref.metadata ->> 'orderId'
+JOIN shop s    ON s.id = o."shopId"
+JOIN wallet_transaction esc
+  ON esc.reference = 'ESC-' || LEFT(o.id, 8) AND esc.metadata ->> 'orderId' = o.id
+WHERE ref.type = 'REFUND' AND ref.status = 'SUCCESS'
+  AND ref.reference = 'REF-' || LEFT(o.id, 8)
+  AND esc."createdAt" > ref."createdAt"
+ORDER BY esc."createdAt" DESC
+LIMIT 200;
 
 ROLLBACK;

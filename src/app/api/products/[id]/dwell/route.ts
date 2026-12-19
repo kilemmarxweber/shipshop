@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { recordFunnelEvent } from "@/lib/commerce-funnel";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { recordSheetTime } from "@/lib/product-sheet";
 import { getSession } from "@/lib/session";
 import { recordUserActivity } from "@/lib/growth/activity";
 
@@ -42,9 +43,19 @@ export async function POST(
     const newView =
       !existing || Date.now() - existing.lastSeenAt.getTime() > 30 * 60_000;
 
-    if (newView) {
+    // Fiche : visite et temps à part. Une ouverture compte même si l'article
+    // vient d'être vu dans le fil (avant, elle était perdue pendant 30 min).
+    const sheet =
+      body.source === "product"
+        ? await recordSheetTime({
+            userId: session.user.id,
+            productId: id,
+            deltaMs: body.deltaMs,
+          })
+        : null;
+    if (sheet ? sheet.newVisit : newView) {
       await recordFunnelEvent(prisma, {
-        kind: body.source === "product" ? "PRODUCT" : "FEED",
+        kind: sheet ? "PRODUCT" : "FEED",
         productId: id,
         userId: session.user.id,
         source: body.source ?? "feed",

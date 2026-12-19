@@ -254,7 +254,8 @@ export const TOPICS: KnowledgeTopic[] = [
       "Désolé pour le souci. Je ne peux pas annuler ni rembourser moi-même, mais voici quoi faire :\n" +
       "1. Ne confirme pas la réception si le colis n’est pas conforme : le vendeur n’est pas encore payé.\n" +
       "2. Écris au vendeur depuis la commande.\n" +
-      "3. Sans solution, contacte le support depuis Aide.",
+      "3. Souci découvert après la remise : ouvre ta commande et touche « Signaler un souci » dans les 48 heures. L’équipe ShipShop peut t’accorder un remboursement : l’article en entier, et la livraison seulement si le livreur n’a jamais récupéré l’article.\n" +
+      "4. Sans solution, contacte le support depuis Aide.",
     links: [
       route("orders", "Mes commandes", "/orders"),
       route("aide", "Aide / support", "/legal/aide"),

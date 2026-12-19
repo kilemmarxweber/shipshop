@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { reachablePhone } from "@/lib/phone";
+import { shopLocationData } from "@/lib/geo/cities";
+import { SHOP_LOCATION_SELECT, shopLocationBodySchema } from "@/lib/geo/shop-location";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { isPublicUploadPath } from "@/lib/upload-url";
@@ -34,6 +36,7 @@ const updateSchema = z
     lat: z.number().min(-90).max(90).optional(),
     lng: z.number().min(-180).max(180).optional(),
   })
+  .merge(shopLocationBodySchema)
   .merge(shopSocialBodySchema)
   .merge(shopContactBodySchema);
 
@@ -60,6 +63,7 @@ export async function GET(
           isActive: true,
           contactPhone: true,
           contactEmail: true,
+          ...SHOP_LOCATION_SELECT,
           ...SHOP_HOURS_SELECT,
           ...SHOP_SOCIAL_SELECT,
           owner: {
@@ -157,7 +161,9 @@ export async function GET(
         categories: Object.entries(categoryCounts)
           .map(([id, count]) => ({ id, count }))
           .sort((a, b) => b.count - a.count),
-        addressHint: addressHint ?? "Kinshasa, RDC",
+        addressHint:
+          addressHint ??
+          (shop.city ? [shop.commune, shop.city.name, shop.city.country.name].filter(Boolean).join(", ") : null),
         // Contact de la boutique s'il est renseigné, sinon celui du vendeur.
         contactPhone: shopPhone ?? reachablePhone(shop.owner?.phone),
         contactEmail: shopEmail ?? null,
@@ -206,10 +212,9 @@ export async function PATCH(
       body.name !== undefined && body.name !== shop.name
         ? await assertUniqueShopName(body.name, shop.id)
         : undefined;
-    const contact = shopContactData(
-      body,
-      await accountCountryIso(shop.ownerUserId ?? session.user.id),
-    );
+    const countryIso = await accountCountryIso(shop.ownerUserId ?? session.user.id);
+    const contact = shopContactData(body, countryIso);
+    const location = await shopLocationData(body, { countryIso, current: shop });
 
     let hoursData: ReturnType<typeof normalizeShopHours> | undefined;
     if (body.alwaysOpen !== undefined) {
@@ -253,9 +258,7 @@ export async function PATCH(
                 workDays: hoursData.workDays,
               }
             : {}),
-          ...(typeof body.lat === "number" && typeof body.lng === "number"
-            ? { lat: body.lat, lng: body.lng }
-            : {}),
+          ...location,
           ...(body.tiktokUrl !== undefined
             ? {
                 tiktokUrl: normalizeSocialLink(
@@ -296,6 +299,7 @@ export async function PATCH(
           fxCdfPerUsd: true,
           fxKwPerUsd: true,
           fxRateUpdatedAt: true,
+          ...SHOP_LOCATION_SELECT,
           ...SHOP_HOURS_SELECT,
           ...SHOP_SOCIAL_SELECT,
         },

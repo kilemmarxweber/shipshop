@@ -55,7 +55,7 @@ async function tick() {
   if (now - lastRefundDue > REFUND_DUE_INTERVAL_MS) {
     lastRefundDue = now;
     const due = await runRefundDueJob();
-    if (due.checked) console.log("[notify-worker] preorder refunds due", JSON.stringify(due));
+    if (due.checked || due.orders.checked) console.log("[notify-worker] refunds due", JSON.stringify(due));
   }
   if (now - lastCourierRetry > COURIER_RETRY_INTERVAL_MS) {
     lastCourierRetry = now;

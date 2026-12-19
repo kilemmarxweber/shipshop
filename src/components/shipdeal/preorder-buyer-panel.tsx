@@ -6,6 +6,7 @@
  * demande d'annulation.
  */
 import {
+  EMPTY_ADDRESS,
   KinshasaAddressForm,
   type AddressState,
 } from "@/components/kinshasa-address-form";
@@ -56,16 +57,6 @@ export type BuyerPreorderDeal = {
   refundDueAt?: string | null;
   refundDueDeadline?: string | null;
   fulfillments: PreorderFulfillment[];
-};
-
-const EMPTY_ADDRESS: AddressState = {
-  city: "Kinshasa",
-  commune: "",
-  quartier: "",
-  avenue: "",
-  parcelle: "",
-  lat: null,
-  lng: null,
 };
 
 export function PreorderBuyerPanel<T extends BuyerPreorderDeal>({

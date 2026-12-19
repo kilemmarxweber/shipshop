@@ -27,6 +27,7 @@ import { useI18n } from "@/components/i18n-provider";
 import { PageLoader } from "@/components/page-loader";
 
 type Prefs = {
+  enabled: boolean;
   messages: boolean;
   orders: boolean;
   delivery: boolean;
@@ -137,6 +138,16 @@ export default function NotificationSettingsPage() {
         <span>{t("notifPrefs.appHint")}</span>
       </div>
 
+      <Section title={t("notifPrefs.sectionPhone")}>
+        <ToggleRow
+          Icon={Bell}
+          label={t("notifPrefs.all")}
+          hint={t("notifPrefs.allHint")}
+          checked={prefs.enabled}
+          onChange={(v) => void save({ enabled: v })}
+        />
+      </Section>
+
       <Section title={t("notifPrefs.sectionCategories")}>
         {categories.map(({ key, Icon, label, hint, disabled }) => (
           <ToggleRow
@@ -144,8 +155,8 @@ export default function NotificationSettingsPage() {
             Icon={Icon}
             label={label}
             hint={hint}
-            checked={prefs[key] && !disabled}
-            disabled={disabled}
+            checked={prefs.enabled && prefs[key] && !disabled}
+            disabled={disabled || !prefs.enabled}
             onChange={(v) => void save({ [key]: v })}
           />
         ))}

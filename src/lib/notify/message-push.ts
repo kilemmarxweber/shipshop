@@ -7,13 +7,14 @@
  * - Une notification par conversation sur l'appareil (tag Android /
  *   threadId iOS) : le dernier message remplace le précédent.
  * - Idempotent : `msg:<messageId>:<userId>`.
+ * - Réglage « Aperçu du message » coupé : expéditeur seul, jamais le texte.
  * - Textes de repli dans la langue de chaque destinataire (`User.locale`,
  *   dictionnaire `push` de lib/i18n/dictionaries.ts).
  */
 import { after } from "next/server";
 import { publicAppUrl } from "@/lib/email/email-layout";
 import { dictionaries } from "@/lib/i18n/dictionaries";
-import { enqueueNotificationSafe } from "@/lib/notify/engine";
+import { enqueueNotificationSafe, loadPreferences } from "@/lib/notify/engine";
 import { messagePreview, pushImageUrl } from "@/lib/notify/routing";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { normalizeUserLocale } from "@/lib/user-locale";
@@ -86,14 +87,16 @@ export async function notifyNewMessage(input: {
     publicAppUrl(),
   );
 
+  const prefsOf = await loadPreferences(recipients);
   let created = 0;
   for (const userId of recipients) {
+    const preview = prefsOf(userId).messagePreview;
     const text = dictionaries[normalizeUserLocale(locales.get(userId))].push;
     const buyerName = conversation.buyer.name?.trim() || text.someClient;
     const title = fromBuyer
       ? `${buyerName} · ${conversation.shop.name}`
       : conversation.shop.name;
-    const body = messagePreview(input.body, text.newMessage);
+    const body = preview ? messagePreview(input.body, text.newMessage) : text.newMessage;
     const res = await enqueueNotificationSafe({
       userId,
       eventType: input.urgent ? "MESSAGE_URGENT" : "MESSAGE_NEW",
@@ -106,7 +109,9 @@ export async function notifyNewMessage(input: {
         conversationId: conversation.id,
         messageId: input.messageId,
         ...(imageUrl ? { imageUrl } : {}),
-        ...(conversation.product?.title ? { productTitle: conversation.product.title } : {}),
+        ...(preview && conversation.product?.title
+          ? { productTitle: conversation.product.title }
+          : {}),
       },
       dedupeKey: `msg:${input.messageId}:${userId}`,
       groupKey: `conv-${conversation.id}`,

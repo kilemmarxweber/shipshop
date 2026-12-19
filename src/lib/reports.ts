@@ -48,9 +48,10 @@ export async function resolveReportScope(userId: string) {
   const { org, isOwner } = await assertChipShopOwner(userId);
 
   if (isOwner) {
+    // Toute la plateforme, quelle que soit l'organisation de la boutique.
     const shops = await withDbRetry(() =>
       prisma.shop.findMany({
-        where: { organizationId: org.id, isActive: true },
+        where: { isActive: true },
         select: {
           id: true,
           name: true,

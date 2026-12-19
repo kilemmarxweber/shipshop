@@ -1,5 +1,10 @@
 /**
- * Remboursement en attente de l'avance vendeur (ShipDeal 2.0).
+ * Remboursements en attente de l'argent du vendeur.
+ *
+ * Deux origines, mêmes règles (délai, blocages, suspension) :
+ * - l'avance d'une précommande annulée (ShipDeal 2.0, ci-dessous) ;
+ * - un remboursement après remise décidé par l'équipe ShipShop
+ *   (`OrderRefund`, voir `src/lib/order-refund.ts`).
  *
  * Une boutique vérifiée reçoit le prix net d'une précommande dès le
  * paiement (`advance.ts`). Si elle annule (ou accepte une annulation) alors
@@ -48,6 +53,11 @@ export function refundDueWhere(ownerUserId: string): Prisma.ShipDealWhereInput {
   };
 }
 
+/** Remboursements après remise qui attendent l'argent de ce vendeur. */
+export function orderRefundDueWhere(ownerUserId: string): Prisma.OrderRefundWhereInput {
+  return { sellerUserId: ownerUserId, status: "PENDING_FUNDS" };
+}
+
 /** jj/mm/aaaa (neutre, comme les notifications). */
 function day(date: Date) {
   const d = String(date.getUTCDate()).padStart(2, "0");
@@ -57,6 +67,19 @@ function day(date: Date) {
 
 /** Montants dus par devise + échéance la plus proche. */
 export async function loadRefundDue(db: Db, ownerUserId: string) {
+  const orders = await db.orderRefund.findMany({
+    where: orderRefundDueWhere(ownerUserId),
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      orderId: true,
+      currency: true,
+      sellerDueCents: true,
+      dueDeadline: true,
+      suspendedAt: true,
+      order: { select: { product: { select: { title: true } } } },
+    },
+  });
   const rows = await db.shipDeal.findMany({
     where: refundDueWhere(ownerUserId),
     orderBy: { refundDueAt: "asc" },
@@ -76,9 +99,25 @@ export async function loadRefundDue(db: Db, ownerUserId: string) {
       deadline = row.refundDueDeadline;
     }
   }
+  for (const row of orders) {
+    const code = parseCurrency(row.currency);
+    byCurrency.set(code, (byCurrency.get(code) ?? 0) + row.sellerDueCents);
+    if (row.dueDeadline && (!deadline || row.dueDeadline < deadline)) {
+      deadline = row.dueDeadline;
+    }
+  }
   return {
-    count: rows.length,
+    count: rows.length + orders.length,
     dealIds: rows.map((row) => row.id),
+    orders: orders.map((row) => ({
+      id: row.id,
+      orderId: row.orderId,
+      title: row.order.product.title,
+      currency: parseCurrency(row.currency),
+      cents: row.sellerDueCents,
+      deadline: row.dueDeadline,
+      suspended: Boolean(row.suspendedAt),
+    })),
     amounts: [...byCurrency.entries()].map(([currency, cents]) => ({ currency, cents })),
     deadline,
   };
@@ -93,7 +132,7 @@ export async function refundDueBlockMessage(db: Db, ownerUserId: string) {
   if (!due.count) return null;
   const total = due.amounts.map((a) => formatMoney(a.cents, a.currency)).join(" + ");
   const when = due.deadline ? ` avant le ${day(due.deadline)}` : "";
-  return `Remboursement de précommande en attente : rechargez votre portefeuille de ${total}${when} pour rembourser vos acheteurs. D'ici là, retraits, transferts et nouvelles précommandes sont bloqués ; passé ce délai, vos boutiques sont suspendues.`;
+  return `Remboursement client en attente : il faut ${total} sur votre portefeuille${when} pour rembourser vos acheteurs. D'ici là, retraits, transferts et nouvelles précommandes sont bloqués ; passé ce délai, vos boutiques sont suspendues.`;
 }
 
 export async function assertNoRefundDue(
@@ -131,6 +170,10 @@ export async function reactivateSellerShopsIfClear(tx: Tx, ownerUserId: string, 
     where: { ...refundDueWhere(ownerUserId), refundDueDeadline: { lt: now } },
   });
   if (overdue > 0) return 0;
+  const overdueOrders = await tx.orderRefund.count({
+    where: { ...orderRefundDueWhere(ownerUserId), dueDeadline: { lt: now } },
+  });
+  if (overdueOrders > 0) return 0;
   const result = await tx.shop.updateMany({
     where: { ownerUserId, isActive: false, suspendedReason: REFUND_OVERDUE_REASON },
     data: { isActive: true, suspendedAt: null, suspendedReason: null },

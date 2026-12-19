@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bike, MapPin } from "lucide-react";
 import { fetchJson } from "@/lib/fetch-json";
 import { composeAddress } from "@/lib/address";
@@ -10,9 +10,17 @@ import {
   KinshasaAddressForm,
   type AddressState,
 } from "@/components/kinshasa-address-form";
+import {
+  SavedAddresses,
+  fetchSavedAddresses,
+  savedToAddress,
+  type SavedAddress,
+} from "@/components/saved-addresses";
 
 export type FulfillmentState = {
   fulfillmentType: "DELIVERY" | "PICKUP";
+  /** Ville du référentiel ; le nom reste envoyé pour les anciennes versions. */
+  deliveryCityId?: string | null;
   deliveryCity: string;
   deliveryCommune: string;
   deliveryQuartier: string;
@@ -24,6 +32,8 @@ export type FulfillmentState = {
   contactPhone: string;
   shippingCents: number;
   distanceKm: number | null;
+  /** Livraison refusée par le serveur (ville non desservie…) : ne pas payer. */
+  quoteError?: string | null;
 };
 
 type CourierPreview = {
@@ -59,6 +69,47 @@ export function FulfillmentForm({
 }: Props) {
   const [quoting, setQuoting] = useState(false);
   const [courier, setCourier] = useState<CourierPreview | null>(null);
+  const [addresses, setAddresses] = useState<SavedAddress[] | null>(null);
+  // Le devis et les adresses arrivent après coup : ils complètent la dernière
+  // saisie, pas celle du moment où ils ont été demandés.
+  const latest = useRef(value);
+  useEffect(() => {
+    latest.current = value;
+  });
+  const delivery = value.fulfillmentType === "DELIVERY";
+
+  function applyAddress(addr: AddressState, phone?: string | null) {
+    onChange({
+      ...latest.current,
+      deliveryCityId: addr.cityId ?? null,
+      deliveryCity: addr.city,
+      deliveryCommune: addr.commune,
+      deliveryQuartier: addr.quartier,
+      deliveryAvenue: addr.avenue,
+      deliveryParcelle: addr.parcelle,
+      deliveryAddress: addr.city ? composeAddress(addr) : "",
+      deliveryLat: addr.lat ?? null,
+      deliveryLng: addr.lng ?? null,
+      ...(phone ? { contactPhone: phone } : {}),
+    });
+  }
+
+  useEffect(() => {
+    if (!delivery || addresses) return;
+    let alive = true;
+    void fetchSavedAddresses().then((list) => {
+      if (!alive) return;
+      setAddresses(list);
+      const first = list.find((a) => a.isDefault);
+      if (first && !latest.current.deliveryCity) {
+        applyAddress(savedToAddress(first), first.contactPhone);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [delivery, addresses]);
 
   useEffect(() => {
     if (!value.contactPhone && defaultPhone) {
@@ -68,13 +119,14 @@ export function FulfillmentForm({
   }, [defaultPhone]);
 
   useEffect(() => {
-    if (value.fulfillmentType !== "DELIVERY" || !value.deliveryCity || !shopId) {
-      if (value.shippingCents !== 0) {
-        onChange({ ...value, shippingCents: 0, distanceKm: null });
+    if (!delivery || !value.deliveryCity || !shopId) {
+      if (value.shippingCents !== 0 || value.quoteError) {
+        onChange({ ...value, shippingCents: 0, distanceKm: null, quoteError: null });
       }
       setCourier(null);
       return;
     }
+    let alive = true;
     const t = setTimeout(async () => {
       setQuoting(true);
       const { res, data } = await fetchJson<{
@@ -86,45 +138,39 @@ export function FulfillmentForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           shopId,
+          cityId: value.deliveryCityId ?? null,
           city: value.deliveryCity,
           commune: value.deliveryCommune || null,
           lat: value.deliveryLat,
           lng: value.deliveryLng,
         }),
       });
+      if (!alive) return;
       setQuoting(false);
-      if (res.ok && data?.quote) {
-        const address = composeAddress({
-          city: value.deliveryCity,
-          commune: value.deliveryCommune,
-          quartier: value.deliveryQuartier,
-          avenue: value.deliveryAvenue,
-          parcelle: value.deliveryParcelle,
-        });
-        onChange({
-          ...value,
-          deliveryAddress: address,
-          shippingCents: data.quote.shippingCents,
-          distanceKm: data.quote.distanceKm,
-        });
-        setCourier(
-          value.deliveryLat != null && value.deliveryLng != null
-            ? (data.courier ?? null)
-            : null,
-        );
-      } else {
-        setCourier(null);
-      }
+      const quote = res.ok ? data?.quote : null;
+      onChange({
+        ...latest.current,
+        shippingCents: quote?.shippingCents ?? 0,
+        distanceKm: quote?.distanceKm ?? null,
+        quoteError: quote ? null : (data?.error ?? "Frais de transport indisponibles. Réessayez."),
+      });
+      setCourier(
+        quote && value.deliveryLat != null && value.deliveryLng != null
+          ? (data?.courier ?? null)
+          : null,
+      );
     }, 250);
-    return () => clearTimeout(t);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+      setQuoting(false);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    value.fulfillmentType,
+    delivery,
+    value.deliveryCityId,
     value.deliveryCity,
     value.deliveryCommune,
-    value.deliveryQuartier,
-    value.deliveryAvenue,
-    value.deliveryParcelle,
     value.deliveryLat,
     value.deliveryLng,
     shopId,
@@ -134,7 +180,8 @@ export function FulfillmentForm({
   const hasPosition = value.deliveryLat != null && value.deliveryLng != null;
 
   const addressValue: AddressState = {
-    city: value.deliveryCity || "Kinshasa",
+    cityId: value.deliveryCityId ?? null,
+    city: value.deliveryCity,
     commune: value.deliveryCommune,
     quartier: value.deliveryQuartier,
     avenue: value.deliveryAvenue,
@@ -164,10 +211,6 @@ export function FulfillmentForm({
                 ...value,
                 fulfillmentType: key,
                 shippingCents: key === "PICKUP" ? 0 : value.shippingCents,
-                deliveryCity:
-                  key === "DELIVERY"
-                    ? value.deliveryCity || "Kinshasa"
-                    : value.deliveryCity,
               })
             }
             className={cn(
@@ -187,28 +230,29 @@ export function FulfillmentForm({
         onChange={(contactPhone) => onChange({ ...value, contactPhone })}
       />
 
-      {value.fulfillmentType === "DELIVERY" && (
+      {delivery && (
         <>
+          {addresses ? (
+            <SavedAddresses
+              addresses={addresses}
+              onAddresses={setAddresses}
+              current={addressValue}
+              contactPhone={value.contactPhone}
+              onPick={(a) => applyAddress(savedToAddress(a), a.contactPhone)}
+            />
+          ) : null}
           <KinshasaAddressForm
             enableMap
             compact={compact}
-            autoLocate
+            autoLocate={addresses?.length === 0}
             value={addressValue}
-            onChange={(addr) =>
-              onChange({
-                ...value,
-                deliveryCity: addr.city || "Kinshasa",
-                deliveryCommune: addr.commune,
-                deliveryQuartier: addr.quartier,
-                deliveryAvenue: addr.avenue,
-                deliveryParcelle: addr.parcelle,
-                deliveryAddress: composeAddress(addr),
-                deliveryLat: addr.lat ?? null,
-                deliveryLng: addr.lng ?? null,
-              })
-            }
+            onChange={(addr) => applyAddress(addr)}
           />
-          {value.deliveryCity && (
+          {value.quoteError ? (
+            <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-500">
+              {value.quoteError}
+            </p>
+          ) : value.deliveryCity && (
             <p className="text-xs text-muted-foreground">
               {quoting
                 ? "Calcul du transport…"
@@ -238,9 +282,9 @@ export function FulfillmentForm({
           <span className="shrink-0 text-muted-foreground">Transport</span>
           <div className="min-w-0 text-right">
             <p className="font-medium">
-              {formatMoney(value.shippingCents, currency)}
+              {value.quoteError ? "—" : formatMoney(value.shippingCents, currency)}
             </p>
-            {value.fulfillmentType === "DELIVERY" && hasPosition && (
+            {delivery && hasPosition && !value.quoteError && (
               <div className="mt-1.5 space-y-0.5 text-left sm:text-right">
                 {quoting && !courier ? (
                   <p className="text-[11px] text-muted-foreground">

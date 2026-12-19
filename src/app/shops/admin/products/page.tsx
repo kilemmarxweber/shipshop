@@ -13,7 +13,7 @@ import { cn, formatMoney } from "@/lib/utils";
 import { Archive, Eye, Pencil, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 type Product = {
@@ -58,14 +58,21 @@ function AdminProductsInner() {
   const [editing, setEditing] = useState<Product | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const { confirm, ConfirmDialog } = useConfirmDialog();
 
-  async function load(search = q) {
+  async function load(search = q, status = tab, cursor: string | null = null) {
     const params = new URLSearchParams();
     if (search.trim()) params.set("q", search.trim());
     if (shopIdFilter) params.set("shopId", shopIdFilter);
+    if (status !== "all") params.set("status", status);
+    if (cursor) params.set("cursor", cursor);
     const { res, data } = await fetchJson<{
       products?: Product[];
+      nextCursor?: string | null;
+      counts?: Record<string, number>;
       error?: string;
     }>(`/api/admin/products?${params}`, { cache: "no-store" });
     if (res.status === 403) {
@@ -74,7 +81,14 @@ function AdminProductsInner() {
       return;
     }
     setAllowed(true);
-    setProducts(data?.products ?? []);
+    if (!res.ok) {
+      toast.error(data?.error ?? "Produits non chargés");
+      return;
+    }
+    const page = data?.products ?? [];
+    setProducts((prev) => (cursor ? [...prev, ...page] : page));
+    setNextCursor(data?.nextCursor ?? null);
+    if (data?.counts) setCounts(data.counts);
   }
 
   useEffect(() => {
@@ -85,11 +99,6 @@ function AdminProductsInner() {
     setLoading(true);
     load().finally(() => setLoading(false));
   }, [session?.user?.id, shopIdFilter]);
-
-  const filtered = useMemo(() => {
-    if (tab === "all") return products;
-    return products.filter((p) => p.status === tab);
-  }, [products, tab]);
 
   async function save() {
     if (!editing) return;
@@ -250,7 +259,10 @@ function AdminProductsInner() {
           <button
             key={key}
             type="button"
-            onClick={() => setTab(key)}
+            onClick={() => {
+              setTab(key);
+              void load(q, key);
+            }}
             className={cn(
               "rounded-lg px-2.5 py-1.5 text-[11px] font-semibold",
               tab === key
@@ -259,17 +271,19 @@ function AdminProductsInner() {
             )}
           >
             {label}
-            {key !== "all" && (
-              <span className="ml-1 opacity-70">
-                ({products.filter((p) => p.status === key).length})
-              </span>
-            )}
+            <span className="ml-1 opacity-70">
+              (
+              {key === "all"
+                ? Object.values(counts).reduce((sum, n) => sum + n, 0)
+                : (counts[key] ?? 0)}
+              )
+            </span>
           </button>
         ))}
       </div>
 
       <ul className="space-y-3">
-        {filtered.map((p) => (
+        {products.map((p) => (
           <li
             key={p.id}
             className="rounded-2xl border border-border bg-surface p-3"
@@ -394,12 +408,26 @@ function AdminProductsInner() {
             </div>
           </li>
         ))}
-        {filtered.length === 0 && (
+        {products.length === 0 && (
           <p className="py-10 text-center text-sm text-muted-foreground">
             Aucun produit
           </p>
         )}
       </ul>
+      {nextCursor ? (
+        <Button
+          variant="outline"
+          className="mt-3 w-full"
+          disabled={loadingMore}
+          onClick={async () => {
+            setLoadingMore(true);
+            await load(q, tab, nextCursor);
+            setLoadingMore(false);
+          }}
+        >
+          {loadingMore ? "Chargement…" : "Voir plus"}
+        </Button>
+      ) : null}
 
       {editing && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center">

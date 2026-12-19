@@ -67,6 +67,19 @@ async function admitViewer(viewer: string, count: number, cfg: BoostConfig, now:
   return true;
 }
 
+/**
+ * Heure de l'événement côté téléphone, bornée entre l'envoi de la carte et
+ * maintenant. L'app regroupe ses envois : sans cette heure, un « J'aime » ou
+ * une ouverture de fiche juste après la vue semblait la précéder et n'était
+ * pas rattaché à la campagne.
+ */
+export function eventTime(serve: Pick<VerifiedServe, "servedAt">, ev: Pick<TrackEvent, "at">, now: Date) {
+  return Math.min(
+    now.getTime(),
+    Math.max(serve.servedAt * 1000, Number.isFinite(ev.at) ? Number(ev.at) : now.getTime()),
+  );
+}
+
 async function countImpression(
   serve: VerifiedServe,
   boost: BoostRow,
@@ -81,10 +94,7 @@ async function countImpression(
   if (ms < cfg.impressionMinMs || ratio < cfg.impressionMinRatioPct) return false;
   // Plausibilité : la carte ne peut pas avoir été vue 1 s avant d'être servie.
   if (now.getTime() - serve.servedAt * 1000 < cfg.impressionMinMs - 250) return false;
-  const seenAtMs = Math.min(
-    now.getTime(),
-    Math.max(serve.servedAt * 1000, Number.isFinite(ev.at) ? Number(ev.at) : now.getTime()),
-  );
+  const seenAtMs = eventTime(serve, ev, now);
   // Campagne terminée (ou suspendue) au moment de la vue : rien n'est compté.
   if (seenAtMs >= boost.endsAt.getTime() || seenAtMs < boost.startsAt.getTime()) return false;
   if (boost.status !== "ACTIVE") return false;
@@ -119,6 +129,7 @@ async function countImpression(
         zoneCommune: e?.zoneCommune ?? null,
         zoneQuartier: e?.zoneQuartier ?? null,
         servedAt: new Date(serve.servedAt * 1000),
+        createdAt: new Date(seenAtMs),
       },
     ],
     skipDuplicates: true,
@@ -183,6 +194,7 @@ async function countInteraction(
   boost: BoostRow,
   viewer: string,
   kind: "CLICK" | "SHOP_VISIT",
+  ev: TrackEvent,
   cfg: BoostConfig,
   now: Date,
 ) {
@@ -209,6 +221,7 @@ async function countInteraction(
         dedupeKey,
         serveId: serve.serveId,
         source: "CLIENT",
+        createdAt: new Date(eventTime(serve, ev, now)),
       },
     ],
     skipDuplicates: true,
@@ -328,10 +341,10 @@ export async function processTrackEvents(input: {
         counted = await countDwell(serve, boost, ev);
         if (counted) result.dwell += 1;
       } else if (ev.k === "click") {
-        counted = await countInteraction(serve, boost, viewer, "CLICK", input.cfg, now);
+        counted = await countInteraction(serve, boost, viewer, "CLICK", ev, input.cfg, now);
         if (counted) result.clicks += 1;
       } else {
-        counted = await countInteraction(serve, boost, viewer, "SHOP_VISIT", input.cfg, now);
+        counted = await countInteraction(serve, boost, viewer, "SHOP_VISIT", ev, input.cfg, now);
         if (counted) result.shopVisits += 1;
       }
       if (!counted) result.rejected += 1;

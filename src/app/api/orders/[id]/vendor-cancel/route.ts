@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { cancelOrderByVendor } from "@/lib/checkout";
 import type { CancelReasonCode } from "@/lib/order-cancel";
+import { notifyOrderCancelled, scheduleNotice } from "@/lib/notify/order-notices";
+import { canStaffShop } from "@/lib/shop-access";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
@@ -34,6 +36,18 @@ export async function POST(
     const { id } = await params;
     const body = schema.parse(await req.json());
 
+    // Toutes les boutiques de l'app partagent l'organisation système, dont
+    // chaque compte est membre : seul le droit sur la boutique compte.
+    const target = await withDbRetry(() =>
+      prisma.order.findUnique({ where: { id }, select: { shopId: true } }),
+    );
+    if (!target) {
+      return NextResponse.json({ error: "Commande introuvable" }, { status: 404 });
+    }
+    if (!(await canStaffShop(session.user.id, target.shopId))) {
+      return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
+    }
+
     const result = await withDbRetry(() =>
       prisma.$transaction((tx) =>
         cancelOrderByVendor(
@@ -44,6 +58,10 @@ export async function POST(
           body.note,
         ),
       ),
+    );
+
+    scheduleNotice("order cancelled", () =>
+      notifyOrderCancelled(id, { by: "seller", reason: body.reason }),
     );
 
     return NextResponse.json({

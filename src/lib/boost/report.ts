@@ -12,7 +12,8 @@ import { loadBoostConfig, type BoostConfig } from "@/lib/boost/config";
 import { campaignGoal } from "@/lib/boost/engine";
 import { boostTargetLabel } from "@/lib/boost/geo";
 
-export const REPORT_VERSION = 1;
+/** 2 : favoris séparés des « J'aime » et temps passé sur la fiche. */
+export const REPORT_VERSION = 2;
 const MIN_ZONE_VIEWERS = 5;
 
 export type BoostReportData = {
@@ -46,6 +47,10 @@ export type BoostReportData = {
     avgScrollsBetween: number | null;
     visibleSeconds: number;
     productViews: number;
+    /** Visites terminées de la fiche et temps passé (absents des rapports v1) */
+    sheetVisits?: number;
+    sheetSeconds?: number;
+    avgSheetSeconds?: number | null;
     viewRateAfterImpression: number;
     zones: { label: string; impressions: number }[];
     platforms: { platform: string; impressions: number }[];
@@ -55,6 +60,8 @@ export type BoostReportData = {
     clicks: number;
     ctr: number;
     likes: number;
+    /** Absent des rapports v1 */
+    favorites?: number;
     shares: number;
     comments: number;
     shopVisits: number;
@@ -242,7 +249,11 @@ export async function buildBoostReport(
         scrolls._avg.scrollsSince != null ? Math.round(scrolls._avg.scrollsSince * 10) / 10 : null,
       visibleSeconds: boost.visibleSec,
       productViews: boost.productViews,
-      viewRateAfterImpression: ratio(boost.productViews + boost.clicks, impressions),
+      sheetVisits: boost.sheetVisits,
+      sheetSeconds: boost.sheetSec,
+      avgSheetSeconds: perUnit(boost.sheetSec, boost.sheetVisits),
+      // Un clic ouvre la fiche : les deux compteurs se recoupent, on ne les additionne pas.
+      viewRateAfterImpression: ratio(Math.max(boost.productViews, boost.clicks), impressions),
       zones,
       platforms: platforms.map((p) => ({ platform: p.platform, impressions: p._count._all })),
       daily,
@@ -251,6 +262,7 @@ export async function buildBoostReport(
       clicks: boost.clicks,
       ctr,
       likes: boost.likes,
+      favorites: boost.favorites,
       shares: boost.shares,
       comments: boost.comments,
       shopVisits: boost.shopVisits,

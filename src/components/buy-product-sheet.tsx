@@ -67,7 +67,8 @@ type Props = {
 
 const emptyFulfillment = (): FulfillmentState => ({
   fulfillmentType: "PICKUP",
-  deliveryCity: "Kinshasa",
+  deliveryCityId: null,
+  deliveryCity: "",
   deliveryAddress: "",
   deliveryCommune: "",
   deliveryQuartier: "",
@@ -225,6 +226,10 @@ export function BuyProductSheet({
       toast.error(t("buy.gpsRequired"));
       return;
     }
+    if (fulfillment.fulfillmentType === "DELIVERY" && fulfillment.quoteError) {
+      toast.error(fulfillment.quoteError);
+      return;
+    }
     setLoading(true);
     const intent = `order:${product.id}`;
     const idempotencyKey = paymentIdempotencyKey(intent);
@@ -248,6 +253,7 @@ export function BuyProductSheet({
         body: JSON.stringify({
           productId: product.id,
           fulfillmentType: fulfillment.fulfillmentType,
+          deliveryCityId: fulfillment.deliveryCityId || null,
           deliveryCity: fulfillment.deliveryCity || null,
           deliveryAddress: fulfillment.deliveryAddress || null,
           deliveryCommune: fulfillment.deliveryCommune || null,

@@ -30,6 +30,7 @@ import {
     SOUNDTRACK_START_MAX_MS,
 } from "@/lib/montage";
 import { prisma, PRISMA_FEATURES, withDbRetry } from "@/lib/prisma";
+import { loadFavoriteInfo } from "@/lib/product-favorites";
 import { enforceApiSecurity, PUBLIC_CATALOG_HARD_MAX } from "@/lib/security";
 import { getSession } from "@/lib/session";
 import { expireDuePromos } from "@/lib/shiprewards/grant";
@@ -189,6 +190,8 @@ export async function GET(req: Request) {
     const deals = searchParams.get("deals") === "1";
     /** Produits aimés par l'utilisateur connecté (page « J'aime »). */
     const liked = searchParams.get("liked") === "1";
+    /** Articles gardés en favori par l'utilisateur connecté (page « Favoris »). */
+    const favorites = searchParams.get("favorites") === "1";
     const status = searchParams.get("status");
     const cursorRaw = searchParams.get("cursor");
     const nearLat = Number.parseFloat(searchParams.get("nearLat") ?? "");
@@ -520,6 +523,12 @@ export async function GET(req: Request) {
       }
       and.push({ likes: { some: { userId: session.user.id } } });
     }
+    if (favorites) {
+      if (!session) {
+        return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+      }
+      and.push({ favorites: { some: { userId: session.user.id } } });
+    }
     if (q) {
       and.push({
         OR: [
@@ -532,6 +541,7 @@ export async function GET(req: Request) {
     const forYou =
       !following &&
       !liked &&
+      !favorites &&
       !searching &&
       !shopId &&
       !deals &&
@@ -749,6 +759,7 @@ export async function GET(req: Request) {
     if (
       !following &&
       !liked &&
+      !favorites &&
       !searching &&
       !shopId &&
       !deals &&
@@ -874,6 +885,11 @@ export async function GET(req: Request) {
       followedIds = new Set(follows.map((f) => f.shopId));
     }
 
+    const favoriteInfo = await loadFavoriteInfo(
+      session?.user.id,
+      products.map((p) => p.id),
+    );
+
     const viewRows = products.length
       ? await withDbRetry(() =>
           prisma.productDwell.groupBy({
@@ -902,6 +918,8 @@ export async function GET(req: Request) {
         soldCount: _count.orders,
         viewsCount: viewsMap.get(p.id) ?? 0,
         likedByMe: likedIds.has(p.id),
+        favoritedByMe: favoriteInfo.mine.has(p.id),
+        favoritesCount: favoriteInfo.counts.get(p.id) ?? 0,
         sponsored: sponsoredIds.has(p.id) || boostedIds.has(p.id),
         ...(slot
           ? {
@@ -941,7 +959,10 @@ export async function POST(req: Request) {
 
   try {
     const body = createSchema.parse(await req.json());
-    const shop = await prisma.shop.findUnique({ where: { id: body.shopId } });
+    const shop = await prisma.shop.findUnique({
+      where: { id: body.shopId },
+      include: { city: { select: { name: true } } },
+    });
     if (!shop) {
       return NextResponse.json(
         { error: "Boutique introuvable" },
@@ -1036,7 +1057,10 @@ export async function POST(req: Request) {
               ],
           colors: body.colors,
           sizes: body.sizes,
-          location: body.location ?? "Kinshasa",
+          location:
+            body.location?.trim() ||
+            [shop.commune, shop.city?.name].filter(Boolean).join(", ") ||
+            null,
           soundtrackId,
           soundtrackStartMs,
           imageMotions: normalizeMotions(

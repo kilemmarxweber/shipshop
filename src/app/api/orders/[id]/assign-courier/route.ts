@@ -7,6 +7,7 @@ import {
 } from "@/lib/courier-match";
 import { releaseShippingToCourier } from "@/lib/checkout";
 import { notifyCourierJob, notifyOrderEvent } from "@/lib/messaging/notify";
+import { notifyCourierRemoved, scheduleNotice } from "@/lib/notify/order-notices";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { canStaffShop } from "@/lib/shop-access";
@@ -82,6 +83,12 @@ export async function POST(
     }
     if (order.fulfillmentType !== "DELIVERY") {
       return NextResponse.json({ error: "Commande sans livraison" }, { status: 400 });
+    }
+    if (order.status === "CANCELLED" || order.status === "REFUNDED") {
+      return NextResponse.json(
+        { error: "Commande annulée ou remboursée : aucune livraison à programmer." },
+        { status: 409 },
+      );
     }
 
     // Pas « membre de l'organisation » : toutes les boutiques de l'app
@@ -175,6 +182,13 @@ export async function POST(
       }),
     );
 
+    // L'ancien livreur ne doit plus se déplacer pour ce colis.
+    const previous = order.courierId;
+    if (previous && previous !== updated.courierId) {
+      scheduleNotice("courier reassigned", () =>
+        notifyCourierRemoved(id, previous, "reassigned"),
+      );
+    }
     void Promise.allSettled([
       notifyOrderEvent(id, "COURIER_ASSIGNED"),
       notifyCourierJob(id),

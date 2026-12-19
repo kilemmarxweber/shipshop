@@ -45,6 +45,8 @@ export default function BoostReportPage() {
   const cur = r.identification.currency;
   const pct = (v: number, d = 1) => `${(v * 100).toFixed(d)} %`;
   const n = (v: number) => Math.round(v).toLocaleString("fr-FR");
+  const sheetTime = (v: number | null | undefined) =>
+    v == null ? "—" : v < 60 ? `${v} s` : `${Math.floor(v / 60)} min ${v % 60} s`;
   const cost = (v: number | null) => (v == null ? "—" : formatMoney(v, cur));
   const date = (iso: string) => new Date(iso).toLocaleDateString("fr-FR");
   const sections: [string, [string, string][]][] = [
@@ -67,6 +69,7 @@ export default function BoostReportPage() {
         ["Fréquence moyenne", String(r.delivery.avgFrequency)],
         ["Apparitions dans le fil", n(r.delivery.opportunities)],
         ["Vues de la fiche", n(r.delivery.productViews)],
+        ["Temps moyen sur la fiche", sheetTime(r.delivery.avgSheetSeconds)],
         ...r.delivery.zones.slice(0, 10).map((z): [string, string] => [`Zone · ${z.label}`, n(z.impressions)]),
       ],
     ],
@@ -74,7 +77,8 @@ export default function BoostReportPage() {
       "Engagement",
       [
         ["Clics", `${n(r.engagement.clicks)} (${pct(r.engagement.ctr)})`],
-        ["J'aime / favoris", n(r.engagement.likes)],
+        ["J'aime", n(r.engagement.likes)],
+        ["Favoris", r.engagement.favorites == null ? "—" : n(r.engagement.favorites)],
         ["Partages", n(r.engagement.shares)],
         ["Commentaires", n(r.engagement.comments)],
         ["Visites de la boutique", n(r.engagement.shopVisits)],

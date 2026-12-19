@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getAppConfig } from "@/lib/content-source";
 import { assertCanManageShop } from "@/lib/shop-access";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { loadFavoriteInfo } from "@/lib/product-favorites";
 import { getSession } from "@/lib/session";
 import { APP_CURRENCIES } from "@/lib/money";
 import { normalizeMotions, SOUNDTRACK_START_MAX_MS } from "@/lib/montage";
@@ -123,6 +124,8 @@ export async function GET(
       likedByMe = Boolean(like);
     }
 
+    const favoriteInfo = await loadFavoriteInfo(session?.user.id, [id]);
+
     const { _count, ...rest } = product;
     const canManage = session
       ? Boolean(await assertCanEdit(session.user.id, product.shopId))
@@ -135,6 +138,8 @@ export async function GET(
         commentsCount,
         viewsCount,
         likedByMe,
+        favoritedByMe: favoriteInfo.mine.has(id),
+        favoritesCount: favoriteInfo.counts.get(id) ?? 0,
         ordersCount: _count.orders,
         soldCount,
         canDelete: _count.orders === 0,

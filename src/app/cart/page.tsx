@@ -19,7 +19,7 @@ import { notifyCartUpdated } from "@/lib/cart-events";
 import { notifyWalletUpdated } from "@/lib/wallet-events";
 import { useI18n } from "@/components/i18n-provider";
 import { AuthInline } from "@/components/auth-inline";
-import { FulfillmentForm } from "@/components/fulfillment-form";
+import { FulfillmentForm, type FulfillmentState } from "@/components/fulfillment-form";
 import { InsufficientFundsSheet } from "@/components/insufficient-funds-sheet";
 import { FoxDispatchOverlay } from "@/components/fox-dispatch-overlay";
 import { PageLoader } from "@/components/page-loader";
@@ -67,19 +67,21 @@ export default function CartPage() {
   const [needed, setNeeded] = useState(0);
   const [balance, setBalance] = useState(0);
   const [profilePhone, setProfilePhone] = useState("");
-  const [fulfillment, setFulfillment] = useState({
-    fulfillmentType: "PICKUP" as "DELIVERY" | "PICKUP",
-    deliveryCity: "Kinshasa",
+  const [fulfillment, setFulfillment] = useState<FulfillmentState>({
+    fulfillmentType: "PICKUP",
+    deliveryCityId: null,
+    deliveryCity: "",
     deliveryAddress: "",
     deliveryCommune: "",
     deliveryQuartier: "",
     deliveryAvenue: "",
     deliveryParcelle: "",
-    deliveryLat: null as number | null,
-    deliveryLng: null as number | null,
+    deliveryLat: null,
+    deliveryLng: null,
     contactPhone: "",
     shippingCents: 0,
-    distanceKm: null as number | null,
+    distanceKm: null,
+    quoteError: null,
   });
 
   async function loadCart() {
@@ -191,6 +193,10 @@ export default function CartPage() {
       toast.error("Ville de livraison obligatoire");
       return;
     }
+    if (fulfillment.fulfillmentType === "DELIVERY" && fulfillment.quoteError) {
+      toast.error(fulfillment.quoteError);
+      return;
+    }
     setBusy(true);
     const intent = "checkout";
     const idempotencyKey = paymentIdempotencyKey(intent);
@@ -211,6 +217,7 @@ export default function CartPage() {
           replayScope: "CHECKOUT",
           body: JSON.stringify({
             fulfillmentType: fulfillment.fulfillmentType,
+            deliveryCityId: fulfillment.deliveryCityId || null,
             deliveryCity: fulfillment.deliveryCity || null,
             deliveryAddress: fulfillment.deliveryAddress || null,
             deliveryCommune: fulfillment.deliveryCommune || null,

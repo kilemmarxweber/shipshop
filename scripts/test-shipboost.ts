@@ -29,7 +29,9 @@ async function main() {
     await import("../src/lib/boost/config");
   const { loadActiveCampaigns, serveBoosts } = await import("../src/lib/boost/serve");
   const { processTrackEvents } = await import("../src/lib/boost/track");
-  const { runBoostJob } = await import("../src/lib/boost/job");
+  const { attributeSheetTime, runBoostJob } = await import("../src/lib/boost/job");
+  const { recordSheetTime } = await import("../src/lib/product-sheet");
+  const { loadFavoriteInfo } = await import("../src/lib/product-favorites");
   const { viewerHashForInstall, viewerHashForUser, verifyServeToken } = await import(
     "../src/lib/boost/viewer"
   );
@@ -262,7 +264,7 @@ async function main() {
     const viewers = [viewerHashForUser(buyerN.id)];
     const now = new Date(Date.now() + 2000);
     const send = (k: "impression", ms: number, r: number, at = now) =>
-      processTrackEvents({ events: [{ t: tokenN, k, ms, r }], viewers, userId: buyerN.id, platform: "android", cfg, now: at });
+      processTrackEvents({ events: [{ t: tokenN, k, ms, r, at: Date.now() }], viewers, userId: buyerN.id, platform: "android", cfg, now: at });
     assert.equal((await send("impression", 400, 90)).impressions, 0, "< 1 s");
     assert.equal((await send("impression", 1500, 30)).impressions, 0, "< 50 %");
     assert.equal((await send("impression", 1500, 80)).impressions, 1, "visible");
@@ -294,6 +296,57 @@ async function main() {
     await runBoostJob();
     b = await prisma.shopBoost.findUniqueOrThrow({ where: { id: boost.id } });
     assert.equal(b.likes, 1, "like répété non recompté");
+  });
+
+  // ─── Favoris, séparés des « J'aime » ─────────────────────────────────
+  await step("favori : compté à part du like, une fois, sans message au vendeur", async () => {
+    const before = await prisma.shopBoost.findUniqueOrThrow({ where: { id: boost.id } });
+    const messages = await prisma.message.count({ where: { senderId: buyerN.id } });
+    const add = (userId: string) =>
+      prisma.productFavorite.createMany({ data: [{ userId, productId: product.id }], skipDuplicates: true });
+    await add(buyerN.id);
+    await add(buyerN.id); // double appui
+    await add(buyerG.id); // jamais exposé au boost
+    await add(seller.id); // son propre article
+    await runBoostJob();
+    await prisma.productFavorite.deleteMany({ where: { userId: buyerN.id } });
+    await add(buyerN.id);
+    await runBoostJob();
+    const b = await prisma.shopBoost.findUniqueOrThrow({ where: { id: boost.id } });
+    assert.equal(b.favorites, 1, `favoris ${b.favorites}`);
+    assert.equal(b.likes, before.likes, "un favori n'est pas un like");
+    assert.equal(await prisma.message.count({ where: { senderId: buyerN.id } }), messages);
+    const info = await loadFavoriteInfo(buyerX.id, [product.id, product2.id]);
+    assert.equal(info.counts.get(product.id), 3);
+    assert.equal(info.mine.size, 0);
+    assert.equal((await loadFavoriteInfo(buyerN.id, [product.id])).mine.has(product.id), true);
+  });
+
+  // ─── Temps passé sur la fiche ────────────────────────────────────────
+  await step("temps sur la fiche : plafonné au temps réel, rattaché une fois par visite", async () => {
+    const t0 = Date.now();
+    const ping = (userId: string, deltaMs: number, atMs: number) =>
+      recordSheetTime({ userId, productId: product.id, deltaMs, now: new Date(atMs) });
+    assert.equal((await ping(buyerN.id, 10_000, t0 + 10_000)).newVisit, true);
+    assert.equal((await ping(buyerN.id, 10_000, t0 + 20_000)).newVisit, false);
+    assert.equal((await ping(buyerN.id, 20_000, t0 + 20_100)).creditMs, 1_600, "client qui triche");
+    // Envois simultanés : une seule visite
+    const burst = await Promise.all(Array.from({ length: 5 }, () => ping(buyerG.id, 10_000, t0 + 10_000)));
+    assert.equal(burst.filter((r) => r.newVisit).length, 1);
+    await ping(seller.id, 20_000, t0 + 20_000);
+    const rows = await prisma.productSheetVisit.findMany({ where: { userId: buyerN.id, productId: product.id } });
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0]!.durationMs, 21_600);
+    // Visite encore ouverte : rien. Terminée : une fois, seulement pour le client exposé.
+    assert.equal((await attributeSheetTime(new Date(t0 + 60_000), cfg)).visits, 0);
+    const later = new Date(t0 + 45 * 60_000);
+    assert.deepEqual(await attributeSheetTime(later, cfg), { visits: 1, seconds: 22 });
+    assert.equal((await attributeSheetTime(later, cfg)).visits, 0);
+    const b = await prisma.shopBoost.findUniqueOrThrow({ where: { id: boost.id } });
+    assert.equal(b.sheetVisits, 1);
+    assert.equal(b.sheetSec, 22);
+    // Retour une heure plus tard = nouvelle visite
+    assert.equal((await ping(buyerN.id, 5_000, t0 + 65 * 60_000)).newVisit, true);
   });
 
   // ─── 9. Achat confirmé attribué ──────────────────────────────────────
@@ -416,6 +469,14 @@ async function main() {
     assert.equal(data.delivery.reach, reach);
     assert.equal(data.engagement.likes, likes);
     assert.equal(data.engagement.clicks, clicks);
+    const favorites = await prisma.boostInteraction.count({ where: { boostId: boost.id, kind: "FAVORITE" } });
+    assert.equal(data.engagement.favorites, favorites);
+    const sheet = await prisma.boostInteraction.aggregate({
+      where: { boostId: boost.id, kind: "SHEET_TIME" }, _count: { _all: true }, _sum: { valueMs: true },
+    });
+    assert.equal(data.delivery.sheetVisits, sheet._count._all);
+    assert.equal(data.delivery.sheetSeconds, Math.round((sheet._sum.valueMs ?? 0) / 1000));
+    assert.equal(data.delivery.avgSheetSeconds, 22);
     assert.equal(data.commerce.orders, convs);
     assert.equal(data.commerce.confirmedPurchases, 1);
     assert.equal(data.consistency.ok, true);

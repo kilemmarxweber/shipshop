@@ -8,6 +8,9 @@ const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const schema = z
   .object({
+    enabled: z.boolean(),
+    sound: z.boolean(),
+    vibration: z.boolean(),
     messages: z.boolean(),
     orders: z.boolean(),
     delivery: z.boolean(),
@@ -40,15 +43,14 @@ function validTimezone(tz: string) {
   }
 }
 
-function view(row: Partial<typeof DEFAULT_PREFERENCES> & { messagePreview?: boolean }) {
-  return {
-    ...DEFAULT_PREFERENCES,
-    messagePreview: true,
-    ...row,
-  };
+function view(row: Partial<typeof DEFAULT_PREFERENCES>) {
+  return { ...DEFAULT_PREFERENCES, ...row };
 }
 
 const SELECT = {
+  enabled: true,
+  sound: true,
+  vibration: true,
   messages: true,
   orders: true,
   delivery: true,

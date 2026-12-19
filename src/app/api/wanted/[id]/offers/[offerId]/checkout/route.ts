@@ -1,5 +1,6 @@
 import { isInsufficientFunds, purchaseProduct } from "@/lib/checkout";
 import { notifyOrderEvent } from "@/lib/messaging/notify";
+import { notifyBuyerOrdersPaid, scheduleNotice } from "@/lib/notify/order-notices";
 import {
     beginIdempotentInTx,
     completeIdempotentInTx,
@@ -218,6 +219,9 @@ export async function POST(
       ? (payload as { orders: { id: string; fulfillmentType?: string; courierId?: string | null }[] })
           .orders
       : [];
+    if (orders.length) {
+      scheduleNotice("orders paid", () => notifyBuyerOrdersPaid(orders.map((o) => o.id)));
+    }
     for (const order of orders) {
       void import("@/lib/delivery/service")
         .then(({ notifyShopNewOrder }) => notifyShopNewOrder(order.id))

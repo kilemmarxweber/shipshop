@@ -27,10 +27,13 @@ export type CampaignRow = {
   reach: number;
   clicks: number;
   likes: number;
+  favorites: number;
   shares: number;
   comments: number;
   shopVisits: number;
   productViews: number;
+  sheetVisits: number;
+  sheetSec: number;
   addToCarts: number;
   orders: number;
   confirmedOrders: number;
@@ -107,10 +110,12 @@ export function summarizeCampaign(
       reach: row.reach,
       clicks: row.clicks,
       likes: row.likes,
+      favorites: row.favorites,
       shares: row.shares,
       comments: row.comments,
       shopVisits: row.shopVisits,
       productViews: row.productViews,
+      avgSheetSeconds: row.sheetVisits > 0 ? Math.round(row.sheetSec / row.sheetVisits) : null,
       addToCarts: row.addToCarts,
       orders: Math.max(0, row.orders - row.cancelledOrders),
       confirmedOrders: row.confirmedOrders,

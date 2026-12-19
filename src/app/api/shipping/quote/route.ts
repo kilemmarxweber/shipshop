@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { findBestCourier } from "@/lib/courier-match";
 import { prisma, withDbRetry } from "@/lib/prisma";
-import { quoteShipping } from "@/lib/shipping";
+import { quoteShipping, ShippingUnavailableError } from "@/lib/shipping";
 
 const schema = z.object({
   shopId: z.string().min(1),
-  city: z.string().min(1).optional().nullable(),
+  cityId: z.string().max(80).optional().nullable(),
+  city: z.string().optional().nullable(),
   commune: z.string().optional().nullable(),
   lat: z.number().optional().nullable(),
   lng: z.number().optional().nullable(),
@@ -73,6 +74,8 @@ export async function POST(req: Request) {
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Devis transport impossible";
-    return NextResponse.json({ error: message }, { status: 400 });
+    // `code` : l'app distingue « ville non desservie » d'une erreur de saisie.
+    const code = error instanceof ShippingUnavailableError ? error.code : undefined;
+    return NextResponse.json({ error: message, code }, { status: 400 });
   }
 }

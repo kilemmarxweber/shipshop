@@ -45,6 +45,19 @@ async function canViewOrder(userId: string, orderId: string) {
           },
         },
         zone: true,
+        // Remboursement après remise décidé par l'équipe ShipShop.
+        supportRefund: {
+          select: {
+            status: true,
+            refundCents: true,
+            shippingRefundCents: true,
+            sellerDueCents: true,
+            currency: true,
+            dueDeadline: true,
+            refundedAt: true,
+            createdAt: true,
+          },
+        },
         deliveryEvents: {
           orderBy: { createdAt: "asc" },
           include: { actor: { select: { id: true, name: true } } },
@@ -97,8 +110,19 @@ export async function GET(
           lastLng: tracked ? order.courier.lastLng : null,
         }
       : order.courier;
+  // Remboursement : pour l'acheteur et la boutique, pas pour le livreur ; ce
+  // que doit la boutique n'est montré qu'à elle.
+  const courierOnly = order.courier?.userId === session.user.id;
+  const supportRefund =
+    order.supportRefund && !courierOnly
+      ? {
+          ...order.supportRefund,
+          sellerDueCents: isBuyer ? null : order.supportRefund.sellerDueCents,
+        }
+      : null;
   const safe = {
     ...order,
+    supportRefund,
     courier,
     buyer: { ...order.buyer, phone: reachablePhone(order.buyer.phone) },
   };

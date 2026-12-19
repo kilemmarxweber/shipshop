@@ -34,6 +34,7 @@ import {
     vendorNetCents,
 } from "@/lib/platform-fees";
 import { creditTreasury } from "@/lib/platform-ledger";
+import { resolveCity } from "@/lib/geo/cities";
 import { quoteShipping } from "@/lib/shipping";
 import {
     grantShipCashOnEscrow,
@@ -74,6 +75,8 @@ export function isInsufficientFunds(
 
 export type PurchaseFulfillment = {
   fulfillmentType: FulfillmentType;
+  /** Ville du référentiel ; à défaut, retrouvée par son nom. */
+  deliveryCityId?: string | null;
   deliveryCity?: string | null;
   deliveryAddress?: string | null;
   deliveryCommune?: string | null;
@@ -359,6 +362,7 @@ export async function purchaseProduct(
   const deliveryQuartier = fulfillment.deliveryQuartier?.trim() || null;
   const deliveryAvenue = fulfillment.deliveryAvenue?.trim() || null;
   const deliveryParcelle = fulfillment.deliveryParcelle?.trim() || null;
+  let deliveryCityId: string | null = null;
   let autoCourierNote: string | null = null;
 
   if (opts?.skipShippingQuote) {
@@ -379,6 +383,7 @@ export async function purchaseProduct(
     if (!opts?.skipShippingQuote) {
       const quote = await quoteShipping({
         shopId: product.shopId,
+        cityId: fulfillment.deliveryCityId,
         city: deliveryCity,
         commune: deliveryCommune,
         lat: fulfillment.deliveryLat,
@@ -387,6 +392,7 @@ export async function purchaseProduct(
       shippingCents = quote.shippingCents;
       distanceKm = quote.distanceKm;
       zoneId = quote.zoneId;
+      deliveryCityId = quote.cityId;
       deliveryLat = quote.destLat;
       deliveryLng = quote.destLng;
       if (!deliveryCommune && quote.commune) {
@@ -414,6 +420,9 @@ export async function purchaseProduct(
           proposal.reason,
         );
       }
+    } else {
+      const city = await resolveCity({ cityId: fulfillment.deliveryCityId, name: deliveryCity });
+      deliveryCityId = city?.id ?? null;
     }
   } else {
     initialStatus = "READY_FOR_PICKUP";
@@ -472,6 +481,7 @@ export async function purchaseProduct(
       amountCents: totalCents,
       fulfillmentType: fulfillment.fulfillmentType,
       deliveryCity,
+      deliveryCityId,
       deliveryAddress,
       deliveryCommune,
       deliveryQuartier,
@@ -927,6 +937,18 @@ export async function releaseShippingToCourier(tx: Tx, orderId: string) {
     },
   });
   if (!order || order.shippingCents <= 0) return null;
+  // Transport rendu à l'acheteur par le support (la course n'a pas eu lieu) :
+  // plus rien à verser. Le verrou évite qu'un livreur soit payé pendant que
+  // ce remboursement est décidé.
+  await tx.order.updateMany({
+    where: { id: order.id },
+    data: { updatedAt: new Date() },
+  });
+  const supportRefund = await tx.orderRefund.findUnique({
+    where: { orderId: order.id },
+    select: { shippingRefundCents: true },
+  });
+  if (supportRefund && supportRefund.shippingRefundCents > 0) return null;
   const existing = await tx.platformFee.findUnique({
     where: { orderId_kind: { orderId: order.id, kind: "SHIPPING" } },
   });
@@ -1036,6 +1058,22 @@ export async function releaseEscrowToSeller(tx: Tx, orderId: string) {
   if (!order || order.escrowReleasedAt) return null;
   const sellerId = order.shop.ownerUserId;
   if (!sellerId) return null;
+  // Argent déjà rendu à l'acheteur : le vendeur ne peut plus être payé, même
+  // si la commande a été remise en route depuis son annulation.
+  const refunded = await tx.walletTransaction.findFirst({
+    where: {
+      type: "REFUND",
+      status: "SUCCESS",
+      reference: `REF-${order.id.slice(0, 8)}`,
+      metadata: { path: ["orderId"], equals: order.id },
+    },
+    select: { id: true },
+  });
+  if (refunded) {
+    throw new Error(
+      "Commande déjà remboursée : la réception ne peut plus être confirmée.",
+    );
+  }
   // Précommande d'une boutique vérifiée : le prix net a déjà été versé au
   // paiement (avance). La remise n'enregistre que la commission figée.
   const advance =

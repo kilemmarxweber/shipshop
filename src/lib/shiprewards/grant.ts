@@ -448,4 +448,71 @@ export async function grantShipCashOnEscrow(
   return cash;
 }
 
+/**
+ * ShipCash versé pour cette commande et pas encore repris : montant exact
+ * lu dans le journal (écriture SRC-), pas recalculé.
+ */
+export async function shipCashToReclaim(tx: Tx, orderId: string) {
+  const sale = await tx.shipPointLedger.findFirst({
+    where: { orderId, reason: "SHIPCASH_SALE" },
+  });
+  if (!sale) return null;
+  const done = await tx.shipPointLedger.findFirst({
+    where: { orderId, reason: "SHIPCASH_CLAWBACK" },
+  });
+  if (done) return null;
+  const row = await tx.walletTransaction.findFirst({
+    where: {
+      type: "SHIPCASH_REWARD",
+      status: "SUCCESS",
+      reference: `SRC-${orderId.slice(0, 8)}`,
+      metadata: { path: ["orderId"], equals: orderId },
+    },
+    select: { amountCents: true, currency: true, walletId: true },
+  });
+  if (!row || row.amountCents <= 0) return null;
+  return { cents: row.amountCents, currency: row.currency, walletId: row.walletId };
+}
+
+/**
+ * Note la reprise du ShipCash (une seule fois par commande) et retire les
+ * ShipPoints liés. Le débit du portefeuille est fait par l'appelant, sous
+ * verrou, avec le reste du remboursement.
+ */
+export async function recordShipRewardsClawback(
+  tx: Tx,
+  order: {
+    id: string;
+    shopId: string;
+    compareAtCents: number | null;
+    promoPercent: number;
+    promoId: string | null;
+  },
+) {
+  const done = await tx.shipPointLedger.findFirst({
+    where: { orderId: order.id, reason: "SHIPCASH_CLAWBACK" },
+  });
+  if (done) return;
+  await tx.shipPointLedger.create({
+    data: {
+      shopId: order.shopId,
+      delta: 0,
+      reason: "SHIPCASH_CLAWBACK",
+      promoId: order.promoId,
+      orderId: order.id,
+    },
+  });
+  if (!order.compareAtCents || order.promoPercent < MIN_REWARD_PERCENT) return;
+  const points = pointsForPercent(order.promoPercent);
+  if (points > 0) {
+    await applyPoints(tx, {
+      shopId: order.shopId,
+      delta: -points,
+      reason: "POINTS_CLAWBACK",
+      promoId: order.promoId,
+      orderId: order.id,
+    });
+  }
+}
+
 export type { PromoTier };

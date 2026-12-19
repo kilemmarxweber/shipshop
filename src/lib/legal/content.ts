@@ -125,6 +125,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• Tant que tu n’as pas confirmé la réception, le vendeur n’est pas payé.",
           "• Tu peux annuler une commande tant que le QR n’a pas été scanné et que la réception n’est pas en cours de confirmation.",
           "• Écris d’abord au vendeur depuis la commande. Sans solution, contacte le support à ShipShop@klambocore.com avec ta référence de commande.",
+          "• Un souci après la remise (article cassé, mauvaise taille, mauvais produit) : ouvre ta commande et touche « Signaler un souci » dans les 48 heures. La boutique reçoit un message urgent et l’équipe ShipShop peut t’accorder un remboursement. L’article est remboursé en entier ; la livraison, seulement si le livreur n’a jamais récupéré l’article.",
           "• Les règles de remboursement sont dans les CGU (article 12)."
         ]
       },
@@ -594,11 +595,12 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "| Le Client annule après confirmation ou est absent au rendez-vous | Remboursement moins les frais de livraison déjà engagés ; absences répétées suivies",
           "| Produit refusé avant le scan car non conforme à l’annonce | Pas de scan, ouverture d’un litige, remboursement ou échange si la non-conformité est confirmée",
           "| Vice caché découvert après le scan | Signalement dans les 48 heures avec photos ; médiation selon l’article 13",
+          "| ShipShop accorde le remboursement après la remise | Prix du produit remboursé en entier. Frais de livraison remboursés seulement si le Livreur n’a jamais récupéré le produit",
           "| Paiement hors ShipShop | Aucun remboursement ni médiation ShipShop",
           "• Délai de remboursement : 3 jours ouvrables après la décision, hors délai propre au Prestataire de paiement.",
           "• Retours et échanges : le produit est retourné dans son état d’origine. Les frais de retour sont à la charge de la partie fautive. Un Vendeur peut proposer un échange au lieu d’un remboursement si le Client l’accepte.",
           "• Produits exclus du retour, sauf défaut : denrées périssables, produits d’hygiène ouverts, produits personnalisés, billets (article 20).",
-          "• Le remboursement d’une somme déjà versée au Vendeur est repris sur son Portefeuille ou sur ses ventes suivantes, avec le ShipCash et les ShipPoints liés à cette vente.",
+          "• Le remboursement d’une somme déjà versée au Vendeur est repris sur son Portefeuille, avec le ShipCash et les ShipPoints liés à cette vente. Si son Portefeuille ne couvre pas cette somme, le Client est remboursé automatiquement dès qu’elle est disponible. D’ici là, les retraits, les transferts et les nouvelles précommandes du Vendeur sont bloqués. Après 7 jours, ses boutiques sont suspendues jusqu’au remboursement.",
           "• Ces règles ne privent pas le Client des droits que lui donne la loi applicable ; une disposition légale impérative l’emporte."
         ]
       },
@@ -607,8 +609,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "body": [
           "1. Ouverture. Le Client ou le Vendeur signale le problème depuis la commande, avec une description et des preuves (photos, messages, reçus). Tant qu’un litige est ouvert, le Solde bloqué reste bloqué. Si le produit n’est pas conforme, le Client ne confirme pas la réception.",
           "2. Échange. Les parties ont 48 heures pour trouver un accord dans la messagerie de l’application.",
-          "3. Médiation ShipShop. Sans accord, le Client ou le Vendeur contacte le support (Aide et guide, ou ShipShop@klambocore.com). ShipShop examine les preuves disponibles sur la Plateforme (statuts, horodatages, QR, messages, photos) et décide sous 7 jours : libération au Vendeur, remboursement total ou partiel au Client. Seuls les échanges et paiements faits dans l’application servent de preuve.",
-          "4. Portée. La décision de ShipShop règle l’utilisation du Solde bloqué. Elle n’empêche pas une partie de saisir le juge compétent (article 27).",
+          "3. Médiation ShipShop. Sans accord, le Client ou le Vendeur contacte le support (Aide et guide, ou ShipShop@klambocore.com). ShipShop examine les preuves disponibles sur la Plateforme (statuts, horodatages, QR, messages, photos) et décide sous 7 jours : libération au Vendeur, remboursement total ou partiel au Client. Après la remise, le remboursement suit les règles de l’article 12. Seuls les échanges et paiements faits dans l’application servent de preuve.",
+          "4. Portée. La décision de ShipShop règle l’utilisation du Solde bloqué ou, après la remise, le remboursement du Client. Elle n’empêche pas une partie de saisir le juge compétent (article 27).",
           "5. Abus. Les litiges abusifs ou de mauvaise foi peuvent entraîner les mesures de l’article 25."
         ]
       },
@@ -1125,7 +1127,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• À la confirmation de remise, le montant de la vente, moins la commission ShipShop et la commission Créateur éventuelle, est crédité au compartiment Ventes de votre Portefeuille.",
           "• Commission : 5 % de base, puis 4,5 %, 4 % ou 3,5 % selon les ventes du mois de la boutique (barème à l’article 9 des CGU). Les paliers Platinum et Legend et les promotions Standard la réduisent encore.",
           "• Retirer vos gains de ventes vers Mobile Money est gratuit. Montant minimum : 5 $US ou 5 000 CDF.",
-          "• Une commande annulée ou remboursée après versement est reprise sur votre Portefeuille, avec le ShipCash et les ShipPoints liés."
+          "• Une commande annulée ou remboursée après versement est reprise sur votre Portefeuille, avec le ShipCash et les ShipPoints liés.",
+          "• Après la remise, seul le support ShipShop peut accorder un remboursement, à la suite d’un souci signalé par le Client. Vous rendez exactement ce que vous avez reçu pour cette vente. Si votre Portefeuille ne couvre pas cette somme, vous avez 7 jours pour la réunir ; d’ici là, retraits, transferts et nouvelles précommandes sont bloqués, puis vos boutiques sont suspendues jusqu’au remboursement."
         ]
       },
       {

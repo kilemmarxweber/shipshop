@@ -2,6 +2,7 @@ import "dotenv/config";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { hashPassword } from "better-auth/crypto";
+import { KINSHASA_CITY_ID } from "../src/lib/geo/referential";
 import { KINSHASA_COMMUNES } from "../src/lib/kinshasa-geo";
 import { writeSeedSoundtracks } from "../src/lib/write-soundtrack-wav";
 
@@ -110,8 +111,9 @@ async function main() {
     const kind = CENTER.has(c.name) ? ("CENTER" as const) : ("REMOTE" as const);
     const coords = COORDS[c.name] ?? { lat: -4.33, lng: 15.31 };
     await prisma.deliveryZone.upsert({
-      where: { commune: c.name },
+      where: { cityId_commune: { cityId: KINSHASA_CITY_ID, commune: c.name } },
       create: {
+        cityId: KINSHASA_CITY_ID,
         commune: c.name,
         name: `${kind === "CENTER" ? "Centre" : "Périphérie"} ${c.name}`,
         kind,
@@ -135,13 +137,13 @@ async function main() {
 
   // Alias legacy "Mont Ngafula" → Mont-Ngafula already seeded
   const gombe = await prisma.deliveryZone.findUnique({
-    where: { commune: "Gombe" },
+    where: { cityId_commune: { cityId: KINSHASA_CITY_ID, commune: "Gombe" } },
   });
   const limete = await prisma.deliveryZone.findUnique({
-    where: { commune: "Limete" },
+    where: { cityId_commune: { cityId: KINSHASA_CITY_ID, commune: "Limete" } },
   });
   const nsele = await prisma.deliveryZone.findUnique({
-    where: { commune: "Nsele" },
+    where: { cityId_commune: { cityId: KINSHASA_CITY_ID, commune: "Nsele" } },
   });
 
   const couriersSeed = [

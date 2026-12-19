@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   }));
   const url = new URL(req.url);
   const purged = url.searchParams.get("purge") === "1" ? await purgeOldLocations() : null;
-  // Remboursements de précommande en attente (avance vendeur à rendre)
+  // Remboursements en attente de l'argent du vendeur (précommandes, après remise)
   const refundsDue = await runRefundDueJob().catch((error) => ({
     error: error instanceof Error ? error.message : "refunds_due",
   }));

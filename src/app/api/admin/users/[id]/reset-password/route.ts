@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { hashPassword } from "better-auth/crypto";
 import { runInBackground } from "@/lib/background";
 import { assertChipShopOwner } from "@/lib/kyc";
+import { canResetPassword } from "@/lib/org-access";
 import {
   passwordResetHtml,
   passwordResetMessage,
@@ -39,7 +40,7 @@ export async function POST(
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 
-  const { isOwner } = await assertChipShopOwner(session.user.id);
+  const { isOwner, role } = await assertChipShopOwner(session.user.id);
   if (!isOwner) {
     return NextResponse.json(
       { error: "Réservé à l'owner ou à un admin Chip Shop" },
@@ -50,6 +51,19 @@ export async function POST(
   const { id: userId } = await ctx.params;
 
   try {
+    const target = await assertChipShopOwner(userId);
+    if (!canResetPassword(role, target.role)) {
+      return NextResponse.json(
+        {
+          error:
+            target.role === "owner"
+              ? "Le mot de passe d'un owner se change avec « Mot de passe oublié »"
+              : "Seul l'owner peut réinitialiser le mot de passe d'un admin",
+        },
+        { status: 403 },
+      );
+    }
+
     const user = await withDbRetry(() =>
       prisma.user.findUnique({
         where: { id: userId },

@@ -36,7 +36,7 @@ type ShopAccess = {
   canPreorder: boolean;
   preorderBlock: "FEATURE_OFF" | "SHOP_NOT_VERIFIED" | "PILOT_OFF" | null;
   isActive?: boolean;
-  /** PREORDER_REFUND_OVERDUE : suspendue, avance non rendue à temps */
+  /** PREORDER_REFUND_OVERDUE : suspendue, remboursement client non couvert à temps */
   suspendedReason?: string | null;
 };
 
@@ -822,8 +822,8 @@ export function PreorderSellerDashboard() {
               </p>
               {shop.suspendedReason === "PREORDER_REFUND_OVERDUE" ? (
                 <p className="mt-0.5 text-xs font-medium text-red-700">
-                  Boutique suspendue : une avance de précommande n’a pas été rendue à temps. Elle est
-                  réactivée dès que l’acheteur est remboursé.
+                  Boutique suspendue : l’argent d’un remboursement client n’a pas été rendu à temps. Elle est
+                  réactivée dès que l’acheteur est remboursé (voir votre portefeuille).
                 </p>
               ) : null}
               {shop.preorderBlock ? (

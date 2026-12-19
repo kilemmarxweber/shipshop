@@ -128,7 +128,8 @@ const RULES: Record<PreorderStage, Rule[]> = {
   ],
   UNAVAILABLE: [{ to: "REFUNDED", by: S }],
   CANCELLED: [{ to: "REFUNDED", by: S }],
-  COMPLETED: [],
+  // remboursement après remise, décidé par l'équipe ShipShop
+  COMPLETED: [{ to: "REFUNDED", by: S }],
   REFUNDED: [],
 };
 

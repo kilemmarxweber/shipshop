@@ -4,8 +4,9 @@
  *
  *  1. statuts : fin de période ou objectif atteint → COMPLETED ; produit
  *     supprimé / masqué / épuisé → SUSPENDED, puis reprise automatique ;
- *  2. engagement vérifié côté serveur : likes, partages, commentaires,
- *     ajouts au panier, vues de fiche relus dans leurs propres tables et
+ *  2. engagement vérifié côté serveur : likes, favoris, partages,
+ *     commentaires, ajouts au panier, vues de fiche et temps passé dessus,
+ *     relus dans leurs propres tables et
  *     rattachés à une campagne seulement si CE client l'a vue ou cliquée
  *     avant, dans la fenêtre d'attribution ;
  *  3. attribution des commandes (lecture seule de la table des commandes :
@@ -21,6 +22,7 @@ import { sendBoostAlerts } from "@/lib/boost/alerts";
 import { freezeBoostReport } from "@/lib/boost/report";
 import { invalidateCampaignCache } from "@/lib/boost/serve";
 import { dayKey, viewerHashForUser } from "@/lib/boost/viewer";
+import { SHEET_VISIT_GAP_MS } from "@/lib/product-sheet";
 
 const BATCH = 1000;
 const OVERLAP_MS = 2 * 60_000;
@@ -155,8 +157,12 @@ async function campaignsForAttribution(now: Date, cfg: BoostConfig) {
 
 type SourceRow = { id: string; userId: string; productId: string; createdAt: Date };
 
-const COUNTER: Record<string, "likes" | "shares" | "comments" | "addToCarts" | "productViews"> = {
+const COUNTER: Record<
+  string,
+  "likes" | "favorites" | "shares" | "comments" | "addToCarts" | "productViews"
+> = {
   LIKE: "likes",
+  FAVORITE: "favorites",
   SHARE: "shares",
   COMMENT: "comments",
   ADD_TO_CART: "addToCarts",
@@ -179,6 +185,8 @@ async function loadSource(kind: string, productIds: string[], from: Date): Promi
   switch (kind) {
     case "LIKE":
       return prisma.productLike.findMany(opts);
+    case "FAVORITE":
+      return prisma.productFavorite.findMany(opts);
     case "SHARE":
       return prisma.productShare.findMany(opts);
     case "COMMENT":
@@ -257,6 +265,67 @@ export async function attributeEngagement(now: Date, cfg: BoostConfig) {
     out[kind] = counted;
   }
   return out;
+}
+
+/**
+ * Temps passé sur la fiche, par visite. Une visite n'est lue qu'une fois
+ * terminée (plus de reprise possible), donc avec sa durée définitive.
+ */
+export async function attributeSheetTime(now: Date, cfg: BoostConfig) {
+  const { byProduct, owner } = await campaignsForAttribution(now, cfg);
+  const productIds = [...byProduct.keys()];
+  if (!productIds.length) return { visits: 0, seconds: 0 };
+  const key = "engagement:SHEET_TIME";
+  const from = await cursor(key, new Date(now.getTime() - cfg.clickWindowDays * 86_400_000));
+  const all = await prisma.productSheetVisit.findMany({
+    where: {
+      productId: { in: productIds },
+      lastAt: { gte: from, lt: new Date(now.getTime() - SHEET_VISIT_GAP_MS - 60_000) },
+    },
+    select: { id: true, userId: true, productId: true, durationMs: true, lastAt: true },
+    orderBy: { lastAt: "asc" },
+    take: BATCH,
+  });
+  let visits = 0;
+  let seconds = 0;
+  const rows = all.filter((r) => r.durationMs > 0 && owner.get(r.productId) !== r.userId);
+  if (rows.length) {
+    const pairs = rows.map((r) => ({ viewer: viewerHashForUser(r.userId), productId: r.productId }));
+    const since = new Date(rows[0]!.lastAt.getTime() - cfg.clickWindowDays * 86_400_000);
+    const { clicks, views } = await loadTouches(pairs, byProduct, since);
+    for (const r of rows) {
+      const viewer = viewerHashForUser(r.userId);
+      const touch = lastTouch(
+        { viewer, at: r.lastAt, boostIds: byProduct.get(r.productId) ?? [], clicks, views },
+        { ...cfg, viewAttribution: true, viewWindowHours: Math.max(cfg.viewWindowHours, 24) },
+      );
+      if (!touch) continue;
+      const inserted = await prisma.boostInteraction.createMany({
+        data: [
+          {
+            boostId: touch.boostId,
+            viewer,
+            kind: "SHEET_TIME",
+            dedupeKey: `SHEET_TIME:${r.id}`,
+            valueMs: r.durationMs,
+            source: "SERVER",
+            createdAt: r.lastAt,
+          },
+        ],
+        skipDuplicates: true, // une visite ne compte que pour une campagne, une fois
+      });
+      if (inserted.count !== 1) continue;
+      const sec = Math.round(r.durationMs / 1000);
+      visits += 1;
+      seconds += sec;
+      await prisma.shopBoost.update({
+        where: { id: touch.boostId },
+        data: { sheetVisits: { increment: 1 }, sheetSec: { increment: sec } },
+      });
+    }
+  }
+  if (all.length) await setCursor(key, all[all.length - 1]!.lastAt);
+  return { visits, seconds };
 }
 
 /* ---------------- 3–4. Commandes ---------------- */
@@ -431,9 +500,10 @@ export async function archiveOldEvents(now: Date, cfg: BoostConfig) {
   const last = await cursor("archive", new Date(0));
   if (now.getTime() - last.getTime() < 6 * 3_600_000) return null;
   const before = new Date(now.getTime() - cfg.retentionDays * 86_400_000);
-  const [impressions, interactions, exposures] = await Promise.all([
+  const [impressions, interactions, sheetVisits, exposures] = await Promise.all([
     prisma.boostImpression.deleteMany({ where: { createdAt: { lt: before } } }),
     prisma.boostInteraction.deleteMany({ where: { createdAt: { lt: before } } }),
+    prisma.productSheetVisit.deleteMany({ where: { lastAt: { lt: before } } }),
     prisma.boostUserExposure.deleteMany({
       where: { boost: { endsAt: { lt: before } } },
     }),
@@ -442,6 +512,7 @@ export async function archiveOldEvents(now: Date, cfg: BoostConfig) {
   return {
     impressions: impressions.count,
     interactions: interactions.count,
+    sheetVisits: sheetVisits.count,
     exposures: exposures.count,
   };
 }
@@ -451,11 +522,12 @@ export async function runBoostJob(opts: { now?: Date } = {}) {
   const cfg = await loadBoostConfig();
   const statuses = await updateBoostStatuses(now, cfg);
   const engagement = await attributeEngagement(now, cfg);
+  const sheetTime = await attributeSheetTime(now, cfg);
   const orders = await attributeOrders(now, cfg);
   const conversions = await refreshConversions(now);
   // Rapport figé avant l'alerte « terminée · rapport disponible ».
   const reports = await generateDueReports(now, cfg);
   const alerts = await sendBoostAlerts(now, cfg);
   const archived = await archiveOldEvents(now, cfg);
-  return { statuses, engagement, orders, conversions, alerts, reports, archived };
+  return { statuses, engagement, sheetTime, orders, conversions, alerts, reports, archived };
 }

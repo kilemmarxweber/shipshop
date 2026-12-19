@@ -40,6 +40,7 @@ import {
   Info,
   Map,
   MessagesSquare,
+  PackageX,
   Radio,
   Receipt,
   ShieldAlert,
@@ -87,6 +88,7 @@ const ADMIN_LINKS: [string, string, LucideIcon][] = [
   ["/shops/admin/expansion", "Expansion", Map],
   ["/shops/admin/content", "Contenu CMS", FileText],
   ["/shops/kyc", "Revue KYC", ShieldCheck],
+  ["/shops/admin/issues", "Soucis après remise", PackageX],
   ["/shops/admin/moderation", "Modération contenu", EyeOff],
   ["/shops/admin/security", "Security Center", ShieldAlert],
 ];
@@ -250,7 +252,7 @@ export default function SettingsSectionPage() {
             </SettingsSection>
             <SettingsSection title="Nouveau">
               <SettingsRow icon={CirclePlus} label="Publier un produit" href="/publish" />
-              <SettingsRow icon={Building2} label="Créer une boutique" href="/onboarding" />
+              <SettingsRow icon={Building2} label="Créer mon Business" href="/onboarding" />
             </SettingsSection>
           </>
         );

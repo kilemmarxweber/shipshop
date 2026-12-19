@@ -1,3 +1,6 @@
+import { resolveCity } from "@/lib/geo/cities";
+import { CITY_MAX_REACH_KM, kmBetween } from "@/lib/geo/match";
+import { KINSHASA_CITY_ID } from "@/lib/geo/referential";
 import { KINSHASA_CITY, KINSHASA_COMMUNES } from "@/lib/kinshasa-geo";
 import { prisma, withDbRetry } from "@/lib/prisma";
 
@@ -29,18 +32,24 @@ function mergeUnique(base: string[], extra: string[]) {
   return out;
 }
 
-function seedFor(commune: string) {
+/** Seule Kinshasa a un catalogue livré avec le code ; les autres villes : la base. */
+function seedFor(cityId: string, commune: string) {
+  if (cityId !== KINSHASA_CITY_ID) return undefined;
   const key = foldGeo(commune);
   return KINSHASA_COMMUNES.find((c) => foldGeo(c.name) === key);
 }
 
-export async function listKinshasaCatalog(): Promise<{
-  city: string;
-  communes: GeoCommuneCatalog[];
-}> {
+export type GeoCatalog = { city: string; communes: GeoCommuneCatalog[] };
+
+export function listKinshasaCatalog(): Promise<GeoCatalog> {
+  return listCityCatalog({ id: KINSHASA_CITY_ID, name: KINSHASA_CITY });
+}
+
+/** Communes, quartiers et avenues connus d'une ville (zones de livraison actives). */
+export async function listCityCatalog(city: { id: string; name: string }): Promise<GeoCatalog> {
   const zones = await withDbRetry(() =>
     prisma.deliveryZone.findMany({
-      where: { isActive: true },
+      where: { isActive: true, cityId: city.id },
       orderBy: { commune: "asc" },
     }),
   );
@@ -51,7 +60,7 @@ export async function listKinshasaCatalog(): Promise<{
   if (needsBackfill && zones.length > 0) {
     await Promise.all(
       zones.map(async (z) => {
-        const seed = seedFor(z.commune);
+        const seed = seedFor(city.id, z.commune);
         if (!seed) return;
         const quartiers = mergeUnique(z.quartiers, seed.quartiers);
         const avenues = mergeUnique(z.avenues, seed.avenues);
@@ -74,7 +83,7 @@ export async function listKinshasaCatalog(): Promise<{
   const fresh = needsBackfill
     ? await withDbRetry(() =>
         prisma.deliveryZone.findMany({
-          where: { isActive: true },
+          where: { isActive: true, cityId: city.id },
           orderBy: { commune: "asc" },
         }),
       )
@@ -82,14 +91,14 @@ export async function listKinshasaCatalog(): Promise<{
 
   const byName = new Map<string, GeoCommuneCatalog>();
   for (const z of fresh) {
-    const seed = seedFor(z.commune);
+    const seed = seedFor(city.id, z.commune);
     byName.set(foldGeo(z.commune), {
       name: z.commune,
       quartiers: mergeUnique(z.quartiers, seed?.quartiers ?? []),
       avenues: mergeUnique(z.avenues, seed?.avenues ?? []),
     });
   }
-  for (const seed of KINSHASA_COMMUNES) {
+  for (const seed of city.id === KINSHASA_CITY_ID ? KINSHASA_COMMUNES : []) {
     const key = foldGeo(seed.name);
     if (byName.has(key)) continue;
     byName.set(key, {
@@ -100,69 +109,57 @@ export async function listKinshasaCatalog(): Promise<{
   }
 
   return {
-    city: KINSHASA_CITY,
+    city: city.name,
     communes: [...byName.values()].sort((a, b) =>
       a.name.localeCompare(b.name, "fr"),
     ),
   };
 }
 
+/**
+ * Ajoute au catalogue un quartier ou une avenue saisis par un client.
+ * Une commune inconnue n'ouvre plus de zone de livraison : elle fixerait un
+ * tarif et une couverture que seule l'équipe ShipShop décide.
+ */
 export async function saveGeoTerms(input: {
+  cityId?: string;
   commune: string;
   quartier?: string;
   avenue?: string;
   lat?: number | null;
   lng?: number | null;
-}): Promise<{ city: string; communes: GeoCommuneCatalog[] }> {
-  const commune = input.commune.trim().slice(0, 80);
+}): Promise<GeoCatalog> {
+  const city = await resolveCity({ cityId: input.cityId ?? KINSHASA_CITY_ID });
+  if (!city) throw new Error("Ville inconnue");
+  const commune = foldGeo(input.commune);
   const quartier = (input.quartier ?? "").trim().slice(0, 80);
   const avenue = (input.avenue ?? "").trim().slice(0, 80);
-  if (commune.length < 2) {
-    return listKinshasaCatalog();
-  }
+  const elsewhere =
+    input.lat != null &&
+    input.lng != null &&
+    kmBetween({ lat: input.lat, lng: input.lng }, city) > CITY_MAX_REACH_KM;
 
-  const existing = await withDbRetry(() =>
-    prisma.deliveryZone.findFirst({
-      where: { commune: { equals: commune, mode: "insensitive" } },
-    }),
-  );
-
-  const seed = seedFor(existing?.commune ?? commune);
-  const quartiers = mergeUnique(
-    existing?.quartiers ?? seed?.quartiers ?? [],
-    quartier ? [quartier] : [],
-  );
-  const avenues = mergeUnique(
-    existing?.avenues ?? seed?.avenues ?? [],
-    avenue ? [avenue] : [],
-  );
-
-  if (existing) {
-    await withDbRetry(() =>
-      prisma.deliveryZone.update({
-        where: { id: existing.id },
-        data: { quartiers, avenues, isActive: true },
-      }),
+  const zones = elsewhere
+    ? []
+    : await withDbRetry(() =>
+        prisma.deliveryZone.findMany({ where: { cityId: city.id, isActive: true } }),
+      );
+  const zone = zones.find((z) => foldGeo(z.commune) === commune);
+  if (zone) {
+    const seed = seedFor(city.id, zone.commune);
+    const quartiers = mergeUnique(
+      mergeUnique(zone.quartiers, seed?.quartiers ?? []),
+      quartier ? [quartier] : [],
     );
-  } else {
-    const lat = input.lat ?? -4.33;
-    const lng = input.lng ?? 15.31;
-    await withDbRetry(() =>
-      prisma.deliveryZone.create({
-        data: {
-          commune,
-          name: `Périphérie ${commune}`,
-          kind: "REMOTE",
-          baseCents: 500,
-          ratePerKmCents: 100,
-          centerLat: lat,
-          centerLng: lng,
-          quartiers,
-          avenues,
-        },
-      }),
+    const avenues = mergeUnique(
+      mergeUnique(zone.avenues, seed?.avenues ?? []),
+      avenue ? [avenue] : [],
     );
+    if (quartiers.length > zone.quartiers.length || avenues.length > zone.avenues.length) {
+      await withDbRetry(() =>
+        prisma.deliveryZone.update({ where: { id: zone.id }, data: { quartiers, avenues } }),
+      );
+    }
   }
-
-  return listKinshasaCatalog();
+  return listCityCatalog(city);
 }

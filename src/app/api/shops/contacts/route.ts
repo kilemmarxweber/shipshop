@@ -19,12 +19,16 @@ type ContactRow = {
   invitedAt?: string | null;
 };
 
+/** Commandes et abonnements lus au maximum, les plus récents d'abord. */
+const MAX_ROWS = 2000;
+
 /**
  * Contacts du vendeur :
  * - acheteurs de ses produits
  * - abonnés (followers) de ses boutiques
  * - personnes qu'il a invitées (+ lui-même)
- * Owner plateforme : peut passer shopId pour filtrer, sinon toutes ses boutiques.
+ * Owner plateforme : toutes les boutiques. `shopId` limite les contacts à une
+ * boutique ; `shops` reste la liste entière, pour pouvoir en changer.
  */
 export async function GET(req: Request) {
   const session = await getSession();
@@ -34,31 +38,21 @@ export async function GET(req: Request) {
 
   try {
     const shopIdParam = new URL(req.url).searchParams.get("shopId");
-    const { isOwner, org } = await assertChipShopOwner(session.user.id);
+    const { isOwner } = await assertChipShopOwner(session.user.id);
 
     const shops = await withDbRetry(() =>
       prisma.shop.findMany({
-        where: isOwner
-          ? {
-              organizationId: org.id,
-              ...(shopIdParam ? { id: shopIdParam } : {}),
-            }
-          : {
-              ownerUserId: session.user.id,
-              ...(shopIdParam ? { id: shopIdParam } : {}),
-            },
+        where: isOwner ? {} : { ownerUserId: session.user.id },
         select: { id: true, name: true, slug: true, ownerUserId: true },
         orderBy: { name: "asc" },
       }),
     );
 
-    if (!isOwner) {
-      if (shopIdParam && shops.length === 0) {
-        return NextResponse.json(
-          { error: "Boutique hors de votre périmètre" },
-          { status: 403 },
-        );
-      }
+    if (shopIdParam && !shops.some((shop) => shop.id === shopIdParam)) {
+      return NextResponse.json(
+        { error: "Boutique hors de votre périmètre" },
+        { status: 403 },
+      );
     }
 
     if (shops.length === 0) {
@@ -71,7 +65,7 @@ export async function GET(req: Request) {
       });
     }
 
-    const shopIds = shops.map((s) => s.id);
+    const shopIds = shopIdParam ? [shopIdParam] : shops.map((s) => s.id);
     const shopNameById = new Map(shops.map((s) => [s.id, s.name]));
 
     const me = await withDbRetry(() =>
@@ -97,7 +91,7 @@ export async function GET(req: Request) {
             },
           },
           orderBy: { createdAt: "desc" },
-          take: 2000,
+          take: MAX_ROWS,
         }),
       ),
       withDbRetry(() =>
@@ -111,6 +105,7 @@ export async function GET(req: Request) {
             },
           },
           orderBy: { createdAt: "desc" },
+          take: MAX_ROWS,
         }),
       ),
       withDbRetry(() =>

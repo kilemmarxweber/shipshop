@@ -1,9 +1,14 @@
 import type { DeliveryPricingMode } from "@/generated/prisma/client";
-import { isKinshasaCity } from "@/lib/kinshasa-geo";
+import { accountCountryIso } from "@/lib/age.server";
+import { resolveCity } from "@/lib/geo/cities";
+import { CITY_MAX_REACH_KM, kmBetween } from "@/lib/geo/match";
+import { geoSlug } from "@/lib/kinshasa-geo";
 import { prisma, withDbRetry } from "@/lib/prisma";
 
 export type ShippingQuoteInput = {
   shopId: string;
+  /** Identifiant du référentiel ; à défaut, le nom de la ville. */
+  cityId?: string | null;
   city?: string | null;
   commune?: string | null;
   lat?: number | null;
@@ -12,6 +17,7 @@ export type ShippingQuoteInput = {
 };
 
 export type ShippingQuote = {
+  cityId: string;
   zoneId: string;
   commune: string;
   kind: "CENTER" | "REMOTE";
@@ -147,6 +153,59 @@ function computeShippingCents(
   };
 }
 
+export type ShippingUnavailableCode =
+  | "UNKNOWN_CITY"
+  | "SHOP_CITY_MISSING"
+  | "NO_LOCAL_DELIVERY"
+  | "INTERCITY"
+  | "INTERNATIONAL";
+
+/** Livraison impossible à cette adresse : `message` est destiné au client. */
+export class ShippingUnavailableError extends Error {
+  constructor(
+    readonly code: ShippingUnavailableCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ShippingUnavailableError";
+  }
+}
+
+/** Villes de départ et d'arrivée. Sans ville indiquée : position, puis ville de la boutique. */
+async function deliveryCities(
+  shop: { cityId: string | null; lat: number; lng: number; ownerUserId: string | null },
+  input: ShippingQuoteInput,
+) {
+  const shopCity = shop.cityId
+    ? await resolveCity({ cityId: shop.cityId })
+    : await resolveCity({
+        lat: shop.lat,
+        lng: shop.lng,
+        countryIso: shop.ownerUserId ? await accountCountryIso(shop.ownerUserId) : null,
+      });
+  if (!shopCity) {
+    throw new ShippingUnavailableError(
+      "SHOP_CITY_MISSING",
+      "La boutique n'a pas encore indiqué sa ville. Choisis le retrait en boutique.",
+    );
+  }
+  const named = Boolean(input.cityId || input.city?.trim());
+  const found = await resolveCity({
+    cityId: input.cityId,
+    name: input.city,
+    lat: input.lat,
+    lng: input.lng,
+    countryIso: shopCity.countryIso,
+  });
+  if (!found && named) {
+    throw new ShippingUnavailableError(
+      "UNKNOWN_CITY",
+      `La livraison n'est pas encore disponible à ${input.city?.trim() || "cette ville"}.`,
+    );
+  }
+  return { shopCity, destCity: found ?? shopCity };
+}
+
 export async function quoteShipping(
   input: ShippingQuoteInput,
 ): Promise<ShippingQuote> {
@@ -155,49 +214,64 @@ export async function quoteShipping(
   );
   if (!shop) throw new Error("Boutique introuvable");
 
-  const city = input.city?.trim() || "Kinshasa";
-  if (!isKinshasaCity(city)) {
-    throw new Error("Livraison disponible uniquement à Kinshasa pour V1");
-  }
-
-  const commune = input.commune?.trim() || "Gombe";
-
-  let zone = await withDbRetry(() =>
-    prisma.deliveryZone.findFirst({
-      where: {
-        isActive: true,
-        commune: { equals: commune, mode: "insensitive" },
-      },
-    }),
+  const { shopCity, destCity } = await deliveryCities(shop, input);
+  const zones = await withDbRetry(() =>
+    prisma.deliveryZone.findMany({ where: { isActive: true, cityId: destCity.id } }),
   );
-  if (!zone) {
-    zone = await withDbRetry(() =>
-      prisma.deliveryZone.findFirst({
-        where: { isActive: true, commune: "Gombe" },
-      }),
-    );
-    if (!zone) throw new Error(`Commune non desservie: ${commune}`);
+  if (shopCity.id !== destCity.id) {
+    throw shopCity.countryIso === destCity.countryIso
+      ? new ShippingUnavailableError(
+          "INTERCITY",
+          `Cette boutique est à ${shopCity.name}. La livraison vers ${destCity.name} n'est pas encore disponible.`,
+        )
+      : new ShippingUnavailableError(
+          "INTERNATIONAL",
+          `Cette boutique est à ${shopCity.name} (${shopCity.country.name}). La livraison internationale n'est pas encore disponible.`,
+        );
   }
+  if (zones.length === 0) {
+    throw new ShippingUnavailableError(
+      "NO_LOCAL_DELIVERY",
+      `La livraison n'est pas encore disponible à ${destCity.name}. Choisis le retrait en boutique.`,
+    );
+  }
+
+  // Une position hors de la ville fausserait le prix au km : on l'ignore.
+  const gps = input.lat != null && input.lng != null ? { lat: input.lat, lng: input.lng } : null;
+  const at = gps && kmBetween(gps, destCity) <= CITY_MAX_REACH_KM ? gps : null;
+
+  const commune = geoSlug(input.commune ?? "");
+  // Commune absente ou inconnue : tarif du centre-ville, comme avant.
+  const centre = zones.filter((z) => z.kind === "CENTER");
+  const zone =
+    zones.find((z) => commune && geoSlug(z.commune) === commune) ??
+    (centre.length > 0 ? centre : zones).reduce((best, z) =>
+      kmBetween(destCity, { lat: z.centerLat, lng: z.centerLng }) <
+      kmBetween(destCity, { lat: best.centerLat, lng: best.centerLng })
+        ? z
+        : best,
+    );
 
   const overrides = await withDbRetry(() =>
     prisma.shopDeliveryRate.findMany({
       where: {
         shopId: input.shopId,
-        OR: [{ zoneId: zone!.id }, { zoneId: null }],
+        OR: [{ zoneId: zone.id }, { zoneId: null }],
       },
     }),
   );
-  const zoneOverride = overrides.find((r) => r.zoneId === zone!.id) ?? null;
+  const zoneOverride = overrides.find((r) => r.zoneId === zone.id) ?? null;
   const shopDefault = overrides.find((r) => r.zoneId == null) ?? null;
   const rate = applyShopOverride(zone, zoneOverride ?? shopDefault);
 
-  return quoteFromZone(shop, zone, rate, input.lat, input.lng, input.busStopName);
+  return quoteFromZone(shop, zone, rate, at?.lat, at?.lng, input.busStopName);
 }
 
 async function quoteFromZone(
   shop: { lat: number; lng: number },
   zone: {
     id: string;
+    cityId: string;
     commune: string;
     kind: "CENTER" | "REMOTE";
     centerLat: number;
@@ -223,6 +297,7 @@ async function quoteFromZone(
   );
 
   return {
+    cityId: zone.cityId,
     zoneId: zone.id,
     commune: zone.commune,
     kind: zone.kind,

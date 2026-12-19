@@ -6,6 +6,10 @@
  *   worker / after() ── processDueJobs() ──► règles ──► Expo Push ──► PushDelivery
  *   worker ── checkPushReceipts() (≥ 15 min) ──► DELIVERED_TO_PROVIDER / FAILED
  *
+ * Téléphone sans jeton push (Android sans Firebase) : transport `pull`. La
+ * livraison reste WAITING jusqu'à ce que l'app vienne la chercher
+ * (pullInbox, /api/push/inbox) ; mêmes règles, même dédoublonnage.
+ *
  * Les routes métier n'appellent jamais Expo directement.
  * Un ticket Expo « ok » ne prouve pas la livraison : seul le reçu le fait,
  * et seule l'ouverture (`markPushOpened`) prouve que l'utilisateur l'a vue.
@@ -26,6 +30,7 @@ import {
   androidChannel,
   countsTowardDailyLimit,
   decide,
+  isSilentPush,
   pushSound,
   quietUntil,
   retryDelayMs,
@@ -227,21 +232,36 @@ export async function enqueueNotificationSafe(input: NotificationInput) {
   }
 }
 
+/** Un téléphone « pull » absent depuis 14 jours n'est plus servi. */
+const PULL_IDLE_MS = 14 * 24 * 3600_000;
+
 let kickScheduled = false;
+/** Job ajouté pendant un passage : il en faut un autre juste après. */
+let kickAgain = false;
 
 /**
  * Traite la file juste après la réponse HTTP pour que les push partent
  * en quelques secondes même si le worker dédié n'est pas lancé.
  */
 function kickWorker() {
-  if (!pushEnabled() || kickScheduled) return;
+  if (!pushEnabled()) return;
+  if (kickScheduled) {
+    kickAgain = true;
+    return;
+  }
   kickScheduled = true;
-  const run = () =>
-    processDueJobs({ limit: 50 })
-      .catch((error) => console.error("[notify] kick", error))
-      .finally(() => {
-        kickScheduled = false;
-      });
+  const run = async () => {
+    try {
+      do {
+        kickAgain = false;
+        await processDueJobs({ limit: 50 });
+      } while (kickAgain);
+    } catch (error) {
+      console.error("[notify] kick", error);
+    } finally {
+      kickScheduled = false;
+    }
+  };
   try {
     after(run);
   } catch {
@@ -296,7 +316,7 @@ async function releaseStuckJobs() {
   );
 }
 
-async function loadPreferences(userIds: string[]) {
+export async function loadPreferences(userIds: string[]) {
   const rows = await withDbRetry(() =>
     prisma.notificationPreference.findMany({
       where: { userId: { in: userIds } },
@@ -331,7 +351,7 @@ async function sentTodayCounts(userIds: string[]) {
  * cloche ne comptent pas : l'app ne les affiche pas, la pastille resterait
  * bloquée. L'app remet la pastille à jour dès qu'elle est ouverte.
  */
-async function unreadBadges(userIds: string[]) {
+export async function unreadBadges(userIds: string[]) {
   const rows = await withDbRetry(() =>
     prisma.$queryRaw<{ userId: string; n: number }[]>`
       SELECT c."buyerId" AS "userId", COUNT(DISTINCT c."id")::int AS n
@@ -407,23 +427,36 @@ export async function processDueJobs(opts: { limit?: number } = {}) {
     unreadBadges(userIds),
     withDbRetry(() =>
       prisma.pushDevice.findMany({
-        where: { userId: { in: userIds }, enabled: true, permission: { not: "denied" } },
-        select: { id: true, userId: true, token: true },
+        where: {
+          userId: { in: userIds },
+          enabled: true,
+          permission: { not: "denied" },
+          // Téléphone « pull » plus jamais revenu : rien ne s'accumule pour lui.
+          OR: [
+            { transport: { not: "pull" } },
+            { lastSeenAt: { gte: new Date(Date.now() - PULL_IDLE_MS) } },
+          ],
+        },
+        select: { id: true, userId: true, token: true, transport: true },
       }),
     ),
   ]);
-  const devicesOf = new Map<string, { id: string; token: string }[]>();
+  type Target = { id: string; token: string; transport: string };
+  const devicesOf = new Map<string, Target[]>();
   for (const d of devices) {
     const list = devicesOf.get(d.userId) ?? [];
-    list.push({ id: d.id, token: d.token });
+    list.push({ id: d.id, token: d.token, transport: d.transport });
     devicesOf.set(d.userId, list);
   }
+  const done = await servedDevices(jobs);
 
   const now = new Date();
   const sentInRun = new Map<string, number>();
   type Outgoing = { job: JobRow; deviceId: string; message: ExpoMessage };
   const outgoing: Outgoing[] = [];
   const jobsWithMessages = new Set<string>();
+  const waiting: Prisma.PushDeliveryCreateManyInput[] = [];
+  const pullOnly = new Set<string>();
 
   for (const job of jobs) {
     const prefs = prefsOf(job.userId);
@@ -450,12 +483,21 @@ export async function processDueJobs(opts: { limit?: number } = {}) {
       summary.deferred += 1;
       continue;
     }
-    const targets = devicesOf.get(job.userId) ?? [];
-    if (!targets.length) {
+    const all = devicesOf.get(job.userId) ?? [];
+    if (!all.length) {
       await finishJob(job.id, { status: "SKIPPED", skipReason: "no_device" });
       summary.skipped += 1;
       continue;
     }
+    // Reprise après échec : jamais deux fois le même appareil.
+    const left = all.filter((d) => !done.has(`${job.id}|${d.id}`));
+    for (const device of left) {
+      if (device.transport === "pull") {
+        waiting.push({ jobId: job.id, deviceId: device.id, status: "WAITING" });
+      }
+    }
+    const targets = left.filter((d) => d.transport !== "pull");
+    if (!targets.length) pullOnly.add(job.id);
     if (countsTowardDailyLimit(job.priority)) {
       sentInRun.set(job.userId, (sentInRun.get(job.userId) ?? 0) + 1);
     }
@@ -465,7 +507,7 @@ export async function processDueJobs(opts: { limit?: number } = {}) {
     const categoryId = typeof data.categoryId === "string" ? data.categoryId : undefined;
     // Photo (expéditeur / boutique) déjà validée en https à l'enqueue.
     const image = typeof data.imageUrl === "string" ? data.imageUrl : undefined;
-    const sound = pushSound(job.priority, quiet);
+    const sound = pushSound(job.priority, quiet, prefs.sound);
     for (const device of targets) {
       outgoing.push({
         job,
@@ -474,12 +516,16 @@ export async function processDueJobs(opts: { limit?: number } = {}) {
           to: device.token,
           title: job.title,
           body: job.body,
-          data: { ...data, href: job.href, jobId: job.id },
+          data: deviceData(job),
           sound,
           // Toujours "high" : livrée tout de suite même téléphone en veille
           // (Doze). Le tri par importance reste fait par les canaux Android.
           priority: "high",
-          channelId: androidChannel(job.category),
+          channelId: androidChannel(job.category, {
+            sound: prefs.sound,
+            vibration: prefs.vibration,
+            silent: isSilentPush(job.priority, quiet),
+          }),
           badge: badgeOf(job.userId),
           ttl: job.expiresAt
             ? Math.max(60, Math.floor((job.expiresAt.getTime() - now.getTime()) / 1000))
@@ -492,6 +538,19 @@ export async function processDueJobs(opts: { limit?: number } = {}) {
       });
       jobsWithMessages.add(job.id);
     }
+  }
+
+  if (waiting.length) {
+    await withDbRetry(() => prisma.pushDelivery.createMany({ data: waiting }));
+  }
+  if (pullOnly.size) {
+    await withDbRetry(() =>
+      prisma.notificationJob.updateMany({
+        where: { id: { in: [...pullOnly] } },
+        data: { status: "SENT", sentAt: new Date(), lastError: null },
+      }),
+    );
+    summary.sent += pullOnly.size;
   }
 
   const accepted = new Set<string>();
@@ -545,6 +604,35 @@ export async function processDueJobs(opts: { limit?: number } = {}) {
     }
   }
   return summary;
+}
+
+/** Appareils déjà servis pour des jobs relancés (clé `job|appareil`). */
+async function servedDevices(jobs: JobRow[]) {
+  const retried = jobs.filter((job) => job.attempts > 1).map((job) => job.id);
+  if (!retried.length) return new Set<string>();
+  const rows = await withDbRetry(() =>
+    prisma.pushDelivery.findMany({
+      where: { jobId: { in: retried }, status: { not: "FAILED" } },
+      select: { jobId: true, deviceId: true },
+    }),
+  );
+  return new Set(rows.map((row) => `${row.jobId}|${row.deviceId}`));
+}
+
+/**
+ * Données remises au téléphone. `userId` = destinataire : l'app refuse
+ * d'ouvrir une notification d'un autre compte resté sur le même appareil.
+ */
+export function deviceData(
+  job: Pick<JobRow, "id" | "userId" | "eventType" | "href" | "data">,
+): Record<string, unknown> {
+  return {
+    ...asRecord(job.data),
+    href: job.href,
+    jobId: job.id,
+    userId: job.userId,
+    type: job.eventType,
+  };
 }
 
 async function disableDevices(ids: string[], reason: string) {
@@ -617,7 +705,10 @@ export async function markPushOpened(userId: string, jobId: string) {
   const openedAt = new Date();
   await withDbRetry(() =>
     prisma.pushDelivery.updateMany({
-      where: { jobId: job.id, status: { in: ["ACCEPTED", "DELIVERED_TO_PROVIDER"] } },
+      where: {
+        jobId: job.id,
+        status: { in: ["ACCEPTED", "DELIVERED_TO_PROVIDER", "FETCHED"] },
+      },
       data: { status: "OPENED", openedAt },
     }),
   );

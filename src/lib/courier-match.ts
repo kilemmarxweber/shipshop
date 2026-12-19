@@ -1,4 +1,5 @@
 import { estimateCourierEta, estimateViaShop, type EtaResult } from "@/lib/delivery-eta";
+import { CITY_MAX_REACH_KM } from "@/lib/geo/match";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { haversineKm } from "@/lib/shipping";
 
@@ -32,7 +33,9 @@ export type CourierProposal = {
  * Un livreur occupé part de sa prochaine adresse de livraison.
  * Sans boutique connue : distance à la destination (ancien calcul).
  *
- * Scope : livreurs de la boutique + livreurs plateforme (shopId null).
+ * Scope : livreurs de la boutique + livreurs plateforme (shopId null), dans la
+ * ville de la course seulement : jamais un livreur d'une autre ville ou d'un
+ * autre pays, même proche (Kinshasa / Brazzaville).
  */
 export async function proposeCouriers(input: {
   destLat: number;
@@ -61,6 +64,7 @@ export async function proposeCouriers(input: {
           },
         ],
       },
+      include: { zone: { select: { cityId: true } } },
     }),
   );
   if (couriers.length === 0) return [];
@@ -68,10 +72,18 @@ export async function proposeCouriers(input: {
   const shopId = input.shopId;
   const shopAt = shopId
     ? await withDbRetry(() =>
-        prisma.shop.findUnique({ where: { id: shopId }, select: { lat: true, lng: true } }),
+        prisma.shop.findUnique({ where: { id: shopId }, select: { lat: true, lng: true, cityId: true } }),
       )
     : null;
   const dest = { lat: input.destLat, lng: input.destLng };
+  const zoneId = input.zoneId;
+  const zone = zoneId
+    ? await withDbRetry(() =>
+        prisma.deliveryZone.findUnique({ where: { id: zoneId }, select: { cityId: true } }),
+      )
+    : null;
+  const cityId = zone?.cityId ?? shopAt?.cityId ?? null;
+  const pickup = shopAt ?? dest;
 
   const activeOrders = await withDbRetry(() =>
     prisma.order.findMany({
@@ -114,6 +126,8 @@ export async function proposeCouriers(input: {
   for (const c of couriers) {
     const lat = c.lastLat ?? c.lat;
     const lng = c.lastLng ?? c.lng;
+    if (cityId && c.zone && c.zone.cityId !== cityId) continue;
+    if (haversineKm(lat, lng, pickup.lat, pickup.lng) > CITY_MAX_REACH_KM) continue;
     const busy = byCourier.get(c.id);
     const activeCount = busy?.count ?? 0;
     const sameCommune = commune

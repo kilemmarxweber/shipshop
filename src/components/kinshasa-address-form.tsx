@@ -17,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { CitySelect, findCity, useCities, type CityOption } from "@/components/city-select";
 
 const AddressMapPicker = dynamic(() => import("@/components/address-map-picker"), {
   ssr: false,
@@ -28,6 +29,8 @@ const AddressMapPicker = dynamic(() => import("@/components/address-map-picker")
 });
 
 export type AddressState = {
+  /** Ville du référentiel ; absent tant qu'elle n'est pas choisie. */
+  cityId?: string | null;
   city: string;
   commune: string;
   quartier: string;
@@ -36,6 +39,15 @@ export type AddressState = {
   lat?: number | null;
   lng?: number | null;
   accuracyM?: number | null;
+};
+
+export const EMPTY_ADDRESS: AddressState = {
+  cityId: null,
+  city: "",
+  commune: "",
+  quartier: "",
+  avenue: "",
+  parcelle: "",
 };
 
 type Commune = {
@@ -56,7 +68,8 @@ type Props = {
   autoLocate?: boolean;
 };
 
-const KINSHASA_DEFAULT = { lat: -4.325, lng: 15.322 };
+/** Vue de la carte tant qu'aucune ville ni position n'est connue. */
+const MAP_START = { lat: -4.325, lng: 15.322 };
 
 function fold(s: string) {
   return s
@@ -90,6 +103,7 @@ function matchInList(needle: string, list: string[]) {
   );
 }
 
+/** Adresse dans une ville du référentiel (le nom du composant est historique). */
 export function KinshasaAddressForm({
   value,
   onChange,
@@ -98,8 +112,15 @@ export function KinshasaAddressForm({
   compact = false,
   autoLocate = false,
 }: Props) {
-  const [communes, setCommunes] = useState<Commune[]>([]);
-  const [cityName, setCityName] = useState("Kinshasa");
+  const { cities } = useCities();
+  const city = findCity(cities, value.cityId, value.city);
+  const cityId = city?.id ?? null;
+  const [catalog, setCatalog] = useState<{ cityId: string; communes: Commune[] } | null>(null);
+  // Catalogue d'une autre ville (chargement en cours, ville changée) : ignoré.
+  const communes = useMemo(
+    () => (catalog && catalog.cityId === cityId ? catalog.communes : []),
+    [catalog, cityId],
+  );
   const [locating, setLocating] = useState(false);
   const [showMap, setShowMap] = useState(false);
   const [lineFocused, setLineFocused] = useState(false);
@@ -120,17 +141,21 @@ export function KinshasaAddressForm({
   ]);
 
   useEffect(() => {
-    fetchJson<{ city?: string; communes?: Commune[] }>("/api/geo/kinshasa")
-      .then(({ data }) => {
-        setCommunes(data?.communes ?? []);
-        if (data?.city) {
-          setCityName(data.city);
-          if (!value.city) onChange({ ...value, city: data.city });
-        }
-      })
-      .catch(() => setCommunes([]));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!cityId) return;
+    let alive = true;
+    fetchJson<{ communes?: Commune[] }>(`/api/geo/cities/${encodeURIComponent(cityId)}`)
+      .then(({ data }) => alive && setCatalog({ cityId, communes: data?.communes ?? [] }))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [cityId]);
+
+  /** Changer de ville efface l'adresse et le GPS : ils désignaient l'ancienne. */
+  function pickCity(next: CityOption) {
+    if (next.id === cityId) return;
+    onChange({ ...EMPTY_ADDRESS, cityId: next.id, city: next.name, lat: null, lng: null, accuracyM: null });
+  }
 
   function inCatalog(list: string[], name: string) {
     const n = fold(name);
@@ -138,24 +163,20 @@ export function KinshasaAddressForm({
   }
 
   async function saveIfNew(next: AddressState, notify = false) {
+    const at = findCity(cities, next.cityId, next.city);
     const commune = next.commune.trim();
-    if (commune.length < 2) return;
     const known = communes.find((c) => fold(c.name) === fold(commune));
+    if (!at || at.id !== cityId || !known) return;
     const quartier = next.quartier.trim();
     const avenue = next.avenue.trim();
-    const isNewCommune = !known;
-    const isNewQuartier = Boolean(
-      quartier && !inCatalog(known?.quartiers ?? [], quartier),
-    );
-    const isNewAvenue = Boolean(
-      avenue && !inCatalog(known?.avenues ?? [], avenue),
-    );
-    if (!isNewCommune && !isNewQuartier && !isNewAvenue) return;
+    const isNewQuartier = Boolean(quartier && !inCatalog(known.quartiers, quartier));
+    const isNewAvenue = Boolean(avenue && !inCatalog(known.avenues, avenue));
+    if (!isNewQuartier && !isNewAvenue) return;
 
     const { res, data } = await fetchJson<{
       communes?: Commune[];
       error?: string;
-    }>("/api/geo/kinshasa", {
+    }>(`/api/geo/cities/${encodeURIComponent(at.id)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -167,7 +188,7 @@ export function KinshasaAddressForm({
       }),
     });
     if (!res.ok) return;
-    if (data?.communes) setCommunes(data.communes);
+    if (data?.communes) setCatalog({ cityId: at.id, communes: data.communes });
     if (notify) {
       toast.success("Nouveau lieu enregistré — il sera proposé la prochaine fois");
     }
@@ -204,33 +225,37 @@ export function KinshasaAddressForm({
   );
 
   const preview = composeAddress({
-    city: value.city || cityName,
+    city: value.city,
     commune: value.commune,
     quartier: value.quartier,
     avenue: value.avenue,
     parcelle: value.parcelle,
   });
 
-  const mapLat = value.lat ?? KINSHASA_DEFAULT.lat;
-  const mapLng = value.lng ?? KINSHASA_DEFAULT.lng;
+  const mapLat = value.lat ?? city?.lat ?? MAP_START.lat;
+  const mapLng = value.lng ?? city?.lng ?? MAP_START.lng;
 
   async function applyCoords(lat: number, lng: number, accuracy?: number) {
     try {
       const geo = await reverseGeocode(lat, lng);
-      const city = geo.city?.trim() || value.city || cityName || "Kinshasa";
-      const matched = matchCommune(geo.commune, communes);
-      const communeName = matched?.name || geo.commune || value.commune;
+      const at = findCity(cities, geo.cityId) ?? null;
+      const moved = (at?.id ?? null) !== cityId;
+      // Catalogue chargé : celui de l'ancienne ville si le GPS en désigne une autre.
+      const matched = moved ? undefined : matchCommune(geo.commune, communes);
+      const keep = (text: string) => (moved ? "" : text);
+      const communeName = matched?.name || geo.commune || keep(value.commune);
       const quartier = geo.quartier
         ? matchInList(geo.quartier, matched?.quartiers ?? [])
-        : value.quartier;
+        : keep(value.quartier);
       const avenue = geo.avenue
         ? matchInList(geo.avenue, matched?.avenues ?? [])
-        : value.avenue;
-      const parcelle = geo.houseNumber || value.parcelle;
+        : keep(value.avenue);
+      const parcelle = geo.houseNumber || keep(value.parcelle);
 
       const next: AddressState = {
         ...value,
-        city,
+        cityId: at?.id ?? geo.cityId,
+        city: at?.name ?? geo.city,
         commune: communeName,
         quartier,
         avenue,
@@ -248,7 +273,6 @@ export function KinshasaAddressForm({
     } catch {
       onChange({
         ...value,
-        city: value.city || cityName || "Kinshasa",
         lat,
         lng,
         accuracyM: accuracy ?? null,
@@ -284,11 +308,7 @@ export function KinshasaAddressForm({
   }, [autoLocate]);
 
   function patch(partial: Partial<AddressState>) {
-    onChange({
-      ...value,
-      city: (partial.city ?? value.city) || cityName,
-      ...partial,
-    });
+    onChange({ ...value, ...partial });
   }
 
   if (compact) {
@@ -321,17 +341,7 @@ export function KinshasaAddressForm({
         ) : null}
         <div className="space-y-1">
           <Label htmlFor="addr-city-c">Ville</Label>
-          <Input
-            id="addr-city-c"
-            list="addr-city-list-c"
-            value={value.city || cityName}
-            onChange={(e) => patch({ city: e.target.value })}
-            placeholder="Ex. Kinshasa"
-            className="h-11 bg-surface-2"
-          />
-          <datalist id="addr-city-list-c">
-            <option value={cityName} />
-          </datalist>
+          <CitySelect id="addr-city-c" cityId={value.cityId} cityName={value.city} onChange={pickCity} />
         </div>
         <div className="space-y-1">
           <Label htmlFor="addr-commune-c">Commune</Label>
@@ -348,7 +358,7 @@ export function KinshasaAddressForm({
                   : { commune },
               );
             }}
-            placeholder="Ex. Gombe, Kalamu…"
+            placeholder="Commune"
             className="h-11 bg-surface-2"
             onBlur={() => void saveIfNew(value, true)}
           />
@@ -395,18 +405,7 @@ export function KinshasaAddressForm({
         <Label htmlFor="addr-city">
           Ville <span className="text-destructive">*</span>
         </Label>
-        <Input
-          id="addr-city"
-          list="addr-city-list"
-          value={value.city || cityName}
-          onChange={(e) => patch({ city: e.target.value })}
-          placeholder="Obligatoire"
-          required
-          className="bg-surface-2"
-        />
-        <datalist id="addr-city-list">
-          <option value={cityName} />
-        </datalist>
+        <CitySelect id="addr-city" cityId={value.cityId} cityName={value.city} onChange={pickCity} />
       </div>
 
       {enableMap && (

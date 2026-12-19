@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import type { Prisma } from "@/generated/prisma/client";
 import { isInsufficientFunds, purchaseProduct } from "@/lib/checkout";
 import { announceLivePurchases } from "@/lib/growth/live-purchase";
 import { notifyOrderEvent } from "@/lib/messaging/notify";
+import { notifyBuyerOrdersPaid, scheduleNotice } from "@/lib/notify/order-notices";
 import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { enforceApiSecurity } from "@/lib/security";
@@ -17,10 +19,17 @@ import {
 } from "@/lib/payments/idempotent-op";
 import { SHOP_HOURS_SELECT } from "@/lib/shop-hours";
 import { assertCanManageShop } from "@/lib/shop-access";
+import {
+  MULTI_SHOP_ORDERS,
+  isMultiShop,
+  shopOrderCounts,
+  shopOrdersScope,
+} from "@/lib/shop-orders";
 
 const createSchema = z.object({
   productId: z.string().min(1),
   fulfillmentType: z.enum(["DELIVERY", "PICKUP"]),
+  deliveryCityId: z.string().max(80).optional().nullable(),
   deliveryCity: z.string().max(80).optional().nullable(),
   deliveryAddress: z.string().max(400).optional().nullable(),
   deliveryCommune: z.string().max(120).optional().nullable(),
@@ -46,6 +55,24 @@ const ACTIVE = [
   "FAILED",
 ];
 const HISTORY = ["DELIVERED", "PICKED_UP", "CANCELLED", "REFUNDED"];
+/** À traiter par la boutique (un échec n'attend plus rien d'elle). */
+const OPEN = ACTIVE.filter((status) => status !== "FAILED");
+
+/** Commande vue par la boutique : article, livreur, code de remise, client. */
+const VENDOR_INCLUDE = {
+  product: {
+    select: { id: true, title: true, images: true, status: true },
+  },
+  shop: {
+    select: { id: true, name: true, slug: true, ...SHOP_HOURS_SELECT },
+  },
+  courier: true,
+  pickupReceipt: true,
+  handover: {
+    select: { id: true, code: true, completedAt: true, qrPayload: true },
+  },
+  buyer: { select: { id: true, name: true, phone: true, email: true } },
+} satisfies Prisma.OrderInclude;
 
 export async function GET(req: Request) {
   const session = await getSession();
@@ -79,6 +106,38 @@ export async function GET(req: Request) {
           ? { status: { in: HISTORY as never[] } }
           : {};
 
+    // Plusieurs boutiques à la fois (`all` ou liste) : mêmes champs, plus les
+    // totaux par boutique pour les blocs de l'app.
+    if (shopId && isMultiShop(shopId)) {
+      const scope = await shopOrdersScope(session.user.id, shopId);
+      if (!scope.ok) {
+        return NextResponse.json({ error: scope.error }, { status: scope.status });
+      }
+      const where = {
+        ...scope.where,
+        ...(since ? { createdAt: { gte: since } } : {}),
+        ...statusWhere,
+      };
+      const [orders, shopCounts] = await Promise.all([
+        withDbRetry(() =>
+          prisma.order.findMany({
+            where,
+            include: VENDOR_INCLUDE,
+            orderBy: { createdAt: "desc" },
+            take: MULTI_SHOP_ORDERS,
+          }),
+        ),
+        shopOrderCounts(where, OPEN),
+      ]);
+      return NextResponse.json({
+        orders: orders.map((order) => ({
+          ...order,
+          buyer: { ...order.buyer, phone: reachablePhone(order.buyer.phone) },
+        })),
+        shopCounts,
+      });
+    }
+
     // Vendor shop filter
     if (shopId) {
       const shop = await withDbRetry(() =>
@@ -99,20 +158,7 @@ export async function GET(req: Request) {
             ...(since ? { createdAt: { gte: since } } : {}),
             ...statusWhere,
           },
-          include: {
-            product: {
-              select: { id: true, title: true, images: true, status: true },
-            },
-            shop: {
-              select: { id: true, name: true, slug: true, ...SHOP_HOURS_SELECT },
-            },
-            courier: true,
-            pickupReceipt: true,
-            handover: {
-              select: { id: true, code: true, completedAt: true, qrPayload: true },
-            },
-            buyer: { select: { id: true, name: true, phone: true, email: true } },
-          },
+          include: VENDOR_INCLUDE,
           orderBy: { createdAt: "desc" },
           take: 80,
         }),
@@ -172,6 +218,8 @@ export async function POST(req: Request) {
     const requestHash = fingerprintPayload({
       productId: body.productId,
       fulfillmentType: body.fulfillmentType,
+      // Absent des anciennes apps : leur empreinte reste la même.
+      ...(body.deliveryCityId ? { deliveryCityId: body.deliveryCityId } : {}),
       deliveryCity: body.deliveryCity,
       deliveryAddress: body.deliveryAddress,
       deliveryCommune: body.deliveryCommune,
@@ -213,6 +261,7 @@ export async function POST(req: Request) {
           body.productId,
           {
             fulfillmentType: body.fulfillmentType,
+            deliveryCityId: body.deliveryCityId,
             deliveryCity: body.deliveryCity,
             deliveryAddress: body.deliveryAddress,
             deliveryCommune: body.deliveryCommune,
@@ -256,6 +305,7 @@ export async function POST(req: Request) {
     if (order) {
       // Achat direct pendant le live de la boutique : annoncé à tout le live.
       void announceLivePurchases(session.user.id, [order.id]);
+      scheduleNotice("order paid", () => notifyBuyerOrdersPaid([order.id]));
       void import("@/lib/delivery/service")
         .then(({ notifyShopNewOrder }) => notifyShopNewOrder(order.id))
         .catch(console.error);

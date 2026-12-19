@@ -1,6 +1,7 @@
 "use client";
 
 import {
+    EMPTY_ADDRESS,
     KinshasaAddressForm,
     type AddressState,
 } from "@/components/kinshasa-address-form";
@@ -87,15 +88,7 @@ export default function ShipDealPayPage() {
     "PICKUP",
   );
   const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState<AddressState>({
-    city: "Kinshasa",
-    commune: "",
-    quartier: "",
-    avenue: "",
-    parcelle: "",
-    lat: null,
-    lng: null,
-  });
+  const [address, setAddress] = useState<AddressState>(EMPTY_ADDRESS);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -158,8 +151,8 @@ export default function ShipDealPayPage() {
       toast.error("Téléphone de contact invalide");
       return;
     }
-    if (!preorder && fulfillmentType === "DELIVERY" && !address.commune.trim()) {
-      toast.error("Adresse de livraison incomplète");
+    if (!preorder && fulfillmentType === "DELIVERY" && (!address.city.trim() || !address.commune.trim())) {
+      toast.error("Adresse de livraison incomplète : ville et commune");
       return;
     }
     setPaying(true);

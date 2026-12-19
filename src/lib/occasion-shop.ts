@@ -1,6 +1,7 @@
 import { composeAddress } from "@/lib/address";
 import { sellerRefused } from "@/lib/age";
-import { loadSellerAge, sellerAgeMessage } from "@/lib/age.server";
+import { accountCountryIso, loadSellerAge, sellerAgeMessage } from "@/lib/age.server";
+import { resolveCity } from "@/lib/geo/cities";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { assertUniqueShopName } from "@/lib/shop-name";
 import { ensureMembership } from "@/lib/system-org";
@@ -84,6 +85,16 @@ export async function ensureOccasionShop(
       })
     : existing?.description;
 
+  // Ville annoncée, sinon position réelle : jamais la position par défaut.
+  const city = location
+    ? await resolveCity({
+        name: location.city,
+        lat: location.lat,
+        lng: location.lng,
+        countryIso: await accountCountryIso(userId),
+      })
+    : null;
+
   if (existing) {
     return withDbRetry(() =>
       prisma.shop.update({
@@ -91,6 +102,7 @@ export async function ensureOccasionShop(
         data: {
           lat: Number.isFinite(lat) ? lat : existing.lat,
           lng: Number.isFinite(lng) ? lng : existing.lng,
+          ...(city ? { cityId: city.id } : {}),
           ...(description ? { description } : {}),
         },
       }),
@@ -130,6 +142,7 @@ export async function ensureOccasionShop(
         description: description ?? "Vitrine occasion ShipShop",
         lat: Number.isFinite(lat) ? lat : -4.305,
         lng: Number.isFinite(lng) ? lng : 15.311,
+        cityId: city?.id ?? null,
         isOccasionStall: true,
         isActive: true,
       },

@@ -3,6 +3,8 @@ import { z } from "zod";
 import { listKinshasaCatalog, saveGeoTerms } from "@/lib/geo-catalog";
 import { getSession } from "@/lib/session";
 
+/** Conservée pour les apps déjà installées ; les nouveaux écrans utilisent `/api/geo/cities/[id]`. */
+
 const saveSchema = z.object({
   commune: z.string().trim().min(2).max(80),
   quartier: z.string().trim().max(80).optional(),

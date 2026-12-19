@@ -82,7 +82,7 @@ type ShopProfile = {
   createdAt: string;
   productsCount: number;
   categories: { id: string; count: number }[];
-  addressHint: string;
+  addressHint: string | null;
   contactPhone: string | null;
   contactName: string | null;
   owner: {
@@ -695,7 +695,7 @@ function ShopInner() {
           <div className="mt-3 rounded-2xl border border-border bg-surface p-3 text-sm">
             <p className="flex items-start gap-2 font-semibold">
               <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
-              {shop.addressHint}
+              {shop.addressHint ?? "Adresse non publiée"}
             </p>
             <p className="mt-1 text-[11px] text-muted-foreground">
               {t("shop.coordinates")} · {shop.lat.toFixed(5)},{" "}

@@ -73,12 +73,16 @@ assert.equal(canTransitionStage("FULFILLMENT_SELECTED", "READY", "SYSTEM"), fals
 assert.equal(isCancellableStage("FULFILLMENT_SELECTED"), false);
 assert.equal(isCancellableStage("READY"), true);
 
-// Les étapes terminales n'ont aucune sortie
+// Les étapes terminales n'ont aucune sortie pour l'acheteur ni le vendeur.
+// Seule exception, par le système : remboursement après remise décidé par
+// l'équipe ShipShop (COMPLETED → REFUNDED).
 for (const stage of TERMINAL_PREORDER_STAGES) {
-  for (const actor of ["BUYER", "SELLER", "SYSTEM"] as const) {
+  for (const actor of ["BUYER", "SELLER"] as const) {
     assert.deepEqual(nextStagesFor(stage, actor), []);
   }
 }
+assert.deepEqual(nextStagesFor("COMPLETED", "SYSTEM"), ["REFUNDED"]);
+assert.deepEqual(nextStagesFor("REFUNDED", "SYSTEM"), []);
 // Toute étape non terminale a au moins une sortie
 for (const stage of PREORDER_STAGES) {
   if (TERMINAL_PREORDER_STAGES.has(stage)) continue;

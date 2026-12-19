@@ -490,6 +490,9 @@ export type Messages = {
   notifPrefs: {
     title: string;
     intro: string;
+    sectionPhone: string;
+    all: string;
+    allHint: string;
     sectionCategories: string;
     messages: string;
     messagesHint: string;
@@ -795,6 +798,22 @@ export type Messages = {
     preorderSellerSuspendedBody: string;
     preorderShopReactivatedTitle: string;
     preorderShopReactivatedBody: string;
+    orderRefundDoneTitle: string;
+    orderRefundDoneBody: string;
+    orderRefundPendingTitle: string;
+    orderRefundPendingBody: string;
+    orderRefundOverdueTitle: string;
+    orderRefundOverdueBody: string;
+    orderRefundDueTitle: string;
+    orderRefundDueBody: string;
+    orderRefundReclaimedTitle: string;
+    orderRefundReclaimedBody: string;
+    orderRefundSuspendedTitle: string;
+    orderRefundSuspendedBody: string;
+    orderRefundReactivatedTitle: string;
+    orderRefundReactivatedBody: string;
+    orderRefundShareTitle: string;
+    orderRefundShareBody: string;
     securityTitle: string;
     securityEmailSubject: string;
     securityIntro: string;
@@ -1304,6 +1323,9 @@ const fr: Messages = {
   notifPrefs: {
     title: "Notifications",
     intro: "Choisissez ce qui vous est envoyé sur le téléphone. Les alertes restent visibles dans la cloche.",
+    sectionPhone: "Téléphone",
+    all: "Toutes les notifications",
+    allHint: "La sécurité du compte reste toujours active",
     sectionCategories: "Catégories",
     messages: "Messages",
     messagesHint: "Nouveaux messages, négociations et ShipDeal",
@@ -1617,6 +1639,22 @@ const fr: Messages = {
     preorderSellerSuspendedBody: "L’avance de {product} n’a pas été rendue à temps : vos boutiques sont suspendues. Rechargez votre portefeuille de {net} : elles seront réactivées dès que {buyer} sera remboursé.",
     preorderShopReactivatedTitle: "Boutiques réactivées",
     preorderShopReactivatedBody: "{buyer} a été remboursé pour {product} : vos boutiques sont de nouveau actives.",
+    orderRefundDoneTitle: "Vous êtes remboursé de {money}",
+    orderRefundDoneBody: "{product} : l’équipe ShipShop a accordé votre remboursement. {money} sont sur votre solde.",
+    orderRefundPendingTitle: "Remboursement accordé · en attente",
+    orderRefundPendingBody: "{product} : {money} vous seront versés automatiquement dès que la boutique aura rendu l’argent de la vente. Elle a jusqu’au {deadline}.",
+    orderRefundOverdueTitle: "Remboursement toujours en attente",
+    orderRefundOverdueBody: "{product} : la boutique n’a pas rendu l’argent à temps et a été suspendue. Vous recevrez {money} dès qu’elle l’aura rendu. Le support ShipShop peut vous aider.",
+    orderRefundDueTitle: "{due} à rendre avant le {deadline}",
+    orderRefundDueBody: "{product} : après un signalement, l’équipe ShipShop a accordé le remboursement du client. Il faut {due} sur votre portefeuille avant le {deadline}. Retraits et transferts sont bloqués d’ici là ; sinon vos boutiques seront suspendues.",
+    orderRefundReclaimedTitle: "Vente remboursée au client",
+    orderRefundReclaimedBody: "{product} : après un signalement, l’équipe ShipShop a remboursé le client. {due} ont été repris sur votre portefeuille, le montant reçu pour cette vente.",
+    orderRefundSuspendedTitle: "Boutiques suspendues",
+    orderRefundSuspendedBody: "Le remboursement du client pour {product} n’a pas été couvert à temps : vos boutiques sont suspendues. Mettez {due} sur votre portefeuille : elles seront réactivées dès que le client sera remboursé.",
+    orderRefundReactivatedTitle: "Boutiques réactivées",
+    orderRefundReactivatedBody: "Le client a été remboursé pour {product} : vos boutiques sont de nouveau actives.",
+    orderRefundShareTitle: "{due} repris sur votre solde",
+    orderRefundShareBody: "La commande « {product} » a été remboursée au client : le montant reçu pour cette commande a été repris.",
     securityTitle: "Alerte de sécurité — tentatives de connexion",
     securityEmailSubject: "Alerte de sécurité — tentative de connexion à votre compte ShipShop",
     securityIntro: "Nous avons détecté plusieurs tentatives de connexion avec un mot de passe incorrect sur votre compte.",
@@ -2123,6 +2161,9 @@ const en: Messages = {
   notifPrefs: {
     title: "Notifications",
     intro: "Choose what is sent to your phone. Alerts always stay in the bell.",
+    sectionPhone: "Phone",
+    all: "All notifications",
+    allHint: "Account security alerts always stay on",
     sectionCategories: "Categories",
     messages: "Messages",
     messagesHint: "New messages, negotiations and ShipDeal",
@@ -2434,6 +2475,22 @@ const en: Messages = {
     preorderSellerSuspendedBody: "The advance for {product} was not returned in time: your shops are suspended. Top up your wallet with {net}: they will be reactivated as soon as {buyer} is refunded.",
     preorderShopReactivatedTitle: "Shops reactivated",
     preorderShopReactivatedBody: "{buyer} has been refunded for {product}: your shops are active again.",
+    orderRefundDoneTitle: "You have been refunded {money}",
+    orderRefundDoneBody: "{product}: the ShipShop team approved your refund. {money} is on your balance.",
+    orderRefundPendingTitle: "Refund approved · pending",
+    orderRefundPendingBody: "{product}: {money} will be paid to you automatically as soon as the shop returns the sale money. It has until {deadline}.",
+    orderRefundOverdueTitle: "Refund still pending",
+    orderRefundOverdueBody: "{product}: the shop did not return the money in time and has been suspended. You will receive {money} as soon as it does. ShipShop support can help.",
+    orderRefundDueTitle: "{due} to return by {deadline}",
+    orderRefundDueBody: "{product}: after a reported problem, the ShipShop team approved the customer’s refund. You need {due} in your wallet by {deadline}. Withdrawals and transfers are blocked until then; otherwise your shops will be suspended.",
+    orderRefundReclaimedTitle: "Sale refunded to the customer",
+    orderRefundReclaimedBody: "{product}: after a reported problem, the ShipShop team refunded the customer. {due} was taken back from your wallet, the amount you received for this sale.",
+    orderRefundSuspendedTitle: "Shops suspended",
+    orderRefundSuspendedBody: "The customer’s refund for {product} was not covered in time: your shops are suspended. Put {due} in your wallet: they will be reactivated as soon as the customer is refunded.",
+    orderRefundReactivatedTitle: "Shops reactivated",
+    orderRefundReactivatedBody: "The customer has been refunded for {product}: your shops are active again.",
+    orderRefundShareTitle: "{due} taken back from your balance",
+    orderRefundShareBody: "The order “{product}” was refunded to the customer: the amount you received for it was taken back.",
     securityTitle: "Security alert — sign-in attempts",
     securityEmailSubject: "Security alert — sign-in attempt on your ShipShop account",
     securityIntro: "We detected several sign-in attempts with a wrong password on your account.",
@@ -2940,6 +2997,9 @@ const pt: Messages = {
   notifPrefs: {
     title: "Notificações",
     intro: "Escolha o que é enviado para o telemóvel. Os alertas ficam sempre no sino.",
+    sectionPhone: "Telemóvel",
+    all: "Todas as notificações",
+    allHint: "A segurança da conta fica sempre ativa",
     sectionCategories: "Categorias",
     messages: "Mensagens",
     messagesHint: "Novas mensagens, negociações e ShipDeal",
@@ -3252,6 +3312,22 @@ const pt: Messages = {
     preorderSellerSuspendedBody: "O adiantamento de {product} não foi devolvido a tempo: as suas lojas estão suspensas. Carregue a carteira com {net}: serão reativadas assim que {buyer} for reembolsado.",
     preorderShopReactivatedTitle: "Lojas reativadas",
     preorderShopReactivatedBody: "{buyer} foi reembolsado por {product}: as suas lojas estão novamente ativas.",
+    orderRefundDoneTitle: "Foi reembolsado de {money}",
+    orderRefundDoneBody: "{product}: a equipa ShipShop aprovou o seu reembolso. {money} estão no seu saldo.",
+    orderRefundPendingTitle: "Reembolso aprovado · pendente",
+    orderRefundPendingBody: "{product}: {money} serão pagos automaticamente assim que a loja devolver o dinheiro da venda. Tem até {deadline}.",
+    orderRefundOverdueTitle: "Reembolso ainda pendente",
+    orderRefundOverdueBody: "{product}: a loja não devolveu o dinheiro a tempo e foi suspensa. Receberá {money} assim que o devolver. O apoio ShipShop pode ajudar.",
+    orderRefundDueTitle: "{due} a devolver até {deadline}",
+    orderRefundDueBody: "{product}: após um problema comunicado, a equipa ShipShop aprovou o reembolso do cliente. Precisa de {due} na sua carteira até {deadline}. Levantamentos e transferências ficam bloqueados até lá; caso contrário, as suas lojas serão suspensas.",
+    orderRefundReclaimedTitle: "Venda reembolsada ao cliente",
+    orderRefundReclaimedBody: "{product}: após um problema comunicado, a equipa ShipShop reembolsou o cliente. {due} foram retirados da sua carteira, o valor recebido por esta venda.",
+    orderRefundSuspendedTitle: "Lojas suspensas",
+    orderRefundSuspendedBody: "O reembolso do cliente por {product} não foi coberto a tempo: as suas lojas estão suspensas. Coloque {due} na carteira: serão reativadas assim que o cliente for reembolsado.",
+    orderRefundReactivatedTitle: "Lojas reativadas",
+    orderRefundReactivatedBody: "O cliente foi reembolsado por {product}: as suas lojas estão novamente ativas.",
+    orderRefundShareTitle: "{due} retirados do seu saldo",
+    orderRefundShareBody: "A encomenda « {product} » foi reembolsada ao cliente: o valor recebido por ela foi retirado.",
     securityTitle: "Alerta de segurança — tentativas de início de sessão",
     securityEmailSubject: "Alerta de segurança — tentativa de início de sessão na sua conta ShipShop",
     securityIntro: "Detetámos várias tentativas de início de sessão com uma palavra-passe incorreta na sua conta.",
