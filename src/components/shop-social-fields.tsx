@@ -51,17 +51,24 @@ export function ShopSocialFields({
   value,
   onChange,
   idPrefix = "social",
+  bare = false,
 }: {
   value: ShopSocialDraft;
   onChange: (next: ShopSocialDraft) => void;
   idPrefix?: string;
+  /** Sous un titre « Réseaux sociaux » : champs seuls. */
+  bare?: boolean;
 }) {
   return (
     <div className="space-y-2">
-      <Label>Réseaux sociaux (optionnel)</Label>
-      <p className="text-[11px] text-muted-foreground">
-        Contact boutique — @handle ou lien complet.
-      </p>
+      {bare ? null : (
+        <>
+          <Label>Réseaux sociaux (optionnel)</Label>
+          <p className="text-[11px] text-muted-foreground">
+            Contact boutique — @handle ou lien complet.
+          </p>
+        </>
+      )}
       {FIELDS.map(([key, placeholder]) => (
         <Input
           key={key}
@@ -69,6 +76,7 @@ export function ShopSocialFields({
           value={value[key]}
           onChange={(e) => onChange({ ...value, [key]: e.target.value })}
           placeholder={placeholder}
+          aria-label={placeholder}
           autoCapitalize="none"
           autoCorrect="off"
           className="h-10 bg-surface-2"

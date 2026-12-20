@@ -57,6 +57,7 @@ import { leaveLiveViewer, pingLiveViewer } from "@/lib/growth/live-viewers";
 import { idempotencyFrom } from "@/lib/payments/ledger";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { refuseWorkAccountPurchase } from "@/lib/work-account";
 import { deleteUploadByPublicUrl } from "@/lib/upload-file.server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -1848,6 +1849,8 @@ export async function POST(
   }
 
   if (json.action === "gift") {
+    const refused = await refuseWorkAccountPurchase(session.user.id);
+    if (refused) return refused;
     if (live.status === "ENDED") {
       return NextResponse.json({ error: "Live terminé" }, { status: 400 });
     }

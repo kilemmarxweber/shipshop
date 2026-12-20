@@ -5,6 +5,8 @@ import { getAppConfig } from "@/lib/content-source";
 import { assertCanManageShop } from "@/lib/shop-access";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { loadFavoriteInfo } from "@/lib/product-favorites";
+import { pickMeasures } from "@/lib/product-measures";
+import { measuresShape } from "@/lib/product-measures.server";
 import { getSession } from "@/lib/session";
 import { APP_CURRENCIES } from "@/lib/money";
 import { normalizeMotions, SOUNDTRACK_START_MAX_MS } from "@/lib/montage";
@@ -23,6 +25,7 @@ const updateSchema = z.object({
   images: z.array(z.string().min(1)).max(12).optional(),
   colors: z.array(z.string().min(1).max(40)).max(12).optional(),
   sizes: z.array(z.string().min(1).max(20)).max(20).optional(),
+  ...measuresShape,
   location: z.string().max(200).optional().nullable(),
   soundtrackId: z.string().min(1).optional().nullable(),
   soundtrackStartMs: z.number().int().min(0).max(SOUNDTRACK_START_MAX_MS).optional(),
@@ -239,6 +242,8 @@ export async function PATCH(
             ...(nextImages !== undefined ? { images: nextImages } : {}),
             ...(body.colors !== undefined ? { colors: body.colors } : {}),
             ...(body.sizes !== undefined ? { sizes: body.sizes } : {}),
+            // Prisma ignore les champs absents (undefined).
+            ...pickMeasures(body),
             ...(body.location !== undefined ? { location: body.location } : {}),
             ...(body.soundtrackId !== undefined
               ? { soundtrackId: body.soundtrackId }

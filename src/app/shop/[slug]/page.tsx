@@ -38,6 +38,7 @@ import {
     useResumeFeedSoundWhenVisible,
 } from "@/lib/feed-audio-focus";
 import { applyExclusiveVideoSound } from "@/lib/feed-video-sound";
+import { toggleFavorite, type FavoriteState } from "@/lib/favorite-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { compactCount } from "@/lib/growth/challenge-look";
 import { useOpenLives } from "@/lib/growth/use-open-lives";
@@ -121,6 +122,8 @@ type Product = {
   likesCount: number;
   commentsCount: number;
   likedByMe: boolean;
+  favoritedByMe?: boolean;
+  favoritesCount?: number;
   soldCount?: number;
   soundtrackStartMs?: number;
   soundtrack?: { id: string; title: string; audioUrl: string } | null;
@@ -297,6 +300,39 @@ function ShopInner() {
       known: known.has(c.id),
     }));
   }, [shop, t]);
+
+  // Même objet tant que l'achat ne change pas : la feuille garde sa saisie.
+  const buyTarget = useMemo(
+    () =>
+      buyProduct && shop
+        ? {
+            ...buyProduct,
+            shop: {
+              id: shop.id,
+              name: shop.name,
+              ownerUserId: shop.owner?.id,
+              alwaysOpen: shop.alwaysOpen,
+              hoursStart: shop.hoursStart,
+              hoursEnd: shop.hoursEnd,
+              workDays: shop.workDays,
+            },
+          }
+        : null,
+    [buyProduct, shop],
+  );
+
+  function applyFavorite(id: string, next: FavoriteState) {
+    setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, ...next } : p)));
+  }
+
+  async function onFavorite(product: Product) {
+    if (!session) {
+      router.push("/auth/login");
+      return;
+    }
+    const ok = await toggleFavorite(product, (next) => applyFavorite(product.id, next));
+    if (!ok) toast.error(t("feed.favFailed"));
+  }
 
   async function toggleLike(product: Product) {
     if (!session) {
@@ -905,6 +941,31 @@ function ShopInner() {
                       {compactCount(p.commentsCount || 0, locale)}
                     </span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => void onFavorite(p)}
+                    aria-pressed={Boolean(p.favoritedByMe)}
+                    className="feed-rail-favorite grid cursor-pointer place-items-center"
+                    aria-label={t(p.favoritedByMe ? "feed.favRemove" : "feed.favAdd")}
+                  >
+                    <span
+                      className={cn(
+                        "grid size-10 place-items-center rounded-full border backdrop-blur transition hover:scale-105 active:scale-95",
+                        p.favoritedByMe
+                          ? "border-[#FFD600]/70 bg-black/45 text-[#FFD600]"
+                          : "border-white/15 bg-white/10 text-white",
+                      )}
+                    >
+                      <FavoriteHeart
+                        kind="favorite"
+                        liked={Boolean(p.favoritedByMe)}
+                        className="size-5"
+                      />
+                    </span>
+                    <span className="mt-0.5 text-[10px] font-bold text-white drop-shadow">
+                      {compactCount(p.favoritesCount || 0, locale)}
+                    </span>
+                  </button>
                   <ShareMenu
                     title={p.title}
                     productId={p.id}
@@ -998,25 +1059,12 @@ function ShopInner() {
         </div>
       )}
       <BuyProductSheet
-        product={
-          buyProduct && shop
-            ? {
-                ...buyProduct,
-                shop: {
-                  id: shop.id,
-                  name: shop.name,
-                  alwaysOpen: shop.alwaysOpen,
-                  hoursStart: shop.hoursStart,
-                  hoursEnd: shop.hoursEnd,
-                  workDays: shop.workDays,
-                },
-              }
-            : null
-        }
+        product={buyTarget}
         open={Boolean(buyProduct)}
         onOpenChange={(open) => {
           if (!open) setBuyProduct(null);
         }}
+        onFavoriteChange={applyFavorite}
       />
       <ProductCommentsSheet
         productId={commentProductId}

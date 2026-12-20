@@ -11,6 +11,7 @@ import { requireBuyerSession, ticketHttp } from "@/lib/tickets/auth";
 import { purchaseTickets } from "@/lib/tickets/ledger";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { refuseWorkAccountPurchase } from "@/lib/work-account";
 
 const schema = z.object({
   ticketTypeId: z.string().min(1),
@@ -23,6 +24,8 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function POST(req: Request, ctx: Ctx) {
   const auth = await requireBuyerSession();
   if (auth.error) return auth.error;
+  const refused = await refuseWorkAccountPurchase(auth.session.user.id);
+  if (refused) return refused;
   const { id } = await ctx.params;
   let key: string;
   try {

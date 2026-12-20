@@ -1,10 +1,11 @@
 /**
  * Remboursements en attente de l'argent du vendeur.
  *
- * Deux origines, mêmes règles (délai, blocages, suspension) :
+ * Trois origines, mêmes règles (délai, blocages, suspension) :
  * - l'avance d'une précommande annulée (ShipDeal 2.0, ci-dessous) ;
  * - un remboursement après remise décidé par l'équipe ShipShop
- *   (`OrderRefund`, voir `src/lib/order-refund.ts`).
+ *   (`OrderRefund`, voir `src/lib/order-refund.ts`) ;
+ * - le transport d'un colis annulé avant son départ (`src/lib/shipments/money.ts`).
  *
  * Une boutique vérifiée reçoit le prix net d'une précommande dès le
  * paiement (`advance.ts`). Si elle annule (ou accepte une annulation) alors
@@ -58,6 +59,11 @@ export function orderRefundDueWhere(ownerUserId: string): Prisma.OrderRefundWher
   return { sellerUserId: ownerUserId, status: "PENDING_FUNDS" };
 }
 
+/** Transports de colis annulés qui attendent l'argent de ce vendeur. */
+export function transportRefundDueWhere(ownerUserId: string): Prisma.ShipmentQuoteWhereInput {
+  return { sellerUserId: ownerUserId, status: "REFUND_DUE" };
+}
+
 /** jj/mm/aaaa (neutre, comme les notifications). */
 function day(date: Date) {
   const d = String(date.getUTCDate()).padStart(2, "0");
@@ -78,6 +84,30 @@ export async function loadRefundDue(db: Db, ownerUserId: string) {
       dueDeadline: true,
       suspendedAt: true,
       order: { select: { product: { select: { title: true } } } },
+    },
+  });
+  const transports = await db.shipmentQuote.findMany({
+    where: transportRefundDueWhere(ownerUserId),
+    orderBy: { refundDueAt: "asc" },
+    select: {
+      id: true,
+      currency: true,
+      dueCents: true,
+      refundDeadline: true,
+      suspendedAt: true,
+      shipment: {
+        select: {
+          handover: {
+            select: {
+              orders: {
+                take: 1,
+                orderBy: { createdAt: "asc" },
+                select: { id: true, product: { select: { title: true } } },
+              },
+            },
+          },
+        },
+      },
     },
   });
   const rows = await db.shipDeal.findMany({
@@ -106,18 +136,36 @@ export async function loadRefundDue(db: Db, ownerUserId: string) {
       deadline = row.dueDeadline;
     }
   }
+  for (const row of transports) {
+    const code = parseCurrency(row.currency);
+    byCurrency.set(code, (byCurrency.get(code) ?? 0) + row.dueCents);
+    if (row.refundDeadline && (!deadline || row.refundDeadline < deadline)) {
+      deadline = row.refundDeadline;
+    }
+  }
   return {
-    count: rows.length + orders.length,
+    count: rows.length + orders.length + transports.length,
     dealIds: rows.map((row) => row.id),
-    orders: orders.map((row) => ({
-      id: row.id,
-      orderId: row.orderId,
-      title: row.order.product.title,
-      currency: parseCurrency(row.currency),
-      cents: row.sellerDueCents,
-      deadline: row.dueDeadline,
-      suspended: Boolean(row.suspendedAt),
-    })),
+    orders: [
+      ...orders.map((row) => ({
+        id: row.id,
+        orderId: row.orderId,
+        title: row.order.product.title,
+        currency: parseCurrency(row.currency),
+        cents: row.sellerDueCents,
+        deadline: row.dueDeadline,
+        suspended: Boolean(row.suspendedAt),
+      })),
+      ...transports.map((row) => ({
+        id: row.id,
+        orderId: row.shipment.handover.orders[0]?.id ?? "",
+        title: `Transport · ${row.shipment.handover.orders[0]?.product.title ?? "colis"}`,
+        currency: parseCurrency(row.currency),
+        cents: row.dueCents,
+        deadline: row.refundDeadline,
+        suspended: Boolean(row.suspendedAt),
+      })),
+    ],
     amounts: [...byCurrency.entries()].map(([currency, cents]) => ({ currency, cents })),
     deadline,
   };
@@ -174,6 +222,10 @@ export async function reactivateSellerShopsIfClear(tx: Tx, ownerUserId: string, 
     where: { ...orderRefundDueWhere(ownerUserId), dueDeadline: { lt: now } },
   });
   if (overdueOrders > 0) return 0;
+  const overdueTransports = await tx.shipmentQuote.count({
+    where: { ...transportRefundDueWhere(ownerUserId), refundDeadline: { lt: now } },
+  });
+  if (overdueTransports > 0) return 0;
   const result = await tx.shop.updateMany({
     where: { ownerUserId, isActive: false, suspendedReason: REFUND_OVERDUE_REASON },
     data: { isActive: true, suspendedAt: null, suspendedReason: null },

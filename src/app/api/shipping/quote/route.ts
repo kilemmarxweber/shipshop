@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { findBestCourier } from "@/lib/courier-match";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { estimateWeight } from "@/lib/product-measures";
+import { planDelivery } from "@/lib/shipments/plan";
 import { quoteShipping, ShippingUnavailableError } from "@/lib/shipping";
 
 const schema = z.object({
@@ -12,7 +14,31 @@ const schema = z.object({
   lat: z.number().optional().nullable(),
   lng: z.number().optional().nullable(),
   busStopName: z.string().max(120).optional().nullable(),
+  /** L'app sait proposer l'envoi vers une autre ville (sinon : refus habituel). */
+  transport: z.boolean().default(false),
+  /** Articles du colis, pour estimer son poids et le prix du transport. */
+  items: z
+    .array(z.object({ productId: z.string().min(1).max(80), quantity: z.number().int().min(1).max(999) }))
+    .max(100)
+    .default([]),
 });
+
+/** Poids connu des articles de cette boutique, quantités comprises. */
+async function weighItems(shopId: string, items: { productId: string; quantity: number }[]) {
+  if (items.length === 0) return null;
+  const products = await withDbRetry(() =>
+    prisma.product.findMany({
+      where: { shopId, id: { in: items.map((item) => item.productId) } },
+      select: { id: true, weightGrams: true },
+    }),
+  );
+  return estimateWeight(
+    products.map((product) => ({
+      weightGrams: product.weightGrams,
+      quantity: items.reduce((sum, item) => sum + (item.productId === product.id ? item.quantity : 0), 0),
+    })),
+  );
+}
 
 export async function GET() {
   const zones = await withDbRetry(() =>
@@ -27,7 +53,14 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const body = schema.parse(await req.json());
-    const quote = await quoteShipping(body);
+    const estimatedWeight = body.transport ? await weighItems(body.shopId, body.items) : null;
+    const plan = body.transport
+      ? await planDelivery(body, estimatedWeight?.grams ? [{ weightGrams: estimatedWeight.grams }] : null)
+      : { local: await quoteShipping(body), trip: null };
+    if (plan.trip) {
+      return NextResponse.json({ quote: null, courier: null, transport: { ...plan.trip, estimatedWeight } });
+    }
+    const quote = plan.local;
 
     let courier: {
       id: string;

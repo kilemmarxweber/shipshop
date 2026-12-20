@@ -16,6 +16,9 @@ import { dictionaries } from "@/lib/i18n/dictionaries";
 import { normalizeUserLocale } from "@/lib/user-locale";
 import type { NotifyPriority } from "@/lib/notify/rules";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { recordCourierStep } from "@/lib/shipments/courier-step";
+import { lockShipment } from "@/lib/shipments/money";
+import { partnerPickup, PICKUP_HANDOVER } from "@/lib/shipments/pickup";
 import { canStaffShop } from "@/lib/shop-access";
 import { GPS_LIMITS, metersBetweenPoints, validateGpsPoint, type GpsPoint } from "./gps";
 import {
@@ -68,6 +71,8 @@ const orderInclude = {
   courier: { select: { id: true, name: true, firstName: true, userId: true, lastLat: true, lastLng: true, lastSeenAt: true } },
   buyer: { select: { id: true, locale: true } },
   pickupReceipt: { select: { scannedAt: true, redeemedAt: true } },
+  /** Colis venu d'une autre ville : le livreur part du partenaire. */
+  handover: PICKUP_HANDOVER,
 } satisfies Prisma.OrderInclude;
 
 type DeliveryOrder = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
@@ -239,7 +244,7 @@ export async function notifyCourierNewJob(orderId: string) {
   );
   const msg = renderDeliveryMessage(
     "COURIER_NEW_JOB",
-    { shop: order.shop.name, product: order.product.title },
+    { shop: partnerPickup(order.handover)?.name ?? order.shop.name, product: order.product.title },
     normalizeUserLocale(courierUser?.locale),
   );
   await enqueueNotificationSafe({
@@ -312,10 +317,13 @@ export async function applyCourierAction(input: CourierActionInput) {
     );
   }
   const to: DeliveryStage = COURIER_RULES[input.action].to;
+  const shipment = order.handover?.shipment ?? null;
   // Étiquette colis préparée par la boutique : le retrait passe par son scan
   // (pas par le bouton « Colis récupéré », ni par « Démarrer » sans retrait).
+  // Colis chez un partenaire : l'étiquette de la boutique ne sert plus.
   if (
     !input.pickupScan &&
+    !shipment &&
     (input.action === "pickup" ||
       (input.action === "start" && !order.courierPickedUpAt))
   ) {
@@ -434,6 +442,7 @@ export async function applyCourierAction(input: CourierActionInput) {
 
   await withDbRetry(() =>
     prisma.$transaction(async (tx) => {
+      if (shipment) await lockShipment(tx, shipment.id);
       // Verrou optimiste : deux actions simultanées ne peuvent pas passer.
       const updated = await tx.order.updateMany({
         where: { id: order.id, updatedAt: order.updatedAt },
@@ -480,6 +489,14 @@ export async function applyCourierAction(input: CourierActionInput) {
               : { action: input.action },
         },
       });
+      if (shipment) {
+        await recordCourierStep(tx, {
+          shipmentId: shipment.id,
+          action: input.action,
+          actorUserId: input.userId,
+          note: input.incidentType ? INCIDENT_LABEL_FR[input.incidentType] : null,
+        });
+      }
       if (input.action === "fail") {
         await tx.deliveryIncident.create({
           data: {

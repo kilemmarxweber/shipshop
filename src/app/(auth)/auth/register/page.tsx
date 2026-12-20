@@ -35,6 +35,7 @@ import {
 } from "@/lib/phone";
 import { safeNextPath } from "@/lib/safe-next";
 import { cn } from "@/lib/utils";
+import { showWelcome } from "@/lib/welcome";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -159,7 +160,7 @@ export default function RegisterPage() {
       toast.error(mapAuthError(error, t, t("auth.registerFailed")));
       return;
     }
-    toast.success(t("auth.registerWelcome"));
+    showWelcome({ name: account.name, noPhone: !national });
     router.push(next);
     router.refresh();
   }

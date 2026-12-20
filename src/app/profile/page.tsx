@@ -1,13 +1,16 @@
 "use client";
 
 import { usePageBack } from "@/components/back-nav-context";
+import { CourierSpace } from "@/components/courier/courier-space";
 import { FeedLoadSentinel } from "@/components/feed-load-trigger";
 import { Skeleton } from "@/components/motion/skeleton";
 import { PageLoader } from "@/components/page-loader";
 import { CatalogCell, CatalogListRow } from "@/components/profile/catalog-items";
 import { CatalogToolbar } from "@/components/profile/catalog-toolbar";
+import { ProfileLiveButton } from "@/components/profile/profile-live-button";
 import { ProfileAvatar } from "@/components/profile/settings-ui";
 import { ShopPicker, type ShopPickerShop } from "@/components/shop-picker";
+import { PartnerSpace } from "@/components/shop-users/partner-space";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -28,6 +31,8 @@ import {
 } from "@/lib/profile-catalog";
 import { useAccountSummary } from "@/lib/use-account-summary";
 import { usePaginatedList } from "@/lib/use-paginated-list";
+import { useRequireSession } from "@/lib/use-require-session";
+import { useWorkAccount } from "@/lib/use-work-account";
 import { cn } from "@/lib/utils";
 import {
   Filter,
@@ -48,6 +53,7 @@ type ShopRow = ShopPickerShop & {
   slug: string;
   logoUrl?: string | null;
   description?: string | null;
+  owner?: { id?: string; name?: string | null } | null;
 };
 
 const SHOP_KEY = "profile.catalogShopId";
@@ -78,12 +84,44 @@ function handleOf(user?: { phone?: string | null; email?: string } | null) {
   return "@shipshop";
 }
 
+/** Même ligne que la flèche retour : ⚙ à droite ; défile avec le profil. */
+function SettingsLink() {
+  return (
+    <div className="pointer-events-none relative z-40 -mt-7 flex justify-end px-4 md:px-8">
+      <Link
+        href="/profile/settings"
+        aria-label="Paramètres"
+        className="pointer-events-auto grid size-10 place-items-center rounded-full border border-[rgba(127,127,140,0.22)] bg-card text-foreground shadow-sm transition-colors hover:bg-muted"
+      >
+        <Settings className="size-5" />
+      </Link>
+    </div>
+  );
+}
+
+/**
+ * Profil du compte connecté. Livreur ou partenaire de livraison : seulement
+ * son espace de travail. Les autres : le catalogue.
+ */
+export default function ProfilePage() {
+  usePageBack({ fallbackHref: "/" });
+  const { allowed } = useRequireSession();
+  const { work, loading } = useWorkAccount();
+  if (!allowed || loading) return <PageLoader />;
+  if (!work?.role) return <CatalogProfile />;
+  return (
+    <div className="relative flex flex-1 flex-col">
+      <SettingsLink />
+      <div className="pt-5">{work.role === "courier" ? <CourierSpace /> : <PartnerSpace />}</div>
+    </div>
+  );
+}
+
 /**
  * Profil catalogue (type TikTok, comme l'app) : identité, boutique choisie,
  * budget, puis le catalogue. ⚙ ouvre les paramètres.
  */
-export default function ProfilePage() {
-  usePageBack({ fallbackHref: "/" });
+function CatalogProfile() {
   const router = useRouter();
   const { session, allowed, summary } = useAccountSummary();
   const userId = session?.user?.id;
@@ -173,6 +211,11 @@ export default function ProfilePage() {
     selectedShop?.logoUrl ??
     shops[0]?.logoUrl ??
     null;
+  // LIVE : réservé au propriétaire d'une boutique (l'équipe ShipShop voit
+  // toutes les boutiques sans être vendeuse).
+  const ownShops = shops.filter((shop) => shop.owner?.id === userId);
+  const liveShop =
+    ownShops.find((shop) => shop.id === shopId) ?? ownShops[0] ?? null;
   const bio = selectedShop?.description?.trim() || null;
   const firstLoad = catalog.loading && products.length === 0;
   const counts = totals?.counts ?? null;
@@ -269,19 +312,39 @@ export default function ProfilePage() {
       ? `${compactCount(counts.all)} article${counts.all > 1 ? "s" : ""}`
       : `${products.length}${catalog.hasMore ? "+" : ""} articles`;
 
+  // Vendeur : sur toute la largeur, pour que LIVE reste à côté de « J'aime ».
+  const stats = (
+    <div
+      className={cn(
+        "flex gap-[18px]",
+        liveShop ? "flex-wrap gap-y-2" : "mt-2.5",
+      )}
+    >
+      <dl className="flex gap-[18px]">
+        {(
+          [
+            [compactCount(shopCount), `Boutique${shopCount > 1 ? "s" : ""}`],
+            [firstLoad ? "…" : compactCount(followers), "Followers"],
+            [firstLoad ? "…" : compactCount(likes), "J’aime"],
+          ] as const
+        ).map(([value, label]) => (
+          <div key={label} className="flex flex-col-reverse gap-0.5">
+            <dt className="text-xs font-semibold text-muted-foreground">
+              {label}
+            </dt>
+            <dd className="text-[17px] font-extrabold tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {liveShop && userId ? (
+        <ProfileLiveButton userId={userId} shop={liveShop} />
+      ) : null}
+    </div>
+  );
+
   return (
     <div className="relative flex flex-1 flex-col">
-      {/* Même ligne que la flèche retour : ⚙ à droite ; défile avec le
-          profil (collé, il masquerait le « + » boutique). */}
-      <div className="pointer-events-none relative z-40 -mt-7 flex justify-end px-4 md:px-8">
-        <Link
-          href="/profile/settings"
-          aria-label="Paramètres"
-          className="pointer-events-auto grid size-10 place-items-center rounded-full border border-[rgba(127,127,140,0.22)] bg-card text-foreground shadow-sm transition-colors hover:bg-muted"
-        >
-          <Settings className="size-5" />
-        </Link>
-      </div>
+      <SettingsLink />
 
       <div className="flex flex-col gap-3 px-4 pt-5 pb-2 md:px-8">
         <div className="flex items-start gap-3 pt-1">
@@ -292,24 +355,7 @@ export default function ProfilePage() {
             <p className="text-sm font-semibold text-muted-foreground">
               {handleOf(user)}
             </p>
-            <dl className="mt-2.5 flex gap-[18px]">
-              {(
-                [
-                  [compactCount(shopCount), `Boutique${shopCount > 1 ? "s" : ""}`],
-                  [firstLoad ? "…" : compactCount(followers), "Followers"],
-                  [firstLoad ? "…" : compactCount(likes), "J’aime"],
-                ] as const
-              ).map(([value, label]) => (
-                <div key={label} className="flex flex-col-reverse gap-0.5">
-                  <dt className="text-xs font-semibold text-muted-foreground">
-                    {label}
-                  </dt>
-                  <dd className="text-[17px] font-extrabold tabular-nums">
-                    {value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            {liveShop ? null : stats}
           </div>
           <Link
             href="/profile/settings/account"
@@ -319,10 +365,11 @@ export default function ProfilePage() {
             <ProfileAvatar
               name={displayName}
               image={displayImage}
-              className="size-[88px] text-[32px]"
+              className={liveShop ? "size-[72px] text-[28px]" : "size-[88px] text-[32px]"}
             />
           </Link>
         </div>
+        {liveShop ? stats : null}
 
         {bio ? (
           <p className="line-clamp-3 text-sm leading-5 whitespace-pre-line">

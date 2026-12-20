@@ -6,7 +6,8 @@ import { listManagedShops } from "@/lib/delivery-access";
 
 /**
  * Ce qu'un vendeur voit pour choisir un livreur. Jamais les pièces d'identité,
- * l'e-mail ni la position en direct.
+ * l'e-mail ni une position : `lat` / `lng` servent au calcul de distance et ne
+ * sortent pas du serveur.
  */
 const COURIER_CHOICE = {
   id: true,
@@ -47,13 +48,16 @@ export async function GET(req: Request) {
     const lat = Number(nearLat);
     const lng = Number(nearLng);
     const ranked = couriers
-      .map((c) => ({
+      .map(({ lat: baseLat, lng: baseLng, ...c }) => ({
         ...c,
-        distanceKm: Math.round(haversineKm(lat, lng, c.lat, c.lng) * 10) / 10,
+        distanceKm: Math.round(haversineKm(lat, lng, baseLat, baseLng) * 10) / 10,
       }))
       .sort((a, b) => a.distanceKm - b.distanceKm);
     return NextResponse.json({ couriers: ranked });
   }
 
-  return NextResponse.json({ couriers });
+  // `undefined` : le champ disparaît du JSON.
+  return NextResponse.json({
+    couriers: couriers.map((c) => ({ ...c, lat: undefined, lng: undefined })),
+  });
 }

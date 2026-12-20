@@ -16,6 +16,7 @@ import { matchWantedOffer } from "@/lib/wanted-match";
 import { reopenUnpaidWantedMatches } from "@/lib/wanted-timeout";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { refuseWorkAccountPurchase } from "@/lib/work-account";
 
 const coord = z
   .union([z.number(), z.null()])
@@ -54,6 +55,8 @@ export async function POST(
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
+  const refused = await refuseWorkAccountPurchase(session.user.id);
+  if (refused) return refused;
 
   const { id, offerId } = await params;
   await reopenUnpaidWantedMatches();

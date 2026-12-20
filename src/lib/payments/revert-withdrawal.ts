@@ -1,7 +1,43 @@
+import type { Prisma, Withdrawal } from "@/generated/prisma/client";
 import { parseCurrency, walletCents } from "@/lib/money";
 import { debitTreasury } from "@/lib/platform-ledger";
 import { prisma } from "@/lib/prisma";
 import { applyBucketDelta } from "@/lib/wallet-buckets";
+
+/** Retrait d'un partenaire : l'argent revient au portefeuille de la société. */
+async function revertCompanyWithdrawal(
+  tx: Prisma.TransactionClient,
+  withdrawal: Withdrawal & { companyId: string },
+) {
+  // Réponse de l'opérateur et échec d'envoi en même temps : un seul passe.
+  const claimed = await tx.withdrawal.updateMany({
+    where: { id: withdrawal.id, status: "PENDING" },
+    data: { status: "FAILED" },
+  });
+  if (claimed.count === 0) return;
+  await tx.courierCompanyEntry.create({
+    data: {
+      companyId: withdrawal.companyId,
+      kind: "WITHDRAWAL_REVERSAL",
+      amountCents: withdrawal.grossCents,
+      currency: withdrawal.currency,
+      withdrawalId: withdrawal.id,
+    },
+  });
+  // Frais rendus : exactement ce que la trésorerie avait encaissé.
+  const fee = await tx.platformFee.findFirst({
+    where: { withdrawalId: withdrawal.id, reversedAt: null },
+  });
+  if (!fee) return;
+  await tx.platformFee.update({ where: { id: fee.id }, data: { reversedAt: new Date() } });
+  await debitTreasury(tx, {
+    amountCents: fee.amountCents,
+    currency: parseCurrency(withdrawal.currency),
+    actorUserId: withdrawal.userId,
+    action: "WITHDRAWAL_REVERSAL",
+    detail: { withdrawalId: withdrawal.id, companyId: withdrawal.companyId },
+  });
+}
 
 /** CinetPay n’a pas accepté le transfert : le pot est recrédité. */
 export async function revertUnsentWithdrawal(withdrawalId: string) {
@@ -10,6 +46,10 @@ export async function revertUnsentWithdrawal(withdrawalId: string) {
       where: { id: withdrawalId },
     });
     if (!withdrawal || withdrawal.status !== "PENDING") return;
+    if (withdrawal.companyId) {
+      await revertCompanyWithdrawal(tx, { ...withdrawal, companyId: withdrawal.companyId });
+      return;
+    }
     const wallet = await tx.wallet.findUnique({
       where: { userId: withdrawal.userId },
     });

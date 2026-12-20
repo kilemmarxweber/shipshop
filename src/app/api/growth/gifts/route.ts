@@ -5,6 +5,7 @@ import { sendCreatorGift } from "@/lib/growth/gifts";
 import { GIFT_CATALOG, type GiftKind } from "@/lib/growth/constants";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { idempotencyFrom } from "@/lib/payments/ledger";
+import { refuseWorkAccountPurchase } from "@/lib/work-account";
 
 const schema = z.object({
   toUserId: z.string().min(1),
@@ -40,6 +41,8 @@ export async function POST(req: Request) {
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
+  const refused = await refuseWorkAccountPurchase(session.user.id);
+  if (refused) return refused;
   try {
     const body = schema.parse(await req.json());
     const result = await sendCreatorGift({

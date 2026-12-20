@@ -4,6 +4,7 @@ import { usePageBack } from "@/components/back-nav-context";
 import { useI18n, type MessagePath } from "@/components/i18n-provider";
 import { EMPTY_ADDRESS, type AddressState } from "@/components/kinshasa-address-form";
 import { MediaUploader } from "@/components/media-uploader";
+import { ProductMeasuresFields } from "@/components/product-measures-fields";
 import { MyStorySheet } from "@/components/my-story-sheet";
 import { PageLoader } from "@/components/page-loader";
 import {
@@ -28,10 +29,17 @@ import {
     SheetTitle,
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { NoShopNotice } from "@/components/no-shop-notice";
 import { composeAddress } from "@/lib/address";
 import { reverseGeocode } from "@/lib/browser-geolocation";
 import { CATEGORIES } from "@/lib/categories";
 import { fetchJson } from "@/lib/fetch-json";
+import {
+    formatMeasures,
+    measuresError,
+    pickMeasures,
+    type ProductMeasures,
+} from "@/lib/product-measures";
 import { APP_CURRENCIES, parseCurrency, type AppCurrency } from "@/lib/money";
 import {
     LOCAL_SOUNDTRACK_ID,
@@ -43,6 +51,7 @@ import { PRESET_COLORS, PRESET_SIZES, colorHex } from "@/lib/product-options";
 import { isPublicUploadPath } from "@/lib/upload-url";
 import { useAppConfig } from "@/lib/use-app-config";
 import { useRequireSession } from "@/lib/use-require-session";
+import { noShopReason, useWorkAccount } from "@/lib/use-work-account";
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -115,10 +124,19 @@ function PublishInner() {
   const { t } = useI18n();
   const appConfig = useAppConfig();
   const { session, isPending, allowed } = useRequireSession();
+  const { work, loading: workLoading } = useWorkAccount();
   const mode = searchParams.get("mode");
   const [step, setStep] = useState(1);
   const [shops, setShops] = useState<Shop[]>([]);
-  const [shopId, setShopId] = useState(searchParams.get("shopId") ?? "");
+  const linkedShopId = searchParams.get("shopId") ?? "";
+  const [shopId, setShopId] = useState(linkedShopId);
+  // Next garde la page en mémoire : « Publier » depuis une autre boutique doit
+  // changer la boutique choisie, sinon l'article partirait dans la première.
+  const [seenShopId, setSeenShopId] = useState(linkedShopId);
+  if (linkedShopId !== seenShopId) {
+    setSeenShopId(linkedShopId);
+    if (linkedShopId) setShopId(linkedShopId);
+  }
   const [title, setTitle] = useState("");
   const [images, setImages] = useState<string[]>([]);
   const [price, setPrice] = useState("");
@@ -129,6 +147,7 @@ function PublishInner() {
   const [address, setAddress] = useState<AddressState>(EMPTY_ADDRESS);
   const [colors, setColors] = useState<string[]>([]);
   const [sizes, setSizes] = useState<string[]>([]);
+  const [measures, setMeasures] = useState<ProductMeasures>({});
   const [soundtrackId, setSoundtrackId] = useState<string | null>(null);
   const [soundtrackStartMs, setSoundtrackStartMs] = useState(0);
   const [localClip, setLocalClip] = useState<LocalMontageClip | null>(null);
@@ -207,9 +226,11 @@ function PublishInner() {
     );
   }
 
-  if (isPending || !allowed || !session) {
+  if (isPending || !allowed || !session || workLoading) {
     return <PageLoader />;
   }
+  // Livreur ou partenaire sans boutique : il achète, il ne vend pas.
+  const noShop = shops.length === 0 ? noShopReason(work) : null;
 
   if (mode !== "sell") {
     return (
@@ -218,26 +239,29 @@ function PublishInner() {
           {t("wanted.publishChooser")}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Vendez un article, ou demandez ce que vous cherchez — tout le monde
-          voit les demandes.
+          {noShop
+            ? "Demandez ce que vous cherchez : les vendeurs vous répondent."
+            : "Vendez un article, ou demandez ce que vous cherchez — tout le monde voit les demandes."}
         </p>
         <div className="mt-6 grid gap-3">
-          <Link
-            href="/publish?mode=sell"
-            className="flex items-start gap-3 rounded-2xl border border-border bg-surface-2 p-4 transition hover:border-primary"
-          >
-            <span className="grid size-11 place-items-center rounded-xl bg-primary/15 text-primary">
-              <PackagePlus className="size-5" />
-            </span>
-            <span>
-              <span className="block font-heading font-bold">
-                {t("wanted.publishSell")}
+          {noShop ? null : (
+            <Link
+              href="/publish?mode=sell"
+              className="flex items-start gap-3 rounded-2xl border border-border bg-surface-2 p-4 transition hover:border-primary"
+            >
+              <span className="grid size-11 place-items-center rounded-xl bg-primary/15 text-primary">
+                <PackagePlus className="size-5" />
               </span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">
-                Vendre en vidéo — 3 gestes : vidéo, prix, poster
+              <span>
+                <span className="block font-heading font-bold">
+                  {t("wanted.publishSell")}
+                </span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">
+                  Vendre en vidéo — 3 gestes : vidéo, prix, poster
+                </span>
               </span>
-            </span>
-          </Link>
+            </Link>
+          )}
           <Link
             href="/wanted/new"
             className="flex items-start gap-3 rounded-2xl border border-border bg-surface-2 p-4 transition hover:border-primary"
@@ -259,6 +283,8 @@ function PublishInner() {
       </div>
     );
   }
+
+  if (noShop) return <NoShopNotice reason={noShop} />;
 
   if (shops.length === 0) {
     return (
@@ -329,6 +355,7 @@ function PublishInner() {
       setAddress(EMPTY_ADDRESS);
       setColors([]);
       setSizes([]);
+      setMeasures({});
       setSoundtrackId(null);
       setSoundtrackStartMs(0);
       replaceLocalClip(null);
@@ -377,6 +404,7 @@ function PublishInner() {
           images: sanitizedImages,
           colors,
           sizes,
+          ...pickMeasures(measures),
           location,
           soundtrackId: publishedSoundtrackId,
           soundtrackStartMs: publishedStartMs,
@@ -791,6 +819,15 @@ function PublishInner() {
             </div>
           </section>
 
+          <div className="rounded-2xl border border-border bg-surface p-3.5">
+            <ProductMeasuresFields
+              value={measures}
+              onChange={(changed) =>
+                setMeasures((prev) => ({ ...prev, ...changed }))
+              }
+            />
+          </div>
+
           <details
             className={cn(
               "group overflow-hidden rounded-2xl border transition",
@@ -1001,7 +1038,11 @@ function PublishInner() {
             <Button
               className="flex-[2] font-bold"
               disabled={!price || !title.trim()}
-              onClick={() => setStep(3)}
+              onClick={() => {
+                const invalid = measuresError(measures);
+                if (invalid) toast.error(invalid);
+                else setStep(3);
+              }}
             >
               Suivant
             </Button>
@@ -1039,6 +1080,11 @@ function PublishInner() {
             {sizes.length > 0 && (
               <p className="mt-2 text-xs text-muted-foreground">
                 Tailles : {sizes.join(", ")}
+              </p>
+            )}
+            {formatMeasures(measures) && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Poids et dimensions : {formatMeasures(measures)}
               </p>
             )}
             {description && (

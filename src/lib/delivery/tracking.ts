@@ -4,11 +4,13 @@
  * (colis récupéré → arrivé) ; jamais avant, jamais après.
  */
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { partnerPickup, PICKUP_HANDOVER } from "@/lib/shipments/pickup";
 import { routeBetween } from "./route";
 import {
   STAGE_LABEL_FR,
   TRACKED_STAGES,
   currentStage,
+  stageLabel,
   stageRank,
   type DeliveryStage,
 } from "./stages";
@@ -62,6 +64,7 @@ export async function loadTrackingOrder(orderId: string) {
             user: { select: { image: true } },
           },
         },
+        handover: PICKUP_HANDOVER,
         deliveryEvents: {
           orderBy: { createdAt: "asc" },
           select: { id: true, status: true, stage: true, note: true, createdAt: true },
@@ -80,6 +83,8 @@ type TrackingOrder = NonNullable<Awaited<ReturnType<typeof loadTrackingOrder>>>;
 
 export async function buildTrackingView(order: TrackingOrder, role: TrackingRole) {
   const stage = currentStage(order);
+  /** Colis venu d'une autre ville : le livreur part du partenaire, pas de la boutique. */
+  const pickup = partnerPickup(order.handover);
   const destination =
     order.deliveryLat != null && order.deliveryLng != null
       ? { lat: order.deliveryLat, lng: order.deliveryLng }
@@ -135,7 +140,7 @@ export async function buildTrackingView(order: TrackingOrder, role: TrackingRole
     PRE_PICKUP.has(stage) &&
     !order.trackingEndedAt
   ) {
-    const shopAt = { lat: order.shop.lat, lng: order.shop.lng };
+    const shopAt = pickup ?? order.shop;
     const toBuyer = await routeBetween(shopAt, destination);
     const courier = order.courier;
     const courierAt =
@@ -196,10 +201,10 @@ export async function buildTrackingView(order: TrackingOrder, role: TrackingRole
       name: order.shop.name,
       slug: order.shop.slug,
       logoUrl: order.shop.logoUrl,
-      location: { lat: order.shop.lat, lng: order.shop.lng },
+      location: pickup ? { lat: pickup.lat, lng: pickup.lng } : { lat: order.shop.lat, lng: order.shop.lng },
     },
     stage,
-    stageLabel: STAGE_LABEL_FR[stage],
+    stageLabel: stageLabel(stage, Boolean(pickup)),
     live: tracked && Boolean(position) && !position?.stale,
     destination,
     position,
@@ -226,7 +231,7 @@ export async function buildTrackingView(order: TrackingOrder, role: TrackingRole
       stage: event.stage,
       status: event.status,
       label: event.stage && event.stage in STAGE_LABEL_FR
-        ? STAGE_LABEL_FR[event.stage as DeliveryStage]
+        ? stageLabel(event.stage as DeliveryStage, Boolean(pickup))
         : null,
       note: event.note,
       at: event.createdAt,

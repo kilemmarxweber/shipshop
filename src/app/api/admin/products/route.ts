@@ -9,6 +9,7 @@ import {
     timeIdCursorWhere,
 } from "@/lib/list-cursor";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { MEASURES_SELECT } from "@/lib/product-measures.server";
 import { getSession } from "@/lib/session";
 
 /**
@@ -73,6 +74,7 @@ export async function GET(req: Request) {
           status: true,
           category: true,
           images: true,
+          ...MEASURES_SELECT,
           location: true,
           createdAt: true,
           shop: {

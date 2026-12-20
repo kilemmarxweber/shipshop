@@ -17,10 +17,13 @@ import {
 } from "@/components/ui/dialog";
 import { authClient } from "@/lib/auth-client";
 import { useAccountSummary } from "@/lib/use-account-summary";
+import { usePartnerRole } from "@/lib/use-partner-role";
 import {
   Bell,
   Bike,
+  Bookmark,
   BookOpen,
+  BriefcaseBusiness,
   Building2,
   CircleHelp,
   CloudUpload,
@@ -30,7 +33,6 @@ import {
   Heart,
   Lock,
   LogOut,
-  Pencil,
   QrCode,
   Receipt,
   Settings,
@@ -51,9 +53,12 @@ export default function SettingsRootPage() {
   const { t } = useI18n();
   const router = useRouter();
   const { summary } = useAccountSummary();
+  const partnerRole = usePartnerRole();
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const page = (section: string) => `/profile/settings/${section}`;
+  const work = summary?.work ?? null;
+  const workOnly = summary?.workOnly ?? false;
 
   async function logout() {
     setLeaving(true);
@@ -66,24 +71,28 @@ export default function SettingsRootPage() {
     <SettingsPage title="Paramètres et confidentialité">
       <SettingsSection title="Interactions">
         <SettingsRow icon={Heart} label="J’aime" href="/profile/liked" />
+        <SettingsRow icon={Bookmark} label="Favoris" href="/profile/favorites" />
         <SettingsRow icon={QrCode} label={t("tickets.myTickets")} href="/tickets" />
-        <SettingsRow icon={Trophy} label="Missions & classement" href="/community" />
+        {workOnly ? null : (
+          <SettingsRow icon={Trophy} label="Missions & classement" href="/community" />
+        )}
       </SettingsSection>
 
       <SettingsSection title="Compte">
         <SettingsRow icon={User} label="Compte" href={page("account")} />
         <SettingsRow icon={Lock} label="Confidentialité" href={page("privacy")} />
-        <SettingsRow
-          icon={CloudUpload}
-          label="Paramètres des publications"
-          href={page("seller")}
-        />
+        {workOnly ? null : (
+          <SettingsRow
+            icon={CloudUpload}
+            label="Paramètres des publications"
+            href={page("publications")}
+          />
+        )}
         <SettingsRow
           icon={Shield}
           label="Sécurité et autorisations"
           href={page("security")}
         />
-        <SettingsRow icon={Pencil} label="Modifier le profil" href={page("edit")} />
       </SettingsSection>
 
       <SettingsSection title="Achats et argent">
@@ -93,8 +102,26 @@ export default function SettingsRootPage() {
           value={summary?.balance}
           href="/wallet"
         />
-        <SettingsRow icon={Receipt} label="Mes commandes" href="/orders" />
-        <SettingsRow icon={Bike} label="Espace livreur" href="/courier" />
+        <SettingsRow
+          icon={Receipt}
+          label={workOnly ? "Mes achats" : "Mes commandes"}
+          href="/orders"
+        />
+        {/* Livreur : l'espace est déjà son profil. Autres comptes : rien à y voir. */}
+        {work?.courier && work.role !== "courier" ? (
+          <SettingsRow icon={Bike} label="Espace livreur" href="/courier" />
+        ) : null}
+        {work?.role !== "partner" && (partnerRole === "partner" || partnerRole === "platform") ? (
+          <SettingsRow
+            icon={BriefcaseBusiness}
+            label={
+              partnerRole === "platform"
+                ? "Partenaires de livraison"
+                : "Espace partenaire"
+            }
+            href="/partner"
+          />
+        ) : null}
       </SettingsSection>
 
       <SettingsSection title="Contenu et affichage">
@@ -111,38 +138,44 @@ export default function SettingsRootPage() {
         />
       </SettingsSection>
 
-      <SettingsSection title="Vendeur">
-        {!summary ? (
-          <div className="flex min-h-[58px] items-center gap-3.5 px-4" aria-hidden>
-            <Skeleton className="size-5 rounded-md" />
-            <Skeleton className="h-4 w-40 rounded-full" />
-          </div>
-        ) : summary.isSeller ? (
-          <>
-            <SettingsRow icon={Store} label="Outils vendeur" href={page("seller")} />
-            <SettingsRow
-              icon={WandSparkles}
-              label="Créer et animer"
-              href={page("create")}
-            />
-          </>
-        ) : (
-          <SettingsRow icon={Building2} label="Ouvrir ma boutique" href="/onboarding" />
-        )}
-        {summary?.isOwner ? (
-          <SettingsRow icon={Settings} label="Administration" href={page("admin")} />
-        ) : null}
-      </SettingsSection>
+      {workOnly ? null : (
+        <SettingsSection title="Vendeur">
+          {!summary ? (
+            <div className="flex min-h-[58px] items-center gap-3.5 px-4" aria-hidden>
+              <Skeleton className="size-5 rounded-md" />
+              <Skeleton className="h-4 w-40 rounded-full" />
+            </div>
+          ) : summary.isSeller ? (
+            <>
+              <SettingsRow icon={Store} label="Outils vendeur" href={page("seller")} />
+              <SettingsRow
+                icon={WandSparkles}
+                label="Créer et animer"
+                href={page("create")}
+              />
+            </>
+          ) : (
+            <SettingsRow icon={Building2} label="Ouvrir ma boutique" href="/onboarding" />
+          )}
+          {summary?.isOwner ? (
+            <SettingsRow icon={Settings} label="Administration" href={page("admin")} />
+          ) : null}
+        </SettingsSection>
+      )}
 
       <SettingsSection title="Aide et informations">
         <SettingsRow icon={CircleHelp} label="Aide et guide" href="/legal/aide" />
         <SettingsRow icon={BookOpen} label="Lexique ShipShop" href="/legal/lexique" />
-        <SettingsRow
-          icon={Gift}
-          label={t("settings.shiprewards")}
-          href="/help/vendeur/shiprewards"
-        />
-        <SettingsRow icon={Store} label={t("settings.helpVendor")} href="/help/vendeur" />
+        {workOnly ? null : (
+          <>
+            <SettingsRow
+              icon={Gift}
+              label={t("settings.shiprewards")}
+              href="/help/vendeur/shiprewards"
+            />
+            <SettingsRow icon={Store} label={t("settings.helpVendor")} href="/help/vendeur" />
+          </>
+        )}
         <SettingsRow icon={FileText} label="Conditions et politiques" href="/legal" />
       </SettingsSection>
 

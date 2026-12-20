@@ -44,6 +44,8 @@ export async function proposeCouriers(input: {
   remoteZone?: boolean;
   shopId?: string | null;
   zoneId?: string | null;
+  /** Colis chez un partenaire de destination : ses livreurs, au départ de son point de retrait. */
+  depot?: { companyId: string; cityId: string; lat: number; lng: number };
   limit?: number;
 }): Promise<CourierProposal[]> {
   const couriers = await withDbRetry(() =>
@@ -51,9 +53,11 @@ export async function proposeCouriers(input: {
       where: {
         isAvailable: true,
         archivedAt: null,
-        ...(input.shopId
-          ? { OR: [{ shopId: input.shopId }, { shopId: null }] }
-          : {}),
+        ...(input.depot
+          ? { companyId: input.depot.companyId }
+          : input.shopId
+            ? { OR: [{ shopId: input.shopId }, { shopId: null }] }
+            : {}),
         // Partenariat suspendu ou terminé : ses livreurs ne sont plus proposés.
         AND: [
           {
@@ -69,12 +73,12 @@ export async function proposeCouriers(input: {
   );
   if (couriers.length === 0) return [];
 
-  const shopId = input.shopId;
-  const shopAt = shopId
+  const shopId = input.depot ? null : input.shopId;
+  const shopAt = input.depot ?? (shopId
     ? await withDbRetry(() =>
         prisma.shop.findUnique({ where: { id: shopId }, select: { lat: true, lng: true, cityId: true } }),
       )
-    : null;
+    : null);
   const dest = { lat: input.destLat, lng: input.destLng };
   const zoneId = input.zoneId;
   const zone = zoneId

@@ -9,6 +9,7 @@ import { FulfillmentForm, type FulfillmentState } from "@/components/fulfillment
 import { useI18n } from "@/components/i18n-provider";
 import { InsufficientFundsSheet } from "@/components/insufficient-funds-sheet";
 import { MediaUploader } from "@/components/media-uploader";
+import { ProductMeasuresFields } from "@/components/product-measures-fields";
 import { PageLoader } from "@/components/page-loader";
 import { ProductCommentsSheet } from "@/components/product-comments-sheet";
 import { ProductCommerceTools } from "@/components/product-commerce-tools";
@@ -31,7 +32,9 @@ import {
   readCreatorAttribution,
   rememberCreatorAttribution,
 } from "@/lib/creator-attribution";
+import { toggleFavorite } from "@/lib/favorite-client";
 import { fetchJson } from "@/lib/fetch-json";
+import { formatMeasures, measuresError, pickMeasures, type ProductMeasures } from "@/lib/product-measures";
 import { parseCurrency } from "@/lib/money";
 import {
   clearPaymentIdempotencyKey,
@@ -62,7 +65,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-type Product = {
+type Product = ProductMeasures & {
   id: string;
   compareAtCents?: number | null;
   promoPercent?: number | null;
@@ -84,6 +87,8 @@ type Product = {
   commentsCount: number;
   viewsCount?: number;
   likedByMe: boolean;
+  favoritedByMe?: boolean;
+  favoritesCount?: number;
   canDelete?: boolean;
   canManage?: boolean;
   creatorCommissionBps?: number;
@@ -209,6 +214,18 @@ function ProductInner() {
       .catch(() => undefined);
   }, [session]);
 
+  async function onFavorite() {
+    if (!product) return;
+    if (!session) {
+      router.push("/auth/login");
+      return;
+    }
+    const ok = await toggleFavorite(product, (next) =>
+      setProduct((prev) => (prev ? { ...prev, ...next } : prev)),
+    );
+    if (!ok) toast.error(t("feed.favFailed"));
+  }
+
   async function toggleLike() {
     if (!product) return;
     if (!session) {
@@ -321,6 +338,11 @@ function ProductInner() {
       toast.error("Ajoutez au moins une image ou une vidéo");
       return;
     }
+    const invalid = measuresError(editing);
+    if (invalid) {
+      toast.error(invalid);
+      return;
+    }
     setManageBusy(true);
     const { res, data } = await fetchJson<{
       product?: Product;
@@ -337,6 +359,7 @@ function ProductInner() {
         category: editing.category,
         images: editing.images,
         location: editing.location,
+        ...pickMeasures(editing),
         status: editing.status,
       }),
     });
@@ -454,6 +477,7 @@ function ProductInner() {
           deliveryParcelle: fulfillment.deliveryParcelle || null,
           deliveryLat: fulfillment.deliveryLat,
           deliveryLng: fulfillment.deliveryLng,
+          transportMode: fulfillment.transportMode ?? null,
           contactPhone,
           optionColor: selectedColor,
           optionSize: selectedSize,
@@ -501,6 +525,7 @@ function ProductInner() {
   if (!product) {
     return <PageLoader />;
   }
+  const measures = formatMeasures(product);
 
   return (
     <div className="pb-14 pt-2">
@@ -555,6 +580,25 @@ function ProductInner() {
                   liked={product.likedByMe}
                   className="size-3.5"
                   filledClassName="fill-destructive text-destructive"
+                />
+              </button>
+              <button
+                type="button"
+                onClick={() => void onFavorite()}
+                className={cn(
+                  "grid size-8 cursor-pointer place-items-center rounded-full border transition hover:scale-105 active:scale-95",
+                  product.favoritedByMe
+                    ? "border-[#E0A800]/50 bg-[#FFD600]/15"
+                    : "border-border bg-muted/40",
+                )}
+                aria-label={t(product.favoritedByMe ? "feed.favRemove" : "feed.favAdd")}
+                aria-pressed={Boolean(product.favoritedByMe)}
+              >
+                <FavoriteHeart
+                  kind="favorite"
+                  liked={Boolean(product.favoritedByMe)}
+                  className="size-3.5"
+                  filledClassName="fill-[#E0A800] text-[#E0A800] dark:fill-[#FFD600] dark:text-[#FFD600]"
                 />
               </button>
               <ShareMenu
@@ -780,6 +824,15 @@ function ProductInner() {
           </section>
         )}
 
+        {measures ? (
+          <section className="rounded-2xl border border-border bg-surface p-4">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Poids et dimensions
+            </p>
+            <p className="text-sm">{measures}</p>
+          </section>
+        ) : null}
+
         {product.description ? (
           <section className="rounded-2xl border border-border bg-surface p-4">
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -806,7 +859,7 @@ function ProductInner() {
                 <>
                   <FulfillmentForm
                     compact
-                    shopId={product.shop.id}
+                    parcels={[{ shopId: product.shop.id, items: [{ productId: product.id, quantity: 1 }] }]}
                     productCents={product.priceCents}
                     currency={product.currency}
                     defaultPhone={profilePhone}
@@ -937,6 +990,10 @@ function ProductInner() {
                   />
                 </div>
               </div>
+              <ProductMeasuresFields
+                value={editing}
+                onChange={(changed) => setEditing({ ...editing, ...changed })}
+              />
               <div className="space-y-1">
                 <Label>Statut</Label>
                 <select

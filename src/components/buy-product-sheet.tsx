@@ -26,6 +26,7 @@ import { FoxDispatchOverlay } from "@/components/fox-dispatch-overlay";
 import { useI18n } from "@/components/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { AddToCartButton } from "@/components/motion/add-to-cart-button";
+import { FavoriteHeart } from "@/components/motion/favorite-heart";
 import {
   Sheet,
   SheetContent,
@@ -37,6 +38,7 @@ import {
   inspectImageUrls,
   ProductImageZoom,
 } from "@/components/product-image-zoom";
+import { toggleFavorite, type FavoriteState } from "@/lib/favorite-client";
 import { holdFeedAudio } from "@/lib/feed-audio-focus";
 import { ShopHoursNotice } from "@/components/shop-hours-notice";
 import { VendorNetLine } from "@/components/vendor-net-line";
@@ -54,7 +56,9 @@ export type BuyProductTarget = {
   soldCount?: number;
   colors: string[];
   sizes: string[];
-  shop: { id: string; name: string } & ShopHoursFields;
+  favoritedByMe?: boolean;
+  favoritesCount?: number;
+  shop: { id: string; name: string; ownerUserId?: string | null } & ShopHoursFields;
 };
 
 type Props = {
@@ -63,7 +67,11 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   /** Live : ne pas couper le son de la page (voix du vendeur). */
   keepPageAudio?: boolean;
+  /** Le mur ou la boutique derrière suit le signet touché ici. */
+  onFavoriteChange?: (productId: string, next: FavoriteState) => void;
 };
+
+const NO_FAVORITE: FavoriteState = { favoritedByMe: false, favoritesCount: 0 };
 
 const emptyFulfillment = (): FulfillmentState => ({
   fulfillmentType: "PICKUP",
@@ -86,6 +94,7 @@ export function BuyProductSheet({
   open,
   onOpenChange,
   keepPageAudio = false,
+  onFavoriteChange,
 }: Props) {
   const { t } = useI18n();
   const router = useRouter();
@@ -117,6 +126,7 @@ export function BuyProductSheet({
   const [soldCount, setSoldCount] = useState(0);
   const [remaining, setRemaining] = useState(0);
   const [shopHours, setShopHours] = useState<ShopHoursFields | null>(null);
+  const [favorite, setFavorite] = useState<FavoriteState>(NO_FAVORITE);
 
   useEffect(() => {
     if (keepPageAudio) return;
@@ -135,11 +145,17 @@ export function BuyProductSheet({
     setSoldCount(product.soldCount ?? 0);
     setRemaining(product.quantity ?? 0);
     setShopHours(product.shop);
+    setFavorite({
+      favoritedByMe: Boolean(product.favoritedByMe),
+      favoritesCount: product.favoritesCount ?? 0,
+    });
     const productId = product.id;
     fetchJson<{
       product?: {
         soldCount?: number;
         quantity?: number;
+        favoritedByMe?: boolean;
+        favoritesCount?: number;
         shop?: ShopHoursFields;
       };
     }>(`/api/products/${productId}`)
@@ -150,6 +166,12 @@ export function BuyProductSheet({
           setRemaining(data.product.quantity);
         }
         if (data.product.shop) setShopHours(data.product.shop);
+        if (typeof data.product.favoritedByMe === "boolean") {
+          setFavorite({
+            favoritedByMe: data.product.favoritedByMe,
+            favoritesCount: data.product.favoritesCount ?? 0,
+          });
+        }
       })
       .catch(() => undefined);
   }, [open, product]);
@@ -221,7 +243,9 @@ export function BuyProductSheet({
     }
     if (
       fulfillment.fulfillmentType === "DELIVERY" &&
-      fulfillment.deliveryLat == null
+      fulfillment.deliveryLat == null &&
+      // Autre ville : le colis va chez le transporteur, l'adresse GPS est inutile.
+      !fulfillment.trips?.length
     ) {
       toast.error(t("buy.gpsRequired"));
       return;
@@ -262,6 +286,7 @@ export function BuyProductSheet({
           deliveryParcelle: fulfillment.deliveryParcelle || null,
           deliveryLat: fulfillment.deliveryLat,
           deliveryLng: fulfillment.deliveryLng,
+          transportMode: fulfillment.transportMode ?? null,
           contactPhone,
           optionColor: color,
           optionSize: size,
@@ -304,6 +329,20 @@ export function BuyProductSheet({
         }
       : null;
     setFoxOpen(true);
+  }
+
+  async function onFavorite() {
+    if (!product) return;
+    if (!session) {
+      toast.error(t("buy.loginTitle"));
+      return;
+    }
+    const id = product.id;
+    const ok = await toggleFavorite({ id, ...favorite }, (next) => {
+      setFavorite(next);
+      onFavoriteChange?.(id, next);
+    });
+    if (!ok) toast.error(t("feed.favFailed"));
   }
 
   async function startChat() {
@@ -389,6 +428,22 @@ export function BuyProductSheet({
                   alt=""
                   className="absolute inset-0 size-full object-cover"
                 />
+                <button
+                  type="button"
+                  onClick={() => void onFavorite()}
+                  aria-pressed={favorite.favoritedByMe}
+                  aria-label={t(favorite.favoritedByMe ? "feed.favRemove" : "feed.favAdd")}
+                  className={cn(
+                    "absolute top-2 left-2 z-10 grid size-9 cursor-pointer place-items-center rounded-full bg-black/45 backdrop-blur transition hover:scale-105 active:scale-95",
+                    favorite.favoritedByMe ? "text-[#FFD600]" : "text-white",
+                  )}
+                >
+                  <FavoriteHeart
+                    kind="favorite"
+                    liked={favorite.favoritedByMe}
+                    className="size-4"
+                  />
+                </button>
                 <ProductImageZoom
                   images={product.images}
                   alt={product.title}
@@ -413,14 +468,17 @@ export function BuyProductSheet({
                     compareAtCents={product.compareAtCents}
                     promoPercent={product.promoPercent}
                   />
-                  <VendorNetLine
-                    priceCents={product.priceCents}
-                    currency={product.currency}
-                    className="mt-1 text-[11px] leading-snug text-muted-foreground"
-                  />
+                  {/* « Vous encaissez… » : pour le vendeur seulement, jamais l'acheteur. */}
+                  {session && product.shop.ownerUserId === session.user.id ? (
+                    <VendorNetLine
+                      priceCents={product.priceCents}
+                      currency={product.currency}
+                      className="mt-1 text-[11px] leading-snug text-muted-foreground"
+                    />
+                  ) : null}
                   <ShopHoursNotice hours={shopHours ?? product.shop} className="mt-1" />
                   {!paid ? (
-                    <div className="mt-2 grid grid-cols-2 gap-2">
+                    <div className="mt-2 flex flex-wrap gap-2 *:flex-auto">
                       <Link
                         href={`/product/${product.id}`}
                         onClick={() => onOpenChange(false)}
@@ -485,7 +543,7 @@ export function BuyProductSheet({
                     </Button>
                   </div>
                 ) : !session ? (
-                  <AuthInline />
+                  <AuthInline holdMedia={!keepPageAudio} />
                 ) : (
                   <div className="space-y-4">
                     {needFunds ? (
@@ -551,7 +609,7 @@ export function BuyProductSheet({
                     {!needFunds ? (
                       <FulfillmentForm
                         compact
-                        shopId={product.shop.id}
+                        parcels={[{ shopId: product.shop.id, items: [{ productId: product.id, quantity: 1 }] }]}
                         productCents={product.priceCents}
                         currency={product.currency}
                         value={fulfillment}

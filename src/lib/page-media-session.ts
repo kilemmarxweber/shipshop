@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { haltTrackedFeedMedia, isIosDevice } from "@/lib/try-play-media";
+import { haltTrackedFeedMedia, holdFeedPlayback, isIosDevice } from "@/lib/try-play-media";
 
 /**
  * Un seul écran a le droit de jouer du son :
@@ -13,6 +13,11 @@ type Listener = () => void;
 const listeners = new Set<Listener>();
 let route = "";
 let documentVisible = true;
+let tabVisible = true;
+/** Fenêtres (connexion, « Compte créé ! ») qui mettent le son en pause. */
+let holds = 0;
+/** Directs en cours mis en pause : eux ne repartent pas tout seuls. */
+let heldStreams: { node: HTMLMediaElement; muted: boolean }[] = [];
 
 function notify() {
   for (const listener of listeners) listener();
@@ -77,6 +82,51 @@ export function resetAllPageMedia() {
   });
 }
 
+function holdStreams() {
+  heldStreams = [...document.querySelectorAll<HTMLMediaElement>("audio, video")]
+    .filter((node) => node.srcObject && !node.paused)
+    .map((node) => ({ node, muted: node.muted }));
+}
+
+function resumeStreams() {
+  for (const { node, muted } of heldStreams) {
+    if (!node.isConnected || !node.srcObject) continue;
+    node.muted = muted;
+    void node.play().catch(() => undefined);
+  }
+  heldStreams = [];
+}
+
+function syncVisible() {
+  const next = tabVisible && holds === 0;
+  if (next === documentVisible) return;
+  documentVisible = next;
+  if (!next) pauseAllPageMedia();
+  notify();
+}
+
+/**
+ * Son et vidéos en pause tant que `active` est vrai, comme un onglet caché.
+ * La lecture reprend seule à la fermeture (connecté ou annulé).
+ */
+export function usePageMediaHold(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    holds += 1;
+    if (holds === 1) {
+      holdStreams();
+      holdFeedPlayback(true);
+    }
+    syncVisible();
+    return () => {
+      holds -= 1;
+      if (holds === 0) holdFeedPlayback(false);
+      syncVisible();
+      if (holds === 0) resumeStreams();
+    };
+  }, [active]);
+}
+
 export function bindPageMediaRoute(next: string) {
   if (route === next) return false;
   route = next;
@@ -106,13 +156,11 @@ export function useBindPageMediaSession() {
 
   useEffect(() => {
     const syncVis = () => {
-      const vis = !document.hidden;
-      if (vis === documentVisible) return;
-      documentVisible = vis;
-      if (!vis) pauseAllPageMedia();
-      notify();
+      tabVisible = !document.hidden;
+      syncVisible();
     };
-    documentVisible = !document.hidden;
+    tabVisible = !document.hidden;
+    documentVisible = tabVisible && holds === 0;
     document.addEventListener("visibilitychange", syncVis);
     return () => document.removeEventListener("visibilitychange", syncVis);
   }, []);

@@ -23,6 +23,7 @@ import {
 } from "@/lib/order-events";
 import { orderStatusLabel } from "@/lib/order-status-label";
 import { resolveSaleFeeCents } from "@/lib/platform-fee-math";
+import { SHIPMENT_STATUS_LABEL, type ShipmentStatus } from "@/lib/shipments/rules";
 import type { ShopHoursFields } from "@/lib/shop-hours";
 import { useRequireSession } from "@/lib/use-require-session";
 import { cn, formatMoney } from "@/lib/utils";
@@ -67,7 +68,13 @@ type Order = {
     redeemedAt: string | null;
     scannedAt: string | null;
   } | null;
-  handover?: { id: string; code: string; completedAt: string | null } | null;
+  handover?: {
+    id: string;
+    code: string;
+    completedAt: string | null;
+    /** Colis pour une autre ville : géré dans « Expéditions ». */
+    shipment?: { id: string; status: ShipmentStatus } | null;
+  } | null;
 };
 type OrdersData = { scope: string; orders: Order[]; shopCounts: ShopCount[] };
 
@@ -160,7 +167,8 @@ export default function VendorOrdersPage() {
 
   useEffect(() => {
     if (!userId) return;
-    void loadShops();
+    const start = () => void loadShops();
+    start();
     void fetchJson<{ couriers?: Courier[] }>("/api/couriers").then(({ data: next }) =>
       setCouriers((next?.couriers ?? []).filter((courier) => courier.isAvailable)),
     );
@@ -298,7 +306,9 @@ export default function VendorOrdersPage() {
       date(o.pickupReceipt?.scannedAt),
     );
     const closed = !OPEN_STATUSES.has(o.status) && o.status !== "FAILED";
-    const delivering = o.fulfillmentType === "DELIVERY" && !redeemed && !awaitingClient && !closed;
+    const shipment = o.handover?.shipment;
+    const delivering =
+      o.fulfillmentType === "DELIVERY" && !redeemed && !awaitingClient && !closed && !shipment;
     const net =
       o.productCents == null
         ? null
@@ -319,7 +329,7 @@ export default function VendorOrdersPage() {
           )}
           <div className="min-w-0 flex-1 space-y-0.5 text-xs text-muted-foreground">
             <div className="flex items-start gap-2">
-              <h3 className="min-w-0 flex-1 truncate text-sm font-extrabold text-foreground">
+              <h3 className="line-clamp-2 min-w-0 flex-1 text-sm font-extrabold break-words text-foreground">
                 {o.product.title}
               </h3>
               <span
@@ -331,16 +341,25 @@ export default function VendorOrdersPage() {
                 {orderStatusLabel(t, o.status)}
               </span>
             </div>
-            <p className="truncate">
-              {o.buyer.name} · {o.contactPhone || o.buyer.phone || "—"}
+            <p className="break-words">
+              {o.buyer.name} ·{" "}
+              <span className="whitespace-nowrap">{o.contactPhone || o.buyer.phone || "—"}</span>
             </p>
             <p>
-              {o.fulfillmentType === "DELIVERY" ? "Livraison" : "Retrait en boutique"} ·{" "}
+              {shipment
+                ? "Envoi vers une autre ville"
+                : o.fulfillmentType === "DELIVERY"
+                  ? "Livraison"
+                  : "Retrait en boutique"}{" "}
+              ·{" "}
               {formatMoney(o.totalCents || o.amountCents)}
               {net === null ? null : ` · net ${formatMoney(net)}`}
             </p>
             {o.deliveryAddress ? (
               <p>{[o.deliveryCommune, o.deliveryAddress].filter(Boolean).join(" — ")}</p>
+            ) : null}
+            {shipment && !closed ? (
+              <p className="font-semibold text-primary">{SHIPMENT_STATUS_LABEL[shipment.status]}</p>
             ) : null}
             {o.courier ? (
               <p className="font-semibold text-trust">
@@ -360,7 +379,19 @@ export default function VendorOrdersPage() {
           <Link href={`/orders/${o.id}`} className={cn(CHIP, "border-border no-underline hover:bg-muted")}>
             Suivi
           </Link>
-          {o.pickupReceipt && !redeemed && !awaitingClient && !closed ? (
+          {shipment ? (
+            <Link
+              href={`/shops/shipments?id=${shipment.id}`}
+              className={cn(
+                CHIP,
+                "no-underline",
+                closed ? "border-border hover:bg-muted" : "border-transparent bg-primary text-primary-foreground",
+              )}
+            >
+              Expédition
+            </Link>
+          ) : null}
+          {o.pickupReceipt && !redeemed && !awaitingClient && !closed && !shipment ? (
             <button
               type="button"
               onClick={() => setScannerOpen(true)}
@@ -446,7 +477,7 @@ export default function VendorOrdersPage() {
     Boolean(activeShop) &&
     orders.length > 0 &&
     orders.length <= 3 &&
-    orders.some((order) => OPEN_STATUSES.has(order.status));
+    orders.some((order) => OPEN_STATUSES.has(order.status) && !order.handover?.shipment);
 
   function body() {
     if (failed && !current) {
@@ -485,7 +516,7 @@ export default function VendorOrdersPage() {
     if (!activeShop && blocks.length > 0) {
       return (
         <>
-          <div className="grid items-start gap-3 lg:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
             {blocks.slice(0, limit.blocks).map(({ shop, open, total, preview }) => (
               <ShopOrdersBlock
                 key={shop.id}
@@ -511,7 +542,7 @@ export default function VendorOrdersPage() {
     }
     return (
       <>
-        <div className="grid items-start gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
           {orders.slice(0, limit.orders).map(renderOrder)}
         </div>
         {more(orders.length - limit.orders, () =>
@@ -550,7 +581,7 @@ export default function VendorOrdersPage() {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 pb-8 md:px-8">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 pt-1.5 pb-8 md:px-8">
       <div>
         <h1 className="font-heading text-[26px] leading-tight font-extrabold">Commandes boutique</h1>
         <p className="mt-1 text-xs text-muted-foreground">Scan QR / code pour confirmer la remise</p>

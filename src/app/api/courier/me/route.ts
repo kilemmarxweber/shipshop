@@ -1,15 +1,21 @@
 import { NextResponse } from "next/server";
+import { ONGOING_STATUSES, courierGain, coverOf, shippingFeeRate } from "@/lib/delivery/history";
 import {
   GPS_ACTIVE_STAGES,
-  STAGE_LABEL_FR,
   currentStage,
+  stageLabel,
 } from "@/lib/delivery/stages";
 import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { partnerPickup, PICKUP_HANDOVER } from "@/lib/shipments/pickup";
 import { getOrCreateWallet, getSession } from "@/lib/session";
 import { getBucketCents } from "@/lib/wallet-buckets";
 import { parseCurrency } from "@/lib/money";
 
+/**
+ * Espace livreur : sa fiche, ses gains et ses courses en cours. Uniquement ce
+ * qui sert au travail ; les courses remises sont dans /api/courier/deliveries.
+ */
 export async function GET() {
   const session = await getSession();
   if (!session) {
@@ -18,70 +24,136 @@ export async function GET() {
   const courier = await withDbRetry(() =>
     prisma.courier.findUnique({
       where: { userId: session.user.id },
-      include: { company: true },
+      select: {
+        id: true,
+        name: true,
+        isAvailable: true,
+        archivedAt: true,
+        lat: true,
+        lng: true,
+        lastLat: true,
+        lastLng: true,
+        zone: { select: { commune: true } },
+        company: { select: { id: true, legalName: true } },
+      },
     }),
   );
   if (!courier || courier.archivedAt) {
     return NextResponse.json({ error: "Compte livreur introuvable" }, { status: 404 });
   }
 
-  const wallet = await getOrCreateWallet(session.user.id);
-  const jobs = await withDbRetry(() =>
-    prisma.order.findMany({
-      where: {
-        courierId: courier.id,
-        status: { in: ["ASSIGNED", "FULFILLING", "OUT_FOR_DELIVERY", "AWAITING_CONFIRM"] },
-      },
-      include: {
-        product: { select: { title: true, images: true, currency: true } },
-        shop: { select: { name: true, slug: true, logoUrl: true, lat: true, lng: true } },
-        buyer: { select: { name: true, phone: true } },
-        // État seulement : le jeton et la référence restent à la boutique.
-        parcelLabel: { select: { readyAt: true, scannedAt: true } },
-      },
-      orderBy: { createdAt: "desc" },
-    }),
-  );
-
-  const payouts = await withDbRetry(() =>
-    prisma.walletTransaction.findMany({
-      where: { walletId: wallet.id, type: "COURIER_PAYOUT" },
-      orderBy: { createdAt: "desc" },
-      take: 50,
-    }),
-  );
+  const [wallet, feeBps, orders] = await Promise.all([
+    getOrCreateWallet(session.user.id),
+    shippingFeeRate(),
+    withDbRetry(() =>
+      prisma.order.findMany({
+        where: { courierId: courier.id, status: { in: [...ONGOING_STATUSES] } },
+        select: {
+          id: true,
+          status: true,
+          deliveryStage: true,
+          courierId: true,
+          fulfillmentType: true,
+          trackingEndedAt: true,
+          courierAtStoreAt: true,
+          createdAt: true,
+          etaAt: true,
+          quantity: true,
+          shippingCents: true,
+          shippingFeeCents: true,
+          deliveryAddress: true,
+          deliveryCommune: true,
+          deliveryLat: true,
+          deliveryLng: true,
+          contactPhone: true,
+          product: { select: { title: true, images: true, currency: true } },
+          shop: { select: { name: true, lat: true, lng: true, contactPhone: true } },
+          buyer: { select: { name: true, phone: true } },
+          supportRefund: { select: { shippingRefundCents: true } },
+          // État seulement : le jeton et la référence restent à la boutique.
+          parcelLabel: { select: { readyAt: true, scannedAt: true } },
+          handover: PICKUP_HANDOVER,
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+    ),
+  ]);
 
   const currency = parseCurrency(wallet.currency);
-  const withStage = jobs.map(({ parcelLabel, ...job }) => {
-    const stage = currentStage(job);
+  const jobs = orders.map((order) => {
+    const stage = currentStage(order);
+    const gain = courierGain(order, feeBps);
+    // Société payée : 0 aussi pour les apps qui calculent le gain elles-mêmes.
+    const gainCents = courier.company ? 0 : gain.gainCents;
+    const cover = coverOf(order.product.images);
+    // Colis venu d'une autre ville : à prendre chez le partenaire, pas à la boutique.
+    const pickup = partnerPickup(order.handover);
     return {
-      ...job,
-      buyer: { ...job.buyer, phone: reachablePhone(job.buyer.phone) },
+      id: order.id,
+      status: order.status,
+      stage,
+      stageLabel: stageLabel(stage, Boolean(pickup)),
+      gpsActive:
+        order.fulfillmentType === "DELIVERY" &&
+        !order.trackingEndedAt &&
+        GPS_ACTIVE_STAGES.has(stage),
+      courierAtStoreAt: order.courierAtStoreAt,
+      createdAt: order.createdAt,
+      etaAt: order.etaAt,
+      quantity: order.quantity,
+      gainCents,
+      currency: gain.currency,
+      // Apps déjà installées : elles calculent encore livraison − frais.
+      shippingCents: order.shippingCents,
+      shippingFeeCents: courier.company ? order.shippingCents : gain.feeCents,
+      deliveryAddress: order.deliveryAddress,
+      deliveryCommune: order.deliveryCommune,
+      deliveryLat: order.deliveryLat,
+      deliveryLng: order.deliveryLng,
+      product: {
+        title: order.product.title,
+        images: cover ? [cover] : [],
+        currency: order.product.currency,
+      },
+      // Où prendre le colis. `partner` : l'app parle de « point de retrait ».
+      shop: {
+        name: pickup?.name ?? order.shop.name,
+        lat: pickup?.lat ?? order.shop.lat,
+        lng: pickup?.lng ?? order.shop.lng,
+        phone: reachablePhone(pickup ? pickup.phone : order.shop.contactPhone),
+        address: pickup?.address ?? null,
+        partner: Boolean(pickup),
+      },
+      buyer: {
+        name: order.buyer.name,
+        // Numéro donné pour cette livraison, sinon celui du compte.
+        phone: reachablePhone(order.contactPhone) ?? reachablePhone(order.buyer.phone),
+      },
       // null : pas d'étiquette, retrait par le bouton « Colis récupéré ».
-      parcel: parcelLabel
+      parcel: order.parcelLabel && !pickup
         ? {
-            ready: Boolean(parcelLabel.readyAt),
-            readyAt: parcelLabel.readyAt,
-            scannedAt: parcelLabel.scannedAt,
+            ready: Boolean(order.parcelLabel.readyAt),
+            readyAt: order.parcelLabel.readyAt,
+            scannedAt: order.parcelLabel.scannedAt,
           }
         : null,
-      stage,
-      stageLabel: STAGE_LABEL_FR[stage],
-      gpsActive:
-        job.fulfillmentType === "DELIVERY" &&
-        !job.trackingEndedAt &&
-        GPS_ACTIVE_STAGES.has(stage),
     };
   });
   return NextResponse.json({
-    courier,
-    jobs: withStage,
-    payouts,
-    wallet: {
-      currency,
-      courierCents: getBucketCents(wallet, "COURIER", currency),
-      buyerCents: getBucketCents(wallet, "BUYER", currency),
-      vendorCents: getBucketCents(wallet, "VENDOR", currency),
+    courier: {
+      id: courier.id,
+      name: courier.name,
+      available: courier.isAvailable,
+      lat: courier.lat,
+      lng: courier.lng,
+      lastLat: courier.lastLat,
+      lastLng: courier.lastLng,
+      zone: courier.zone?.commune ?? null,
+      partner: courier.company?.legalName ?? null,
+      /** Courses payées à sa société : aucun gain à montrer au livreur. */
+      paidToCompany: Boolean(courier.company),
     },
+    jobs,
+    wallet: { currency, courierCents: getBucketCents(wallet, "COURIER", currency) },
   });
 }

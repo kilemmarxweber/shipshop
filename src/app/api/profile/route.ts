@@ -12,6 +12,7 @@ import {
 import { getSession } from "@/lib/session";
 import { CURRENT_TERMS_VERSION, needsTermsAcceptance } from "@/lib/terms";
 import { isPublicUploadPath } from "@/lib/upload-url";
+import { workAccount } from "@/lib/work-account";
 
 const schema = z.object({
   name: z.string().min(2).max(80).optional(),
@@ -42,24 +43,27 @@ export async function GET() {
   }
 
   try {
-    const user = await withDbRetry(() =>
-      prisma.user.findUnique({
-        where: { id: session.user.id },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          phone: true,
-          birthDate: true,
-          countryCode: true,
-          image: true,
-          locale: true,
-          theme: true,
-          termsVersion: true,
-          sellerKyc: { select: { status: true } },
-        },
-      }),
-    );
+    const [user, work] = await Promise.all([
+      withDbRetry(() =>
+        prisma.user.findUnique({
+          where: { id: session.user.id },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+            birthDate: true,
+            countryCode: true,
+            image: true,
+            locale: true,
+            theme: true,
+            termsVersion: true,
+            sellerKyc: { select: { status: true } },
+          },
+        }),
+      ),
+      workAccount(session.user.id),
+    ]);
     // Compte TikTok (sans e-mail) : ne pas afficher l'adresse fictive.
     const needsEmail = isPlaceholderEmail(user?.email);
     const { sellerKyc, termsVersion, ...account } = user ?? {
@@ -85,6 +89,8 @@ export async function GET() {
       needsTerms: Boolean(user) && needsTermsAcceptance(termsVersion),
       terms: { current: CURRENT_TERMS_VERSION, accepted: termsVersion ?? null },
       claimProvider: placeholderProvider(user?.email),
+      /** Livreur ou partenaire de livraison : profil et droits adaptés. */
+      work,
     });
   } catch (error) {
     const message =

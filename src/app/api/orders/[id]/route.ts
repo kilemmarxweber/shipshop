@@ -5,7 +5,9 @@ import { canStaffShop } from "@/lib/shop-access";
 import { ensureOrderItemQr } from "@/lib/shop-handover";
 import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { estimateWeight } from "@/lib/product-measures";
 import { getSession } from "@/lib/session";
+import { shipmentOfHandover } from "@/lib/shipments/service";
 
 async function canViewOrder(userId: string, orderId: string) {
   const order = await withDbRetry(() =>
@@ -35,7 +37,9 @@ async function canViewOrder(userId: string, orderId: string) {
           include: {
             orders: {
               include: {
-                product: { select: { title: true, images: true } },
+                product: {
+                  select: { title: true, images: true, weightGrams: true },
+                },
                 pickupReceipt: {
                   select: { scannedAt: true, redeemedAt: true },
                 },
@@ -120,10 +124,22 @@ export async function GET(
           sellerDueCents: isBuyer ? null : order.supportRefund.sellerDueCents,
         }
       : null;
+  // Colis : les articles remis ensemble, sans ceux annulés ou remboursés.
+  const parcel = (
+    order.handover?.orders.length ? order.handover.orders : [order]
+  ).filter((item) => item.status !== "CANCELLED" && item.status !== "REFUNDED");
   const safe = {
     ...order,
+    estimatedWeight: estimateWeight(
+      parcel.map((item) => ({
+        weightGrams: item.product.weightGrams,
+        quantity: item.quantity,
+      })),
+    ),
     supportRefund,
     courier,
+    /** Colis pour une autre ville (client, boutique, équipe) ; null sinon. */
+    shipment: await shipmentOfHandover(session.user.id, order.handoverId),
     buyer: { ...order.buyer, phone: reachablePhone(order.buyer.phone) },
   };
   return NextResponse.json({

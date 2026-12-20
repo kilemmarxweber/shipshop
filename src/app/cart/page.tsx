@@ -203,6 +203,7 @@ export default function CartPage() {
     let res: Response;
     let data: CartPayload & {
       error?: string;
+      code?: string;
       needed?: number;
       balance?: number;
       orders?: { id: string }[];
@@ -226,6 +227,7 @@ export default function CartPage() {
             deliveryParcelle: fulfillment.deliveryParcelle || null,
             deliveryLat: fulfillment.deliveryLat,
             deliveryLng: fulfillment.deliveryLng,
+            transportMode: fulfillment.transportMode ?? null,
             contactPhone,
             attributedCreatorId: readCreatorAttribution(),
             idempotencyKey,
@@ -253,6 +255,8 @@ export default function CartPage() {
       return;
     }
     if (!res.ok) {
+      // La réponse d'un paiement précédent s'était perdue : le prochain essai est un nouvel achat.
+      if (data?.code === "ALREADY_PAID") clearPaymentIdempotencyKey(intent);
       toast.error(data?.error ?? "Paiement impossible");
       await loadCart();
       return;
@@ -439,7 +443,12 @@ export default function CartPage() {
           <div className="mt-6 space-y-3">
             <FulfillmentForm
               compact
-              shopId={items[0]?.product.shop.id ?? ""}
+              parcels={[...new Set(items.map((item) => item.product.shop.id))].map((shopId) => ({
+                shopId,
+                items: items
+                  .filter((item) => item.product.shop.id === shopId)
+                  .map(({ productId, quantity }) => ({ productId, quantity: Math.max(1, quantity ?? 1) })),
+              }))}
               productCents={totalCents}
               defaultPhone={profilePhone}
               value={fulfillment}

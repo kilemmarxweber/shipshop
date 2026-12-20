@@ -5,6 +5,7 @@ import { MIN_CASH_MOVE_CENTS } from "@/lib/platform-fees";
 import { getSession } from "@/lib/session";
 import { NextResponse } from "next/server";
 import { z, ZodError } from "zod";
+import { refuseWorkAccountPurchase } from "@/lib/work-account";
 
 const initiateSchema = z.object({
   amountCents: z.number().int().min(MIN_CASH_MOVE_CENTS, "Minimum 5"),
@@ -41,6 +42,11 @@ export async function POST(req: Request) {
     }
 
     const parsed = initiateSchema.parse(body);
+    const refused = await refuseWorkAccountPurchase(
+      parsed.beneficiaryUserId || session.user.id,
+      "Le portefeuille d'un partenaire ne reçoit que l'argent des livraisons.",
+    );
+    if (refused) return refused;
     const idempotencyKey = idempotencyFrom(req, parsed.idempotencyKey);
     const result = await initiateDeposit({
       userId: session.user.id,

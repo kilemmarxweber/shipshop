@@ -6,24 +6,22 @@ import { walletEquivalentCents } from "@/lib/money";
 import {
     cartCheckoutFingerprint,
     checkoutPaymentId,
-    findCompletedCheckout,
     lockBuyerCheckout,
-    refundDuplicateCheckouts,
 } from "@/lib/payments/checkout-guard";
 import {
     beginIdempotentInTx,
     completeIdempotentInTx,
-    findIdempotentOp,
-    isUniqueConflict,
-    snapshotJson,
+    IdempotencyKeyReusedError,
 } from "@/lib/payments/idempotent-op";
-import { idempotencyFrom, parseIdempotencyKey } from "@/lib/payments/ledger";
+import { idempotencyFrom } from "@/lib/payments/ledger";
 import { prisma } from "@/lib/prisma";
 import { getOrCreateWallet, getSession } from "@/lib/session";
-import { quoteShipping } from "@/lib/shipping";
+import { chooseMode, planDelivery } from "@/lib/shipments/plan";
 import { createShopHandover } from "@/lib/shop-handover";
+import { TRANSPORT_MODES } from "@/lib/transport/rules";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { refuseWorkAccountPurchase } from "@/lib/work-account";
 
 const coord = z
   .union([z.number(), z.null()])
@@ -50,6 +48,8 @@ const schema = z.object({
     .max(24)
     .regex(/^\+?[0-9]{8,20}$/, "Téléphone de contact invalide"),
   attributedCreatorId: z.string().min(1).optional().nullable(),
+  /** Boutique dans une autre ville : moyen de transport choisi. */
+  transportMode: z.enum(TRANSPORT_MODES).optional().nullable(),
   idempotencyKey: z.string().min(8).max(128).optional(),
 });
 
@@ -93,13 +93,10 @@ function publicCheckoutError(error: unknown) {
     error && typeof error === "object" && "code" in error
       ? String((error as { code: unknown }).code)
       : "";
-  if (prismaCode === "P2002") {
-    return "Paiement déjà enregistré — vérifie tes commandes";
-  }
   if (prismaCode === "P2003") {
     return "Commande incomplète — réessaie";
   }
-  if (prismaCode === "P2021") {
+  if (prismaCode === "P2002" || prismaCode === "P2021") {
     return "Le paiement n’a pas pu s’enregistrer — réessaie";
   }
   if (prismaCode === "P2028" || prismaCode === "P2034") {
@@ -141,9 +138,9 @@ export async function POST(req: Request) {
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
+  const refused = await refuseWorkAccountPurchase(session.user.id);
+  if (refused) return refused;
 
-  let key = "";
-  let checkoutId = "";
   try {
     const parsed = schema.safeParse(await req.json());
     if (!parsed.success) {
@@ -153,8 +150,7 @@ export async function POST(req: Request) {
       );
     }
     const fulfillment = parsed.data;
-    key = idempotencyFrom(req, fulfillment.idempotencyKey);
-    const clientKey = parseIdempotencyKey(key);
+    const key = idempotencyFrom(req, fulfillment.idempotencyKey);
 
     await getOrCreateWallet(session.user.id);
 
@@ -165,7 +161,7 @@ export async function POST(req: Request) {
       });
       const shops = [...new Set(preview.map((item) => item.product.shopId))];
       for (const shopId of shops) {
-        await quoteShipping({
+        const plan = await planDelivery({
           shopId,
           cityId: fulfillment.deliveryCityId,
           city: fulfillment.deliveryCity,
@@ -173,11 +169,13 @@ export async function POST(req: Request) {
           lat: fulfillment.deliveryLat,
           lng: fulfillment.deliveryLng,
         });
+        if (plan.trip) chooseMode(plan.trip, fulfillment.transportMode);
       }
     }
 
     const result = await prisma.$transaction(
       async (tx) => {
+        // Deux envois simultanés passent l'un après l'autre.
         await lockBuyerCheckout(tx, session.user.id);
 
         const cartItems = await tx.cartItem.findMany({
@@ -214,18 +212,21 @@ export async function POST(req: Request) {
               })),
             )
           : "";
-        checkoutId = cartHash ? checkoutPaymentId(cartHash) : "";
 
-        const prior = await findCompletedCheckout(tx, {
+        // Même clé : le même paiement envoyé deux fois, on rend sa réponse.
+        // Autre clé : un nouvel achat, même si le panier est identique.
+        const began = await beginIdempotentInTx(tx, {
           userId: session.user.id,
-          key: cartItems.length === 0 ? clientKey : undefined,
-          cartHash: cartHash || undefined,
+          scope: "CHECKOUT",
+          key,
+          requestHash: cartHash,
+          // Panier vidé par ce paiement : il ne manquait que la réponse.
+          allowHashMismatch: cartItems.length === 0,
         });
-        if (prior?.status === "COMPLETED" && prior.response) {
+        if (began.replayed) {
           await tx.cartItem.deleteMany({ where: { userId: session.user.id } });
-          const replayed = asPayload(prior.response);
           return {
-            ...(replayed ?? {
+            ...(asPayload(began.replay.response) ?? {
               orders: [],
               tickets: [],
               balanceCents: 0,
@@ -275,20 +276,7 @@ export async function POST(req: Request) {
           byShop.set(item.product.shopId, list);
         }
 
-        const chargeKey = `cart:${cartHash.slice(0, 48)}`;
-        const began = await beginIdempotentInTx(tx, {
-          userId: session.user.id,
-          scope: "CHECKOUT",
-          key: chargeKey,
-          requestHash: cartHash,
-          allowHashMismatch: true,
-        });
-        if (began.replayed) {
-          await tx.cartItem.deleteMany({ where: { userId: session.user.id } });
-          const replayed = asPayload(began.replay.response);
-          if (replayed) return { ...replayed, replayed: true };
-        }
-
+        const checkoutId = checkoutPaymentId(session.user.id, key);
         const orders: CheckoutPayload["orders"] = [];
         const tickets = [];
         let balanceCents = wallet.balanceCents;
@@ -351,36 +339,10 @@ export async function POST(req: Request) {
         await completeIdempotentInTx(tx, {
           userId: session.user.id,
           scope: "CHECKOUT",
-          key: chargeKey,
+          key,
           httpStatus: 201,
           response: fresh,
         });
-        if (clientKey !== chargeKey) {
-          await tx.idempotentOperation.upsert({
-            where: {
-              userId_scope_clientKey: {
-                userId: session.user.id,
-                scope: "CHECKOUT",
-                clientKey,
-              },
-            },
-            create: {
-              userId: session.user.id,
-              scope: "CHECKOUT",
-              clientKey,
-              requestHash: cartHash,
-              status: "COMPLETED",
-              httpStatus: 201,
-              response: snapshotJson(fresh),
-            },
-            update: {
-              requestHash: cartHash,
-              status: "COMPLETED",
-              httpStatus: 201,
-              response: snapshotJson(fresh),
-            },
-          });
-        }
         return fresh;
       },
       { maxWait: 15_000, timeout: 60_000 },
@@ -391,26 +353,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Panier vide" }, { status: 400 });
     }
 
-    if (payload.checkoutId || checkoutId) {
-      void refundDuplicateCheckouts(
-        session.user.id,
-        payload.checkoutId || checkoutId,
-      ).catch(console.error);
-    }
+    // Réponse rejouée : tout le monde a déjà été prévenu.
+    if (payload.replayed) return NextResponse.json(payload, { status: 201 });
 
+    const paidIds = payload.orders.map((order) => order.id);
     // Client en train de suivre le live de la boutique : achat annoncé au live.
-    if (!payload.replayed && payload.orders?.length) {
-      void announceLivePurchases(
-        session.user.id,
-        payload.orders.map((order) => order.id),
-      );
-    }
-
-    if (payload.orders?.length) {
-      const paidIds = payload.orders.map((order) => order.id);
-      scheduleNotice("orders paid", () => notifyBuyerOrdersPaid(paidIds));
-    }
-    for (const order of payload.orders ?? []) {
+    void announceLivePurchases(session.user.id, paidIds);
+    scheduleNotice("orders paid", () => notifyBuyerOrdersPaid(paidIds));
+    for (const order of payload.orders) {
       void import("@/lib/delivery/service")
         .then(({ notifyShopNewOrder }) => notifyShopNewOrder(order.id))
         .catch(console.error);
@@ -426,20 +376,15 @@ export async function POST(req: Request) {
 
     return NextResponse.json(payload, { status: 201 });
   } catch (error) {
-    if (isUniqueConflict(error) && key) {
-      const row = await findIdempotentOp({
-        userId: session.user.id,
-        scope: "CHECKOUT",
-        key,
-      });
-      if (row?.status === "COMPLETED" && row.response) {
-        await prisma.cartItem.deleteMany({
-          where: { userId: session.user.id },
-        });
-        return NextResponse.json(row.response, {
-          status: row.httpStatus || 201,
-        });
-      }
+    if (error instanceof IdempotencyKeyReusedError) {
+      return NextResponse.json(
+        {
+          error:
+            "Ton paiement précédent est déjà enregistré : vérifie tes commandes avant de payer ce panier",
+          code: "ALREADY_PAID",
+        },
+        { status: 409 },
+      );
     }
     if (isInsufficientFunds(error)) {
       return NextResponse.json(
@@ -453,21 +398,6 @@ export async function POST(req: Request) {
       );
     }
     const message = publicCheckoutError(error);
-    if (message === "Paiement déjà enregistré") {
-      const row = key
-        ? await findIdempotentOp({
-            userId: session.user.id,
-            scope: "CHECKOUT",
-            key,
-          })
-        : null;
-      if (row?.status === "COMPLETED" && row.response) {
-        await prisma.cartItem.deleteMany({
-          where: { userId: session.user.id },
-        });
-        return NextResponse.json(row.response, { status: 201 });
-      }
-    }
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

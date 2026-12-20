@@ -7,6 +7,7 @@ import { parseCurrency, walletCents, type WalletBalances } from "@/lib/money";
 import { useRequireSession } from "@/lib/use-require-session";
 import { formatMoney } from "@/lib/utils";
 import { WALLET_UPDATED_EVENT } from "@/lib/wallet-events";
+import type { WorkAccount } from "@/lib/work-account";
 import { useCallback, useEffect, useState } from "react";
 
 export type AccountUser = {
@@ -16,6 +17,12 @@ export type AccountUser = {
   /** Compte créé par e-mail : numéro provisoire, à remplacer par le vrai. */
   temporaryPhone?: string | null;
   image: string | null;
+  /** AAAA-MM-JJ. */
+  birthDate?: string | null;
+  /** Vérifiée sur la pièce d'identité : seul le support la corrige. */
+  birthDateVerified?: boolean;
+  /** Âge requis pour vendre dans le pays du compte. */
+  sellerMinAge?: number;
 };
 
 export type KycStatus = "NONE" | "DRAFT" | "PENDING" | "APPROVED" | "REJECTED";
@@ -29,6 +36,10 @@ export type AccountSummary = {
   kycStatus: KycStatus;
   isOwner: boolean;
   isSeller: boolean;
+  /** Livreur ou partenaire de livraison ; null : rôle inconnu. */
+  work: WorkAccount | null;
+  /** Compte de travail sans boutique : rien pour vendre dans les réglages. */
+  workOnly: boolean;
   badges: BadgeRow[];
 };
 
@@ -41,6 +52,7 @@ async function readSummary(): Promise<AccountSummary> {
       user?: AccountUser;
       needsEmail?: boolean;
       claimProvider?: string | null;
+      work?: WorkAccount;
     }>("/api/profile"),
     fetchJson<{ wallet?: WalletBalances; displayCurrency?: string }>(
       "/api/wallet",
@@ -59,6 +71,8 @@ async function readSummary(): Promise<AccountSummary> {
     : 0;
   const kycStatus = kyc.data?.kyc?.status ?? "NONE";
   const isOwner = Boolean(kyc.data?.isOwner);
+  const hasShop = (shops.data?.shops?.length ?? 0) > 0;
+  const work = profile.data?.work ?? null;
   return {
     user: profile.data?.user ?? null,
     needsEmail: profile.data?.needsEmail === true,
@@ -66,10 +80,9 @@ async function readSummary(): Promise<AccountSummary> {
     balance: formatMoney(cents, currency),
     kycStatus,
     isOwner,
-    isSeller:
-      (shops.data?.shops?.length ?? 0) > 0 ||
-      kycStatus === "APPROVED" ||
-      isOwner,
+    isSeller: hasShop || kycStatus === "APPROVED" || isOwner,
+    work,
+    workOnly: Boolean(work?.role) && !hasShop,
     badges: growth.data?.badges ?? [],
   };
 }

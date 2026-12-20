@@ -263,7 +263,7 @@ export function AppShell({
               )}
             >
               {showBack && (
-                <div className="sticky top-2 z-40 shrink-0 px-4 pt-1">
+                <div className="sticky top-2 z-40 mt-2 shrink-0 px-4 pt-1">
                   <BackButton inline fixed={false} />
                 </div>
               )}

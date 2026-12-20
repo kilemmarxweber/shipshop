@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { releaseEscrowToSeller } from "@/lib/checkout";
 import { notifyOrderEvent } from "@/lib/messaging/notify";
+import { confirmReceiptInTx } from "@/lib/order-receipt";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { hasShipment, SHIPMENT_ORDER_ERROR } from "@/lib/shipments/plan";
 
 /**
  * Étape 2 — le client confirme la réception dans Chip Shop.
@@ -41,6 +42,9 @@ export async function POST(
         { status: 403 },
       );
     }
+    if (await hasShipment(order.handoverId)) {
+      return NextResponse.json({ error: SHIPMENT_ORDER_ERROR }, { status: 409 });
+    }
     if (order.pickupReceipt.redeemedAt) {
       return NextResponse.json(
         { error: "Réception déjà confirmée", alreadyRedeemed: true },
@@ -70,36 +74,11 @@ export async function POST(
     const nextStatus =
       order.fulfillmentType === "PICKUP" ? "PICKED_UP" : "DELIVERED";
 
+    const pickupReceiptId = order.pickupReceipt.id;
     const updated = await withDbRetry(() =>
-      prisma.$transaction(async (tx) => {
-        await tx.pickupReceipt.update({
-          where: { id: order.pickupReceipt!.id },
-          data: { redeemedAt: new Date() },
-        });
-
-        const next = await tx.order.update({
-          where: { id: order.id },
-          data: { status: nextStatus },
-          include: {
-            pickupReceipt: true,
-            product: { select: { title: true, images: true } },
-            shop: { select: { id: true, name: true } },
-          },
-        });
-
-        await tx.deliveryEvent.create({
-          data: {
-            orderId: order.id,
-            status: nextStatus,
-            note: "Réception confirmée — vendeur payé",
-            actorUserId: session.user.id,
-          },
-        });
-
-        await releaseEscrowToSeller(tx, order.id);
-
-        return next;
-      }),
+      prisma.$transaction((tx) =>
+        confirmReceiptInTx(tx, { ...order, pickupReceiptId }, session.user.id),
+      ),
     );
 
     void notifyOrderEvent(

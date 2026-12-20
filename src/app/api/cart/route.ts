@@ -4,6 +4,7 @@ import { getSession } from "@/lib/session";
 import { soldOrdersCount } from "@/lib/sold-orders";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { refuseWorkAccountPurchase } from "@/lib/work-account";
 
 const addSchema = z.object({
   productId: z.string().min(1),
@@ -123,6 +124,8 @@ export async function POST(req: Request) {
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
+  const refused = await refuseWorkAccountPurchase(session.user.id);
+  if (refused) return refused;
 
   try {
     const {

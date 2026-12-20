@@ -1,12 +1,15 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Camera, ChevronDown, Coins, Loader2, MapPin, Share2, Store } from "lucide-react";
+import { ChevronDown, Coins, MapPin, Share2, Store } from "lucide-react";
 import { toast } from "sonner";
 import { BackButton } from "@/components/back-button";
 import { CurrencyPicker } from "@/components/currency-picker";
+import { NoShopNotice } from "@/components/no-shop-notice";
+import { PageLoader } from "@/components/page-loader";
+import { LogoPicker } from "@/components/seller/logo-picker";
 import { ShopFxRateField } from "@/components/shop-fx-rate-field";
 import {
   EMPTY_SHOP_LOCATION,
@@ -25,35 +28,39 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { authClient } from "@/lib/auth-client";
-import { uploadCompressedMedia } from "@/lib/compress-media";
 import { fetchJson } from "@/lib/fetch-json";
 import { DEFAULT_FX, type AppCurrency } from "@/lib/money";
+import { noShopReason, useWorkAccount } from "@/lib/use-work-account";
 
 function Section({
   icon: Icon,
   title,
   hint,
+  right,
   children,
   id,
 }: {
   icon: typeof Store;
   title: string;
   hint?: string;
+  /** À droite du titre (ex. logo à choisir). */
+  right?: React.ReactNode;
   children: React.ReactNode;
   id: string;
 }) {
   return (
     <section aria-labelledby={`${id}-title`} id={id} className="scroll-mt-20 rounded-2xl border border-border bg-surface p-4 sm:p-5">
-      <div className="mb-4 flex items-start gap-3">
+      <div className={right ? "mb-4 flex items-center gap-3" : "mb-4 flex items-start gap-3"}>
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
           <Icon className="size-4.5" />
         </span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h2 id={`${id}-title`} className="font-heading text-base font-bold">
             {title}
           </h2>
           {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
         </div>
+        {right}
       </div>
       {children}
     </section>
@@ -63,7 +70,6 @@ function Section({
 export default function OnboardingPage() {
   const router = useRouter();
   const { data: session } = authClient.useSession();
-  const fileRef = useRef<HTMLInputElement>(null);
   const [shopName, setShopName] = useState("");
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [logoUploading, setLogoUploading] = useState(false);
@@ -76,18 +82,10 @@ export default function OnboardingPage() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const nameMissing = shopName.trim().length < 2;
+  const { work, loading: workLoading } = useWorkAccount();
+  const noShop = noShopReason(work);
 
-  async function pickLogo(file: File) {
-    setLogoUploading(true);
-    try {
-      setLogoUrl((await uploadCompressedMedia(file, "avatar")).url);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Logo impossible");
-    } finally {
-      setLogoUploading(false);
-    }
-  }
+  const nameMissing = shopName.trim().length < 2;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -133,6 +131,16 @@ export default function OnboardingPage() {
     router.push(data?.shop ? `/publish?shopId=${data.shop.id}` : "/publish");
   }
 
+  if (workLoading) return <PageLoader />;
+  if (noShop) {
+    return (
+      <div className="mx-auto min-h-full w-full max-w-2xl flex-1 px-4 pt-16">
+        <BackButton fallbackHref="/" />
+        <NoShopNotice reason={noShop} />
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto min-h-full w-full max-w-2xl flex-1 px-4 pt-16 pb-32 sm:px-6">
       <BackButton fallbackHref="/" />
@@ -142,54 +150,15 @@ export default function OnboardingPage() {
       </p>
 
       <form onSubmit={onSubmit} noValidate className="mt-6 space-y-4">
-        <Section id="identite" icon={Store} title="Votre boutique">
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              disabled={logoUploading}
-              aria-label={logoUrl ? "Changer le logo" : "Ajouter un logo"}
-              className="relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-full border border-dashed border-border bg-surface-2 text-muted-foreground"
-            >
-              {logoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={logoUrl} alt="" className="size-full object-cover" />
-              ) : (
-                <Camera className="size-6" />
-              )}
-              {logoUploading ? (
-                <span className="absolute inset-0 grid place-items-center bg-background/60">
-                  <Loader2 className="size-5 animate-spin text-primary" />
-                </span>
-              ) : null}
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (file) void pickLogo(file);
-              }}
-            />
-            <div className="min-w-0 text-sm">
-              <p className="font-semibold">
-                Logo <span className="font-normal text-muted-foreground">(facultatif)</span>
-              </p>
-              {logoUrl ? (
-                <button type="button" className="min-h-9 text-xs text-muted-foreground underline" onClick={() => setLogoUrl(null)}>
-                  Enlever le logo
-                </button>
-              ) : (
-                <p className="text-xs text-muted-foreground">Touchez le rond pour choisir une image.</p>
-              )}
-            </div>
-          </div>
-          <div className="mt-4 space-y-1.5">
+        <Section
+          id="identite"
+          icon={Store}
+          title="Ton business"
+          right={<LogoPicker url={logoUrl} onChange={setLogoUrl} onBusy={setLogoUploading} />}
+        >
+          <div className="space-y-1.5">
             <Label htmlFor="shop-name">
-              Nom de la boutique <span className="text-destructive">*</span>
+              Nom business <span className="text-destructive">*</span>
             </Label>
             <Input
               id="shop-name"
@@ -222,7 +191,7 @@ export default function OnboardingPage() {
           </div>
         </Section>
 
-        <Section id="adresse" icon={MapPin} title="Où est-elle ?" hint="La ville décide des livraisons possibles.">
+        <Section id="adresse" icon={MapPin} title="Où est-il ?" hint="La ville décide des livraisons possibles.">
           <ShopLocationFields value={location} onChange={setLocation} showErrors={submitted} />
         </Section>
 

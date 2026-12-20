@@ -4,6 +4,7 @@ import { assertChipShopOwner, kycPublic } from "@/lib/kyc";
 import { ageProfile } from "@/lib/age";
 import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { MEASURES_SELECT } from "@/lib/product-measures.server";
 import { getSession } from "@/lib/session";
 
 /**
@@ -46,6 +47,7 @@ export async function GET(req: Request) {
             quantity: true,
             category: true,
             images: true,
+            ...MEASURES_SELECT,
             location: true,
             _count: { select: { orders: true } },
           },

@@ -5,7 +5,10 @@ import { Bike, MapPin } from "lucide-react";
 import { fetchJson } from "@/lib/fetch-json";
 import { composeAddress } from "@/lib/address";
 import { formatMoney, cn } from "@/lib/utils";
+import { tripModes, type Trip } from "@/lib/shipments/estimate";
+import type { TransportMode } from "@/lib/transport/rules";
 import { PhoneField } from "@/components/phone-field";
+import { TransportChoice } from "@/components/shipments/transport-choice";
 import {
   KinshasaAddressForm,
   type AddressState,
@@ -34,7 +37,13 @@ export type FulfillmentState = {
   distanceKm: number | null;
   /** Livraison refusée par le serveur (ville non desservie…) : ne pas payer. */
   quoteError?: string | null;
+  /** Boutiques dans une autre ville : transport payé après la pesée du colis. */
+  trips?: Trip[];
+  transportMode?: TransportMode | null;
 };
+
+/** Articles d'une boutique, envoyés ensemble. */
+export type ParcelItems = { shopId: string; items: { productId: string; quantity: number }[] };
 
 type CourierPreview = {
   id: string;
@@ -49,7 +58,8 @@ type CourierPreview = {
 };
 
 type Props = {
-  shopId: string;
+  /** Un colis par boutique : chacun a son propre transport. */
+  parcels: ParcelItems[];
   productCents: number;
   currency?: string;
   defaultPhone?: string;
@@ -59,7 +69,7 @@ type Props = {
 };
 
 export function FulfillmentForm({
-  shopId,
+  parcels,
   productCents,
   currency,
   defaultPhone = "",
@@ -77,6 +87,11 @@ export function FulfillmentForm({
     latest.current = value;
   });
   const delivery = value.fulfillmentType === "DELIVERY";
+  const trips = delivery && !value.quoteError ? (value.trips ?? []) : [];
+  // Toutes les boutiques sont dans une autre ville : rien à payer maintenant.
+  const allLater = trips.length > 0 && trips.length === parcels.length;
+  // Contenu stable : `parcels` est recréé à chaque rendu du parent.
+  const parcelsKey = JSON.stringify(parcels);
 
   function applyAddress(addr: AddressState, phone?: string | null) {
     onChange({
@@ -119,9 +134,10 @@ export function FulfillmentForm({
   }, [defaultPhone]);
 
   useEffect(() => {
-    if (!delivery || !value.deliveryCity || !shopId) {
-      if (value.shippingCents !== 0 || value.quoteError) {
-        onChange({ ...value, shippingCents: 0, distanceKm: null, quoteError: null });
+    const list = JSON.parse(parcelsKey) as ParcelItems[];
+    if (!delivery || !value.deliveryCity || list.length === 0) {
+      if (value.shippingCents !== 0 || value.quoteError || value.trips?.length) {
+        onChange({ ...value, shippingCents: 0, distanceKm: null, quoteError: null, trips: [], transportMode: null });
       }
       setCourier(null);
       return;
@@ -129,34 +145,47 @@ export function FulfillmentForm({
     let alive = true;
     const t = setTimeout(async () => {
       setQuoting(true);
-      const { res, data } = await fetchJson<{
-        quote?: { shippingCents: number; distanceKm: number };
-        courier?: CourierPreview | null;
-        error?: string;
-      }>("/api/shipping/quote", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          shopId,
-          cityId: value.deliveryCityId ?? null,
-          city: value.deliveryCity,
-          commune: value.deliveryCommune || null,
-          lat: value.deliveryLat,
-          lng: value.deliveryLng,
-        }),
-      });
+      const answers = await Promise.all(
+        list.map(({ shopId, items }) =>
+          fetchJson<{
+            quote?: { shippingCents: number; distanceKm: number } | null;
+            courier?: CourierPreview | null;
+            transport?: Trip;
+            error?: string;
+          }>("/api/shipping/quote", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              shopId,
+              items,
+              transport: true,
+              cityId: value.deliveryCityId ?? null,
+              city: value.deliveryCity,
+              commune: value.deliveryCommune || null,
+              lat: value.deliveryLat,
+              lng: value.deliveryLng,
+            }),
+          }),
+        ),
+      );
       if (!alive) return;
       setQuoting(false);
-      const quote = res.ok ? data?.quote : null;
+      const refused = answers.find(({ res, data }) => !res.ok || (!data?.quote && !data?.transport));
+      const found = refused ? [] : answers.flatMap(({ data }) => data?.transport ?? []);
+      const only = answers.length === 1 ? answers[0]!.data : null;
+      const kept = latest.current.transportMode;
       onChange({
         ...latest.current,
-        shippingCents: quote?.shippingCents ?? 0,
-        distanceKm: quote?.distanceKm ?? null,
-        quoteError: quote ? null : (data?.error ?? "Frais de transport indisponibles. Réessayez."),
+        shippingCents: refused ? 0 : answers.reduce((sum, { data }) => sum + (data?.quote?.shippingCents ?? 0), 0),
+        distanceKm: only?.quote?.distanceKm ?? null,
+        quoteError: refused ? (refused.data?.error ?? "Frais de transport indisponibles. Réessayez.") : null,
+        trips: found,
+        // Garde le choix du client s'il reste possible, sinon le moyen conseillé.
+        transportMode: kept && tripModes(found).includes(kept) ? kept : (found[0]?.options[0]?.mode ?? null),
       });
       setCourier(
-        quote && value.deliveryLat != null && value.deliveryLng != null
-          ? (data?.courier ?? null)
+        only?.quote && value.deliveryLat != null && value.deliveryLng != null
+          ? (only.courier ?? null)
           : null,
       );
     }, 250);
@@ -173,7 +202,7 @@ export function FulfillmentForm({
     value.deliveryCommune,
     value.deliveryLat,
     value.deliveryLng,
-    shopId,
+    parcelsKey,
   ]);
 
   const total = productCents + value.shippingCents;
@@ -252,6 +281,12 @@ export function FulfillmentForm({
             <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-500">
               {value.quoteError}
             </p>
+          ) : trips.length > 0 ? (
+            <TransportChoice
+              trips={trips}
+              mode={value.transportMode ?? null}
+              onMode={(transportMode) => onChange({ ...value, transportMode })}
+            />
           ) : value.deliveryCity && (
             <p className="text-xs text-muted-foreground">
               {quoting
@@ -282,9 +317,16 @@ export function FulfillmentForm({
           <span className="shrink-0 text-muted-foreground">Transport</span>
           <div className="min-w-0 text-right">
             <p className="font-medium">
-              {value.quoteError ? "—" : formatMoney(value.shippingCents, currency)}
+              {value.quoteError
+                ? "—"
+                : allLater
+                  ? "après la pesée"
+                  : formatMoney(value.shippingCents, currency)}
             </p>
-            {delivery && hasPosition && !value.quoteError && (
+            {trips.length > 0 && !allLater ? (
+              <p className="text-[11px] text-muted-foreground">+ l’envoi vers une autre ville, après la pesée</p>
+            ) : null}
+            {delivery && hasPosition && !value.quoteError && parcels.length === 1 && trips.length === 0 && (
               <div className="mt-1.5 space-y-0.5 text-left sm:text-right">
                 {quoting && !courier ? (
                   <p className="text-[11px] text-muted-foreground">
@@ -315,7 +357,7 @@ export function FulfillmentForm({
           </div>
         </div>
         <div className="mt-2 flex justify-between font-heading text-base font-bold text-trust">
-          <span>{compact ? "À payer" : "Total à débiter"}</span>
+          <span>{trips.length > 0 ? "À payer maintenant" : compact ? "À payer" : "Total à débiter"}</span>
           <span>{formatMoney(total, currency)}</span>
         </div>
       </div>

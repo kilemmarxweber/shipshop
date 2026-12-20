@@ -23,6 +23,7 @@
  */
 import type { Prisma } from "@/generated/prisma/client";
 import { createAppNotice } from "@/lib/app-notice";
+import { companyPaidFor, reclaimCompanyDelivery } from "@/lib/company-wallet/ledger";
 import { formatMoney, parseCurrency, walletCents } from "@/lib/money";
 import { lockWallet } from "@/lib/payments/ledger";
 import {
@@ -678,8 +679,36 @@ export async function settleOrderRefund(
   // 3. Transport : rendu seulement si la course n'a pas eu lieu.
   if (refund.shippingRefundCents > 0) {
     let shippingSources = 0;
-    const courierTxn = await orderWalletTxn(tx, order.id, "CRR");
-    if (courierTxn && courierTxn.amountCents > 0) {
+    const companyPaid = await companyPaidFor(tx, order.id);
+    const courierTxn = companyPaid ? null : await orderWalletTxn(tx, order.id, "CRR");
+    if (companyPaid) {
+      const taken = await reclaimCompanyDelivery(tx, companyPaid);
+      shippingSources += companyPaid.amountCents;
+      if (taken < companyPaid.amountCents) {
+        await absorbInTreasury(tx, {
+          amountCents: companyPaid.amountCents - taken,
+          currency,
+          reason: "COURIER_SHARE",
+          orderId: order.id,
+          detail: { refundId: refund.id, companyId: companyPaid.companyId },
+        });
+      }
+      if (taken > 0) {
+        const owners = await tx.courierCompanyMember.findMany({
+          where: { companyId: companyPaid.companyId, role: "owner" },
+          select: { userId: true },
+        });
+        for (const owner of owners) {
+          notices.push({
+            refundId: refund.id,
+            kind: "share",
+            to: "other",
+            userId: owner.userId,
+            cents: taken,
+          });
+        }
+      }
+    } else if (courierTxn && courierTxn.amountCents > 0) {
       const taken = await reclaimShare(tx, {
         refundId: refund.id,
         orderId: order.id,

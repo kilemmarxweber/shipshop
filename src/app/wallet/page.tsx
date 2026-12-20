@@ -62,6 +62,8 @@ type Txn = {
   createdAt: string;
   balanceAfterCents?: number | null;
   metadata?: {
+    /** Transport d'un colis vers une autre ville. */
+    transport?: "PAID" | "REFUNDED" | "DELIVERY_PAID" | "DELIVERY_REFUNDED";
     beneficiaryName?: string;
     beneficiaryUserId?: string;
     ussdHint?: string;
@@ -489,6 +491,15 @@ export default function WalletPage() {
   }
 
   function txnLabel(row: Txn) {
+    const transport = row.metadata?.transport;
+    if (transport === "PAID") {
+      return row.type === "PURCHASE" ? "Transport payé" : "Transport reçu, à payer au transporteur";
+    }
+    if (transport === "REFUNDED") {
+      return row.type === "REFUND" ? "Transport remboursé" : "Transport rendu au client";
+    }
+    if (transport === "DELIVERY_PAID") return "Livraison à domicile payée";
+    if (transport === "DELIVERY_REFUNDED") return "Livraison à domicile remboursée";
     if (row.type === "REFUND") return t("wallet.txnRefund");
     if (row.type === "PURCHASE") return t("wallet.txnPurchase");
     if (row.type === "ADJUSTMENT" && row.metadata?.preorderAdvanceReclaim) {

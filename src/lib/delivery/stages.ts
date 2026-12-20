@@ -198,6 +198,15 @@ export function stageRank(stage: DeliveryStage) {
   return RANK[stage];
 }
 
+/** Colis pris chez un partenaire de destination, pas à la boutique. */
+const PARTNER_STAGE_LABEL_FR: Partial<Record<DeliveryStage, string>> = {
+  COURIER_ARRIVING_AT_STORE: "Livreur vers le point de retrait",
+  RETURNED: "Rapportée au point de retrait",
+};
+
+export const stageLabel = (stage: DeliveryStage, atPartner: boolean) =>
+  (atPartner ? PARTNER_STAGE_LABEL_FR[stage] : undefined) ?? STAGE_LABEL_FR[stage];
+
 export const STAGE_LABEL_FR: Record<DeliveryStage, string> = {
   PENDING: "Commande confirmée",
   ASSIGNED: "Livreur assigné",

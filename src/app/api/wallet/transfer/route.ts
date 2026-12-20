@@ -9,6 +9,7 @@ import { getSession } from "@/lib/session";
 import { refundDueBlockMessage } from "@/lib/shipdeal-preorder/refund-due";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { refuseWorkAccountPurchase } from "@/lib/work-account";
 
 const schema = z.object({
   amountCents: z.number().int().min(100),
@@ -31,6 +32,11 @@ export async function POST(req: Request) {
 
   try {
     const parsed = schema.parse(await req.json());
+    const refused = await refuseWorkAccountPurchase(
+      parsed.beneficiaryUserId,
+      "Ce compte est un partenaire de livraison : il ne reçoit que l'argent des livraisons.",
+    );
+    if (refused) return refused;
     const result = await transferFromBalance({
       payerUserId: session.user.id,
       beneficiaryUserId: parsed.beneficiaryUserId,

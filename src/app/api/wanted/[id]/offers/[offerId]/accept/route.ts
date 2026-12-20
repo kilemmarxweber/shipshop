@@ -3,6 +3,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { matchWantedOffer } from "@/lib/wanted-match";
 import { reopenUnpaidWantedMatches } from "@/lib/wanted-timeout";
+import { refuseWorkAccountPurchase } from "@/lib/work-account";
 
 export async function POST(
   _req: Request,
@@ -12,6 +13,8 @@ export async function POST(
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
+  const refused = await refuseWorkAccountPurchase(session.user.id);
+  if (refused) return refused;
 
   const { id, offerId } = await params;
   await reopenUnpaidWantedMatches();

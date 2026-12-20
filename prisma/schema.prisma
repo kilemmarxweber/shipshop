@@ -118,6 +118,9 @@ model User {
   customerNotesWritten   ShopCustomerNote[]      @relation("ShopCustomerNoteAuthor")
   addresses              UserAddress[]
 
+  shipments      Shipment[]
+  shipmentEvents ShipmentEvent[]
+
   @@unique([email])
   @@map("user")
 }
@@ -366,6 +369,8 @@ model Shop {
   customerNotes    ShopCustomerNote[]
 
   /// Deux boutiques ne peuvent pas porter le même nom (plateforme)
+  shipments Shipment[]
+
   @@unique([organizationId, slug])
   @@unique([name])
   @@index([organizationId])
@@ -489,6 +494,11 @@ model Product {
   imageMotions         String[]       @default([])
   colors               String[]       @default([])
   sizes                String[]       @default([])
+  /// Poids et dimensions d'un article, facultatifs (src/lib/product-measures.ts).
+  weightGrams          Int?
+  lengthCm             Int?
+  widthCm              Int?
+  heightCm             Int?
   status               ProductStatus  @default(DRAFT)
   location             String?
   protectionFeeCents   Int?
@@ -946,27 +956,280 @@ model Province {
 /// moins une zone de livraison active.
 model City {
   /// Identifiant stable : pays + nom d'origine (CD-KINSHASA)
-  id         String         @id
-  countryIso String
-  country    Country        @relation(fields: [countryIso], references: [iso2], onDelete: Restrict)
-  provinceId String?
-  province   Province?      @relation(fields: [provinceId], references: [id], onDelete: Restrict)
-  name       String
+  id            String               @id
+  countryIso    String
+  country       Country              @relation(fields: [countryIso], references: [iso2], onDelete: Restrict)
+  provinceId    String?
+  province      Province?            @relation(fields: [provinceId], references: [id], onDelete: Restrict)
+  name          String
   /// Nom sans accent, en minuscules : recherche et doublons
-  slug       String
-  lat        Float
-  lng        Float
-  isActive   Boolean        @default(true)
-  createdAt  DateTime       @default(now())
-  updatedAt  DateTime       @updatedAt
-  zones      DeliveryZone[]
-  shops      Shop[]
-  orders     Order[]
-  addresses  UserAddress[]
+  slug          String
+  lat           Float
+  lng           Float
+  isActive      Boolean              @default(true)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  zones         DeliveryZone[]
+  shops         Shop[]
+  orders        Order[]
+  addresses     UserAddress[]
+  routesFrom    TransportRoute[]     @relation("RouteFrom")
+  routesTo      TransportRoute[]     @relation("RouteTo")
+  shipmentsFrom Shipment[]           @relation("ShipmentFrom")
+  shipmentsTo   Shipment[]           @relation("ShipmentTo")
+  partners      DestinationPartner[]
 
   @@unique([countryIso, slug])
   @@index([provinceId])
   @@map("geo_city")
+}
+
+enum TransportMode {
+  BUS
+  VEHICLE
+  PLANE
+}
+
+enum TransportRouteKind {
+  REGIONAL
+  INTERCITY
+  /// Toujours et seulement entre deux pays
+  INTERNATIONAL
+}
+
+/// Compagnie de bus, transporteur routier, compagnie aérienne ou agent cargo.
+model TransportProvider {
+  id        String          @id @default(cuid())
+  name      String          @unique
+  modes     TransportMode[]
+  phone     String?
+  note      String?
+  isActive  Boolean         @default(true)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  rates     TransportRate[]
+
+  @@map("transport_provider")
+}
+
+/// Liaison à sens unique entre deux villes. Sans route active, rien n'est
+/// proposé ni facturé entre ces villes.
+model TransportRoute {
+  id         String             @id @default(cuid())
+  fromCityId String
+  fromCity   City               @relation("RouteFrom", fields: [fromCityId], references: [id], onDelete: Restrict)
+  toCityId   String
+  toCity     City               @relation("RouteTo", fields: [toCityId], references: [id], onDelete: Restrict)
+  kind       TransportRouteKind
+  isActive   Boolean            @default(true)
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+  rates      TransportRate[]
+
+  @@unique([fromCityId, toCityId])
+  @@index([toCityId])
+  @@map("transport_route")
+}
+
+/// Moyen de transport disponible sur une route, et son tarif.
+model TransportRate {
+  id                String             @id @default(cuid())
+  routeId           String
+  route             TransportRoute     @relation(fields: [routeId], references: [id], onDelete: Restrict)
+  mode              TransportMode
+  /// Null : n'importe quel transporteur
+  providerId        String?
+  provider          TransportProvider? @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  /// Null : pas de tarif au kilo, sur devis
+  pricePerKgCents   Int?
+  /// Montant minimum facturé
+  minCents          Int                @default(0)
+  currency          String             @default("USD")
+  /// cm³ pour 1 kg (6000, 5000…). Null : poids réel seulement
+  volumetricDivisor Int?
+  /// Délai annoncé, en jours
+  minDays           Int?
+  maxDays           Int?
+  /// Premier et dernier jour de validité, inclus. Null : sans limite
+  validFrom         DateTime?          @db.Date
+  validTo           DateTime?          @db.Date
+  isActive          Boolean            @default(true)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@index([routeId, isActive])
+  @@index([providerId])
+  @@map("transport_rate")
+}
+
+/// Tarif général : seulement la valeur proposée quand l'équipe ajoute un moyen
+/// de transport à une route. Le changer ne modifie aucune route existante.
+model TransportModeDefault {
+  mode            TransportMode @id
+  pricePerKgCents Int?
+  currency        String        @default("USD")
+  updatedAt       DateTime      @updatedAt
+
+  @@map("transport_mode_default")
+}
+
+enum ShipmentStatus {
+  /// Commande payée : la boutique prépare et pèse le colis
+  TO_WEIGH
+  /// Prix du transport proposé, accord du client attendu
+  QUOTED
+  /// Prix refusé par le client
+  DECLINED
+  /// Transport payé : colis à remettre au transporteur
+  READY
+  IN_TRANSIT
+  ARRIVED
+  /// Colis chez le partenaire de destination : à retirer, ou à faire livrer
+  AT_PARTNER
+  /// Livraison à domicile payée : livreur à affecter
+  TO_DELIVER
+  /// Livreur du partenaire affecté
+  DELIVERING
+  RECEIVED
+  CANCELLED
+}
+
+enum ShipmentQuoteStatus {
+  PROPOSED
+  /// Accepté et payé par le client, argent versé à la boutique
+  ACCEPTED
+  DECLINED
+  /// Remplacé ou retiré avant toute réponse du client
+  REPLACED
+  /// À rendre au client dès que le portefeuille de la boutique le permet
+  REFUND_DUE
+  REFUNDED
+}
+
+/// Colis envoyé d'une ville à une autre par un transporteur. Regroupe les
+/// articles d'une même boutique payés ensemble (un ShopHandover).
+model Shipment {
+  id                String              @id @default(cuid())
+  handoverId        String              @unique
+  handover          ShopHandover        @relation(fields: [handoverId], references: [id], onDelete: Cascade)
+  shopId            String
+  shop              Shop                @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  buyerId           String
+  buyer             User                @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  fromCityId        String
+  fromCity          City                @relation("ShipmentFrom", fields: [fromCityId], references: [id], onDelete: Restrict)
+  toCityId          String
+  toCity            City                @relation("ShipmentTo", fields: [toCityId], references: [id], onDelete: Restrict)
+  kind              TransportRouteKind
+  status            ShipmentStatus      @default(TO_WEIGH)
+  /// Moyen choisi par le client à la commande ; la boutique peut en proposer un autre
+  preferredMode     TransportMode
+  /// Numéro de billet cargo ou de colis donné par le transporteur
+  carrierReference  String?
+  handedAt          DateTime?
+  arrivedAt         DateTime?
+  receivedAt        DateTime?
+  cancelledAt       DateTime?
+  /// Partenaire de la ville d'arrivée. Null : le client retire chez le transporteur
+  partnerId         String?
+  partner           DestinationPartner? @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  partnerReceivedAt DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  quotes            ShipmentQuote[]
+  events            ShipmentEvent[]
+
+  @@index([shopId, status, createdAt])
+  @@index([buyerId, createdAt])
+  @@index([fromCityId, toCityId])
+  @@index([toCityId, status])
+  @@index([partnerId, status])
+  @@map("shipment")
+}
+
+/// Partenaire qui reçoit, dans une ville, les colis envoyés d'une autre ville.
+model DestinationPartner {
+  id        String         @id @default(cuid())
+  companyId String
+  company   CourierCompany @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  cityId    String
+  city      City           @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  /// Point de retrait : le client y vient, les livreurs en partent
+  address   String
+  phone     String?
+  /// Position du point de retrait. Null : centre de la ville
+  lat       Float?
+  lng       Float?
+  isActive  Boolean        @default(true)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  shipments Shipment[]
+
+  @@unique([companyId, cityId])
+  @@index([cityId, isActive])
+  @@map("destination_partner")
+}
+
+/// Prix du transport d'un colis pesé. Le poids et le prix ne changent plus
+/// après création : une correction est un nouveau devis.
+model ShipmentQuote {
+  id              String              @id @default(cuid())
+  shipmentId      String
+  shipment        Shipment            @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  status          ShipmentQuoteStatus @default(PROPOSED)
+  mode            TransportMode
+  /// Tarif appliqué (copié ci-dessous : il peut changer ensuite)
+  rateId          String?
+  providerName    String?
+  /// Colis pesés : [{ weightGrams, lengthCm?, widthCm?, heightCm? }]
+  parcels         Json
+  weightGrams     Int
+  billableGrams   Int
+  /// Null : montant donné par la boutique (tarif « sur devis »)
+  pricePerKgCents Int?
+  /// Prix total du transport pour ce poids
+  amountCents     Int
+  /// À payer si le client accepte : le total, moins ce qu'il a déjà payé
+  dueCents        Int
+  currency        String
+  minDays         Int?
+  maxDays         Int?
+  note            String?
+  createdById     String?
+  createdAt       DateTime            @default(now())
+  decidedAt       DateTime?
+  paidAt          DateTime?
+  /// Portefeuille qui a reçu l'argent, donc celui qui le rend
+  sellerUserId    String?
+  refundDueAt     DateTime?
+  refundDeadline  DateTime?
+  refundedAt      DateTime?
+  /// Boutiques suspendues : délai de remboursement dépassé
+  suspendedAt     DateTime?
+
+  @@index([shipmentId, createdAt])
+  @@index([status, refundDueAt])
+  @@index([sellerUserId, status])
+  @@map("shipment_quote")
+}
+
+/// Historique d'une expédition : lignes ajoutées, jamais modifiées.
+model ShipmentEvent {
+  id          String   @id @default(cuid())
+  shipmentId  String
+  shipment    Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  /// Voir `SHIPMENT_EVENTS` (src/lib/shipments/rules.ts)
+  type        String
+  note        String?
+  reference   String?
+  actorUserId String?
+  actor       User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  /// BUYER | SHOP | PARTNER | COURIER | TEAM. Null : automatique
+  actorRole   String?
+  createdAt   DateTime @default(now())
+
+  @@index([shipmentId, createdAt])
+  @@map("shipment_event")
 }
 
 /// Adresse de livraison enregistrée par un client. Une seule par défaut.
@@ -1083,8 +1346,46 @@ model CourierCompany {
   updatedAt    DateTime               @updatedAt
   couriers     Courier[]
   members      CourierCompanyMember[]
+  /// Villes où il reçoit les colis venus d'ailleurs
+  destinations DestinationPartner[]
+  entries      CourierCompanyEntry[]
+  withdrawals  Withdrawal[]
 
   @@map("courier_company")
+}
+
+/// Portefeuille d'un partenaire de livraison : une ligne par course payée ou
+/// par retrait. Le solde est la somme des lignes (jamais stocké à part).
+model CourierCompanyEntry {
+  id           String           @id @default(cuid())
+  companyId    String
+  company      CourierCompany   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  kind         CompanyEntryKind
+  /// Signé : course +, retrait −
+  amountCents  Int
+  currency     String
+  orderId      String?
+  order        Order?           @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  courierId    String?
+  courier      Courier?         @relation(fields: [courierId], references: [id], onDelete: SetNull)
+  withdrawalId String?
+  withdrawal   Withdrawal?      @relation(fields: [withdrawalId], references: [id], onDelete: SetNull)
+  createdAt    DateTime         @default(now())
+
+  @@unique([withdrawalId, kind])
+  @@index([companyId, createdAt])
+  @@index([orderId])
+  @@index([courierId])
+  @@map("courier_company_entry")
+}
+
+enum CompanyEntryKind {
+  DELIVERY
+  /// Transport rendu à l'acheteur par le support
+  DELIVERY_REVERSAL
+  WITHDRAWAL
+  /// Retrait refusé par l'opérateur : argent remis
+  WITHDRAWAL_REVERSAL
 }
 
 /// Compte ShipShop qui gère un partenaire de livraison (ajoute ses livreurs).
@@ -1156,8 +1457,9 @@ model Courier {
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
-  orders    Order[]
-  locations DeliveryLocation[]
+  orders         Order[]
+  locations      DeliveryLocation[]
+  companyEntries CourierCompanyEntry[]
 
   @@index([isAvailable])
   @@index([shopId, isAvailable])
@@ -1412,7 +1714,9 @@ model ShopHandover {
   completedAt DateTime?
   createdAt   DateTime  @default(now())
 
-  orders Order[]
+  orders   Order[]
+  /// Colis envoyé dans une autre ville (null : retrait ou livraison locale)
+  shipment Shipment?
 
   @@index([shopId, completedAt])
   @@index([buyerId, createdAt])
@@ -1521,6 +1825,7 @@ model Order {
   notifications     NotificationLog[]
   issues            OrderIssue[]
   platformFees      PlatformFee[]
+  companyEntries    CourierCompanyEntry[]
   shipDeal          ShipDeal?
   deliveryLocations DeliveryLocation[]
   deliveryProofs    DeliveryProof[]
@@ -2589,25 +2894,30 @@ model PlatformFee {
 }
 
 model Withdrawal {
-  id                   String              @id @default(cuid())
+  id                   String                @id @default(cuid())
   userId               String
-  user                 User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   bucket               WalletBucket
-  currency             String              @default("USD")
+  currency             String                @default("USD")
   grossCents           Int
-  feeCents             Int                 @default(0)
+  feeCents             Int                   @default(0)
   netCents             Int
-  status               WithdrawalStatus    @default(PENDING)
+  status               WithdrawalStatus      @default(PENDING)
   provider             MobileMoneyProvider
   phone                String
-  clientIdempotencyKey String?             @unique
-  createdAt            DateTime            @default(now())
-  updatedAt            DateTime            @updatedAt
+  clientIdempotencyKey String?               @unique
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
   paidAt               DateTime?
+  /// Retrait du portefeuille d'un partenaire (`userId` = le responsable).
+  companyId            String?
+  company              CourierCompany?       @relation(fields: [companyId], references: [id], onDelete: SetNull)
   platformFees         PlatformFee[]
+  companyEntries       CourierCompanyEntry[]
 
   @@index([userId, status])
   @@index([userId, createdAt])
+  @@index([companyId, createdAt])
   @@map("withdrawal")
 }
 

@@ -1,14 +1,9 @@
 "use client";
 
 import { usePageBack } from "@/components/back-nav-context";
-import { ShopBrand } from "@/components/shop-brand";
-import {
-    ShopSocialFields,
-    socialDraftFromUrls,
-    socialPayloadFromDraft,
-    type ShopSocialDraft,
-} from "@/components/shop-social-fields";
+import { ShopCard, type SellerShop as Shop } from "@/components/seller/shop-card";
 import { Button } from "@/components/ui/button";
+import { DrawerRow } from "@/components/ui/drawer-row";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -19,7 +14,6 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { useConfirmDialog } from "@/components/use-confirm-dialog";
-import { ShopLocationEditor } from "@/components/shop-location-editor";
 import { authClient } from "@/lib/auth-client";
 import { canResetPassword } from "@/lib/org-access";
 import { fetchJson } from "@/lib/fetch-json";
@@ -27,37 +21,11 @@ import {
   clearPaymentIdempotencyKey,
   paymentIdempotencyKey,
 } from "@/lib/payments/idempotency-client";
-import { DEFAULT_FX, parseCurrency } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { KeyRound, Pencil, Plus, Search, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-
-type Shop = {
-  id: string;
-  name: string;
-  slug: string;
-  description: string | null;
-  logoUrl?: string | null;
-  currency?: string;
-  fxCdfPerUsd?: number;
-  fxKwPerUsd?: number;
-  isActive?: boolean;
-  cityId?: string | null;
-  commune?: string | null;
-  quartier?: string | null;
-  address?: string | null;
-  lat?: number;
-  lng?: number;
-  owner?: { id: string; name: string; email: string } | null;
-  _count?: { products: number };
-  proUntil?: string | null;
-  tiktokUrl?: string | null;
-  facebookUrl?: string | null;
-  instagramUrl?: string | null;
-  xUrl?: string | null;
-};
 
 type Org = { id: string; name: string; slug: string };
 
@@ -79,12 +47,9 @@ export default function ShopsPage() {
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [activeOrgId, setActiveOrgId] = useState<string>("");
   const [shops, setShops] = useState<Shop[]>([]);
-  const [fxDrafts, setFxDrafts] = useState<Record<string, number>>({});
-  const [fxSavingId, setFxSavingId] = useState<string | null>(null);
-  const [socialDrafts, setSocialDrafts] = useState<
-    Record<string, ShopSocialDraft>
-  >({});
-  const [socialSavingId, setSocialSavingId] = useState<string | null>(null);
+  /** Boutique ouverte ; `undefined` : rien touché encore. */
+  const [openId, setOpenId] = useState<string | null | undefined>(undefined);
+  const [usersOpen, setUsersOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("member");
   const [members, setMembers] = useState<OrgMember[]>([]);
@@ -107,6 +72,8 @@ export default function ShopsPage() {
   const activatedOrg = useRef<string | null>(null);
 
   const myRole = members.find((m) => m.isMe)?.role;
+  // Une seule boutique : pas de liste à parcourir, elle est déjà ouverte.
+  const opened = openId === undefined && shops.length === 1 ? shops[0]!.id : openId;
   const visibleShops = useMemo(() => {
     const needle = shopQuery.trim().toLowerCase();
     if (!needle) return shops;
@@ -181,44 +148,6 @@ export default function ShopsPage() {
         </Link>
       </div>
     );
-  }
-
-  async function saveShopFx(shop: Shop) {
-    const next = fxDrafts[shop.id] ?? shop.fxCdfPerUsd ?? DEFAULT_FX.cdfPerUsd;
-    setFxSavingId(shop.id);
-    const res = await fetch(`/api/shops/${shop.slug}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fxCdfPerUsd: next }),
-    });
-    const json = await res.json();
-    setFxSavingId(null);
-    if (!res.ok) {
-      toast.error(json.error ?? "Taux non enregistré");
-      return;
-    }
-    toast.success("Taux du jour enregistré");
-    await loadSeller();
-  }
-
-  async function saveShopSocials(shop: Shop) {
-    const draft = socialDrafts[shop.id] ?? socialDraftFromUrls(shop);
-    setSocialSavingId(shop.id);
-    const { res, data } = await fetchJson<{ error?: string }>(
-      `/api/shops/${shop.slug}`,
-      {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(socialPayloadFromDraft(draft)),
-      },
-    );
-    setSocialSavingId(null);
-    if (!res.ok) {
-      toast.error(data?.error ?? "Réseaux non enregistrés");
-      return;
-    }
-    toast.success("Réseaux enregistrés");
-    await loadSeller();
   }
 
   async function changeMemberRole(memberId: string, role: string) {
@@ -360,15 +289,17 @@ export default function ShopsPage() {
   }
 
   return (
-    <div className="px-4 pb-6 pt-0 md:px-8">
+    <div className="px-4 pb-6 pt-1.5 md:px-8">
       <div className="mb-6 space-y-3">
         <div>
           <h1 className="font-heading text-xl font-bold">
             {isOwner ? "Toutes les boutiques" : "Mes boutiques"}
           </h1>
-          <p className="text-sm text-muted-foreground">
-            1 organisation → plusieurs shops
-          </p>
+          {shops.length > 1 ? (
+            <p className="text-sm text-muted-foreground">
+              Touche une boutique pour la gérer.
+            </p>
+          ) : null}
         </div>
         <div className="h-scroll h-scroll-fade w-full gap-2">
           <Link
@@ -384,6 +315,12 @@ export default function ShopsPage() {
             Commandes
           </Link>
           <Link
+            href="/shops/shipments"
+            className="inline-flex h-7 items-center rounded-lg border border-border px-2.5 text-[0.8rem] font-medium whitespace-nowrap"
+          >
+            Expéditions
+          </Link>
+          <Link
             href="/shops/shipdeals"
             className="inline-flex h-7 items-center rounded-lg border border-border px-2.5 text-[0.8rem] font-medium whitespace-nowrap"
           >
@@ -396,6 +333,12 @@ export default function ShopsPage() {
             Rapports
           </Link>
           <Link
+            href="/seller/boost"
+            className="inline-flex h-7 items-center rounded-lg border border-border px-2.5 text-[0.8rem] font-medium whitespace-nowrap"
+          >
+            ShipBoost
+          </Link>
+          <Link
             href="/shops/contacts"
             className="inline-flex h-7 items-center rounded-lg border border-border px-2.5 text-[0.8rem] font-medium whitespace-nowrap"
           >
@@ -406,6 +349,12 @@ export default function ShopsPage() {
             className="inline-flex h-7 items-center rounded-lg border border-border px-2.5 text-[0.8rem] font-medium whitespace-nowrap"
           >
             Livraison
+          </Link>
+          <Link
+            href="/shops/users"
+            className="inline-flex h-7 items-center rounded-lg border border-border px-2.5 text-[0.8rem] font-medium whitespace-nowrap"
+          >
+            Utilisateurs
           </Link>
           {isOwner ? (
             <>
@@ -536,7 +485,9 @@ export default function ShopsPage() {
       )}
 
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="font-heading text-sm font-semibold">Boutiques</h2>
+        <h2 className="font-heading text-sm font-semibold">
+          Boutiques{shops.length > 1 ? ` (${shops.length})` : ""}
+        </h2>
         <Link
           href="/onboarding"
           className="inline-flex h-9 items-center gap-1 rounded-lg bg-primary px-3 text-[0.8rem] font-medium text-primary-foreground"
@@ -557,133 +508,18 @@ export default function ShopsPage() {
         </div>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid items-start gap-2 sm:grid-cols-2 sm:gap-3">
         {visibleShops.map((shop) => (
-          <div
+          <ShopCard
             key={shop.id}
-            className="rounded-2xl border border-border bg-surface p-4"
-          >
-            <div className="flex items-start gap-3">
-              <ShopBrand
-                name={shop.name}
-                slug={shop.slug}
-                logoUrl={shop.logoUrl}
-                showAt={false}
-                avatarClassName="size-10 rounded-xl ring-1 ring-border"
-                nameClassName="sr-only"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold">
-                  <Link
-                    href={`/shop/${shop.slug}#produits`}
-                    className="hover:underline"
-                  >
-                    {shop.name}
-                  </Link>
-                </p>
-                <p className="truncate text-xs text-muted-foreground">
-                  /{shop.slug} · {parseCurrency(shop.currency)} ·{" "}
-                  {shop._count?.products ?? 0} produits
-                  {shop.owner?.name ? ` · ${shop.owner.name}` : ""}
-                  {shop.isActive === false ? " · off" : ""}
-                </p>
-                <p className="mt-1 text-[11px] text-trust">
-                  1 $US ={" "}
-                  {(
-                    fxDrafts[shop.id] ??
-                    shop.fxCdfPerUsd ??
-                    DEFAULT_FX.cdfPerUsd
-                  ).toLocaleString("fr-CD")}{" "}
-                  CDF
-                </p>
-              </div>
-            </div>
-            <div className="mt-3 space-y-2">
-              <Label className="text-[11px]">
-                Taux du jour (config vendeur)
-              </Label>
-              <div className="flex gap-2">
-                <Input
-                  type="number"
-                  min={1}
-                  className="h-9 bg-surface-2"
-                  value={
-                    fxDrafts[shop.id] ??
-                    shop.fxCdfPerUsd ??
-                    DEFAULT_FX.cdfPerUsd
-                  }
-                  onChange={(e) =>
-                    setFxDrafts((prev) => ({
-                      ...prev,
-                      [shop.id]: Number.parseInt(e.target.value, 10) || 0,
-                    }))
-                  }
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  className="h-9 shrink-0"
-                  disabled={fxSavingId === shop.id}
-                  onClick={() => void saveShopFx(shop)}
-                >
-                  {fxSavingId === shop.id ? "…" : "Sauver"}
-                </Button>
-              </div>
-            </div>
-            <div className="mt-3">
-              <ShopLocationEditor shop={shop} onSaved={() => void loadSeller()} />
-            </div>
-            <div className="mt-3 space-y-2">
-              <ShopSocialFields
-                idPrefix={`shop-${shop.id}`}
-                value={socialDrafts[shop.id] ?? socialDraftFromUrls(shop)}
-                onChange={(next) =>
-                  setSocialDrafts((prev) => ({ ...prev, [shop.id]: next }))
-                }
-              />
-              <Button
-                type="button"
-                size="sm"
-                className="h-8 w-full"
-                disabled={socialSavingId === shop.id}
-                onClick={() => void saveShopSocials(shop)}
-              >
-                {socialSavingId === shop.id ? "…" : "Enregistrer les réseaux"}
-              </Button>
-            </div>
-            <div className="mt-3 grid grid-cols-3 gap-1.5">
-              <button
-                type="button"
-                className="col-span-3 inline-flex h-7 items-center justify-center rounded-lg border border-border text-[0.8rem] font-medium"
-                disabled={proBusyId === shop.id}
-                onClick={() => void buyPro(shop)}
-              >
-                {proBusyId === shop.id
-                  ? "…"
-                  : shop.proUntil && new Date(shop.proUntil) > new Date()
-                    ? `ShipPro actif jusqu'au ${new Date(shop.proUntil).toLocaleDateString("fr-FR")} · prolonger`
-                    : "ShipPro 10 $/mois"}
-              </button>
-              <Link
-                href={`/shop/${shop.slug}`}
-                className="inline-flex h-7 items-center justify-center rounded-lg border border-border text-[0.8rem] font-medium"
-              >
-                Entrer
-              </Link>
-              <Link
-                href={`/shops/products?shopId=${shop.id}`}
-                className="inline-flex h-7 items-center justify-center rounded-lg border border-border text-[0.8rem] font-medium"
-              >
-                Produits
-              </Link>
-              <Link
-                href={`/publish?shopId=${shop.id}`}
-                className="inline-flex h-7 items-center justify-center rounded-lg bg-secondary text-[0.8rem] font-medium"
-              >
-                Publier
-              </Link>
-            </div>
-          </div>
+            shop={shop}
+            open={opened === shop.id}
+            showOwner={isOwner}
+            proBusy={proBusyId === shop.id}
+            onToggle={() => setOpenId(opened === shop.id ? null : shop.id)}
+            onSaved={loadSeller}
+            onPro={() => void buyPro(shop)}
+          />
         ))}
         {visibleShops.length === 0 && (
           <p className="col-span-full py-8 text-center text-sm text-muted-foreground">
@@ -694,17 +530,21 @@ export default function ShopsPage() {
         )}
       </div>
 
-      <div className="mt-10">
-        <div className="mb-3 flex items-center gap-2">
-          <Users className="size-4 text-primary" />
-          <h2 className="font-heading text-sm font-semibold">Utilisateurs</h2>
-        </div>
-        <p className="mb-3 text-[11px] text-muted-foreground">
+      <div className="mt-6 overflow-hidden rounded-2xl border border-[rgba(127,127,140,0.22)] bg-card">
+        <DrawerRow
+          first
+          icon={Users}
+          title="Utilisateurs"
+          hint={`${members.length} compte${members.length > 1 ? "s" : ""}`}
+          open={usersOpen}
+          onToggle={() => setUsersOpen((value) => !value)}
+        >
+        <p className="text-[11px] text-muted-foreground">
           {isOwner
-            ? "Owner : nom, rôle et accès live boutique. Sinon badge Influenceur requis pour le live."
+            ? "Owner : nom, rôle et accès. Le live est ouvert à tous les vendeurs."
             : "Vous voyez uniquement votre compte et les personnes que vous avez invitées. Acheteurs / abonnés → Contacts."}
         </p>
-        <div className="mb-4 flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {(
             [
               ["all", "Tous", members.length],
@@ -735,7 +575,7 @@ export default function ShopsPage() {
             </button>
           ))}
         </div>
-        <div className="mb-4 flex flex-col gap-2 sm:flex-row">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <Input
             type="email"
             placeholder="email@exemple.com"
@@ -764,7 +604,7 @@ export default function ShopsPage() {
           <Button onClick={inviteMember}>Inviter</Button>
         </div>
         {!isOrgOwner ? (
-          <p className="mb-4 text-[11px] text-muted-foreground">
+          <p className="text-[11px] text-muted-foreground">
             Seul l&apos;owner peut inviter un admin ou changer un rôle.
           </p>
         ) : null}
@@ -929,6 +769,7 @@ export default function ShopsPage() {
             </p>
           )}
         </ul>
+        </DrawerRow>
       </div>
       <ConfirmDialog />
     </div>

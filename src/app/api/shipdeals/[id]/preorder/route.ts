@@ -32,6 +32,7 @@ import {
   unmarkReady,
   withdrawDelivery,
 } from "@/lib/shipdeal-preorder/service";
+import { refuseWorkAccountPurchase } from "@/lib/work-account";
 
 const phone = z.string().trim().min(6).max(30);
 const reason = z.string().trim().min(3).max(500);
@@ -93,6 +94,8 @@ export async function POST(
   const session = await getSession();
   if (!session) return unauthorized();
   const userId = session.user.id;
+  const refused = await refuseWorkAccountPurchase(userId);
+  if (refused) return refused;
   const { id } = await params;
 
   const body = await readJson(req, schema);

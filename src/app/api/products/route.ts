@@ -31,6 +31,8 @@ import {
 } from "@/lib/montage";
 import { prisma, PRISMA_FEATURES, withDbRetry } from "@/lib/prisma";
 import { loadFavoriteInfo } from "@/lib/product-favorites";
+import { pickMeasures } from "@/lib/product-measures";
+import { MEASURES_SELECT, measuresShape } from "@/lib/product-measures.server";
 import { enforceApiSecurity, PUBLIC_CATALOG_HARD_MAX } from "@/lib/security";
 import { getSession } from "@/lib/session";
 import { expireDuePromos } from "@/lib/shiprewards/grant";
@@ -162,6 +164,7 @@ const createSchema = z.object({
   images: z.array(z.string().min(1)).max(12).default([]),
   colors: z.array(z.string().min(1).max(40)).max(12).default([]),
   sizes: z.array(z.string().min(1).max(20)).max(20).default([]),
+  ...measuresShape,
   location: z.string().max(200).optional(),
   soundtrackId: z.string().min(1).optional().nullable(),
   soundtrackStartMs: z
@@ -344,6 +347,7 @@ export async function GET(req: Request) {
             images: true,
             colors: true,
             sizes: true,
+            ...MEASURES_SELECT,
             location: true,
             createdAt: true,
             // Son attaché : modifiable depuis « Éditer » (app vendeur).
@@ -1057,6 +1061,7 @@ export async function POST(req: Request) {
               ],
           colors: body.colors,
           sizes: body.sizes,
+          ...pickMeasures(body),
           location:
             body.location?.trim() ||
             [shop.commune, shop.city?.name].filter(Boolean).join(", ") ||

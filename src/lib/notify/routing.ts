@@ -20,6 +20,7 @@ export function categoryFromHref(href: string | null | undefined): NotifyCategor
   if (
     path.startsWith("/orders") ||
     path.startsWith("/shops/orders") ||
+    path.startsWith("/shops/shipments") ||
     path.startsWith("/wallet") ||
     path.startsWith("/tickets")
   ) {

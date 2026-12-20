@@ -55,6 +55,13 @@ export async function findIdempotentOp(input: {
 
 const STALE_PENDING_MS = 20_000;
 
+/** La clé appartient à une opération déjà faite, dont le contenu était différent. */
+export class IdempotencyKeyReusedError extends Error {
+  constructor() {
+    super("Clé d’idempotence déjà utilisée pour une autre opération");
+  }
+}
+
 export function replayIfComplete(
   row: {
     status: string;
@@ -69,9 +76,7 @@ export function replayIfComplete(
   if (!row) return null;
   if (row.status === "COMPLETED") {
     if (!opts?.allowHashMismatch && row.requestHash !== requestHash) {
-      throw new Error(
-        "Clé d’idempotence déjà utilisée pour une autre opération",
-      );
+      throw new IdempotencyKeyReusedError();
     }
     return {
       httpStatus: row.httpStatus || 200,
@@ -86,7 +91,7 @@ export function replayIfComplete(
     return null;
   }
   if (!opts?.allowHashMismatch && row.requestHash !== requestHash) {
-    throw new Error("Clé d’idempotence déjà utilisée pour une autre opération");
+    throw new IdempotencyKeyReusedError();
   }
   return null;
 }

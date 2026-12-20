@@ -10,6 +10,9 @@ import {
 } from "@/lib/messaging/notify";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { recordCourierStep } from "@/lib/shipments/courier-step";
+import { lockShipment } from "@/lib/shipments/money";
+import { SHIPMENT_ORDER_ERROR } from "@/lib/shipments/plan";
 import { canStaffShop } from "@/lib/shop-access";
 import { maybeCompleteShopHandover } from "@/lib/shop-handover";
 
@@ -64,7 +67,7 @@ async function scanOrder(input: {
         shop: { select: { id: true, name: true } },
         buyer: { select: { id: true, name: true } },
         courier: { select: { userId: true } },
-        handover: true,
+        handover: { include: { shipment: { select: { id: true, status: true } } } },
       },
     }),
   );
@@ -85,6 +88,12 @@ async function scanOrder(input: {
       { error: "Seul le vendeur ou le livreur assigné peut scanner la remise" },
       { status: 403 },
     );
+  }
+  // Colis venu d'une autre ville : seul le livreur choisi par le partenaire scanne.
+  const shipment = order.handover?.shipment ?? null;
+  const byCourier = order.courier?.userId === input.userId;
+  if (shipment && !(byCourier && shipment.status === "DELIVERING")) {
+    return NextResponse.json({ error: SHIPMENT_ORDER_ERROR }, { status: 409 });
   }
 
   if (order.pickupReceipt.redeemedAt) {
@@ -112,6 +121,11 @@ async function scanOrder(input: {
 
   const updated = await withDbRetry(() =>
     prisma.$transaction(async (tx) => {
+      if (shipment) {
+        await lockShipment(tx, shipment.id);
+        const now = await tx.shipment.findUniqueOrThrow({ where: { id: shipment.id }, select: { status: true } });
+        if (now.status !== "DELIVERING") throw new Error(SHIPMENT_ORDER_ERROR);
+      }
       await tx.pickupReceipt.update({
         where: { id: order.pickupReceipt!.id },
         data: { scannedAt: new Date() },
@@ -143,6 +157,9 @@ async function scanOrder(input: {
       });
 
       await maybeCompleteShopHandover(tx, order.handoverId);
+      if (shipment) {
+        await recordCourierStep(tx, { shipmentId: shipment.id, action: "scan", actorUserId: input.userId });
+      }
 
       return next;
     }),

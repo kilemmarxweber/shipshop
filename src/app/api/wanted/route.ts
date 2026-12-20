@@ -17,6 +17,7 @@ import {
 import { reopenUnpaidWantedMatches } from "@/lib/wanted-timeout";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { refuseWorkAccountPurchase } from "@/lib/work-account";
 
 const categoryIds = CATEGORIES.map((c) => c.id) as [string, ...string[]];
 
@@ -194,6 +195,8 @@ export async function POST(req: Request) {
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
+  const refused = await refuseWorkAccountPurchase(session.user.id);
+  if (refused) return refused;
 
   let body: unknown;
   try {

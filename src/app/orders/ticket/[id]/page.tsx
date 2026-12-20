@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { QrCode } from "lucide-react";
 import { fetchJson } from "@/lib/fetch-json";
@@ -19,6 +19,7 @@ type Ticket = {
   code: string;
   qrPayload: string;
   completedAt: string | null;
+  shipment?: { id: string; status: string } | null;
   shop: { id: string; name: string; slug: string } & ShopHoursFields;
   orders: {
     id: string;
@@ -44,6 +45,7 @@ export default function ShopTicketPage() {
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const [error, setError] = useState<string | null>(null);
   const hasTicket = useRef(false);
+  const router = useRouter();
 
   usePageBack({ fallbackHref: "/orders" });
 
@@ -62,6 +64,14 @@ export default function ShopTicketPage() {
           }
           return;
         }
+        // Colis pour une autre ville : il se suit sur la commande. Le QR ne
+        // sert qu'à la fin, au livreur du partenaire.
+        const shipment = data?.handover?.shipment;
+        const first = shipment && shipment.status !== "DELIVERING" ? data.handover!.orders[0] : null;
+        if (first) {
+          router.replace(`/orders/${first.id}`);
+          return;
+        }
         hasTicket.current = Boolean(data?.handover);
         setError(null);
         setTicket(data?.handover ?? null);
@@ -77,7 +87,7 @@ export default function ShopTicketPage() {
       stop = true;
       window.clearInterval(timer);
     };
-  }, [id]);
+  }, [id, router]);
 
   if (!ticket && !error) return <PageLoader />;
   if (error || !ticket) {

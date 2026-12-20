@@ -9,12 +9,16 @@ import {
   QrCode,
   Receipt,
   Truck,
+  Weight,
 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { ISSUE_TYPE_LABELS, qrImageUrl } from "@/lib/handover";
 import { SALE_FEE_BPS_DEFAULT } from "@/lib/platform-fee-math";
+import { formatEstimate, type WeightEstimate } from "@/lib/product-measures";
+import type { OrderShipment } from "@/lib/shipments/client";
+import { SHIPPED } from "@/lib/shipments/rules";
 import { formatMoney, cn } from "@/lib/utils";
 import { notifyWalletUpdated } from "@/lib/wallet-events";
 import {
@@ -30,6 +34,7 @@ import type { ShopHoursFields } from "@/lib/shop-hours";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { DeliveryTrackingPanel } from "@/components/delivery-tracking-panel";
+import { ShipmentCard } from "@/components/shipments/shipment-card";
 import { OrderReceiptButton } from "@/components/order-receipt-button";
 import { receiptAvailable } from "@/lib/receipt";
 
@@ -58,6 +63,8 @@ type OrderDetail = {
   deliveryAddress: string | null;
   deliveryCommune: string | null;
   contactPhone: string | null;
+  /** Indicatif : calculé d’après le poids déclaré des articles. */
+  estimatedWeight?: WeightEstimate;
   distanceKm: number | null;
   courierDistanceKm: number | null;
   etaMinutes: number | null;
@@ -116,6 +123,8 @@ type OrderDetail = {
     dueDeadline: string | null;
     refundedAt: string | null;
   } | null;
+  /** Colis pour une autre ville : remplace le livreur et le QR. */
+  shipment?: OrderShipment | null;
   buyerId?: string;
   buyer?: { id: string; name?: string | null };
 };
@@ -315,13 +324,19 @@ function OrderInner() {
   const saleFeeCents =
     order.saleFeeCents != null ? order.saleFeeCents : estimatedSaleFeeCents;
   const vendorNetCents = Math.max(0, order.productCents - saleFeeCents);
+  const estimatedWeight = formatEstimate(order.estimatedWeight);
   const handedOver = Boolean(order.pickupReceipt?.redeemedAt);
   const isBuyer =
     Boolean(session?.user?.id) &&
     (order.buyerId === session?.user?.id ||
       order.buyer?.id === session?.user?.id);
+  const { shipment } = order;
   const canRefund =
-    REFUNDABLE.has(order.status) && !handedOver && !awaitingConfirm;
+    REFUNDABLE.has(order.status) &&
+    !handedOver &&
+    !awaitingConfirm &&
+    // Colis parti avec le transporteur : plus d'annulation par le client.
+    !(shipment && (!isBuyer || SHIPPED.has(shipment.status)));
   const canReport =
     (order.status === "DELIVERED" || order.status === "PICKED_UP") &&
     handedOver &&
@@ -419,7 +434,15 @@ function OrderInner() {
             {formatMoney(
               order.productCents || order.amountCents - order.shippingCents,
             )}{" "}
-            + transport {formatMoney(order.shippingCents)}
+            + transport{" "}
+            {!shipment
+              ? formatMoney(order.shippingCents)
+              : shipment.paidCents > 0
+                ? `${formatMoney(shipment.paidCents, shipment.currency ?? undefined)} (payé à part)`
+                : "après la pesée"}
+            {shipment && order.shippingCents > 0
+              ? ` + livraison à domicile ${formatMoney(order.shippingCents, shipment.delivery.currency)}`
+              : ""}
           </p>
           <p className="flex items-center gap-1">
             {order.fulfillmentType === "DELIVERY" ? (
@@ -428,9 +451,17 @@ function OrderInner() {
               <Receipt className="size-3" />
             )}
             {order.fulfillmentType === "DELIVERY"
-              ? `Livraison · ${order.deliveryCommune}`
+              ? shipment
+                ? `Envoi vers ${shipment.to}`
+                : `Livraison · ${order.deliveryCommune}`
               : "Retrait boutique"}
           </p>
+          {order.fulfillmentType === "DELIVERY" && estimatedWeight && !shipment?.quote ? (
+            <p className="flex items-center gap-1">
+              <Weight className="size-3" />
+              Poids estimé du colis : {estimatedWeight}
+            </p>
+          ) : null}
           {order.deliveryAddress && (
             <p className="flex items-center gap-1">
               <MapPin className="size-3" />
@@ -472,7 +503,12 @@ function OrderInner() {
         <OrderReceiptButton order={order} className="mt-4" />
       )}
 
-      {order.fulfillmentType === "DELIVERY" && order.status !== "PENDING" && (
+      {shipment ? <ShipmentCard shipment={shipment} onChanged={reloadOrder} /> : null}
+
+      {/* Colis d'une autre ville : carte du livreur une fois le partenaire en route vers le client. */}
+      {order.fulfillmentType === "DELIVERY" &&
+        order.status !== "PENDING" &&
+        (!shipment || shipment.status === "DELIVERING") && (
         <div className="mt-4">
           <DeliveryTrackingPanel
             key={order.id}
@@ -483,7 +519,7 @@ function OrderInner() {
         </div>
       )}
 
-      {order.pickupReceipt && (
+      {order.pickupReceipt && !shipment && (
         <div className="mt-4 rounded-2xl border border-primary/30 bg-gradient-to-b from-primary/15 to-[#13131a] p-5 text-center">
           <div className="mb-2 flex items-center justify-center gap-2 text-primary">
             <QrCode className="size-4" />

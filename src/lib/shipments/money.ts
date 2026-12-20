@@ -1,0 +1,404 @@
+/**
+ * Argent du transport entre villes.
+ *
+ * Le client paie le prix qu'il a accepté ; la boutique le reçoit aussitôt, en
+ * entier, pour payer le transporteur. Si l'envoi est annulé avant la remise au
+ * transporteur, elle le rend en entier. Son portefeuille ne couvre plus la
+ * somme : le remboursement reste dû (REFUND_DUE), avec les mêmes règles que les
+ * autres remboursements en attente (`shipdeal-preorder/refund-due.ts`) :
+ * retraits bloqués, puis boutiques suspendues passé le délai, et client
+ * remboursé dès que possible par la tâche périodique.
+ *
+ * La livraison à domicile, depuis le partenaire de destination, est différente :
+ * elle est gardée dans la commande (`shippingCents`) et versée au livreur ou à sa
+ * société à la réception, par le même circuit que les livraisons locales.
+ *
+ * Jamais de solde négatif, jamais de crédit sans débit. N'importe pas
+ * checkout.ts (qui appelle ce fichier à l'annulation d'une commande).
+ */
+import type { Prisma, ShipmentQuote } from "@/generated/prisma/client";
+import { parseCurrency, walletCents } from "@/lib/money";
+import { scheduleNotice } from "@/lib/notify/order-notices";
+import { lockWallet, writeAudit, type AuditCtx } from "@/lib/payments/ledger";
+import { prisma, withDbRetry } from "@/lib/prisma";
+import {
+  courierFacts,
+  paidCents,
+  SHIPPED,
+  type ShipmentActor,
+  type ShipmentEventType,
+} from "@/lib/shipments/rules";
+import {
+  reactivateSellerShopsIfClear,
+  refundDueDeadlineFrom,
+  suspendSellerShops,
+} from "@/lib/shipdeal-preorder/refund-due";
+import { applyBucketDelta, drainBucketsData } from "@/lib/wallet-buckets";
+
+export type Tx = Prisma.TransactionClient;
+
+export async function addShipmentEvent(
+  tx: Tx,
+  input: {
+    shipmentId: string;
+    type: ShipmentEventType;
+    actorUserId?: string | null;
+    actorRole?: ShipmentActor | null;
+    note?: string | null;
+    reference?: string | null;
+  },
+) {
+  await tx.shipmentEvent.create({ data: input });
+}
+
+/** Verrou : une seule action à la fois sur une expédition. */
+export async function lockShipment(tx: Tx, id: string) {
+  await tx.shipment.update({ where: { id }, data: { updatedAt: new Date() }, select: { id: true } });
+}
+
+/**
+ * Verrou avant d'annuler une commande : l'expédition d'abord, comme toutes ses
+ * actions, puis la commande. Deux annulations simultanées se suivent, et la
+ * seconde voit la commande déjà remboursée.
+ */
+export async function lockForCancel(tx: Tx, orderId: string) {
+  const order = await tx.order.findUnique({
+    where: { id: orderId },
+    select: { handover: { select: { shipment: { select: { id: true } } } } },
+  });
+  const shipmentId = order?.handover?.shipment?.id;
+  if (shipmentId) {
+    await lockShipment(tx, shipmentId);
+    await releaseDeliveryOf(tx, shipmentId, orderId);
+  }
+  await tx.order.updateMany({ where: { id: orderId }, data: { updatedAt: new Date() } });
+}
+
+const deliveryOrders = (tx: Tx, shipmentId: string) =>
+  tx.order.findMany({
+    where: { handover: { shipment: { id: shipmentId } }, status: { notIn: ["CANCELLED", "REFUNDED"] } },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      shippingCents: true,
+      courierId: true,
+      courierPickedUpAt: true,
+      deliveryStage: true,
+      product: { select: { currency: true } },
+      pickupReceipt: { select: { scannedAt: true } },
+    },
+  });
+
+/**
+ * Commande sur le point d'être annulée, qui porte la livraison à domicile du
+ * colis : la livraison passe sur un autre article, ou est rendue s'il n'en
+ * reste pas. Refusé tant que le livreur a le colis.
+ */
+async function releaseDeliveryOf(tx: Tx, shipmentId: string, orderId: string) {
+  const orders = await deliveryOrders(tx, shipmentId);
+  const order = orders.find((row) => row.id === orderId);
+  if (!order) return;
+  if (courierFacts(orders).parcelOut) {
+    throw new Error("Le livreur a le colis : attends la remise au client ou le retour au point de retrait.");
+  }
+  if (order.shippingCents <= 0) return;
+  const other = orders.find((row) => row.id !== orderId);
+  if (!other) {
+    await refundFinalDelivery(tx, { shipmentId, audit: { actorType: "SYSTEM" }, actorRole: null });
+    return;
+  }
+  const cents = order.shippingCents;
+  await tx.order.update({
+    where: { id: order.id },
+    data: { shippingCents: 0, totalCents: { decrement: cents } },
+  });
+  await tx.order.update({
+    where: { id: other.id },
+    data: { shippingCents: { increment: cents }, totalCents: { increment: cents } },
+  });
+}
+
+/** Rend au client la livraison à domicile, encore gardée. Renvoie le montant rendu. */
+export async function refundFinalDelivery(
+  tx: Tx,
+  input: { shipmentId: string; audit: AuditCtx; actorRole: ShipmentActor | null; note?: string | null },
+) {
+  const { shipmentId, audit, actorRole, note } = input;
+  const shipment = await tx.shipment.findUniqueOrThrow({
+    where: { id: shipmentId },
+    select: { buyerId: true, shopId: true, events: { where: { type: "DELIVERY_PAID" }, select: { id: true } } },
+  });
+  let cents = 0;
+  let currency: string | null = null;
+  for (const order of await deliveryOrders(tx, shipmentId)) {
+    if (order.shippingCents <= 0) continue;
+    cents += order.shippingCents;
+    currency = order.product.currency;
+    await credit(
+      tx,
+      {
+        userId: shipment.buyerId,
+        cents: order.shippingCents,
+        currency: order.product.currency,
+        type: "REFUND",
+        reference: `DLV-REF-${shipmentId}-${shipment.events.length}`,
+        metadata: { transport: "DELIVERY_REFUNDED", shipmentId, deliveryOrderId: order.id, shopId: shipment.shopId },
+      },
+      "BUYER",
+    );
+    await tx.order.update({
+      where: { id: order.id },
+      data: { shippingCents: 0, totalCents: { decrement: order.shippingCents } },
+    });
+  }
+  if (cents === 0) return { cents, currency };
+  await addShipmentEvent(tx, { shipmentId, type: "DELIVERY_REFUNDED", actorUserId: audit.actorUserId, actorRole, note });
+  await writeAudit(tx, { ...audit, action: "FINAL_DELIVERY_REFUNDED", detail: { shipmentId, cents, currency } });
+  return { cents, currency };
+}
+
+async function lockedWallet(tx: Tx, userId: string) {
+  const wallet = await tx.wallet.upsert({
+    where: { userId },
+    create: { userId, balanceCents: 0, currency: "USD" },
+    update: {},
+  });
+  await lockWallet(tx, wallet.id);
+  return tx.wallet.findUniqueOrThrow({ where: { id: wallet.id } });
+}
+
+type Move = {
+  userId: string;
+  cents: number;
+  currency: string;
+  type: "ADJUSTMENT" | "REFUND";
+  reference: string;
+  metadata: Prisma.InputJsonObject;
+};
+
+/** Verse une somme. Boutique : pot des ventes. Client : pot « à dépenser ». */
+async function credit(tx: Tx, move: Move, bucket: "VENDOR" | "BUYER") {
+  const currency = parseCurrency(move.currency);
+  const wallet = await lockedWallet(tx, move.userId);
+  await tx.wallet.update({
+    where: { id: wallet.id },
+    data: applyBucketDelta(wallet, currency, move.cents, bucket),
+  });
+  await journal(tx, wallet.id, move, walletCents(wallet, currency) + move.cents, move.cents);
+}
+
+async function journal(tx: Tx, walletId: string, move: Move, balanceAfterCents: number, amountCents: number) {
+  await tx.walletTransaction.create({
+    data: {
+      walletId,
+      type: move.type,
+      amountCents,
+      currency: parseCurrency(move.currency),
+      balanceAfterCents,
+      provider: "INTERNAL",
+      status: "SUCCESS",
+      reference: move.reference,
+      metadata: move.metadata,
+    },
+  });
+}
+
+/** Transport payé par le client : versé en entier à la boutique. */
+export async function payTransportToShop(
+  tx: Tx,
+  input: { quote: ShipmentQuote; shopId: string; buyerId: string; sellerUserId: string },
+) {
+  const { quote, shopId, buyerId, sellerUserId } = input;
+  await credit(
+    tx,
+    {
+      userId: sellerUserId,
+      cents: quote.dueCents,
+      currency: quote.currency,
+      type: "ADJUSTMENT",
+      reference: `TRS-${quote.id}`,
+      metadata: { transport: "PAID", shipmentId: quote.shipmentId, quoteId: quote.id, shopId, buyerId },
+    },
+    "VENDOR",
+  );
+}
+
+type Settled = "refunded" | "waiting" | "suspended";
+
+/** Rend un devis payé si le portefeuille de la boutique le couvre ; sinon il reste dû. */
+async function settleQuote(
+  tx: Tx,
+  quote: ShipmentQuote,
+  ctx: { audit: AuditCtx; buyerId: string; shopId: string; now: Date },
+): Promise<Settled> {
+  const { audit, buyerId, shopId, now } = ctx;
+  const sellerId = quote.sellerUserId!;
+  const currency = parseCurrency(quote.currency);
+  const cents = quote.dueCents;
+  const detail = { shipmentId: quote.shipmentId, quoteId: quote.id, cents, currency };
+
+  const seller = await lockedWallet(tx, sellerId);
+  const available = walletCents(seller, currency);
+  if (available < cents) {
+    if (quote.status !== "REFUND_DUE") {
+      await tx.shipmentQuote.update({
+        where: { id: quote.id },
+        data: { status: "REFUND_DUE", refundDueAt: now, refundDeadline: refundDueDeadlineFrom(now) },
+      });
+      await addShipmentEvent(tx, { shipmentId: quote.shipmentId, type: "REFUND_DUE", actorUserId: audit.actorUserId });
+      await writeAudit(tx, { ...audit, action: "TRANSPORT_REFUND_DUE", detail });
+      return "waiting";
+    }
+    if (quote.suspendedAt || !quote.refundDeadline || quote.refundDeadline > now) return "waiting";
+    await suspendSellerShops(tx, sellerId, now);
+    await tx.shipmentQuote.update({ where: { id: quote.id }, data: { suspendedAt: now } });
+    await writeAudit(tx, { ...audit, action: "TRANSPORT_REFUND_OVERDUE", detail });
+    return "suspended";
+  }
+
+  const metadata = { transport: "REFUNDED", shipmentId: quote.shipmentId, quoteId: quote.id, shopId, buyerId };
+  await tx.wallet.update({
+    where: { id: seller.id },
+    data: drainBucketsData(seller, currency, cents, ["VENDOR", "BUYER", "COURIER"]),
+  });
+  const reference = `TRS-REF-${quote.id}`;
+  await journal(
+    tx,
+    seller.id,
+    { userId: sellerId, cents, currency, type: "ADJUSTMENT", reference, metadata },
+    available - cents,
+    -cents,
+  );
+  await credit(tx, { userId: buyerId, cents, currency, type: "REFUND", reference, metadata }, "BUYER");
+  await tx.shipmentQuote.update({ where: { id: quote.id }, data: { status: "REFUNDED", refundedAt: now } });
+  await addShipmentEvent(tx, { shipmentId: quote.shipmentId, type: "REFUNDED", actorUserId: audit.actorUserId });
+  await writeAudit(tx, { ...audit, action: "TRANSPORT_REFUNDED", detail });
+  await reactivateSellerShopsIfClear(tx, sellerId, now);
+  return "refunded";
+}
+
+/** Rend au client tout le transport payé. L'expédition doit être verrouillée. */
+export async function refundTransport(
+  tx: Tx,
+  input: { shipment: { id: string; buyerId: string; shopId: string }; audit: AuditCtx; now?: Date },
+) {
+  const { shipment, audit, now = new Date() } = input;
+  const paid = await tx.shipmentQuote.findMany({ where: { shipmentId: shipment.id, status: "ACCEPTED" } });
+  let waiting = false;
+  for (const quote of paid) {
+    const result = await settleQuote(tx, quote, { audit, buyerId: shipment.buyerId, shopId: shipment.shopId, now });
+    waiting ||= result !== "refunded";
+    scheduleRefundNotice(quote.id);
+  }
+  return { cents: paidCents(paid), currency: paid[0]?.currency ?? null, waiting };
+}
+
+/** Le texte dépend de ce qui est vraiment enregistré : sans effet si l'opération échoue. */
+function scheduleRefundNotice(quoteId: string) {
+  scheduleNotice("transport refund", async () => {
+    const { notifyTransportRefund } = await import("@/lib/shipments/notices");
+    await notifyTransportRefund(quoteId);
+  });
+}
+
+/**
+ * Commande d'un colis entre villes annulée (appelé après `lockForCancel`, avant
+ * de rembourser les articles). Pas encore remis au transporteur : transport rendu en entier, et
+ * colis à peser de nouveau s'il reste des articles. Déjà remis : le client ne
+ * peut plus annuler ; la boutique peut, mais le transport n'est pas rendu,
+ * sauf décision de l'équipe.
+ */
+export async function onOrderCancelled(
+  tx: Tx,
+  order: { id: string; handoverId: string | null },
+  actorUserId: string,
+) {
+  if (!order.handoverId) return;
+  const shipment = await tx.shipment.findUnique({ where: { handoverId: order.handoverId } });
+  if (!shipment || shipment.status === "CANCELLED") return;
+  const shipped = SHIPPED.has(shipment.status);
+  if (shipped && actorUserId === shipment.buyerId) {
+    throw new Error(
+      "Colis déjà remis au transporteur : la commande ne peut plus être annulée. Écris à la boutique en cas de problème.",
+    );
+  }
+  const left = await tx.order.count({
+    where: {
+      handoverId: order.handoverId,
+      id: { not: order.id },
+      status: { notIn: ["CANCELLED", "REFUNDED"] },
+    },
+  });
+  if (shipped) {
+    if (left === 0 && shipment.status !== "RECEIVED") await closeShipment(tx, shipment.id, actorUserId);
+    return;
+  }
+  await tx.shipmentQuote.updateMany({
+    where: { shipmentId: shipment.id, status: "PROPOSED" },
+    data: { status: "REPLACED", decidedAt: new Date() },
+  });
+  await refundTransport(tx, {
+    shipment,
+    audit: { actorUserId, actorType: "USER" },
+  });
+  if (left === 0) {
+    await closeShipment(tx, shipment.id, actorUserId);
+  } else if (shipment.status !== "TO_WEIGH") {
+    await tx.shipment.update({ where: { id: shipment.id }, data: { status: "TO_WEIGH" } });
+    await addShipmentEvent(tx, { shipmentId: shipment.id, type: "CONTENT_CHANGED", actorUserId });
+  }
+}
+
+async function closeShipment(tx: Tx, id: string, actorUserId: string) {
+  await tx.shipment.update({ where: { id }, data: { status: "CANCELLED", cancelledAt: new Date() } });
+  await addShipmentEvent(tx, { shipmentId: id, type: "CANCELLED", actorUserId });
+  // Le partenaire ne doit plus remettre ce colis. Sans effet s'il n'y en a pas.
+  scheduleNotice("shipment cancelled", async () => {
+    const { notifyShipment } = await import("@/lib/shipments/notices");
+    await notifyShipment(id, "CANCELLED_PARTNER", "1");
+  });
+}
+
+/** Relance les remboursements de transport en attente (tâche périodique). */
+export async function runTransportRefundJob(opts: { limit?: number; now?: Date; shopIds?: string[] } = {}) {
+  const now = opts.now ?? new Date();
+  const due = await withDbRetry(() =>
+    prisma.shipmentQuote.findMany({
+      where: {
+        status: "REFUND_DUE",
+        ...(opts.shopIds ? { shipment: { shopId: { in: opts.shopIds } } } : {}),
+      },
+      orderBy: { refundDueAt: "asc" },
+      take: opts.limit ?? 100,
+      select: { id: true, shipmentId: true },
+    }),
+  );
+  const summary = { checked: due.length, refunded: 0, suspended: 0, waiting: 0, failed: 0 };
+  for (const row of due) {
+    try {
+      const result = await prisma.$transaction(
+        async (tx) => {
+          await lockShipment(tx, row.shipmentId);
+          const quote = await tx.shipmentQuote.findUniqueOrThrow({
+            where: { id: row.id },
+            include: { shipment: { select: { buyerId: true, shopId: true } } },
+          });
+          // Déjà réglé par une autre exécution.
+          if (quote.status !== "REFUND_DUE") return null;
+          return settleQuote(tx, quote, { audit: { actorType: "SYSTEM" }, ...quote.shipment, now });
+        },
+        { timeout: 20_000 },
+      );
+      if (!result) continue;
+      summary[result] += 1;
+      if (result === "refunded") {
+        const { notifyTransportRefund } = await import("@/lib/shipments/notices");
+        await notifyTransportRefund(row.id);
+      }
+    } catch (error) {
+      summary.failed += 1;
+      console.error("[transport-refund]", row.id, error);
+    }
+  }
+  return summary;
+}

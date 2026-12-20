@@ -10,6 +10,7 @@ import { notifyOrderEvent } from "@/lib/messaging/notify";
 import type { DeliveryEventKey } from "@/lib/messaging/templates";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { hasShipment, SHIPMENT_ORDER_ERROR } from "@/lib/shipments/plan";
 import { canStaffShop } from "@/lib/shop-access";
 
 const schema = z.object({
@@ -55,6 +56,9 @@ export async function POST(
     const isVendor = await assertShopMember(session.user.id, order.shopId);
     if (!isVendor) {
       return NextResponse.json({ error: "Accès vendeur requis" }, { status: 403 });
+    }
+    if (await hasShipment(order.handoverId)) {
+      return NextResponse.json({ error: SHIPMENT_ORDER_ERROR }, { status: 409 });
     }
 
     // Argent rendu à l'acheteur : la commande est close. Sans ce contrôle, la

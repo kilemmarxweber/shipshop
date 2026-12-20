@@ -14,6 +14,7 @@ import {
   ORDER_UPDATED_STORAGE_KEY,
 } from "@/lib/order-events";
 import { orderStatusLabel } from "@/lib/order-status-label";
+import { SHIPMENT_SHORT_LABEL, type ShipmentStatus } from "@/lib/shipments/rules";
 import { useRequireSession } from "@/lib/use-require-session";
 import { cn, formatMoney } from "@/lib/utils";
 import { notifyWalletUpdated } from "@/lib/wallet-events";
@@ -32,6 +33,7 @@ type Order = {
   createdAt: string;
   product: { title: string; images: string[] };
   shop: { name: string };
+  handover?: { shipment?: { id: string; status: ShipmentStatus } | null } | null;
 };
 
 type Period = "7d" | "30d" | "90d" | "all";
@@ -103,6 +105,13 @@ const STATUS_TONE: Record<string, string> = {
   CANCELLED: "bg-muted/40 text-muted-foreground",
 };
 
+/** Étape de l'envoi vers une autre ville, tant que la commande est en cours. */
+const shipmentStep = (order: Order) =>
+  ["PAID", "OUT_FOR_DELIVERY"].includes(order.status) ? order.handover?.shipment?.status : undefined;
+
+const needsBuyer = (order: Order) =>
+  order.status === "AWAITING_CONFIRM" || ["QUOTED", "ARRIVED", "AT_PARTNER"].includes(shipmentStep(order) ?? "");
+
 function readOrders(period: Period, tab: Tab) {
   return fetchJson<{ orders?: Order[]; error?: string }>(
     `/api/orders?period=${period}&status=${tab}`,
@@ -148,14 +157,8 @@ export default function OrdersPage() {
         return;
       }
       const list = data?.orders ?? [];
-      // À confirmer d'abord : c'est l'acheteur qui doit agir.
-      list.sort((a, b) =>
-        a.status === "AWAITING_CONFIRM"
-          ? -1
-          : b.status === "AWAITING_CONFIRM"
-            ? 1
-            : 0,
-      );
+      // À confirmer ou à accepter d'abord : c'est l'acheteur qui doit agir.
+      list.sort((a, b) => Number(needsBuyer(b)) - Number(needsBuyer(a)));
       setOrders(list);
     },
     [period, tab],
@@ -340,6 +343,7 @@ export default function OrdersPage() {
         <ul className="space-y-2">
           {orders.map((o) => {
             const canCancel = CANCELLABLE.has(o.status);
+            const step = shipmentStep(o);
             const total = o.totalCents ?? o.amountCents;
             return (
               <li
@@ -362,7 +366,9 @@ export default function OrdersPage() {
                     <p className="text-[11px] text-muted-foreground">
                       {o.shop.name} · {formatMoney(total, o.currency)}
                       {o.fulfillmentType === "DELIVERY"
-                        ? " · Livraison"
+                        ? o.handover?.shipment
+                          ? " · Envoi vers une autre ville"
+                          : " · Livraison"
                         : o.fulfillmentType === "PICKUP"
                           ? " · Retrait"
                           : ""}
@@ -374,10 +380,10 @@ export default function OrdersPage() {
                     href={`/orders/${o.id}`}
                     className={cn(
                       "rounded-lg px-2 py-1 text-[10px] font-bold",
-                      STATUS_TONE[o.status],
+                      STATUS_TONE[step === "QUOTED" ? "AWAITING_CONFIRM" : o.status],
                     )}
                   >
-                    {orderStatusLabel(t, o.status)}
+                    {step ? SHIPMENT_SHORT_LABEL[step] : orderStatusLabel(t, o.status)}
                   </Link>
                   {canCancel && tab === "active" ? (
                     <button

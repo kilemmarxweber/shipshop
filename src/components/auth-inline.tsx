@@ -6,11 +6,13 @@ import { authClient } from "@/lib/auth-client";
 import { mapAuthError } from "@/lib/auth-errors";
 import { emailFromPhone, registerSchema } from "@/lib/auth-register";
 import { useDeviceCountryIso } from "@/lib/device-country";
+import { usePageMediaHold } from "@/lib/page-media-session";
 import {
   isValidContactPhone,
   looksLikeEmail,
   looksLikeEmailInput,
 } from "@/lib/phone";
+import { showWelcome } from "@/lib/welcome";
 import { BirthDateField } from "@/components/birth-date-field";
 import { useI18n } from "@/components/i18n-provider";
 import { PhoneField } from "@/components/phone-field";
@@ -21,10 +23,13 @@ import { Label } from "@/components/ui/label";
 
 type Props = {
   onSuccess?: () => void;
+  /** Ouvert dans une feuille par-dessus le mur : son et vidéos en pause. */
+  holdMedia?: boolean;
 };
 
-export function AuthInline({ onSuccess }: Props) {
+export function AuthInline({ onSuccess, holdMedia = false }: Props) {
   const { t } = useI18n();
+  usePageMediaHold(holdMedia);
   const [mode, setMode] = useState<"in" | "up">("in");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -84,7 +89,7 @@ export function AuthInline({ onSuccess }: Props) {
         toast.error(mapAuthError(result.error, t, t("auth.registerFailed")));
         return;
       }
-      toast.success(t("auth.registerWelcome"));
+      showWelcome({ name: account.name, noPhone: false });
       onSuccess?.();
       return;
     }

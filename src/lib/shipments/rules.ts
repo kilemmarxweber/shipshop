@@ -1,0 +1,315 @@
+/**
+ * Expédition entre villes : étapes, actions permises et montants. Fonctions
+ * pures, copiées telles quelles dans l'app mobile (src/shipments.ts).
+ *
+ * L'argent du transport est versé à la boutique dès que le client a accepté le
+ * prix et payé : c'est elle qui paie le transporteur. Il est rendu en entier
+ * si l'envoi est annulé avant la remise au transporteur.
+ *
+ * À l'arrivée, un partenaire ShipShop de la ville reçoit le colis : le client
+ * vient le chercher, ou paie une livraison à domicile. Cet argent-là est gardé
+ * jusqu'à la réception, comme toute livraison locale. Sans partenaire dans la
+ * ville, le client retire son colis auprès du transporteur.
+ */
+import type { ShipmentQuoteStatus, ShipmentStatus } from "@/generated/prisma/enums";
+
+import type { WeightEstimate } from "@/lib/product-measures";
+import type { DeliveryKind, Parcel, TransportMode } from "@/lib/transport/rules";
+
+export type { ShipmentQuoteStatus, ShipmentStatus };
+
+export const SHIPMENT_STATUS_LABEL: Record<ShipmentStatus, string> = {
+  TO_WEIGH: "À peser",
+  QUOTED: "Accord du client attendu",
+  DECLINED: "Prix refusé",
+  READY: "À remettre au transporteur",
+  IN_TRANSIT: "En route",
+  ARRIVED: "Arrivé à destination",
+  AT_PARTNER: "Chez le partenaire",
+  TO_DELIVER: "Livreur à affecter",
+  DELIVERING: "En livraison",
+  RECEIVED: "Reçu",
+  CANCELLED: "Annulé",
+};
+
+/** Ce que voit le client, du point de vue de ce qu'il attend ou doit faire. */
+export const SHIPMENT_BUYER_LABEL: Record<ShipmentStatus, string> = {
+  TO_WEIGH: "La boutique prépare et pèse votre colis",
+  QUOTED: "Prix du transport à accepter",
+  DECLINED: "Prix refusé : la boutique peut en proposer un autre",
+  READY: "Transport payé : la boutique remet le colis au transporteur",
+  IN_TRANSIT: "Votre colis est en route",
+  ARRIVED: "Votre colis est arrivé dans votre ville",
+  AT_PARTNER: "Votre colis vous attend au point de retrait",
+  TO_DELIVER: "Livraison payée : un livreur va être choisi",
+  DELIVERING: "Un livreur s’occupe de votre colis",
+  RECEIVED: "Colis reçu",
+  CANCELLED: "Envoi annulé",
+};
+
+/** Version courte, pour la liste des commandes du client. */
+export const SHIPMENT_SHORT_LABEL: Record<ShipmentStatus, string> = {
+  TO_WEIGH: "Pesée en cours",
+  QUOTED: "Transport à accepter",
+  DECLINED: "Prix refusé",
+  READY: "Transport payé",
+  IN_TRANSIT: "En route",
+  ARRIVED: "Arrivé",
+  AT_PARTNER: "À retirer",
+  TO_DELIVER: "Livraison payée",
+  DELIVERING: "En livraison",
+  RECEIVED: "Reçu",
+  CANCELLED: "Annulé",
+};
+
+/** Colis parti : plus d'annulation par le client, transport plus remboursé d'office. */
+export const SHIPPED: ReadonlySet<ShipmentStatus> = new Set([
+  "IN_TRANSIT",
+  "ARRIVED",
+  "AT_PARTNER",
+  "TO_DELIVER",
+  "DELIVERING",
+  "RECEIVED",
+]);
+/** Étapes que suit le partenaire de destination, de l'attente à la remise. */
+export const PARTNER_STATUSES: readonly ShipmentStatus[] = [
+  "IN_TRANSIT",
+  "ARRIVED",
+  "AT_PARTNER",
+  "TO_DELIVER",
+  "DELIVERING",
+];
+export const OPEN_SHIPMENTS: readonly ShipmentStatus[] = [
+  "TO_WEIGH",
+  "QUOTED",
+  "DECLINED",
+  "READY",
+  ...PARTNER_STATUSES,
+];
+
+export const SHIPMENT_EVENTS = {
+  CREATED: "Commande confirmée",
+  QUOTED: "Poids et prix du transport confirmés",
+  WITHDRAWN: "Prix retiré par la boutique",
+  ACCEPTED: "Transport accepté et payé",
+  DECLINED: "Prix du transport refusé",
+  HANDED_OVER: "Colis remis au transporteur",
+  ARRIVED: "Colis arrivé dans la ville de destination",
+  PARTNER_SET: "Partenaire de destination désigné",
+  PARTNER_REMOVED: "Retrait auprès du transporteur",
+  PARTNER_RECEIVED: "Colis reçu par le partenaire local",
+  DELIVERY_PAID: "Livraison à domicile demandée et payée",
+  DELIVERY_REFUNDED: "Livraison à domicile annulée et remboursée",
+  COURIER_ASSIGNED: "Livreur local affecté",
+  COURIER_PICKED_UP: "Colis récupéré par le livreur",
+  OUT_FOR_DELIVERY: "Livraison en cours",
+  DELIVERED: "Colis remis par le livreur",
+  DELIVERY_FAILED: "Échec de la livraison",
+  BACK_AT_PARTNER: "Colis rapporté au point de retrait",
+  DELAYED: "Retard signalé",
+  PROBLEM: "Problème signalé",
+  RECEIVED: "Réception confirmée par le client",
+  CONTENT_CHANGED: "Article annulé : colis à peser de nouveau",
+  CANCELLED: "Envoi annulé",
+  REFUND_DUE: "Remboursement du transport en attente",
+  REFUNDED: "Transport remboursé",
+} as const;
+export type ShipmentEventType = keyof typeof SHIPMENT_EVENTS;
+
+export type ShipmentAction =
+  | "quote"
+  | "withdraw"
+  | "accept"
+  | "decline"
+  | "hand_over"
+  | "arrive"
+  | "set_partner"
+  | "partner_receive"
+  | "request_delivery"
+  | "cancel_delivery"
+  | "assign_courier"
+  | "problem"
+  | "receive"
+  | "refund";
+
+export type ShipmentRole = "BUYER" | "SHOP" | "PARTNER" | "TEAM";
+/** Auteur d'un événement : le livreur n'agit que sur sa course. */
+export type ShipmentActor = ShipmentRole | "COURIER";
+export const ACTOR_LABEL: Record<ShipmentActor, string> = {
+  BUYER: "client",
+  SHOP: "boutique",
+  PARTNER: "partenaire",
+  COURIER: "livreur",
+  TEAM: "équipe ShipShop",
+};
+
+type Rule = { roles: readonly ShipmentRole[]; from: readonly ShipmentStatus[] };
+
+const SHOP: readonly ShipmentRole[] = ["SHOP", "TEAM"];
+const PARTNER: readonly ShipmentRole[] = ["PARTNER", "TEAM"];
+
+const RULES: Record<ShipmentAction, Rule> = {
+  // READY : le transporteur a trouvé un poids plus élevé, complément à faire accepter.
+  quote: { roles: SHOP, from: ["TO_WEIGH", "QUOTED", "DECLINED", "READY"] },
+  withdraw: { roles: SHOP, from: ["QUOTED"] },
+  accept: { roles: ["BUYER"], from: ["QUOTED"] },
+  decline: { roles: ["BUYER"], from: ["QUOTED"] },
+  hand_over: { roles: SHOP, from: ["READY"] },
+  arrive: { roles: SHOP, from: ["IN_TRANSIT"] },
+  // Colis pas encore chez un partenaire : l'équipe peut en désigner un autre.
+  set_partner: { roles: ["TEAM"], from: ["IN_TRANSIT", "ARRIVED"] },
+  // Dès le départ : le partenaire peut avoir le colis avant que la boutique signale l'arrivée.
+  partner_receive: { roles: PARTNER, from: ["IN_TRANSIT", "ARRIVED"] },
+  request_delivery: { roles: ["BUYER"], from: ["AT_PARTNER"] },
+  cancel_delivery: { roles: ["BUYER", ...PARTNER], from: ["TO_DELIVER", "DELIVERING"] },
+  assign_courier: { roles: PARTNER, from: ["TO_DELIVER", "DELIVERING"] },
+  problem: { roles: ["SHOP", ...PARTNER], from: ["READY", ...PARTNER_STATUSES] },
+  // Dès le départ : la boutique peut oublier de signaler l'arrivée.
+  receive: { roles: ["BUYER"], from: PARTNER_STATUSES },
+  // Avant la remise, annuler la commande rembourse déjà : ceci est l'exception, après.
+  refund: { roles: ["TEAM"], from: [...PARTNER_STATUSES, "RECEIVED", "CANCELLED"] },
+};
+
+export const roleCan = (action: ShipmentAction, role: ShipmentRole) => RULES[action].roles.includes(role);
+
+export const canAct = (action: ShipmentAction, role: ShipmentRole, status: ShipmentStatus) =>
+  roleCan(action, role) && RULES[action].from.includes(status);
+
+export type ShipmentFacts = {
+  /** Transport payé et non rendu. */
+  paidCents: number;
+  hasPartner: boolean;
+  /** Le livreur a le colis, ou l'a déjà remis. */
+  parcelOut: boolean;
+  /** Un livreur s'est déplacé, puis a rapporté le colis. */
+  tripMade: boolean;
+};
+
+/** Pourquoi une action, permise à cette étape, ne l'est pas pour ce colis. Null : elle l'est. */
+export function blockedBy(action: ShipmentAction, role: ShipmentRole, facts: ShipmentFacts): string | null {
+  if (action === "refund" && facts.paidCents <= 0) return "Aucun transport payé à rembourser";
+  if (action === "partner_receive" && !facts.hasPartner) return "Aucun partenaire n'est désigné pour ce colis";
+  if (action === "assign_courier" || action === "cancel_delivery") {
+    if (facts.parcelOut) return "Le livreur a déjà le colis : attends son retour ou la remise au client";
+    if (action === "cancel_delivery" && role === "BUYER" && facts.tripMade) {
+      return "Un livreur s'est déjà déplacé : vois avec le point de retrait pour la suite";
+    }
+  }
+  return null;
+}
+
+/** Actions à proposer. */
+export function allowedActions(role: ShipmentRole, status: ShipmentStatus, facts: ShipmentFacts) {
+  return (Object.keys(RULES) as ShipmentAction[]).filter(
+    (action) => canAct(action, role, status) && !blockedBy(action, role, facts),
+  );
+}
+
+type OrderOnTheWay = {
+  courierId: string | null;
+  courierPickedUpAt: Date | string | null;
+  deliveryStage: string | null;
+  pickupReceipt: { scannedAt?: Date | string | null } | null;
+};
+
+/** Où en est la livraison à domicile, d'après les commandes encore ouvertes du colis. */
+export function courierFacts(orders: readonly OrderOnTheWay[]) {
+  const back = (order: OrderOnTheWay) => order.deliveryStage === "RETURNED";
+  const out = orders.filter((order) => order.courierId && order.courierPickedUpAt);
+  return {
+    parcelOut: out.some((order) => !back(order)) || orders.some((order) => order.pickupReceipt?.scannedAt),
+    tripMade: out.some(back),
+  };
+}
+
+type QuoteMoney = { status: ShipmentQuoteStatus; dueCents: number };
+
+/** Transport payé et non rendu : devis d'origine et compléments acceptés. */
+export const paidCents = (quotes: readonly QuoteMoney[]) =>
+  quotes.reduce((sum, quote) => sum + (quote.status === "ACCEPTED" ? quote.dueCents : 0), 0);
+
+/** Étape où revenir quand aucun prix n'attend plus de réponse. */
+export const restingStatus = (paid: number, declined = false): ShipmentStatus =>
+  paid > 0 ? "READY" : declined ? "DECLINED" : "TO_WEIGH";
+
+export type ShipmentQuoteView = {
+  id: string;
+  status: ShipmentQuoteStatus;
+  mode: TransportMode;
+  providerName: string | null;
+  parcels: Parcel[];
+  weightGrams: number;
+  billableGrams: number;
+  /** Null : montant demandé par le transporteur, saisi par la boutique. */
+  pricePerKgCents: number | null;
+  amountCents: number;
+  /** À payer en acceptant : le total, ou le complément si une partie est déjà payée. */
+  dueCents: number;
+  currency: string;
+  minDays: number | null;
+  maxDays: number | null;
+  note: string | null;
+  refundDeadline: string | null;
+};
+
+/** Livraison à domicile depuis le point de retrait. */
+export type FinalDeliveryView = {
+  /** Payée par le client et gardée jusqu'à la réception. 0 : pas demandée. */
+  paidCents: number;
+  currency: string;
+  address: string | null;
+  commune: string | null;
+  courier: { name: string; phone: string | null; stage: string; stageLabel: string } | null;
+};
+
+/** Livraison à domicile proposée au client ; montant exact. */
+export type DeliveryOfferView = { cents: number; currency: string; commune: string };
+
+/** Livreur du partenaire, le plus adapté d'abord. */
+export type CourierOption = {
+  id: string;
+  name: string;
+  phone: string;
+  activeOrders: number;
+  distanceKm: number;
+  etaMinutes: number;
+};
+
+/** Expédition telle que l'API l'envoie à chacun : client, boutique, partenaire, équipe. */
+export type ShipmentView = {
+  id: string;
+  /** QR à montrer au livreur du partenaire. */
+  handoverId: string;
+  role: ShipmentRole;
+  status: ShipmentStatus;
+  kind: DeliveryKind;
+  from: string;
+  to: string;
+  preferredMode: TransportMode;
+  shop: { id: string; name: string; logoUrl: string | null };
+  /** Partenaire de la ville d'arrivée. Null : retrait auprès du transporteur. */
+  partner: { id: string; name: string; address: string; phone: string | null } | null;
+  delivery: FinalDeliveryView;
+  /** Coordonnées du client : jamais renvoyées au client lui-même. */
+  recipient: { name: string; phone: string | null; address: string | null } | null;
+  orders: { id: string; title: string; image: string | null; quantity: number }[];
+  estimatedWeight: WeightEstimate;
+  /** Poids confirmé ; le partenaire le voit, sans le prix du transport. */
+  parcel: { weightGrams: number; count: number } | null;
+  quote: ShipmentQuoteView | null;
+  paidCents: number;
+  refundedCents: number;
+  refundDueCents: number;
+  currency: string | null;
+  carrierReference: string | null;
+  createdAt: string;
+  events: {
+    id: string;
+    label: string;
+    note: string | null;
+    reference: string | null;
+    by: ShipmentActor | null;
+    createdAt: string;
+  }[];
+  actions: ShipmentAction[];
+};

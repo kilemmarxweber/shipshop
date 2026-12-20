@@ -11,6 +11,7 @@ import { normalizeShopSocials, shopSocialBodySchema } from "@/lib/shop-social";
 import { ensureSellerMembership } from "@/lib/system-org";
 import { isPublicUploadPath } from "@/lib/upload-url";
 import { slugify } from "@/lib/utils";
+import { refuseWorkAccountShop } from "@/lib/work-account";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { accountCountryIso, refuseUnderageSeller } from "@/lib/age.server";
@@ -83,6 +84,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 
+  const work = await refuseWorkAccountShop(session.user.id);
+  if (work) return work;
   const underage = await refuseUnderageSeller(session.user.id);
   if (underage) return underage;
 

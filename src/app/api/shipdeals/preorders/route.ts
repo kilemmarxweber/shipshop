@@ -28,6 +28,7 @@ import { runRefundDueJob } from "@/lib/shipdeal-preorder/refund-due-job";
 import { markReady } from "@/lib/shipdeal-preorder/service";
 import { isPreorderStage } from "@/lib/shipdeal-preorder/stages";
 import { assertCanManageShop } from "@/lib/shop-access";
+import { refuseWorkAccountPurchase } from "@/lib/work-account";
 
 export async function GET(req: Request) {
   const session = await getSession();
@@ -73,6 +74,8 @@ export async function POST(req: Request) {
   const session = await getSession();
   if (!session) return unauthorized();
   const userId = session.user.id;
+  const refused = await refuseWorkAccountPurchase(userId);
+  if (refused) return refused;
   const body = await readJson(req, schema);
   if (!body.ok) return body.response;
   const input = body.data;

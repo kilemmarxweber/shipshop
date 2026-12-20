@@ -38,7 +38,11 @@ export type Messages = {
     registerSubmit: string;
     registerSubmitting: string;
     hasAccount: string;
-    registerWelcome: string;
+    welcomeTitle: string;
+    welcomeLead: string;
+    welcomeCta: string;
+    welcomeContinue: string;
+    welcomePhoneNote: string;
     registerFailed: string;
     accountDisabled: string;
     forgotLink: string;
@@ -217,6 +221,9 @@ export type Messages = {
     share: string;
     messageSeller: string;
     likeFailed: string;
+    favAdd: string;
+    favRemove: string;
+    favFailed: string;
     likeSent: string;
     likeRemoved: string;
     conversationFailed: string;
@@ -863,7 +870,12 @@ const fr: Messages = {
     registerSubmit: "S'inscrire",
     registerSubmitting: "Création…",
     hasAccount: "Déjà un compte ?",
-    registerWelcome: "Compte créé — portefeuille prêt",
+    welcomeTitle: "Compte créé !",
+    welcomeLead: "Bienvenue sur ShipShop,",
+    welcomeCta: "Découvrir ShipFeed",
+    welcomeContinue: "Continuer",
+    welcomePhoneNote:
+      "Pense à ajouter ton vrai numéro WhatsApp dans ton profil.",
     registerFailed: "Inscription impossible",
     accountDisabled: "Compte désactivé — contenu interdit",
     forgotLink: "Mot de passe oublié ?",
@@ -1047,6 +1059,9 @@ const fr: Messages = {
     share: "Partager",
     messageSeller: "Message au vendeur",
     likeFailed: "Impossible d'aimer",
+    favAdd: "Ajouter aux favoris",
+    favRemove: "Retirer des favoris",
+    favFailed: "Favori non enregistré. Réessaie.",
     likeSent: "Like envoyé au vendeur",
     likeRemoved: "Like retiré — message vendeur annulé",
     conversationFailed: "Impossible d'ouvrir la conversation",
@@ -1704,7 +1719,12 @@ const en: Messages = {
     registerSubmit: "Sign up",
     registerSubmitting: "Creating…",
     hasAccount: "Already have an account?",
-    registerWelcome: "Account created — wallet ready",
+    welcomeTitle: "Account created!",
+    welcomeLead: "Welcome to ShipShop,",
+    welcomeCta: "Discover ShipFeed",
+    welcomeContinue: "Continue",
+    welcomePhoneNote:
+      "Remember to add your real WhatsApp number in your profile.",
     registerFailed: "Sign-up failed",
     accountDisabled: "Account disabled — prohibited content",
     forgotLink: "Forgot password?",
@@ -1886,6 +1906,9 @@ const en: Messages = {
     share: "Share",
     messageSeller: "Message seller",
     likeFailed: "Could not like",
+    favAdd: "Add to favourites",
+    favRemove: "Remove from favourites",
+    favFailed: "Favourite not saved. Try again.",
     likeSent: "Like sent to seller",
     likeRemoved: "Like removed — seller message cancelled",
     conversationFailed: "Could not open conversation",
@@ -2540,7 +2563,12 @@ const pt: Messages = {
     registerSubmit: "Registar",
     registerSubmitting: "A criar…",
     hasAccount: "Já tem conta?",
-    registerWelcome: "Conta criada — carteira pronta",
+    welcomeTitle: "Conta criada!",
+    welcomeLead: "Bem-vindo ao ShipShop,",
+    welcomeCta: "Descobrir o ShipFeed",
+    welcomeContinue: "Continuar",
+    welcomePhoneNote:
+      "Não te esqueças de adicionar o teu número WhatsApp real no perfil.",
     registerFailed: "Não foi possível registar",
     accountDisabled: "Conta desativada — conteúdo proibido",
     forgotLink: "Esqueceu a palavra-passe?",
@@ -2723,6 +2751,9 @@ const pt: Messages = {
     share: "Partilhar",
     messageSeller: "Mensagem ao vendedor",
     likeFailed: "Não foi possível gostar",
+    favAdd: "Adicionar aos favoritos",
+    favRemove: "Remover dos favoritos",
+    favFailed: "Favorito não guardado. Tenta de novo.",
     likeSent: "Gosto enviado ao vendedor",
     likeRemoved: "Gosto removido — mensagem ao vendedor cancelada",
     conversationFailed: "Não foi possível abrir a conversa",

@@ -184,7 +184,7 @@ export function ProductCommentsSheet({
           </form>
         ) : (
           <div className="border-t border-border p-3">
-            <AuthInline />
+            <AuthInline holdMedia />
           </div>
         )}
       </SheetContent>

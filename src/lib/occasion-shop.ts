@@ -6,6 +6,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { assertUniqueShopName } from "@/lib/shop-name";
 import { ensureMembership } from "@/lib/system-org";
 import { slugify } from "@/lib/utils";
+import { workAccount, workShopMessage } from "@/lib/work-account";
 
 export async function assertKycApproved(userId: string) {
   const kyc = await withDbRetry(() =>
@@ -108,6 +109,10 @@ export async function ensureOccasionShop(
       }),
     );
   }
+
+  // Livreur ou partenaire : pas de vitrine non plus (celle d'avant reste).
+  const work = await workAccount(userId);
+  if (!work.canOpenShop) throw new Error(workShopMessage(work));
 
   const { sellerStatus, sellerMinAge } = await loadSellerAge(userId);
   if (sellerRefused(sellerStatus)) {

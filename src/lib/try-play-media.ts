@@ -119,6 +119,15 @@ export function haltTrackedFeedMedia() {
   });
 }
 
+/** Connexion ou « Compte créé ! » ouverts : rien ne démarre, même sur un clic. */
+let playbackHeld = false;
+
+export function holdFeedPlayback(on: boolean) {
+  playbackHeld = on;
+  // Annule aussi les play() en vol.
+  if (on) haltTrackedFeedMedia();
+}
+
 /**
  * Un seul son : mute tout sauf `keep`.
  * Pas de rewind — le seek en rafale au scroll crash / redemande un clic.
@@ -228,7 +237,7 @@ export function pickFrontRowLeft<T extends { top: number; left: number; score: n
 /** 1re card vraiment à l’écran (gauche de la rangée). Sinon on attend. */
 export function playFirstVisibleFeedSound(): string | null {
   if (typeof document === "undefined") return null;
-  if (autoSoundSuspended) return null;
+  if (autoSoundSuspended || playbackHeld) return null;
   const vh = window.innerHeight;
   const cards = [
     ...document.querySelectorAll<HTMLElement>(
@@ -324,6 +333,7 @@ export function bumpFeedPlayGeneration() {
 }
 
 async function ensureExclusivePlay(el: HTMLMediaElement) {
+  if (playbackHeld) return false;
   const epoch = mediaEpoch;
   const gen = ++playGen;
   trackFeedMedia(el);
@@ -435,6 +445,7 @@ export async function tryPlayMedia(
   el: HTMLMediaElement,
   wantSound: boolean,
 ) {
+  if (playbackHeld) return false;
   const epoch = mediaEpoch;
   trackFeedMedia(el);
   const source = pickCardSoundSource(cardRootFor(el)) ?? el;

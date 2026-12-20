@@ -2,6 +2,7 @@
 
 import { CurrencyPicker } from "@/components/currency-picker";
 import { MediaUploader } from "@/components/media-uploader";
+import { ProductMeasuresFields } from "@/components/product-measures-fields";
 import { PageLoader } from "@/components/page-loader";
 import { ShipRewardsDashboard } from "@/components/shiprewards-dashboard";
 import { ShopPicker } from "@/components/shop-picker";
@@ -20,6 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
+import { measuresError, pickMeasures, type ProductMeasures } from "@/lib/product-measures";
 import { parseCurrency } from "@/lib/money";
 import { cn, formatMoney } from "@/lib/utils";
 import { Archive, CheckCircle2, Eye, Pencil, Trash2 } from "lucide-react";
@@ -28,7 +30,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
-type Product = {
+type Product = ProductMeasures & {
   id: string;
   title: string;
   description: string | null;
@@ -66,14 +68,27 @@ function SellerProductsInner() {
   const searchParams = useSearchParams();
   const [products, setProducts] = useState<Product[]>([]);
   const [shops, setShops] = useState<ShopOption[]>([]);
-  const [shopId, setShopId] = useState(searchParams.get("shopId") ?? "");
   const [platform, setPlatform] = useState(false);
-  const [tab, setTab] = useState<Tab>("all");
+  // Boutique et filtre viennent de l'adresse : Next garde la page en mémoire,
+  // un état initial resterait sur l'ancien choix à la visite suivante.
+  const shopId = searchParams.get("shopId") ?? "";
+  const wanted = searchParams.get("tab");
+  const tab: Tab = wanted && Object.hasOwn(STATUS_LABEL, wanted) ? (wanted as Tab) : "all";
   const [editing, setEditing] = useState<Product | null>(null);
   const [busy, setBusy] = useState(false);
   const [republishOpen, setRepublishOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const { confirm, ConfirmDialog } = useConfirmDialog();
+
+  function show(next: { shopId?: string; tab?: Tab }) {
+    const params = new URLSearchParams();
+    const shop = next.shopId ?? shopId;
+    const status = next.tab ?? tab;
+    if (shop) params.set("shopId", shop);
+    if (status !== "all") params.set("tab", status);
+    const query = params.toString();
+    window.history.replaceState(null, "", `/shops/products${query ? `?${query}` : ""}`);
+  }
 
   async function load(selected = shopId) {
     const params = new URLSearchParams({ mine: "1" });
@@ -135,6 +150,11 @@ function SellerProductsInner() {
       toast.error("Ajoutez au moins une image ou une vidéo");
       return;
     }
+    const invalid = measuresError(editing);
+    if (invalid) {
+      toast.error(invalid);
+      return;
+    }
     setBusy(true);
     const { res, data } = await fetchJson<{ error?: string }>(
       `/api/products/${editing.id}`,
@@ -150,6 +170,7 @@ function SellerProductsInner() {
           category: editing.category,
           images: editing.images,
           location: editing.location,
+          ...pickMeasures(editing),
           status: editing.status,
         }),
       },
@@ -319,13 +340,7 @@ function SellerProductsInner() {
         shops={shops}
         value={shopId}
         allLabel="Toutes les boutiques"
-        onChange={(next) => {
-          setShopId(next);
-          const url = next
-            ? `/shops/products?shopId=${encodeURIComponent(next)}`
-            : "/shops/products";
-          router.replace(url);
-        }}
+        onChange={(next) => show({ shopId: next })}
       />
       {shopId ? <ShipRewardsDashboard shopId={shopId} /> : null}
 
@@ -342,7 +357,7 @@ function SellerProductsInner() {
           <button
             key={key}
             type="button"
-            onClick={() => setTab(key)}
+            onClick={() => show({ tab: key })}
             className={cn(
               "rounded-lg px-2.5 py-1.5 text-[11px] font-semibold",
               tab === key
@@ -573,6 +588,10 @@ function SellerProductsInner() {
                   />
                 </div>
               </div>
+              <ProductMeasuresFields
+                value={editing}
+                onChange={(changed) => setEditing({ ...editing, ...changed })}
+              />
               <div className="space-y-1">
                 <Label>Statut</Label>
                 <select

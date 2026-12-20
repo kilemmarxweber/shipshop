@@ -1,5 +1,6 @@
-import type { FulfillmentType, Prisma } from "@/generated/prisma/client";
+import type { FulfillmentType, Prisma, TransportMode } from "@/generated/prisma/client";
 import { composeAddress } from "@/lib/address";
+import { creditCompanyDelivery } from "@/lib/company-wallet/ledger";
 import { recordFunnelEvent } from "@/lib/commerce-funnel";
 import { findBestCourier, formatCourierAssignNote } from "@/lib/courier-match";
 import { buildHandoverQrPayload } from "@/lib/handover";
@@ -35,7 +36,8 @@ import {
 } from "@/lib/platform-fees";
 import { creditTreasury } from "@/lib/platform-ledger";
 import { resolveCity } from "@/lib/geo/cities";
-import { quoteShipping } from "@/lib/shipping";
+import { lockForCancel, onOrderCancelled } from "@/lib/shipments/money";
+import { chooseMode, openShipment, planDelivery } from "@/lib/shipments/plan";
 import {
     grantShipCashOnEscrow,
     rewardFeeBps,
@@ -53,6 +55,7 @@ import {
     onShipDealOrderSettled,
 } from "@/lib/shipdeal-preorder/settle";
 import { shopMonthGmvUsdCents } from "@/lib/shop-volume";
+import type { TransportEstimate } from "@/lib/transport/service";
 import { applyBucketDelta, drainBucketsData } from "@/lib/wallet-buckets";
 
 type Tx = Prisma.TransactionClient;
@@ -88,6 +91,8 @@ export type PurchaseFulfillment = {
   contactPhone?: string | null;
   optionColor?: string | null;
   optionSize?: string | null;
+  /** Envoi vers une autre ville : moyen choisi. Le transport se paie après la pesée. */
+  transportMode?: TransportMode | null;
 };
 
 export type PurchaseOpts = {
@@ -364,6 +369,7 @@ export async function purchaseProduct(
   const deliveryParcelle = fulfillment.deliveryParcelle?.trim() || null;
   let deliveryCityId: string | null = null;
   let autoCourierNote: string | null = null;
+  let trip: { estimate: TransportEstimate; mode: TransportMode } | null = null;
 
   if (opts?.skipShippingQuote) {
     shippingCents = opts.shippingCents ?? 0;
@@ -380,15 +386,27 @@ export async function purchaseProduct(
       avenue: deliveryAvenue,
       parcelle: deliveryParcelle,
     });
-    if (!opts?.skipShippingQuote) {
-      const quote = await quoteShipping({
-        shopId: product.shopId,
-        cityId: fulfillment.deliveryCityId,
-        city: deliveryCity,
-        commune: deliveryCommune,
-        lat: fulfillment.deliveryLat,
-        lng: fulfillment.deliveryLng,
-      });
+    const plan = opts?.skipShippingQuote
+      ? null
+      : await planDelivery({
+          shopId: product.shopId,
+          cityId: fulfillment.deliveryCityId,
+          city: deliveryCity,
+          commune: deliveryCommune,
+          lat: fulfillment.deliveryLat,
+          lng: fulfillment.deliveryLng,
+        });
+    if (plan?.trip) {
+      // Autre ville : ni zone ni livreur local. La boutique pèse le colis, puis
+      // le client accepte et paie le transport (lib/shipments).
+      if (!product.shop.ownerUserId) {
+        throw new Error("Cette boutique ne peut pas encore envoyer de colis vers une autre ville");
+      }
+      trip = { estimate: plan.trip, mode: chooseMode(plan.trip, fulfillment.transportMode) };
+      deliveryCityId = plan.trip.to.id;
+      distanceKm = plan.trip.distanceKm;
+    } else if (plan?.local) {
+      const quote = plan.local;
       shippingCents = quote.shippingCents;
       distanceKm = quote.distanceKm;
       zoneId = quote.zoneId;
@@ -543,6 +561,20 @@ export async function purchaseProduct(
     },
   });
 
+  if (trip) {
+    await openShipment(tx, {
+      handoverId: handover.id,
+      shopId: product.shopId,
+      buyerId,
+      trip: trip.estimate,
+      mode: trip.mode,
+    });
+  }
+  // Les articles suivants du même colis partagent son expédition.
+  const shipped = trip
+    ? true
+    : Boolean(opts?.handoverId && (await tx.shipment.count({ where: { handoverId: opts.handoverId } })));
+
   await tx.deliveryEvent.create({
     data: {
       orderId: order.id,
@@ -550,6 +582,8 @@ export async function purchaseProduct(
       note:
         fulfillment.fulfillmentType === "PICKUP"
           ? "Payé et bloqué — prêt pour retrait. Le vendeur est payé à la réception."
+          : shipped
+            ? "Payé et bloqué — la boutique prépare et pèse le colis"
           : autoCourierNote
             ? `${autoCourierNote} · argent bloqué jusqu’à réception`
             : "Payé et bloqué — en attente d'un livreur",
@@ -641,6 +675,7 @@ async function refundOrderInternal(
     restoreStock?: boolean;
   },
 ) {
+  await lockForCancel(tx, orderId);
   const order = await tx.order.findUnique({
     where: { id: orderId },
     include: {
@@ -688,6 +723,9 @@ async function refundOrderInternal(
     }
     throw new Error("Commande non annulable / déjà remboursée");
   }
+  // Colis entre villes : rend le transport s'il n'est pas parti. Avant de lire
+  // le portefeuille du client, crédité par les deux remboursements.
+  await onOrderCancelled(tx, order, opts.actorUserId);
 
   const currency = parseCurrency(order.product.currency);
   const productRefund = refundProductCents(order);
@@ -797,21 +835,6 @@ async function refundOrderInternal(
     refundCents,
     shop: order.shop,
   };
-}
-
-/** Doublon de paiement : remboursement + restock. */
-export async function refundDuplicatePurchase(
-  tx: Tx,
-  buyerId: string,
-  orderId: string,
-) {
-  return refundOrderInternal(tx, orderId, {
-    buyerId,
-    actorUserId: buyerId,
-    toStatus: "REFUNDED",
-    note: "Remboursement auto — paiement en double synchronisé",
-    restoreStock: true,
-  });
 }
 
 /** Annulation client : remboursement + restore stock. */
@@ -926,14 +949,17 @@ export async function cancelOrderByVendor(
   };
 }
 
-/** Crédite le livreur (transport − 0,50 $US) — idempotent par commande. */
+/**
+ * Verse le transport, moins la part ShipShop : au livreur, ou à sa société
+ * s'il travaille pour un partenaire. Idempotent par commande.
+ */
 export async function releaseShippingToCourier(tx: Tx, orderId: string) {
   const order = await tx.order.findUnique({
     where: { id: orderId },
     include: {
       product: { select: { currency: true } },
       shop: { select: { fxCdfPerUsd: true, fxKwPerUsd: true } },
-      courier: { select: { id: true, userId: true } },
+      courier: { select: { id: true, userId: true, companyId: true } },
     },
   });
   if (!order || order.shippingCents <= 0) return null;
@@ -970,47 +996,55 @@ export async function releaseShippingToCourier(tx: Tx, orderId: string) {
     feeSettings.shippingFeeBps,
   );
 
-  if (!order.courier?.userId) {
+  if (order.courier?.companyId) {
+    await creditCompanyDelivery(tx, {
+      companyId: order.courier.companyId,
+      orderId: order.id,
+      courierId: order.courier.id,
+      cents: net,
+      currency,
+    });
+  } else if (order.courier?.userId) {
+    const wallet = await tx.wallet.upsert({
+      where: { userId: order.courier.userId },
+      create: { userId: order.courier.userId, balanceCents: 0, currency: "USD" },
+      update: {},
+    });
+    await lockWallet(tx, wallet.id);
+    const locked = await tx.wallet.findUnique({ where: { id: wallet.id } });
+    if (!locked) throw new Error("Portefeuille livreur introuvable");
+
+    if (net > 0) {
+      const newBalance = walletCents(locked, currency) + net;
+      await tx.wallet.update({
+        where: { id: locked.id },
+        data: applyBucketDelta(locked, currency, net, "COURIER"),
+      });
+      await tx.walletTransaction.create({
+        data: {
+          walletId: locked.id,
+          type: "COURIER_PAYOUT",
+          amountCents: net,
+          currency,
+          balanceAfterCents: newBalance,
+          provider: "INTERNAL",
+          status: "SUCCESS",
+          reference: `CRR-${order.id.slice(0, 8)}`,
+          metadata: {
+            orderId: order.id,
+            gross: order.shippingCents,
+            fee,
+            net,
+          },
+        },
+      });
+    }
+  } else {
     await tx.order.update({
       where: { id: order.id },
       data: { shippingFeePending: true, shippingFeeCents: fee },
     });
     return { pending: true, fee };
-  }
-
-  const wallet = await tx.wallet.upsert({
-    where: { userId: order.courier.userId },
-    create: { userId: order.courier.userId, balanceCents: 0, currency: "USD" },
-    update: {},
-  });
-  await lockWallet(tx, wallet.id);
-  const locked = await tx.wallet.findUnique({ where: { id: wallet.id } });
-  if (!locked) throw new Error("Portefeuille livreur introuvable");
-
-  if (net > 0) {
-    const newBalance = walletCents(locked, currency) + net;
-    await tx.wallet.update({
-      where: { id: locked.id },
-      data: applyBucketDelta(locked, currency, net, "COURIER"),
-    });
-    await tx.walletTransaction.create({
-      data: {
-        walletId: locked.id,
-        type: "COURIER_PAYOUT",
-        amountCents: net,
-        currency,
-        balanceAfterCents: newBalance,
-        provider: "INTERNAL",
-        status: "SUCCESS",
-        reference: `CRR-${order.id.slice(0, 8)}`,
-        metadata: {
-          orderId: order.id,
-          gross: order.shippingCents,
-          fee,
-          net,
-        },
-      },
-    });
   }
 
   if (fee > 0 || net > 0) {

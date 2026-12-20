@@ -1,6 +1,7 @@
 "use client";
 
 import { MediaUploader } from "@/components/media-uploader";
+import { ProductMeasuresFields } from "@/components/product-measures-fields";
 import { PageLoader } from "@/components/page-loader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
+import { measuresError, pickMeasures, type ProductMeasures } from "@/lib/product-measures";
 import { cn, formatMoney } from "@/lib/utils";
 import { Archive, Eye, Pencil, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
@@ -16,7 +18,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-type Product = {
+type Product = ProductMeasures & {
   id: string;
   title: string;
   description: string | null;
@@ -106,6 +108,11 @@ function AdminProductsInner() {
       toast.error("Ajoutez au moins une image ou une vidéo");
       return;
     }
+    const invalid = measuresError(editing);
+    if (invalid) {
+      toast.error(invalid);
+      return;
+    }
     setBusy(true);
     const { res, data } = await fetchJson<{ error?: string }>(
       `/api/products/${editing.id}`,
@@ -120,6 +127,7 @@ function AdminProductsInner() {
           category: editing.category,
           images: editing.images,
           location: editing.location,
+          ...pickMeasures(editing),
           status: editing.status,
         }),
       },
@@ -477,6 +485,10 @@ function AdminProductsInner() {
                   />
                 </div>
               </div>
+              <ProductMeasuresFields
+                value={editing}
+                onChange={(changed) => setEditing({ ...editing, ...changed })}
+              />
               <div className="space-y-1">
                 <Label>Statut</Label>
                 <select

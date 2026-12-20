@@ -168,7 +168,7 @@ export async function deliveryActivity(where: Prisma.OrderWhereInput): Promise<A
 }
 
 /** Compteurs par livreur (une seule requête groupée). */
-async function statsByCourier(courierIds: string[], extra: Prisma.OrderWhereInput = {}) {
+export async function statsByCourier(courierIds: string[], extra: Prisma.OrderWhereInput = {}) {
   const map = new Map<string, ActivityStats>();
   if (courierIds.length === 0) return map;
   const groups = await withDbRetry(() =>

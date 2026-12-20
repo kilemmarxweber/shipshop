@@ -14,6 +14,7 @@ import {
   shopSocialBodySchema,
 } from "@/lib/shop-social";
 import { slugify } from "@/lib/utils";
+import { refuseWorkAccountShop } from "@/lib/work-account";
 
 const schema = z
   .object({
@@ -37,6 +38,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 
+  const work = await refuseWorkAccountShop(session.user.id);
+  if (work) return work;
   const underage = await refuseUnderageSeller(session.user.id);
   if (underage) return underage;
 

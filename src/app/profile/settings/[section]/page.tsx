@@ -33,23 +33,30 @@ import {
   CircleCheck,
   CirclePlus,
   Clock,
+  Eye,
   EyeOff,
+  FilePen,
   FileText,
   Flag,
   Images,
   Info,
   Map,
   MessagesSquare,
+  Package,
   PackageX,
   Radio,
   Receipt,
+  Search,
   ShieldAlert,
+  ShoppingBag,
   ShieldCheck,
   Store,
   Tag,
   Trash2,
   Trophy,
+  Truck,
   Users,
+  UserRoundCog,
   UsersRound,
   Wallet,
   WandSparkles,
@@ -66,6 +73,7 @@ const TITLES = {
   edit: "Modifier le profil",
   privacy: "Confidentialité",
   content: "Préférences de contenu",
+  publications: "Paramètres des publications",
   display: "Affichage et langue",
   security: "Sécurité et autorisations",
   seller: "Outils vendeur",
@@ -75,6 +83,19 @@ const TITLES = {
 } as const;
 
 type Section = keyof typeof TITLES;
+
+/** Sous-page d'une autre section : le retour y ramène, pas à la racine. */
+const PARENT: Partial<Record<Section, Section>> = {
+  edit: "account",
+  hours: "seller",
+};
+
+const PUBLICATION_TABS: [string, string, string, LucideIcon][] = [
+  ["ACTIVE", "Publiés", "Visibles", Eye],
+  ["DRAFT", "Brouillons", "Pas encore visibles", FilePen],
+  ["HIDDEN", "Archivés", "Masqués", EyeOff],
+  ["SOLD", "Épuisés", "Plus de stock", Package],
+];
 
 const ADMIN_LINKS: [string, string, LucideIcon][] = [
   ["/shops/messaging", "Messagerie & SMS", MessagesSquare],
@@ -150,12 +171,14 @@ function AccountSection({ summary }: { summary: AccountSummary }) {
       {summary.badges.length > 0 ? <AccountBadges badges={summary.badges} /> : null}
       <SettingsSection title="Informations">
         <SettingsRow icon={Pencil} label="Modifier le profil" href="/profile/settings/edit" />
-        <SettingsRow
-          icon={ShieldCheck}
-          label="Vérification d’identité"
-          value={KYC_LABEL[summary.kycStatus]}
-          href="/kyc"
-        />
+        {summary.workOnly ? null : (
+          <SettingsRow
+            icon={ShieldCheck}
+            label="Vérification d’identité"
+            value={KYC_LABEL[summary.kycStatus]}
+            href="/kyc"
+          />
+        )}
         <SettingsRow icon={Wallet} label="Portefeuille" value={summary.balance} href="/wallet" />
       </SettingsSection>
       <DeleteAccountCard />
@@ -180,7 +203,10 @@ function AccountSection({ summary }: { summary: AccountSummary }) {
 
 export default function SettingsSectionPage() {
   const { section } = useParams<{ section: string }>();
-  usePageBack({ fallbackHref: "/profile/settings" });
+  const parent = PARENT[section as Section];
+  usePageBack({
+    fallbackHref: parent ? `/profile/settings/${parent}` : "/profile/settings",
+  });
   const { t } = useI18n();
   const { summary, reload } = useAccountSummary();
   if (!(section in TITLES)) notFound();
@@ -231,14 +257,58 @@ export default function SettingsSectionPage() {
             />
           </SettingsSection>
         );
+      case "publications":
+        return (
+          <>
+            <SettingsSection title="Publier">
+              {summary.isSeller ? (
+                <SettingsRow icon={ShoppingBag} label="Publier un article" href="/publish" />
+              ) : (
+                <SettingsRow icon={Building2} label="Ouvrir ma boutique" href="/onboarding" />
+              )}
+              <SettingsRow
+                icon={Search}
+                label="Je cherche"
+                value="Demande d’achat"
+                href="/wanted/new"
+              />
+            </SettingsSection>
+            {summary.isSeller ? (
+              <SettingsSection title="Visibilité de mes articles">
+                {PUBLICATION_TABS.map(([tab, label, hint, icon]) => (
+                  <SettingsRow
+                    key={tab}
+                    icon={icon}
+                    label={label}
+                    value={hint}
+                    href={`/shops/products?tab=${tab}`}
+                  />
+                ))}
+              </SettingsSection>
+            ) : null}
+            <SettingsSection title="Règles">
+              <SettingsRow icon={CircleCheck} label="Politique d’utilisation" href="/legal/utilisation" />
+              {summary.isSeller ? (
+                <SettingsRow icon={FileText} label="Conditions vendeur" href="/legal/vendeur" />
+              ) : null}
+            </SettingsSection>
+          </>
+        );
       case "seller":
         return (
           <>
             <SettingsSection title="Ma boutique">
               <SettingsRow icon={Tag} label="Mes produits" href="/shops/products" />
               <SettingsRow icon={Receipt} label="Commandes boutique" href="/shops/orders" />
+              <SettingsRow icon={Truck} label="Expéditions vers une autre ville" href="/shops/shipments" />
               <SettingsRow icon={Users} label="Contacts clients" href="/shops/contacts" />
+              <SettingsRow
+                icon={UserRoundCog}
+                label="Gestion des utilisateurs"
+                href="/shops/users"
+              />
               <SettingsRow icon={BarChart3} label="Rapports" href="/shops/reports" />
+              <SettingsRow icon={Rocket} label="ShipBoost" href="/seller/boost" />
               <SettingsRow
                 icon={Store}
                 label={summary.isOwner ? "Toutes les boutiques" : "Mes boutiques"}
@@ -252,7 +322,9 @@ export default function SettingsSectionPage() {
             </SettingsSection>
             <SettingsSection title="Nouveau">
               <SettingsRow icon={CirclePlus} label="Publier un produit" href="/publish" />
-              <SettingsRow icon={Building2} label="Créer mon Business" href="/onboarding" />
+              {summary.work?.canOpenShop === false ? null : (
+                <SettingsRow icon={Building2} label="Créer mon Business" href="/onboarding" />
+              )}
             </SettingsSection>
           </>
         );

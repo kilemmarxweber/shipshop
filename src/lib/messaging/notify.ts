@@ -21,6 +21,7 @@ import {
 } from "@/lib/messaging/templates";
 import { createAppNotice } from "@/lib/app-notice";
 import { formatMoney, shopFxRates } from "@/lib/money";
+import { partnerPickup, PICKUP_HANDOVER } from "@/lib/shipments/pickup";
 import { courierNetCents } from "@/lib/platform-fees";
 import { railLabel, type RailProvider } from "@/lib/payments/provider";
 import { reachablePhone } from "@/lib/phone";
@@ -320,6 +321,7 @@ export async function notifyCourierJob(orderId: string) {
         shop: true,
         courier: true,
         buyer: { select: { name: true } },
+        handover: PICKUP_HANDOVER,
       },
     }),
   );
@@ -334,6 +336,7 @@ export async function notifyCourierJob(orderId: string) {
   const courierUrl = `${appBase()}/courier`;
   const payload = {
     ...vars,
+    shop_name: partnerPickup(order.handover)?.name ?? vars?.shop_name ?? order.shop.name,
     courier_net: formatMoney(net, order.product.currency),
     courier_url: courierUrl,
   };

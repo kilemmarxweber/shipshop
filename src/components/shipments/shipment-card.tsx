@@ -1,0 +1,298 @@
+"use client";
+
+import { Bike, QrCode } from "lucide-react";
+import { useEffect, useEffectEvent, useState } from "react";
+import { toast } from "sonner";
+import { InsufficientFundsSheet } from "@/components/insufficient-funds-sheet";
+import { ShipButton } from "@/components/ship-button";
+import {
+  CallLink,
+  MODE_ICON,
+  PartnerPlace,
+  QuoteDetails,
+  RefundNotice,
+  ShipmentHistory,
+  ShipmentSteps,
+} from "@/components/shipments/parts";
+import { Textarea } from "@/components/ui/textarea";
+import { shipmentAction, type OrderShipment } from "@/lib/shipments/client";
+import { OPEN_SHIPMENTS, SHIPMENT_BUYER_LABEL, SHIPMENT_STATUS_LABEL, type ShipmentView } from "@/lib/shipments/rules";
+import { formatMoney } from "@/lib/utils";
+
+type Step = "main" | "decline" | "receive" | "delivery" | "cancel";
+
+/** Colis envoyé vers une autre ville, sur la page de la commande. */
+export function ShipmentCard({ shipment, onChanged }: { shipment: OrderShipment; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [step, setStep] = useState<Step>("main");
+  const [note, setNote] = useState("");
+  /** Solde insuffisant : de quoi recharger, puis refaire le même paiement. */
+  const [funds, setFunds] = useState<{ needed: number; balance: number; currency: string; retry: () => void } | null>(null);
+  const { quote, role, status, partner, delivery, offer } = shipment;
+  const buyer = role === "BUYER";
+  const can = (action: ShipmentView["actions"][number]) => shipment.actions.includes(action);
+  const open = OPEN_SHIPMENTS.includes(status);
+
+  // Prix proposé, départ, arrivée : la page suit sans être rechargée.
+  const refresh = useEffectEvent(() => {
+    if (document.visibilityState === "visible" && !busy) onChanged();
+  });
+  useEffect(() => {
+    if (!open) return;
+    const timer = window.setInterval(() => refresh(), 10_000);
+    return () => window.clearInterval(timer);
+  }, [open]);
+
+  async function run(body: object, done: string, currency = "USD") {
+    setBusy(true);
+    setError(null);
+    const answer = await shipmentAction(shipment.id, body);
+    setBusy(false);
+    if (answer.funds) {
+      setFunds({ ...answer.funds, currency, retry: () => void run(body, done, currency) });
+      return;
+    }
+    if (answer.error) {
+      setError(answer.error);
+      onChanged();
+      return;
+    }
+    setStep("main");
+    setNote("");
+    toast.success(done);
+    onChanged();
+  }
+
+  const accept = () =>
+    quote &&
+    run(
+      { action: "accept", quoteId: quote.id, dueCents: quote.dueCents },
+      "Transport payé : la boutique peut expédier",
+      quote.currency,
+    );
+
+  const Icon = MODE_ICON[quote?.mode ?? shipment.preferredMode];
+  return (
+    <section
+      aria-label="Envoi du colis"
+      className="mt-4 space-y-4 rounded-2xl border border-border bg-surface p-4"
+    >
+      <div className="flex items-start gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
+          <Icon aria-hidden className="size-5" />
+        </span>
+        <div className="min-w-0" role="status">
+          <h2 className="font-heading text-base leading-snug font-bold">
+            {buyer ? SHIPMENT_BUYER_LABEL[status] : SHIPMENT_STATUS_LABEL[status]}
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            {shipment.from} → {shipment.to}
+            {shipment.orders.length > 1 ? ` · ${shipment.orders.length} articles ensemble` : ""}
+          </p>
+        </div>
+      </div>
+
+      <ShipmentSteps status={status} />
+      <RefundNotice shipment={shipment} />
+
+      {status === "TO_WEIGH" && buyer ? (
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Vous recevrez une notification avec le poids et le prix exact du transport. Rien n’est débité sans votre
+          accord.
+        </p>
+      ) : null}
+
+      {quote && quote.status !== "REFUNDED" && quote.status !== "REFUND_DUE" ? (
+        <div className="space-y-3 rounded-xl bg-muted/50 p-3">
+          <QuoteDetails quote={quote} />
+          {shipment.paidCents > 0 && quote.status === "ACCEPTED" ? (
+            <p className="text-xs font-semibold text-trust">
+              Transport payé : {formatMoney(shipment.paidCents, quote.currency)}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {shipment.carrierReference && (!partner || status === "IN_TRANSIT") ? (
+        <p className="text-sm">
+          Référence du transporteur : <strong className="break-all">{shipment.carrierReference}</strong>
+        </p>
+      ) : null}
+
+      {status === "ARRIVED" && buyer ? (
+        <p className="text-sm leading-relaxed">
+          {partner
+            ? `${partner.name} va recevoir votre colis. Vous serez prévenu dès que vous pourrez le retirer.`
+            : `Récupérez le colis à ${shipment.to} auprès du transporteur${
+                shipment.carrierReference ? ", avec cette référence" : ""
+              }.`}
+        </p>
+      ) : null}
+
+      {partner && (status === "AT_PARTNER" || !buyer) && status !== "RECEIVED" && status !== "CANCELLED" ? (
+        <PartnerPlace partner={partner}>
+          {buyer ? <p className="text-xs">Ayez votre téléphone avec vous : vous confirmez la réception sur place.</p> : null}
+        </PartnerPlace>
+      ) : null}
+
+      {delivery.paidCents > 0 && status === "TO_DELIVER" ? (
+        <p className="text-sm leading-relaxed">
+          Livraison à domicile payée : {formatMoney(delivery.paidCents, delivery.currency)}.{" "}
+          {buyer ? `${partner?.name ?? "Le partenaire"} choisit un livreur, vous serez prévenu.` : ""}
+        </p>
+      ) : null}
+
+      {delivery.courier && status === "DELIVERING" ? (
+        <div className="space-y-3 rounded-xl bg-muted/50 p-3">
+          <div className="flex items-center gap-3 text-sm">
+            <Bike aria-hidden className="size-5 shrink-0 text-primary" />
+            <div className="min-w-0 flex-1">
+              <p className="font-bold break-words">{delivery.courier.name}</p>
+              <p className="text-muted-foreground">{delivery.courier.stageLabel}</p>
+            </div>
+            {delivery.courier.phone ? <CallLink phone={delivery.courier.phone} name={delivery.courier.name} /> : null}
+          </div>
+          {buyer && delivery.courier.stage !== "DELIVERED" ? (
+            <ShipButton
+              label="Montrer le QR au livreur"
+              icon={QrCode}
+              variant="ghost"
+              href={`/orders/ticket/${shipment.handoverId}`}
+            />
+          ) : null}
+        </div>
+      ) : null}
+
+      {error ? (
+        <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
+          {error}
+        </p>
+      ) : null}
+
+      {can("accept") && quote ? (
+        step === "decline" ? (
+          <div className="space-y-2">
+            <Textarea
+              value={note}
+              maxLength={300}
+              onChange={(event) => setNote(event.target.value)}
+              aria-label="Pourquoi refuser (facultatif)"
+              placeholder="Pourquoi ? Facultatif, la boutique le verra."
+              className="min-h-20 rounded-xl"
+            />
+            <ShipButton
+              label="Refuser ce prix"
+              variant="danger"
+              busy={busy}
+              onClick={() => void run({ action: "decline", quoteId: quote.id, note }, "Prix refusé : la boutique est prévenue")}
+            />
+            <ShipButton label="Revenir au prix" variant="ghost" disabled={busy} onClick={() => setStep("main")} />
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <ShipButton
+              label={`Accepter et payer ${formatMoney(quote.dueCents, quote.currency)}`}
+              variant="green"
+              busy={busy}
+              onClick={() => void accept()}
+            />
+            <ShipButton label="Refuser ce prix" variant="ghost" disabled={busy} onClick={() => setStep("decline")} />
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              La somme est versée à la boutique, qui paie le transporteur. Si l’envoi est annulé avant le départ du
+              colis, elle vous est rendue en entier.
+            </p>
+          </div>
+        )
+      ) : null}
+
+      {can("cancel_delivery") && buyer && step === "cancel" ? (
+        <div className="space-y-2 rounded-xl border border-border p-3">
+          <p className="text-sm">
+            {formatMoney(delivery.paidCents, delivery.currency)} reviennent sur votre portefeuille. Vous retirez alors le
+            colis{partner ? ` chez ${partner.name}, ${partner.address}` : ""}.
+          </p>
+          <ShipButton
+            label="Annuler la livraison"
+            variant="danger"
+            busy={busy}
+            onClick={() => void run({ action: "cancel_delivery" }, "Livraison annulée et remboursée")}
+          />
+          <ShipButton label="Garder la livraison" variant="ghost" disabled={busy} onClick={() => setStep("main")} />
+        </div>
+      ) : null}
+
+      {can("request_delivery") && offer && step === "delivery" ? (
+        <div className="space-y-2 rounded-xl border border-primary/35 bg-primary/10 p-3">
+          <p className="text-sm break-words">
+            Livraison à : <strong>{delivery.address ?? offer.commune}</strong>
+          </p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Tarif {offer.commune}. La somme est gardée par ShipShop et versée au livreur quand vous avez le colis.
+          </p>
+          <ShipButton
+            label={`Payer ${formatMoney(offer.cents, offer.currency)}`}
+            variant="green"
+            busy={busy}
+            onClick={() =>
+              void run(
+                { action: "request_delivery", cents: offer.cents, currency: offer.currency },
+                "Livraison payée : un livreur va être choisi",
+                offer.currency,
+              )
+            }
+          />
+          <ShipButton label="Je viens le chercher" variant="ghost" disabled={busy} onClick={() => setStep("main")} />
+        </div>
+      ) : can("request_delivery") && offer && step === "main" ? (
+        <ShipButton
+          label={`Me faire livrer · ${formatMoney(offer.cents, offer.currency)}`}
+          icon={Bike}
+          onClick={() => setStep("delivery")}
+        />
+      ) : null}
+
+      {can("receive") && (step === "main" || step === "receive" || step === "decline") ? (
+        step === "receive" ? (
+          <div className="space-y-2 rounded-xl border border-trust/40 bg-trust/10 p-3">
+            <p className="text-sm">
+              Confirmez seulement si vous avez le colis en main : la boutique sera payée et la commande terminée.
+            </p>
+            <ShipButton
+              label="Oui, j’ai le colis"
+              variant="green"
+              busy={busy}
+              onClick={() => void run({ action: "receive" }, "Réception confirmée, merci !")}
+            />
+            <ShipButton label="Pas encore" variant="ghost" disabled={busy} onClick={() => setStep("main")} />
+          </div>
+        ) : (
+          <ShipButton label="J’ai reçu mon colis" variant="green" onClick={() => setStep("receive")} />
+        )
+      ) : null}
+
+      {can("cancel_delivery") && buyer && step === "main" ? (
+        <ShipButton label="Annuler la livraison à domicile" variant="ghost" onClick={() => setStep("cancel")} />
+      ) : null}
+
+      {buyer ? null : (
+        <ShipButton label="Gérer l’expédition" variant="ghost" href={`/shops/shipments?id=${shipment.id}`} />
+      )}
+
+      <ShipmentHistory events={shipment.events} />
+
+      <InsufficientFundsSheet
+        open={funds !== null}
+        onOpenChange={(next) => !next && setFunds(null)}
+        neededCents={funds?.needed ?? 0}
+        balanceCents={funds?.balance ?? 0}
+        currency={funds?.currency}
+        onFunded={() => {
+          const retry = funds?.retry;
+          setFunds(null);
+          retry?.();
+        }}
+      />
+    </section>
+  );
+}

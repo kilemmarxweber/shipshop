@@ -9,6 +9,7 @@ import { renderNotice } from "./notice-text";
 const cases: [string, string, string][] = [
   ["/orders/abc", "orders", "orders"],
   ["/shops/orders", "orders", "orders"],
+  ["/shops/shipments?id=s1", "orders", "orders"],
   ["/shops/shipdeals", "messages", "messages"],
   ["/deal/tok_1", "messages", "messages"],
   ["/messages/c1", "messages", "messages"],

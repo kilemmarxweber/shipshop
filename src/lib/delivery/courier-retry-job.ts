@@ -32,6 +32,8 @@ export async function runCourierRetryJob(opts: { limit?: number; now?: Date } = 
         fulfillmentType: "DELIVERY",
         status: "PAID",
         courierId: null,
+        // Colis pour une autre ville : remis à un transporteur, pas à un livreur.
+        NOT: { handover: { shipment: { isNot: null } } },
         deliveryLat: { not: null },
         deliveryLng: { not: null },
         createdAt: {

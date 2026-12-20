@@ -22,6 +22,7 @@ import {
 } from "@/lib/shipdeal-preorder/notify";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { refuseWorkAccountPurchase } from "@/lib/work-account";
 
 const coord = z
   .union([z.number(), z.null()])
@@ -58,6 +59,8 @@ export async function POST(
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
+  const refused = await refuseWorkAccountPurchase(session.user.id);
+  if (refused) return refused;
 
   const { token } = await params;
   let body: unknown;

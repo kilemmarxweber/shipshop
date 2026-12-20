@@ -68,6 +68,7 @@ import {
 } from "@/lib/feed-audio-focus";
 import { warmFeedMediaBatch } from "@/lib/feed-media-pool";
 import { applyExclusiveVideoSound } from "@/lib/feed-video-sound";
+import { toggleFavorite, type FavoriteState } from "@/lib/favorite-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { compactCount } from "@/lib/growth/challenge-look";
 import { useGrowthSurface } from "@/lib/growth/use-growth-surface";
@@ -122,6 +123,8 @@ type Product = {
   viewsCount?: number;
   commentsCount: number;
   likedByMe: boolean;
+  favoritedByMe?: boolean;
+  favoritesCount?: number;
   soundtrackStartMs?: number;
   soundtrack?: { id: string; title: string; audioUrl: string } | null;
   shop: {
@@ -648,6 +651,19 @@ export default function FeedPage() {
     }
   }
 
+  function applyFavorite(id: string, next: FavoriteState) {
+    setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, ...next } : p)));
+  }
+
+  async function onFavorite(product: Product) {
+    if (!session) {
+      setAuthOpen(true);
+      return;
+    }
+    const ok = await toggleFavorite(product, (next) => applyFavorite(product.id, next));
+    if (!ok) toast.error(t("feed.favFailed"));
+  }
+
   async function toggleLike(product: Product, opts?: { forceLike?: boolean }) {
     if (!session) {
       setAuthOpen(true);
@@ -1115,6 +1131,33 @@ export default function FeedPage() {
                     {compactCount(p.commentsCount || 0, locale)}
                   </span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => void onFavorite(p)}
+                  aria-pressed={Boolean(p.favoritedByMe)}
+                  className="feed-rail-favorite grid cursor-pointer place-items-center"
+                  aria-label={t(p.favoritedByMe ? "feed.favRemove" : "feed.favAdd")}
+                >
+                  <span
+                    className={cn(
+                      "grid size-10 place-items-center rounded-full border backdrop-blur-md transition hover:scale-105 active:scale-95 sm:size-12",
+                      p.favoritedByMe
+                        ? "border-[#FFD600]/70 bg-black/45 text-[#FFD600]"
+                        : "border-white/45 bg-white/20 text-white",
+                    )}
+                  >
+                    <FavoriteHeart
+                      kind="favorite"
+                      liked={Boolean(p.favoritedByMe)}
+                      className="size-5"
+                    />
+                  </span>
+                  <AnimatedCounter
+                    value={p.favoritesCount || 0}
+                    format={(n) => compactCount(n, locale)}
+                    className="mt-0.5 text-[10px] font-bold text-white drop-shadow"
+                  />
+                </button>
                 <ShareMenu
                   title={p.title}
                   productId={p.id}
@@ -1227,6 +1270,7 @@ export default function FeedPage() {
         onOpenChange={(open) => {
           if (!open) setBuyProduct(null);
         }}
+        onFavoriteChange={applyFavorite}
       />
       <Sheet open={authOpen} onOpenChange={setAuthOpen}>
         <SheetContent side="bottom" className="rounded-t-3xl bg-surface">
@@ -1234,7 +1278,7 @@ export default function FeedPage() {
             <SheetTitle>{t("buy.loginTitle")}</SheetTitle>
           </SheetHeader>
           <div className="p-4">
-            <AuthInline onSuccess={() => setAuthOpen(false)} />
+            <AuthInline holdMedia onSuccess={() => setAuthOpen(false)} />
           </div>
         </SheetContent>
       </Sheet>

@@ -19,12 +19,14 @@ import {
 } from "@/lib/payments/idempotent-op";
 import { SHOP_HOURS_SELECT } from "@/lib/shop-hours";
 import { assertCanManageShop } from "@/lib/shop-access";
+import { TRANSPORT_MODES } from "@/lib/transport/rules";
 import {
   MULTI_SHOP_ORDERS,
   isMultiShop,
   shopOrderCounts,
   shopOrdersScope,
 } from "@/lib/shop-orders";
+import { refuseWorkAccountPurchase } from "@/lib/work-account";
 
 const createSchema = z.object({
   productId: z.string().min(1),
@@ -42,6 +44,8 @@ const createSchema = z.object({
   optionColor: z.string().max(40).optional().nullable(),
   optionSize: z.string().max(20).optional().nullable(),
   attributedCreatorId: z.string().min(1).optional().nullable(),
+  /** Boutique dans une autre ville : moyen de transport choisi. */
+  transportMode: z.enum(TRANSPORT_MODES).optional().nullable(),
   idempotencyKey: z.string().min(8).max(128).optional(),
 });
 
@@ -69,7 +73,13 @@ const VENDOR_INCLUDE = {
   courier: true,
   pickupReceipt: true,
   handover: {
-    select: { id: true, code: true, completedAt: true, qrPayload: true },
+    select: {
+      id: true,
+      code: true,
+      completedAt: true,
+      qrPayload: true,
+      shipment: { select: { id: true, status: true } },
+    },
   },
   buyer: { select: { id: true, name: true, phone: true, email: true } },
 } satisfies Prisma.OrderInclude;
@@ -188,7 +198,13 @@ export async function GET(req: Request) {
           courier: true,
           pickupReceipt: true,
           handover: {
-            select: { id: true, code: true, completedAt: true, qrPayload: true },
+            select: {
+              id: true,
+              code: true,
+              completedAt: true,
+              qrPayload: true,
+              shipment: { select: { id: true, status: true } },
+            },
           },
         },
         orderBy: { createdAt: "desc" },
@@ -210,6 +226,8 @@ export async function POST(req: Request) {
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
+  const refused = await refuseWorkAccountPurchase(session.user.id);
+  if (refused) return refused;
 
   let key = "";
   try {
@@ -232,6 +250,7 @@ export async function POST(req: Request) {
       optionColor: body.optionColor,
       optionSize: body.optionSize,
       attributedCreatorId: body.attributedCreatorId,
+      ...(body.transportMode ? { transportMode: body.transportMode } : {}),
     });
 
     const prior = await findIdempotentOp({
@@ -273,6 +292,7 @@ export async function POST(req: Request) {
             contactPhone: body.contactPhone,
             optionColor: body.optionColor,
             optionSize: body.optionSize,
+            transportMode: body.transportMode,
           },
           { attributedCreatorId: body.attributedCreatorId },
         );

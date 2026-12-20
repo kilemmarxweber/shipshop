@@ -6,6 +6,7 @@ import { PhoneField } from "@/components/phone-field";
 import { EmailClaimSheet } from "@/components/profile/email-claim-sheet";
 import { ProfileAvatar } from "@/components/profile/settings-ui";
 import { Input } from "@/components/ui/input";
+import { ageFrom, parseBirthDate } from "@/lib/age";
 import { authClient } from "@/lib/auth-client";
 import { isPhoneBackedEmail } from "@/lib/auth-register";
 import {
@@ -14,15 +15,19 @@ import {
 } from "@/lib/compress-media";
 import { fetchJson } from "@/lib/fetch-json";
 import { isValidContactPhone } from "@/lib/phone";
+import { cn } from "@/lib/utils";
 import type { AccountSummary, AccountUser } from "@/lib/use-account-summary";
-import { Camera, ChevronRight, Loader2, Mail } from "lucide-react";
+import { Camera, ChevronRight, Loader2, Mail, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 const FIELD = "h-12 rounded-xl border-0 bg-[rgba(127,127,140,0.12)] px-3.5 text-base";
 
-/** Modifier le profil : photo, nom, e-mail (ou vérification) et téléphone. */
+/** « 1999-04-12 » → « 12/04/1999 ». */
+const birthDateLabel = (iso: string) => iso.split("-").reverse().join("/");
+
+/** Modifier le profil : photo, nom, e-mail, téléphone et date de naissance. */
 export function EditProfileForm({
   summary,
   onSaved,
@@ -46,9 +51,30 @@ export function EditProfileForm({
   const [claimOpen, setClaimOpen] = useState(false);
   const temporaryPhone = user?.temporaryPhone ?? null;
 
+  // Date de naissance : ajout ou modification ; vendeur = âge du pays (18+).
+  const savedBirth = user?.birthDate ?? "";
+  const [birth, setBirth] = useState(savedBirth);
+  const birthLocked = Boolean(user?.birthDateVerified && savedBirth);
+  const sellerMin = user?.sellerMinAge ?? 18;
+  const birthDay = parseBirthDate(birth);
+  const birthAge = birthDay ? ageFrom(birthDay) : null;
+  const birthTooYoung =
+    summary.isSeller && birthAge !== null && birthAge < sellerMin;
+  const birthWarn = birthTooYoung || (birth !== "" && birthAge === null);
+  const years = birthAge === null ? "" : `${birthAge} an${birthAge > 1 ? "s" : ""}`;
+  const birthHelp = birthTooYoung
+    ? `${years} : il faut au moins ${sellerMin} ans pour vendre.`
+    : birthAge !== null
+      ? `${years}${summary.isSeller ? ` · vendeur : ${sellerMin} ans minimum` : ""}.`
+      : birth
+        ? "Cette date n’est pas valide."
+        : summary.isSeller
+          ? `Vendeur : ${sellerMin} ans minimum. Les autres ne la voient pas.`
+          : "Sert aux règles d’âge. Les autres ne la voient pas.";
+
   function leave() {
-    if (nav) nav.goBack("/profile/settings");
-    else router.push("/profile/settings");
+    if (nav) nav.goBack("/profile/settings/account");
+    else router.push("/profile/settings/account");
   }
 
   async function pickAvatar(file: File | undefined) {
@@ -89,7 +115,31 @@ export function EditProfileForm({
       toast.error(t("auth.phoneInvalid"));
       return;
     }
+    const birthChanged = !birthLocked && birth !== savedBirth;
+    if (birthChanged && !birthDay) {
+      toast.error(
+        birth ? t("auth.birthDateInvalid") : "La date de naissance ne peut pas être effacée.",
+      );
+      return;
+    }
+    if (birthChanged && birthTooYoung) {
+      toast.error(`Il faut au moins ${sellerMin} ans pour vendre sur ShipShop.`);
+      return;
+    }
     setSaving(true);
+    if (birthChanged) {
+      // D'abord la date : refusée par le serveur, rien d'autre n'est modifié.
+      const saved = await fetchJson<{ error?: string }>("/api/account/birth-date", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dateOfBirth: birth }),
+      });
+      if (!saved.res.ok) {
+        setSaving(false);
+        toast.error(saved.data?.error ?? t("auth.birthDateFailed"));
+        return;
+      }
+    }
     const { res, data } = await fetchJson<{ error?: string; user?: AccountUser }>(
       "/api/profile",
       {
@@ -104,6 +154,7 @@ export function EditProfileForm({
       },
     );
     if (!res.ok || !data?.user) {
+      if (birthChanged) await onSaved().catch(() => undefined);
       setSaving(false);
       toast.error(data?.error ?? "Échec enregistrement");
       return;
@@ -206,6 +257,48 @@ export function EditProfileForm({
           ni de te joindre. Entre le tien avec l’indicatif.
         </p>
       ) : null}
+      {birthLocked ? (
+        <p className="flex items-start gap-2.5 rounded-xl bg-[rgba(127,127,140,0.12)] px-3.5 py-3 text-[13px] leading-[18px]">
+          <ShieldCheck aria-hidden className="size-[18px] shrink-0 text-trust" />
+          Date de naissance : {birthDateLabel(savedBirth)}, vérifiée avec ta
+          pièce d’identité. Pour la corriger, contacte le support.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="profile-birth-date"
+            className="text-[13px] font-semibold text-muted-foreground"
+          >
+            {t("auth.birthDate")}
+          </label>
+          <Input
+            id="profile-birth-date"
+            type="date"
+            autoComplete="bday"
+            min="1900-01-01"
+            value={birth}
+            onChange={(e) => setBirth(e.target.value)}
+            aria-invalid={birthWarn || undefined}
+            aria-describedby="profile-birth-date-help"
+            className={cn(FIELD, "[color-scheme:light] dark:[color-scheme:dark]")}
+          />
+          <p
+            id="profile-birth-date-help"
+            className={cn(
+              "text-[13px] leading-[18px]",
+              birthWarn ? "text-[#EF4444]" : "text-muted-foreground",
+            )}
+          >
+            {birthHelp}
+          </p>
+          {savedBirth ? (
+            <p className="text-xs leading-4 text-muted-foreground">
+              Modifiable 2 fois par an. Une fois ton identité vendeur vérifiée,
+              seul le support peut la corriger.
+            </p>
+          ) : null}
+        </div>
+      )}
       <div className="flex items-center gap-2 pt-1">
         <button
           type="button"

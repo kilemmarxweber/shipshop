@@ -27,6 +27,8 @@ export async function GET(
             workDays: true,
           },
         },
+        /** Envoi vers une autre ville : le QR ne sert qu'au livreur du partenaire (DELIVERING). */
+        shipment: { select: { id: true, status: true } },
         orders: {
           include: {
             product: { select: { title: true, images: true, priceCents: true } },

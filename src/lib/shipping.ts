@@ -165,6 +165,8 @@ export class ShippingUnavailableError extends Error {
   constructor(
     readonly code: ShippingUnavailableCode,
     message: string,
+    /** Autre ville : trajet à chercher parmi les routes de transport. */
+    readonly trip?: { fromCityId: string; toCityId: string },
   ) {
     super(message);
     this.name = "ShippingUnavailableError";
@@ -206,6 +208,54 @@ async function deliveryCities(
   return { shopCity, destCity: found ?? shopCity };
 }
 
+type LatLng = { lat: number; lng: number };
+
+/** Une position hors de la ville fausserait le prix au km : on l'ignore. */
+function positionInCity(city: LatLng, input: { lat?: number | null; lng?: number | null }) {
+  const gps = input.lat != null && input.lng != null ? { lat: input.lat, lng: input.lng } : null;
+  return gps && kmBetween(gps, city) <= CITY_MAX_REACH_KM ? gps : null;
+}
+
+/** Commune absente ou inconnue : tarif du centre-ville, comme avant. */
+function zoneForCommune<Z extends { commune: string; kind: string; centerLat: number; centerLng: number }>(
+  zones: Z[],
+  city: LatLng,
+  raw: string | null | undefined,
+) {
+  const commune = geoSlug(raw ?? "");
+  const centre = zones.filter((z) => z.kind === "CENTER");
+  return (
+    zones.find((z) => commune && geoSlug(z.commune) === commune) ??
+    (centre.length > 0 ? centre : zones).reduce((best, z) =>
+      kmBetween(city, { lat: z.centerLat, lng: z.centerLng }) <
+      kmBetween(city, { lat: best.centerLat, lng: best.centerLng })
+        ? z
+        : best,
+    )
+  );
+}
+
+/**
+ * Dernier trajet d'un colis venu d'une autre ville : du point de retrait au
+ * client, au tarif de sa zone (les tarifs de la boutique, dans l'autre ville,
+ * ne s'appliquent pas). Montant en centimes USD. Null : aucune zone ouverte.
+ */
+export async function quoteFromDepot(input: {
+  city: LatLng & { id: string };
+  depot: LatLng;
+  commune?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+}) {
+  const zones = await withDbRetry(() =>
+    prisma.deliveryZone.findMany({ where: { isActive: true, cityId: input.city.id } }),
+  );
+  if (zones.length === 0) return null;
+  const zone = zoneForCommune(zones, input.city, input.commune);
+  const at = positionInCity(input.city, input);
+  return quoteFromZone(input.depot, zone, zone, at?.lat, at?.lng);
+}
+
 export async function quoteShipping(
   input: ShippingQuoteInput,
 ): Promise<ShippingQuote> {
@@ -223,6 +273,7 @@ export async function quoteShipping(
       ? new ShippingUnavailableError(
           "INTERCITY",
           `Cette boutique est à ${shopCity.name}. La livraison vers ${destCity.name} n'est pas encore disponible.`,
+          { fromCityId: shopCity.id, toCityId: destCity.id },
         )
       : new ShippingUnavailableError(
           "INTERNATIONAL",
@@ -236,21 +287,8 @@ export async function quoteShipping(
     );
   }
 
-  // Une position hors de la ville fausserait le prix au km : on l'ignore.
-  const gps = input.lat != null && input.lng != null ? { lat: input.lat, lng: input.lng } : null;
-  const at = gps && kmBetween(gps, destCity) <= CITY_MAX_REACH_KM ? gps : null;
-
-  const commune = geoSlug(input.commune ?? "");
-  // Commune absente ou inconnue : tarif du centre-ville, comme avant.
-  const centre = zones.filter((z) => z.kind === "CENTER");
-  const zone =
-    zones.find((z) => commune && geoSlug(z.commune) === commune) ??
-    (centre.length > 0 ? centre : zones).reduce((best, z) =>
-      kmBetween(destCity, { lat: z.centerLat, lng: z.centerLng }) <
-      kmBetween(destCity, { lat: best.centerLat, lng: best.centerLng })
-        ? z
-        : best,
-    );
+  const at = positionInCity(destCity, input);
+  const zone = zoneForCommune(zones, destCity, input.commune);
 
   const overrides = await withDbRetry(() =>
     prisma.shopDeliveryRate.findMany({

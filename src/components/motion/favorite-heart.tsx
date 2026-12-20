@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Heart } from "lucide-react";
+import { Bookmark, Heart } from "lucide-react";
 import { haptic } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
@@ -12,16 +12,20 @@ const PARTICLE_COLORS = ["#ff3863", "#ff9f1c", "#ffd23f", "#00c853", "#ff3863", 
  * 1.28 puis ressort, anneau et 6 particules, seulement quand l'état passe
  * réellement à « aimé » (pas au premier rendu, pas au rollback).
  * L'état vient du parent (cache réel) : aucun état local de « like ».
+ * `kind="favorite"` : signet « Favori » (garder l'article) au lieu du cœur.
  */
 export function FavoriteHeart({
+  kind = "like",
   liked,
   className,
   filledClassName = "fill-current",
 }: {
+  kind?: "like" | "favorite";
   liked: boolean;
   className?: string;
   filledClassName?: string;
 }) {
+  const Icon = kind === "favorite" ? Bookmark : Heart;
   const [burst, setBurst] = useState(0);
   const prev = useRef(liked);
 
@@ -38,7 +42,7 @@ export function FavoriteHeart({
 
   return (
     <span className="relative inline-grid place-items-center">
-      <Heart
+      <Icon
         key={burst}
         className={cn(className, liked && filledClassName, burst > 0 && "ss-heart-pop")}
         aria-hidden

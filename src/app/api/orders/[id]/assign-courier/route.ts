@@ -10,6 +10,7 @@ import { notifyCourierJob, notifyOrderEvent } from "@/lib/messaging/notify";
 import { notifyCourierRemoved, scheduleNotice } from "@/lib/notify/order-notices";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { hasShipment, SHIPMENT_ORDER_ERROR } from "@/lib/shipments/plan";
 import { canStaffShop } from "@/lib/shop-access";
 
 const schema = z.object({
@@ -41,6 +42,9 @@ export async function GET(
   // (propriétaire) et équipe ShipShop seulement.
   if (!(await canStaffShop(session.user.id, order.shopId))) {
     return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
+  }
+  if (await hasShipment(order.handoverId)) {
+    return NextResponse.json({ error: SHIPMENT_ORDER_ERROR }, { status: 409 });
   }
   if (order.deliveryLat == null || order.deliveryLng == null) {
     return NextResponse.json({ error: "Coordonnées livraison manquantes" }, { status: 400 });
@@ -95,6 +99,9 @@ export async function POST(
     // partagent l'organisation système, dont chaque compte est membre.
     if (!(await canStaffShop(session.user.id, order.shopId))) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
+    }
+    if (await hasShipment(order.handoverId)) {
+      return NextResponse.json({ error: SHIPMENT_ORDER_ERROR }, { status: 409 });
     }
 
     if (order.deliveryLat == null || order.deliveryLng == null) {

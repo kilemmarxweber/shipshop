@@ -36,7 +36,7 @@ export async function GET(req: Request) {
       take: 30,
     }),
     prisma.withdrawal.findMany({
-      where: { userId: session.user.id },
+      where: { userId: session.user.id, companyId: null },
       orderBy: { createdAt: "desc" },
       take: 30,
       select: { id: true, phone: true },
