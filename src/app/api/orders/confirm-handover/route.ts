@@ -255,7 +255,17 @@ export async function POST(req: Request) {
         );
       }
       const isVendor = await canStaffShop(session.user.id, handover.shopId);
-      if (!isVendor) {
+      // Livreur affecté (livraison locale, ou partenaire d'une autre ville) :
+      // il ne remet que ses propres articles de ce QR.
+      const carried = isVendor
+        ? null
+        : await withDbRetry(() =>
+            prisma.order.findMany({
+              where: { handoverId: handover.id, courier: { userId: session.user.id } },
+              select: { id: true },
+            }),
+          );
+      if (carried && carried.length === 0) {
         return NextResponse.json(
           { error: "Seul le vendeur de cette boutique peut valider ce QR" },
           { status: 403 },
@@ -268,7 +278,9 @@ export async function POST(req: Request) {
         });
       }
 
-      const pending = pendingItems(handover.orders);
+      const pending = pendingItems(handover.orders).filter(
+        (o) => !carried || carried.some((c) => c.id === o.id),
+      );
       if (pending.length === 0) {
         return NextResponse.json({
           handoverCompleted: true,

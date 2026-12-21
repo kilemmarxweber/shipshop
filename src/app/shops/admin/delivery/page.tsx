@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Bike, Globe2, MapPin, Plane, Plus, Save, Trash2 } from "lucide-react";
+import { BarChart3, Bike, Globe2, MapPin, Plane, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
@@ -10,6 +10,7 @@ import { formatMoney, cn } from "@/lib/utils";
 import { AdminGeoPanel } from "@/components/admin-geo-panel";
 import { AdminNewZone } from "@/components/admin-new-zone";
 import { AdminTransportPanel } from "@/components/admin-transport/panel";
+import { ShipmentStatsPanel } from "@/components/admin-transport/shipment-stats";
 import { CitySelect, findCity, useCities } from "@/components/city-select";
 import { PageLoader } from "@/components/page-loader";
 import { useConfirmDialog } from "@/components/use-confirm-dialog";
@@ -69,7 +70,7 @@ const MODES: { value: PricingMode; label: string }[] = [
 
 export default function AdminDeliveryPage() {
   const { data: session } = authClient.useSession();
-  const [tab, setTab] = useState<"zones" | "couriers" | "geo" | "transport">("zones");
+  const [tab, setTab] = useState<"zones" | "couriers" | "geo" | "transport" | "shipments">("zones");
   const { cities } = useCities();
   const [zoneCityId, setZoneCityId] = useState<string | null>(null);
   const [allowed, setAllowed] = useState<boolean | null>(null);
@@ -336,9 +337,23 @@ export default function AdminDeliveryPage() {
           <Plane className="size-3.5" />
           Transport
         </button>
+        <button
+          type="button"
+          onClick={() => setTab("shipments")}
+          className={cn(
+            "inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold",
+            tab === "shipments"
+              ? "bg-primary text-primary-foreground"
+              : "border border-border",
+          )}
+        >
+          <BarChart3 className="size-3.5" />
+          Expéditions
+        </button>
       </div>
 
       {tab === "transport" && <AdminTransportPanel />}
+      {tab === "shipments" && <ShipmentStatsPanel />}
 
       {tab === "geo" && (
         <AdminGeoPanel

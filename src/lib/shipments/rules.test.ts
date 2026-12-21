@@ -6,6 +6,7 @@ import {
   courierFacts,
   OPEN_SHIPMENTS,
   paidCents,
+  quoteTotal,
   restingStatus,
   SHIPPED,
   type ShipmentFacts,
@@ -105,4 +106,8 @@ assert.equal(restingStatus(0), "TO_WEIGH");
 assert.equal(restingStatus(0, true), "DECLINED");
 // Complément refusé : le transport déjà payé reste valable.
 assert.equal(restingStatus(1000, true), "READY");
+
+// Envoi international : transport, douane et autres frais, chacun compté une fois.
+assert.equal(quoteTotal({ amountCents: 4000, customsCents: 1000, feesCents: 500 }), 5500);
+assert.equal(quoteTotal({ amountCents: 375, customsCents: 0, feesCents: 0 }), 375);
 console.log("shipment rules: ok");

@@ -10,16 +10,20 @@
  * remboursé dès que possible par la tâche périodique.
  *
  * La livraison à domicile, depuis le partenaire de destination, est différente :
- * elle est gardée dans la commande (`shippingCents`) et versée au livreur ou à sa
- * société à la réception, par le même circuit que les livraisons locales.
+ * elle est gardée dans la commande (`shippingCents`) jusqu'à ce que le livreur
+ * prenne le colis, puis versée à sa société, moins la part ShipShop
+ * (`courier-step.ts`). Rendue ensuite au client (trajet raté) : elle est reprise
+ * sur le portefeuille de la société, et ShipShop rend sa part.
  *
  * Jamais de solde négatif, jamais de crédit sans débit. N'importe pas
  * checkout.ts (qui appelle ce fichier à l'annulation d'une commande).
  */
 import type { Prisma, ShipmentQuote } from "@/generated/prisma/client";
+import { balanceIn, companyPaidFor, reclaimCompanyDelivery } from "@/lib/company-wallet/ledger";
 import { parseCurrency, walletCents } from "@/lib/money";
 import { scheduleNotice } from "@/lib/notify/order-notices";
 import { lockWallet, writeAudit, type AuditCtx } from "@/lib/payments/ledger";
+import { absorbInTreasury, reverseShippingFee } from "@/lib/platform-ledger";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import {
   courierFacts,
@@ -48,7 +52,9 @@ export async function addShipmentEvent(
     reference?: string | null;
   },
 ) {
-  await tx.shipmentEvent.create({ data: input });
+  // Champs repris un à un : un appelant peut passer le corps entier d'une requête.
+  const { shipmentId, type, actorUserId = null, actorRole = null, note = null, reference = null } = input;
+  await tx.shipmentEvent.create({ data: { shipmentId, type, actorUserId, actorRole, note, reference } });
 }
 
 /** Verrou : une seule action à la fois sur une expédition. */
@@ -86,6 +92,8 @@ const deliveryOrders = (tx: Tx, shipmentId: string) =>
       deliveryStage: true,
       product: { select: { currency: true } },
       pickupReceipt: { select: { scannedAt: true } },
+      // Non vide : livraison déjà versée à la société du livreur.
+      platformFees: { where: { kind: "SHIPPING", reversedAt: null }, select: { id: true } },
     },
   });
 
@@ -107,6 +115,8 @@ async function releaseDeliveryOf(tx: Tx, shipmentId: string, orderId: string) {
     await refundFinalDelivery(tx, { shipmentId, audit: { actorType: "SYSTEM" }, actorRole: null });
     return;
   }
+  // Déjà versée : elle reste sur cet article, sinon elle serait versée deux fois.
+  if (order.platformFees.length) return;
   const cents = order.shippingCents;
   await tx.order.update({
     where: { id: order.id },
@@ -118,7 +128,48 @@ async function releaseDeliveryOf(tx: Tx, shipmentId: string, orderId: string) {
   });
 }
 
-/** Rend au client la livraison à domicile, encore gardée. Renvoie le montant rendu. */
+/**
+ * Livraison déjà versée puis rendue au client : la société du livreur la rend
+ * sur son portefeuille, ShipShop rend sa part et prend à sa charge ce que la
+ * société n'a plus (et l'écart d'arrondi entre les deux parts).
+ */
+async function takeBackDelivery(tx: Tx, order: { id: string; shippingCents: number; product: { currency: string } }) {
+  const fee = await reverseShippingFee(tx, order.id);
+  let back = fee?.amountCents ?? 0;
+  const paid = await companyPaidFor(tx, order.id);
+  if (paid) back += await reclaimCompanyDelivery(tx, paid);
+  await absorbInTreasury(tx, {
+    amountCents: order.shippingCents - back,
+    currency: order.product.currency,
+    reason: "COURIER_SHARE",
+    orderId: order.id,
+    detail: { finalDelivery: true, companyId: paid?.companyId ?? null },
+  });
+  await tx.order.update({ where: { id: order.id }, data: { shippingFeeCents: 0 } });
+}
+
+/**
+ * Ce qui manque au portefeuille de la société du livreur pour rendre une
+ * livraison qu'elle a déjà reçue. 0 : rien de versé, ou elle a de quoi.
+ */
+export async function deliveryShortfall(tx: Tx, shipmentId: string) {
+  let cents = 0;
+  let currency: string | null = null;
+  for (const order of await deliveryOrders(tx, shipmentId)) {
+    if (order.shippingCents <= 0 || !order.platformFees.length) continue;
+    const paid = await companyPaidFor(tx, order.id);
+    if (!paid) continue;
+    const balance = await balanceIn(tx, paid.companyId, parseCurrency(paid.currency));
+    cents += Math.max(0, paid.amountCents - balance);
+    currency = paid.currency;
+  }
+  return { cents, currency };
+}
+
+/**
+ * Rend au client la livraison à domicile : gardée, ou reprise à la société du
+ * livreur si elle lui a été versée. Renvoie le montant rendu.
+ */
 export async function refundFinalDelivery(
   tx: Tx,
   input: { shipmentId: string; audit: AuditCtx; actorRole: ShipmentActor | null; note?: string | null },
@@ -134,6 +185,7 @@ export async function refundFinalDelivery(
     if (order.shippingCents <= 0) continue;
     cents += order.shippingCents;
     currency = order.product.currency;
+    if (order.platformFees.length) await takeBackDelivery(tx, order);
     await credit(
       tx,
       {

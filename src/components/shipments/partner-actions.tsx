@@ -123,6 +123,9 @@ export function PartnerActions({ shipment, busy, run }: { shipment: ShipmentDeta
             <p className="text-sm">
               {formatMoney(delivery.paidCents, delivery.currency)} sont rendus au client, qui vient alors chercher son
               colis.
+              {delivery.paidOut
+                ? " Cette somme a été versée à la société du livreur quand il a pris le colis : elle est reprise sur son portefeuille."
+                : null}
             </p>
             <ShipButton
               label="Annuler et rembourser la livraison"

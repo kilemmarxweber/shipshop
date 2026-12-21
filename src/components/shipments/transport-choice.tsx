@@ -3,7 +3,16 @@
 import { Truck } from "lucide-react";
 import { MODE_ICON } from "@/components/shipments/parts";
 import { formatEstimate } from "@/lib/product-measures";
-import { arrivalText, tripModes, tripOption, tripPrice, type Trip } from "@/lib/shipments/estimate";
+import {
+  arrivalText,
+  customsText,
+  isAbroad,
+  tripModes,
+  tripOption,
+  tripPlace,
+  tripPrice,
+  type Trip,
+} from "@/lib/shipments/estimate";
 import { delayText, MODE_LABEL, type TransportMode } from "@/lib/transport/rules";
 import { cn } from "@/lib/utils";
 
@@ -22,13 +31,14 @@ export function TransportChoice({
   onMode: (mode: TransportMode) => void;
 }) {
   const only = trips.length === 1 ? trips[0]! : null;
-  const to = trips[0]!.to.name;
+  const to = tripPlace(trips[0]!, "to");
   const weight = only ? formatEstimate(only.estimatedWeight) : null;
+  const abroad = isAbroad(trips);
   return (
     <div className="min-w-0 space-y-3 rounded-xl border border-primary/35 bg-primary/10 p-3">
       <p className="flex items-center gap-2 text-sm font-bold">
         <Truck aria-hidden className="size-4 shrink-0 text-primary" />
-        {only ? `Envoi de ${only.from.name} à ${to}` : `Envois vers ${to}`}
+        {only ? `Envoi de ${tripPlace(only, "from")} à ${to}` : `Envois vers ${to}`}
       </p>
       <div role="radiogroup" aria-label="Moyen de transport" className="grid gap-2 sm:grid-cols-3">
         {tripModes(trips).map((value) => {
@@ -54,6 +64,7 @@ export function TransportChoice({
                   <span className="block font-semibold text-foreground">
                     {tripPrice(option, only!.estimatedWeight)}
                   </span>
+                  {only!.kind === "INTERNATIONAL" ? <span className="block">{customsText(option)}</span> : null}
                   {delay}
                 </span>
               ) : null}
@@ -68,7 +79,8 @@ export function TransportChoice({
             const delay = delayText(option.minDays, option.maxDays);
             return (
               <li key={index}>
-                Depuis {trip.from.name} : {MODE_LABEL[option.mode]} · {tripPrice(option, trip.estimatedWeight)}
+                Depuis {tripPlace(trip, "from")} : {MODE_LABEL[option.mode]} · {tripPrice(option, trip.estimatedWeight)}
+                {trip.kind === "INTERNATIONAL" ? ` · ${customsText(option)}` : ""}
                 {delay ? ` · ${delay}` : ""}
               </li>
             );
@@ -76,8 +88,9 @@ export function TransportChoice({
         </ul>
       )}
       <p className="text-xs leading-relaxed">
-        Tu paies maintenant les articles seulement. La boutique pèse le colis et t’envoie le prix exact du
-        transport : rien n’est débité sans ton accord.
+        {abroad
+          ? "Envoi vers un autre pays. Tu paies maintenant les articles seulement. La boutique pèse le colis et t’envoie le prix exact : transport, douane et formalités, et autres frais éventuels, chacun sur sa ligne. Rien n’est débité sans ton accord."
+          : "Tu paies maintenant les articles seulement. La boutique pèse le colis et t’envoie le prix exact du transport : rien n’est débité sans ton accord."}
       </p>
       <p className="text-xs leading-relaxed text-muted-foreground">
         {weight ? `Poids estimé : ${weight}. ` : ""}

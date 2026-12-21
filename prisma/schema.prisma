@@ -978,6 +978,8 @@ model City {
   shipmentsFrom Shipment[]           @relation("ShipmentFrom")
   shipmentsTo   Shipment[]           @relation("ShipmentTo")
   partners      DestinationPartner[]
+  uncoveredFrom UncoveredRoute[]     @relation("UncoveredFrom")
+  uncoveredTo   UncoveredRoute[]     @relation("UncoveredTo")
 
   @@unique([countryIso, slug])
   @@index([provinceId])
@@ -1050,6 +1052,9 @@ model TransportRate {
   /// Délai annoncé, en jours
   minDays           Int?
   maxDays           Int?
+  /// Route internationale : douane et formalités, forfait par envoi. Null :
+  /// montant indiqué par la boutique à la pesée
+  customsCents      Int?
   /// Premier et dernier jour de validité, inclus. Null : sans limite
   validFrom         DateTime?          @db.Date
   validTo           DateTime?          @db.Date
@@ -1060,6 +1065,23 @@ model TransportRate {
   @@index([routeId, isActive])
   @@index([providerId])
   @@map("transport_rate")
+}
+
+/// Trajet qu'un client a demandé alors qu'aucune route ne le couvrait : l'équipe
+/// voit où ouvrir des routes. Un compteur par trajet, pas de donnée personnelle.
+model UncoveredRoute {
+  fromCityId String
+  fromCity   City     @relation("UncoveredFrom", fields: [fromCityId], references: [id], onDelete: Cascade)
+  toCityId   String
+  toCity     City     @relation("UncoveredTo", fields: [toCityId], references: [id], onDelete: Cascade)
+  /// Recherches de prix refusées (un client qui change d'adresse peut compter plusieurs fois)
+  requests   Int      @default(1)
+  firstAt    DateTime @default(now())
+  lastAt     DateTime @default(now())
+
+  @@id([fromCityId, toCityId])
+  @@index([lastAt])
+  @@map("uncovered_route")
 }
 
 /// Tarif général : seulement la valeur proposée quand l'équipe ajoute un moyen
@@ -1187,9 +1209,15 @@ model ShipmentQuote {
   billableGrams   Int
   /// Null : montant donné par la boutique (tarif « sur devis »)
   pricePerKgCents Int?
-  /// Prix total du transport pour ce poids
+  /// Prix du transport (cargo) pour ce poids, sans douane ni autres frais
   amountCents     Int
-  /// À payer si le client accepte : le total, moins ce qu'il a déjà payé
+  /// Envoi international : douane et formalités
+  customsCents    Int                 @default(0)
+  /// Autres frais validés par la boutique (emballage, assurance…), et leur nom
+  feesCents       Int                 @default(0)
+  feesLabel       String?
+  /// À payer si le client accepte : transport, douane et autres frais, moins ce
+  /// qu'il a déjà payé
   dueCents        Int
   currency        String
   minDays         Int?

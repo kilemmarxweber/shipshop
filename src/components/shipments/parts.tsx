@@ -65,7 +65,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 /** Le prix, et comment il a été calculé. */
 export function QuoteDetails({ quote }: { quote: ShipmentQuoteView }) {
   const delay = delayText(quote.minDays, quote.maxDays);
-  const already = quote.amountCents - quote.dueCents;
+  const already = quote.totalCents - quote.dueCents;
+  const detailed = quote.customsCents > 0 || quote.feesCents > 0;
   return (
     <dl className="space-y-1 text-sm">
       <Row label="Transport">
@@ -85,6 +86,15 @@ export function QuoteDetails({ quote }: { quote: ShipmentQuoteView }) {
       </Row>
       {delay ? <Row label="Délai">{delay}</Row> : null}
       <Row label="Prix du transport">{formatMoney(quote.amountCents, quote.currency)}</Row>
+      {detailed ? (
+        <>
+          <Row label="Douane et formalités">{formatMoney(quote.customsCents, quote.currency)}</Row>
+          {quote.feesCents > 0 ? (
+            <Row label={quote.feesLabel ?? "Autres frais"}>{formatMoney(quote.feesCents, quote.currency)}</Row>
+          ) : null}
+          <Row label="Total">{formatMoney(quote.totalCents, quote.currency)}</Row>
+        </>
+      ) : null}
       {already > 0 ? (
         <>
           <Row label="Déjà payé">{formatMoney(already, quote.currency)}</Row>

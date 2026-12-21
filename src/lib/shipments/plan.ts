@@ -7,8 +7,9 @@ import { estimateTransport, type TransportEstimate } from "@/lib/transport/servi
 export type DeliveryPlan = { local: ShippingQuote; trip: null } | { local: null; trip: TransportEstimate };
 
 /**
- * Livraison locale, ou envoi vers une autre ville du pays si une route active a
- * au moins un moyen de transport. Sinon, le refus habituel.
+ * Livraison locale, ou envoi vers une autre ville, du pays ou d'un autre pays,
+ * si l'équipe a ouvert la route avec au moins un moyen de transport. Sinon, le
+ * refus habituel.
  */
 export async function planDelivery(
   input: ShippingQuoteInput,
@@ -17,10 +18,30 @@ export async function planDelivery(
   try {
     return { local: await quoteShipping(input), trip: null };
   } catch (error) {
-    if (!(error instanceof ShippingUnavailableError) || error.code !== "INTERCITY" || !error.trip) throw error;
+    if (!(error instanceof ShippingUnavailableError) || !error.trip) throw error;
+    if (error.code !== "INTERCITY" && error.code !== "INTERNATIONAL") throw error;
     const trip = await estimateTransport({ ...error.trip, parcels });
-    if (!trip?.covered) throw error;
+    if (!trip?.covered) {
+      if (trip) await noteUncovered(error.trip);
+      throw error;
+    }
     return { local: null, trip };
+  }
+}
+
+/** Trajet demandé sans route ouverte : compté pour que l'équipe sache où en ouvrir. */
+async function noteUncovered(pair: { fromCityId: string; toCityId: string }) {
+  try {
+    await withDbRetry(() =>
+      prisma.uncoveredRoute.upsert({
+        where: { fromCityId_toCityId: pair },
+        create: pair,
+        update: { requests: { increment: 1 }, lastAt: new Date() },
+      }),
+    );
+  } catch (error) {
+    // Le client doit voir le refus, même si le compteur n'a pas pu être écrit.
+    console.error("[uncovered-route]", error);
   }
 }
 

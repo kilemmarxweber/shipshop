@@ -410,6 +410,7 @@ function RateDetails({ rate, provider }: { rate: Rate; provider?: Provider }) {
     rate.minCents ? `minimum ${formatMoney(rate.minCents, rate.currency)}` : null,
     delayText(rate.minDays, rate.maxDays),
     rate.volumetricDivisor ? `volume ÷ ${rate.volumetricDivisor}` : null,
+    rate.customsCents != null ? `douane ${formatMoney(rate.customsCents, rate.currency)}` : null,
     period,
     rateState(rate),
   ].filter(Boolean);

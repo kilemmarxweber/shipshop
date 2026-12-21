@@ -4,14 +4,15 @@
  * livreur affecté par le partenaire.
  *
  * Une fois le livreur affecté, la course est une livraison locale ordinaire
- * (`lib/delivery`) : mêmes étapes, même suivi GPS, même QR, même versement.
+ * (`lib/delivery`) : mêmes étapes, même suivi GPS, même QR. Seul le versement
+ * change : la société du livreur est payée dès qu'il a pris le colis.
  */
 import { debitBuyerWallet } from "@/lib/checkout";
 import { notifyCourierJob, notifyOrderEvent } from "@/lib/messaging/notify";
 import { formatMoney, shopFxRates } from "@/lib/money";
 import { notifyCourierRemoved, scheduleNotice } from "@/lib/notify/order-notices";
 import { writeAudit } from "@/lib/payments/ledger";
-import { refundFinalDelivery } from "@/lib/shipments/money";
+import { deliveryShortfall, refundFinalDelivery } from "@/lib/shipments/money";
 import { notifyShipment } from "@/lib/shipments/notices";
 import { OPEN_PARTNER } from "@/lib/shipments/open-partner";
 import { courierChoices, deliveryOffer } from "@/lib/shipments/partner";
@@ -55,7 +56,7 @@ export async function partnerReceive(who: Who, input: { note: string | null }) {
         data: { status: "AT_PARTNER", partnerReceivedAt: now, arrivedAt: shipment.arrivedAt ?? now },
       });
       if (!shipment.arrivedAt) await log("ARRIVED");
-      await log("PARTNER_RECEIVED", input);
+      await log("PARTNER_RECEIVED", { note: input.note });
       await moveOrders(tx, shipment, `Colis reçu à ${shipment.toCity.name} par ${shipment.partner!.company.legalName}`, userId);
     },
   );
@@ -68,7 +69,7 @@ export async function partnerReceive(who: Who, input: { note: string | null }) {
 
 /**
  * Le client paie sa livraison à domicile, au prix qu'il a vu. La somme est
- * gardée dans la commande jusqu'à la réception.
+ * gardée dans la commande jusqu'à ce que le livreur prenne le colis.
  */
 export async function requestDelivery(who: Who, input: { cents: number; currency: string }) {
   let paid = false;
@@ -87,7 +88,15 @@ export async function requestDelivery(who: Who, input: { cents: number; currency
         throw new ShipmentError(409, "Le prix de la livraison a changé : vérifie le nouveau montant");
       }
       const orders = openOrders(shipment);
-      const order = orders[0]!;
+      // Un article dont une livraison a été versée puis rendue ne peut pas en porter une autre :
+      // ShipShop n'enregistre sa part qu'une fois par article.
+      const order = orders.find((row) => !row.platformFees.length);
+      if (!order) {
+        throw new ShipmentError(
+          409,
+          "La livraison de ce colis a déjà été remboursée après le passage d'un livreur : viens le chercher au point de retrait",
+        );
+      }
       const turn = shipment.events.filter((event) => event.type === "DELIVERY_PAID").length + 1;
       await debitBuyerWallet(tx, {
         buyerId: userId,
@@ -104,7 +113,7 @@ export async function requestDelivery(who: Who, input: { cents: number; currency
           data: {
             zoneId: offer.zoneId,
             distanceKm: offer.distanceKm,
-            // Un seul colis, une seule livraison : elle est portée par le premier article.
+            // Un seul colis, une seule livraison : elle est portée par un seul article.
             ...(row.id === order.id
               ? { shippingCents: { increment: offer.cents }, totalCents: { increment: offer.cents } }
               : {}),
@@ -144,13 +153,27 @@ const NO_COURIER = {
   etaAt: null,
 };
 
-/** Livraison annulée avant que le livreur ait le colis : rendue en entier au client. */
+/**
+ * Livraison annulée, colis au point de retrait : rendue en entier au client.
+ * Après un trajet, elle a déjà été versée à la société du livreur : elle est
+ * reprise sur son portefeuille. Le partenaire ne la rend que s'il a de quoi ;
+ * l'équipe, elle, couvre ce qui manque.
+ */
 export async function cancelDelivery(who: Who, input: { note: string | null }) {
   let courier: { orderId: string; courierId: string } | null = null;
   let refund: Awaited<ReturnType<typeof refundFinalDelivery>> | null = null;
   const result = await act(
     { ...who, action: "cancel_delivery", replay: (shipment) => shipment.status === "AT_PARTNER" },
     async ({ tx, shipment, role, audit }) => {
+      if (role === "PARTNER") {
+        const short = await deliveryShortfall(tx, shipment.id);
+        if (short.cents > 0) {
+          throw new ShipmentError(
+            409,
+            `Le portefeuille de ta société ne couvre pas ce remboursement : il manque ${formatMoney(short.cents, short.currency!)}. L'équipe ShipShop peut rembourser le client.`,
+          );
+        }
+      }
       const orders = openOrders(shipment);
       const assigned = shipment.status === "DELIVERING" ? orders.find((order) => order.courierId) : null;
       if (assigned) courier = { orderId: assigned.id, courierId: assigned.courierId! };
