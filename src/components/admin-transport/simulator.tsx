@@ -127,6 +127,11 @@ function Result({ estimate }: { estimate: TransportEstimate }) {
                       : `${formatMoney(option.pricePerKgCents, option.currency)}/kg`,
                     option.billableGrams ? `${formatWeight(option.billableGrams)} facturés` : null,
                     delayText(option.minDays, option.maxDays),
+                    kind === "INTERNATIONAL"
+                      ? option.customsCents == null
+                        ? "douane indiquée par la boutique"
+                        : `+ douane ${formatMoney(option.customsCents, option.currency)}`
+                      : null,
                   ]
                     .filter(Boolean)
                     .join(" · ")}

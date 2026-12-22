@@ -277,7 +277,8 @@ export async function quoteShipping(
         )
       : new ShippingUnavailableError(
           "INTERNATIONAL",
-          `Cette boutique est à ${shopCity.name} (${shopCity.country.name}). La livraison internationale n'est pas encore disponible.`,
+          `Cette boutique est à ${shopCity.name} (${shopCity.country.name}). L'envoi vers ${destCity.name} (${destCity.country.name}) n'est pas encore ouvert.`,
+          { fromCityId: shopCity.id, toCityId: destCity.id },
         );
   }
   if (zones.length === 0) {

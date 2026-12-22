@@ -6,7 +6,7 @@
  */
 import { formatMoney } from "@/lib/money";
 import type { WeightEstimate } from "@/lib/product-measures";
-import { TRANSPORT_MODES, type TransportMode } from "@/lib/transport/rules";
+import { TRANSPORT_MODES, type DeliveryKind, type TransportMode } from "@/lib/transport/rules";
 
 export type TripOption = {
   rateId: string;
@@ -18,14 +18,17 @@ export type TripOption = {
   volumetricDivisor: number | null;
   minDays: number | null;
   maxDays: number | null;
+  /** Vers un autre pays : douane prévue par l'équipe. Null : confirmée par la boutique. */
+  customsCents: number | null;
   billableGrams: number | null;
   amountCents: number | null;
 };
 
 /** Réponse `transport` de /api/shipping/quote. Options : la plus adaptée d'abord. */
 export type Trip = {
-  from: { name: string };
-  to: { name: string };
+  kind?: DeliveryKind;
+  from: { name: string; country?: string };
+  to: { name: string; country?: string };
   options: TripOption[];
   estimatedWeight: WeightEstimate | null;
   /** Un partenaire reçoit le colis dans la ville d'arrivée. */
@@ -42,6 +45,18 @@ export function arrivalText(trips: readonly Trip[], city: string) {
   if (trips.every((trip) => trip.partner)) return `À l’arrivée, tu récupères le colis chez notre partenaire à ${city}.`;
   return `À l’arrivée, tu récupères le colis à ${city}, auprès du transporteur.`;
 }
+
+export const isAbroad = (trips: readonly Trip[]) => trips.some((trip) => trip.kind === "INTERNATIONAL");
+
+/** La ville, et son pays quand l'envoi passe une frontière. */
+export const tripPlace = (trip: Trip, end: "from" | "to") =>
+  trip.kind === "INTERNATIONAL" && trip[end].country ? `${trip[end].name} (${trip[end].country})` : trip[end].name;
+
+/** Envoi vers un autre pays : douane prévue par l'équipe, ou à confirmer par la boutique. */
+export const customsText = (option: TripOption) =>
+  option.customsCents == null
+    ? "Douane à confirmer par la boutique"
+    : `+ douane ${formatMoney(option.customsCents, option.currency)}`;
 
 /** Moyens proposés : ceux d'au moins une des routes. */
 export const tripModes = (trips: readonly Trip[]) =>

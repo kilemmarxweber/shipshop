@@ -102,6 +102,8 @@ export async function POST(req: Request) {
           `Ton code pour relier ${label} à ton compte ShipShop : ${code}\n` +
           `Il expire dans ${SOCIAL_LINK_TTL_MINUTES} minutes.\n\n` +
           `Si tu n'as rien demandé, ignore ce message : sans ce code, rien n'est relié.`,
+        code,
+        tone: "warning",
         essential: true,
       });
     } catch (cause) {

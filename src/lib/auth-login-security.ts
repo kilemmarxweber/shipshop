@@ -1,6 +1,7 @@
 import { Prisma } from "@/generated/prisma/client";
 import { createAppNotice } from "@/lib/app-notice";
 import { runInBackground } from "@/lib/background";
+import { publicAppUrl, wrapTextEmail } from "@/lib/email/email-layout";
 import { deliverMail, isSmtpConfigured } from "@/lib/email/smtp";
 import { dictionaries } from "@/lib/i18n/dictionaries";
 import { intlLocaleFromUserLocale, normalizeUserLocale } from "@/lib/user-locale";
@@ -8,6 +9,13 @@ import { prisma } from "@/lib/prisma";
 import { createHash, randomUUID } from "crypto";
 
 export const LOGIN_FAIL_THRESHOLD = 5;
+
+/** Bouton de l'alerte e-mail, dans la langue du compte. */
+const RESET_LABEL: Record<string, string> = {
+  fr: "Changer mon mot de passe",
+  en: "Change my password",
+  pt: "Alterar a palavra-passe",
+};
 const LOCK_MINUTES = [15, 30, 60] as const;
 const MAX_LOCK_MINUTES = 60;
 const IP_FAIL_WINDOW_MS = 15 * 60_000;
@@ -307,6 +315,16 @@ async function maybeSendSecurityAlert(input: {
           to: user.email,
           subject: t.securityEmailSubject,
           text: body,
+          // Même texte, dans la mise en page ShipShop (pastille « Sécurité »).
+          html: wrapTextEmail({
+            title,
+            text: body,
+            tone: "warning",
+            cta: {
+              href: `${publicAppUrl()}/auth/forgot-password`,
+              label: RESET_LABEL[locale] ?? RESET_LABEL.fr,
+            },
+          }),
         });
       } catch (error) {
         console.error("[auth-security] email alert failed", {

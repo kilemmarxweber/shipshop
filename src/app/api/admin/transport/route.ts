@@ -9,7 +9,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { OPEN_PARTNER } from "@/lib/shipments/open-partner";
 import { MODE_LABEL, TRANSPORT_MODES } from "@/lib/transport/rules";
-import { createRate, createRoute, rateView, TransportError, updateRate } from "@/lib/transport/service";
+import { createRate, createRoute, openRoutesFrom, rateView, TransportError, updateRate } from "@/lib/transport/service";
 
 const mode = z.enum(TRANSPORT_MODES, "Moyen de transport inconnu");
 const currency = z.enum(APP_CURRENCIES, "Devise inconnue");
@@ -26,6 +26,7 @@ const rateFields = {
   volumetricDivisor: z.number().int().min(1000, "Diviseur entre 1000 et 10000").max(10_000, "Diviseur entre 1000 et 10000").nullable(),
   minDays: days,
   maxDays: days,
+  customsCents: z.number().int().min(0, "La douane ne peut pas être négative").max(100_000_000).nullable(),
   validFrom: day,
   validTo: day,
   isActive: z.boolean(),
@@ -38,6 +39,7 @@ const rateSchema = z.object({
   volumetricDivisor: rateFields.volumetricDivisor.default(null),
   minDays: days.default(null),
   maxDays: days.default(null),
+  customsCents: rateFields.customsCents.default(null),
   validFrom: day.default(null),
   validTo: day.default(null),
   isActive: z.boolean().default(true),
@@ -65,7 +67,9 @@ const createSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("route"),
     fromCityId: id,
-    toCityId: id,
+    /** Null avec `toAll` : toutes les autres villes du pays. */
+    toCityId: id.nullable().default(null),
+    toAll: z.boolean().default(false),
     kind,
     bothWays: z.boolean().default(false),
     rates: z.array(rateSchema).max(10).default([]),
@@ -174,7 +178,12 @@ export async function POST(req: Request) {
       const { name, modes, phone, note } = body;
       return NextResponse.json({ provider: await prisma.transportProvider.create({ data: { name, modes, phone, note } }) }, { status: 201 });
     }
-    if (body.type === "route") return NextResponse.json(await createRoute(audit, body), { status: 201 });
+    if (body.type === "route") {
+      const { toCityId, toAll, ...route } = body;
+      if (toAll) return NextResponse.json(await openRoutesFrom(audit, route), { status: 201 });
+      if (!toCityId) throw new TransportError(400, "Choisissez la ville d'arrivée");
+      return NextResponse.json(await createRoute(audit, { ...route, toCityId }), { status: 201 });
+    }
     if (body.type === "partner") {
       const { companyId, cityId, address, phone, lat, lng } = body;
       const [company, city, existing] = await Promise.all([

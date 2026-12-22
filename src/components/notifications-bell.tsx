@@ -45,6 +45,9 @@ import {
 import { useI18n } from "@/components/i18n-provider";
 import { intlLocaleFromUserLocale } from "@/lib/user-locale";
 import { cn } from "@/lib/utils";
+import { DeliveryChatThreads } from "@/components/delivery-chat-threads";
+import { loadDeliveryChats, type DeliveryChatThread } from "@/lib/delivery-chat-client";
+import { usePartnerAccount } from "@/lib/use-work-account";
 import {
   Sheet,
   SheetContent,
@@ -141,6 +144,16 @@ export function NotificationsBell({
   const [tab, setTab] = useState<Tab>("messages");
   const [messageFilter, setMessageFilter] = useState<"all" | "unread">("all");
   const [alertFilter, setAlertFilter] = useState<AlertFilter>("all");
+  // Société de livraison : messages et alertes, pas de commentaires de produits.
+  const partner = usePartnerAccount();
+  const [threads, setThreads] = useState<DeliveryChatThread[]>([]);
+
+  useEffect(() => {
+    if (!open || !userId) return;
+    loadDeliveryChats()
+      .then((data) => setThreads(data.threads))
+      .catch(() => undefined);
+  }, [open, userId]);
 
   useEffect(() => {
     if (!userId) return;
@@ -195,11 +208,12 @@ export function NotificationsBell({
     if (n.href) router.push(n.href);
   }
 
-  const tabs: { key: Tab; label: string; Icon: typeof Bell; unread: number }[] = [
+  const allTabs: { key: Tab; label: string; Icon: typeof Bell; unread: number }[] = [
     { key: "messages", label: t("notifications.tabMessages"), Icon: MessagesSquare, unread: unreadMessages },
     { key: "alerts", label: t("notifications.tabAlerts"), Icon: Bell, unread: unreadNotices },
     { key: "comments", label: t("notifications.tabComments"), Icon: MessageCircle, unread: unreadComments },
   ];
+  const tabs = allTabs.filter((row) => !(partner && row.key === "comments"));
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -244,7 +258,7 @@ export function NotificationsBell({
               <Settings2 className="size-4.5" />
             </Link>
           </div>
-          <div className="grid grid-cols-3 gap-2" role="tablist">
+          <div className={cn("grid gap-2", partner ? "grid-cols-2" : "grid-cols-3")} role="tablist">
             {tabs.map(({ key, label, Icon, unread }) => (
               <button
                 key={key}
@@ -314,7 +328,12 @@ export function NotificationsBell({
         <div className="min-h-0 flex-1 overflow-y-auto">
           {tab === "messages" ? (
             conversations.length === 0 ? (
-              <Empty text={t("notifications.empty")} />
+              threads.length ? (
+                // Livreur ou société : leurs messages sont ceux des livraisons.
+                <DeliveryChatThreads threads={threads} onOpen={() => setOpen(false)} />
+              ) : (
+                <Empty text={t("notifications.empty")} />
+              )
             ) : visibleConversations.length === 0 ? (
               <Empty text={t("notifications.unreadEmpty")} />
             ) : (

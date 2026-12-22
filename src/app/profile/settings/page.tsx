@@ -18,6 +18,7 @@ import {
 import { authClient } from "@/lib/auth-client";
 import { useAccountSummary } from "@/lib/use-account-summary";
 import { usePartnerRole } from "@/lib/use-partner-role";
+import { usePartnerAccount } from "@/lib/use-work-account";
 import {
   Bell,
   Bike,
@@ -59,6 +60,11 @@ export default function SettingsRootPage() {
   const page = (section: string) => `/profile/settings/${section}`;
   const work = summary?.work ?? null;
   const workOnly = summary?.workOnly ?? false;
+  // Partenaire de livraison : ni achat, ni favoris, ni portefeuille personnel.
+  const partnerAccount = usePartnerAccount();
+  const partner = partnerAccount || work?.role === "partner";
+  // Ni vente ni publication : avant même la réponse du serveur pour un partenaire.
+  const noSelling = workOnly || partner;
 
   async function logout() {
     setLeaving(true);
@@ -69,32 +75,40 @@ export default function SettingsRootPage() {
 
   return (
     <SettingsPage title="Paramètres et confidentialité">
-      <SettingsSection title="Interactions">
-        <SettingsRow icon={Heart} label="J’aime" href="/profile/liked" />
-        <SettingsRow icon={Bookmark} label="Favoris" href="/profile/favorites" />
-        <SettingsRow icon={QrCode} label={t("tickets.myTickets")} href="/tickets" />
-        {workOnly ? null : (
-          <SettingsRow icon={Trophy} label="Missions & classement" href="/community" />
-        )}
-      </SettingsSection>
+      {partner ? null : (
+        <SettingsSection title="Interactions">
+          <SettingsRow icon={Heart} label="J’aime" href="/profile/liked" />
+          <SettingsRow icon={Bookmark} label="Favoris" href="/profile/favorites" />
+          <SettingsRow icon={QrCode} label={t("tickets.myTickets")} href="/tickets" />
+          {workOnly ? null : (
+            <SettingsRow icon={Trophy} label="Missions & classement" href="/community" />
+          )}
+        </SettingsSection>
+      )}
 
       <SettingsSection title="Compte">
         <SettingsRow icon={User} label="Compte" href={page("account")} />
         <SettingsRow icon={Lock} label="Confidentialité" href={page("privacy")} />
-        {workOnly ? null : (
+        {noSelling ? null : (
           <SettingsRow
             icon={CloudUpload}
             label="Paramètres des publications"
             href={page("publications")}
           />
         )}
-        <SettingsRow
-          icon={Shield}
-          label="Sécurité et autorisations"
-          href={page("security")}
-        />
+        {partner ? null : (
+          <SettingsRow
+            icon={Shield}
+            label="Sécurité et autorisations"
+            href={page("security")}
+          />
+        )}
       </SettingsSection>
-
+      {partner ? (
+        <SettingsSection title="Société">
+          <SettingsRow icon={Wallet} label="Portefeuille de la société" href="/wallet" />
+        </SettingsSection>
+      ) : (
       <SettingsSection title="Achats et argent">
         <SettingsRow
           icon={Wallet}
@@ -123,14 +137,17 @@ export default function SettingsRootPage() {
           />
         ) : null}
       </SettingsSection>
+      )}
 
       <SettingsSection title="Contenu et affichage">
         <SettingsRow icon={Bell} label="Notifications" href="/notifications/settings" />
-        <SettingsRow
-          icon={Sparkles}
-          label="Préférences de contenu"
-          href={page("content")}
-        />
+        {partner ? null : (
+          <SettingsRow
+            icon={Sparkles}
+            label="Préférences de contenu"
+            href={page("content")}
+          />
+        )}
         <SettingsRow
           icon={Contrast}
           label="Affichage et langue"
@@ -138,7 +155,7 @@ export default function SettingsRootPage() {
         />
       </SettingsSection>
 
-      {workOnly ? null : (
+      {noSelling ? null : (
         <SettingsSection title="Vendeur">
           {!summary ? (
             <div className="flex min-h-[58px] items-center gap-3.5 px-4" aria-hidden>
@@ -166,7 +183,7 @@ export default function SettingsRootPage() {
       <SettingsSection title="Aide et informations">
         <SettingsRow icon={CircleHelp} label="Aide et guide" href="/legal/aide" />
         <SettingsRow icon={BookOpen} label="Lexique ShipShop" href="/legal/lexique" />
-        {workOnly ? null : (
+        {noSelling ? null : (
           <>
             <SettingsRow
               icon={Gift}
@@ -208,8 +225,9 @@ export default function SettingsRootPage() {
             Se déconnecter ?
           </DialogTitle>
           <DialogDescription className="text-sm leading-5">
-            Tu quittes ton compte sur cet appareil. Tes achats et ton
-            portefeuille restent liés à ce compte.
+            {partner
+              ? "Vous quittez votre compte sur cet appareil. L’espace et le portefeuille de la société restent liés à ce compte."
+              : "Tu quittes ton compte sur cet appareil. Tes achats et ton portefeuille restent liés à ce compte."}
           </DialogDescription>
           <div className="mt-1 flex flex-col gap-2">
             <button

@@ -204,6 +204,8 @@ export async function buildTrackingView(order: TrackingOrder, role: TrackingRole
       location: pickup ? { lat: pickup.lat, lng: pickup.lng } : { lat: order.shop.lat, lng: order.shop.lng },
     },
     stage,
+    /** Qui regarde : l'acheteur peut écrire au livreur. */
+    viewer: role,
     stageLabel: stageLabel(stage, Boolean(pickup)),
     live: tracked && Boolean(position) && !position?.stale,
     destination,
@@ -223,6 +225,8 @@ export async function buildTrackingView(order: TrackingOrder, role: TrackingRole
           name: order.courier.firstName?.trim() || order.courier.name,
           photoUrl: order.courier.user?.image ?? null,
           phone: showPhone ? order.courier.phone : null,
+          /** Le livreur a l'app : l'acheteur peut lui écrire dans ShipShop. */
+          inApp: Boolean(order.courier.userId),
         }
       : null,
     timeline,

@@ -16,20 +16,23 @@ import { CART_UPDATED_EVENT, cartCountFromEvent } from "@/lib/cart-events";
 import { fetchJson } from "@/lib/fetch-json";
 import { useBindPageMediaSession } from "@/lib/page-media-session";
 import { loginHref } from "@/lib/safe-next";
+import { usePartnerAccount } from "@/lib/use-work-account";
 import { armFeedSoundUnlock, enableFeedSound } from "@/lib/try-play-media";
 import { cn } from "@/lib/utils";
 import {
     AlertTriangle,
     Bell,
+    Building2,
     Compass,
     Home,
     MessageCircle,
     Plus,
     ShoppingCart,
     User,
+    Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { compactCount } from "@/lib/growth/challenge-look";
 
@@ -40,6 +43,24 @@ const NAV = [
   { href: "/messages", key: "messages" as const, icon: MessageCircle },
   { href: "/cart", key: "cart" as const, icon: ShoppingCart },
 ] as const;
+
+/** Partenaire de livraison : sa société, Découvrir (voir seulement), l'argent des courses. */
+const PARTNER_NAV = [
+  { href: "/profile", key: "company" as const, icon: Building2 },
+  { href: "/discover", key: "discover" as const, icon: Compass },
+  { href: "/wallet", key: "wallet" as const, icon: Wallet },
+  { href: "/messages", key: "messages" as const, icon: MessageCircle },
+] as const;
+
+/** Pages d'achat ou de vente : un partenaire revient sur sa société. */
+function partnerBlocked(pathname: string) {
+  return (
+    pathname === "/" ||
+    ["/cart", "/publish", "/wanted"].some(
+      (path) => pathname === path || pathname.startsWith(`${path}/`),
+    )
+  );
+}
 
 
 function PublishFab() {
@@ -79,6 +100,9 @@ export function AppShell({
   appName: string;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const partner = usePartnerAccount();
+  const blocked = partner && partnerBlocked(pathname);
   useBindPageMediaSession();
   const { t } = useI18n();
   const { data: session } = authClient.useSession();
@@ -129,8 +153,15 @@ export function AppShell({
     "/publish",
     "/messages",
     "/cart",
+    ...(partner ? ["/profile", "/wallet"] : []),
   ]);
   const showBack = !hideChrome && !hideBackOn.has(pathname);
+  const nav = partner ? PARTNER_NAV : NAV;
+  const homeHref = partner ? "/profile" : "/";
+
+  useEffect(() => {
+    if (blocked) router.replace("/profile");
+  }, [blocked, router]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -182,9 +213,9 @@ export function AppShell({
               <header className="z-40 shrink-0 border-b border-border bg-background px-3 pb-1.5 pt-[max(0.65rem,env(safe-area-inset-top))] sm:px-4">
                 <div className="flex items-center justify-between gap-1.5">
                   <Link
-                    href="/"
+                    href={homeHref}
                     aria-label={appName}
-                    onClick={(event) => onChromeNav(event, "/")}
+                    onClick={(event) => onChromeNav(event, homeHref)}
                     className="flex min-w-0 items-center gap-1.5 md:gap-2"
                   >
                     <div className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-transparent">
@@ -273,7 +304,7 @@ export function AppShell({
                   pathname.startsWith("/shop/") && "app-page-shop-feed",
                 )}
               >
-                {children}
+                {blocked ? null : children}
               </div>
             </main>
 
@@ -282,14 +313,25 @@ export function AppShell({
                 className="app-tabbar pointer-events-none absolute right-0 bottom-0 left-0 z-40 h-[calc(4rem+max(0.5rem,env(safe-area-inset-bottom,0px)))] overflow-visible"
                 aria-label="Navigation"
               >
-                <div className="app-tabbar-shape" aria-hidden />
+                <div
+                  className="app-tabbar-shape"
+                  // Partenaire : pas de bouton central, donc pas d'encoche.
+                  style={partner ? { maskImage: "none", WebkitMaskImage: "none" } : undefined}
+                  aria-hidden
+                />
                 <div className="app-tabbar-safe" aria-hidden />
-                <div className="pointer-events-auto relative grid h-16 grid-cols-5">
-                  {NAV.map((item) => {
+                <div
+                  className={cn(
+                    "pointer-events-auto relative grid h-16",
+                    partner ? "grid-cols-4" : "grid-cols-5",
+                  )}
+                >
+                  {nav.map((item) => {
                     const active =
                       item.href === "/"
                         ? pathname === "/"
-                        : pathname.startsWith(item.href);
+                        : pathname.startsWith(item.href) ||
+                          (item.href === "/profile" && pathname.startsWith("/partner"));
                     const Icon = item.icon;
                     const isPublish = item.href === "/publish";
                     const href =

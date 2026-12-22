@@ -116,10 +116,12 @@ export function RateDialog({
       validFrom: rate?.validFrom ?? "",
       validTo: rate?.validTo ?? "",
       divisor: rate?.volumetricDivisor?.toString() ?? "",
+      customs: rate?.customsCents != null ? amountText(rate.customsCents) || "0" : "",
     };
   });
   const set = (patch: Partial<typeof form>) => setForm((now) => ({ ...now, ...patch }));
   const usable = providers.filter((p) => p.modes.includes(form.mode) && (p.isActive || p.id === rate?.providerId));
+  const international = route.kind === "INTERNATIONAL";
 
   function pickMode(mode: TransportMode) {
     const keeps = providers.some((p) => p.id === form.providerId && p.modes.includes(mode));
@@ -143,6 +145,7 @@ export function RateDialog({
       validFrom: form.validFrom || null,
       validTo: form.validTo || null,
       volumetricDivisor: number(form.divisor),
+      customsCents: international ? parseAmount(form.customs) : null,
     };
     void (rate
       ? submit("PATCH", { type: "rate", id: rate.id, rate: values }, "Tarif modifié")
@@ -241,6 +244,20 @@ export function RateDialog({
           />
         </Field>
       </div>
+      {international ? (
+        <Field
+          label={`Douane et formalités, par envoi (${form.currency})`}
+          hint="Vide : la boutique indique le montant à la pesée. 0 : pas de douane"
+        >
+          <input
+            className={controlClass}
+            inputMode="decimal"
+            placeholder="À indiquer par la boutique"
+            value={form.customs}
+            onChange={(e) => set({ customs: sanitizeAmount(e.target.value) })}
+          />
+        </Field>
+      ) : null}
     </Shell>
   );
 }
@@ -249,6 +266,8 @@ export function RouteDialog({ defaults, ...dialog }: DialogProps & { defaults: M
   const { busy, error, submit } = useSubmit(dialog);
   const { cities, countries } = useCities();
   const [ends, setEnds] = useState<{ from: string | null; to: string | null }>({ from: null, to: null });
+  /** Toutes les autres villes du pays de départ, en une fois. */
+  const [toAll, setToAll] = useState(false);
   const [kind, setKind] = useState<"REGIONAL" | "INTERCITY">("INTERCITY");
   const [bothWays, setBothWays] = useState(true);
   const [modes, setModes] = useState<TransportMode[]>([]);
@@ -256,14 +275,15 @@ export function RouteDialog({ defaults, ...dialog }: DialogProps & { defaults: M
   const [missing, setMissing] = useState(false);
   const options = cityOptions(cities, countries);
   const country = (id: string | null) => cities.find((c) => c.id === id)?.countryIso;
-  const international = Boolean(ends.from && ends.to && country(ends.from) !== country(ends.to));
+  const international = Boolean(!toAll && ends.from && ends.to && country(ends.from) !== country(ends.to));
+  const countryName = countries.find((c) => c.iso2 === country(ends.from))?.name ?? "son pays";
   const general = (mode: TransportMode) => defaults.find((d) => d.mode === mode);
   // Entre deux pays, pas de tarif général : sur devis tant que l'équipe ne fixe pas un prix.
   const price = (mode: TransportMode) =>
     prices[mode] ?? (international ? "" : amountText(general(mode)?.pricePerKgCents));
 
   function onSubmit() {
-    if (!ends.from || !ends.to) {
+    if (!ends.from || (!toAll && !ends.to)) {
       setMissing(true);
       return;
     }
@@ -272,8 +292,9 @@ export function RouteDialog({ defaults, ...dialog }: DialogProps & { defaults: M
       {
         type: "route",
         fromCityId: ends.from,
-        toCityId: ends.to,
-        kind,
+        toCityId: toAll ? null : ends.to,
+        toAll,
+        kind: toAll ? "INTERCITY" : kind,
         bothWays,
         rates: modes.map((mode) => ({
           mode,
@@ -281,7 +302,7 @@ export function RouteDialog({ defaults, ...dialog }: DialogProps & { defaults: M
           currency: general(mode)?.currency ?? "USD",
         })),
       },
-      "Route ajoutée",
+      toAll ? `Routes ajoutées vers les villes de ${countryName}` : "Route ajoutée",
     );
   }
 
@@ -295,7 +316,7 @@ export function RouteDialog({ defaults, ...dialog }: DialogProps & { defaults: M
       onClose={dialog.onClose}
       onSubmit={onSubmit}
     >
-      {(["from", "to"] as const).map((end) => (
+      {(toAll ? (["from"] as const) : (["from", "to"] as const)).map((end) => (
         <div key={end} className="space-y-1">
           <label htmlFor={`route-${end}`} className="text-xs font-semibold">
             {end === "from" ? "Ville de départ" : "Ville d’arrivée"}
@@ -311,12 +332,27 @@ export function RouteDialog({ defaults, ...dialog }: DialogProps & { defaults: M
           />
         </div>
       ))}
-      {missing && (!ends.from || !ends.to) ? (
+      <label className="flex min-h-11 items-center gap-2.5 text-sm">
+        <input
+          type="checkbox"
+          className="size-5 accent-primary"
+          checked={toAll}
+          onChange={(e) => setToAll(e.target.checked)}
+        />
+        Vers toutes les autres villes de {countryName}
+      </label>
+      {missing && (!ends.from || (!toAll && !ends.to)) ? (
         <p role="alert" className="text-xs text-destructive">
-          Choisissez les deux villes.
+          {toAll ? "Choisissez la ville de départ." : "Choisissez les deux villes."}
         </p>
       ) : null}
-      {international ? (
+      {toAll ? (
+        <p className="rounded-lg bg-surface-2 px-3 py-2.5 text-sm">
+          Une route <strong>interurbaine</strong> est créée vers chaque ville qui n’en a pas encore, avec les moyens
+          et les prix ci-dessous. Les routes déjà réglées ne changent pas. Retirez ensuite un moyen là où il
+          n’existe pas (par exemple l’avion vers une ville sans aéroport).
+        </p>
+      ) : international ? (
         <p className="rounded-lg bg-surface-2 px-3 py-2.5 text-sm">
           <strong>Internationale</strong> : les deux villes sont dans des pays différents.
         </p>
@@ -363,7 +399,7 @@ export function RouteDialog({ defaults, ...dialog }: DialogProps & { defaults: M
           checked={bothWays}
           onChange={(e) => setBothWays(e.target.checked)}
         />
-        Créer aussi la route du retour, aux mêmes prix
+        {toAll ? "Créer aussi les routes du retour, aux mêmes prix" : "Créer aussi la route du retour, aux mêmes prix"}
       </label>
     </Shell>
   );

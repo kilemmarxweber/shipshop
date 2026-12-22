@@ -7,6 +7,7 @@ import {
   escapeHtml,
   publicAppUrl,
   wrapTextEmail,
+  type EmailTone,
 } from "@/lib/email/email-layout";
 import { deliverMail, isSmtpConfigured } from "@/lib/email/smtp";
 import { getMessagingConfig } from "@/lib/messaging/config";
@@ -109,6 +110,10 @@ export async function sendDirectEmail(input: {
   html?: string;
   cta?: { href: string; label: string };
   essential?: boolean;
+  /** Code de sécurité : affiché en grand dans l'e-mail. */
+  code?: string;
+  /** Pastille : confirmé, sécurité, urgent. */
+  tone?: EmailTone;
 }) {
   const to = input.to.trim();
   if (!to) throw new Error("E-mail manquant");
@@ -123,6 +128,8 @@ export async function sendDirectEmail(input: {
       title: input.title || input.subject,
       text: input.text,
       cta: input.cta,
+      code: input.code,
+      tone: input.tone,
     });
 
   if (!isSmtpConfigured()) {

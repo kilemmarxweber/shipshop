@@ -47,6 +47,7 @@ import { useAppConfig } from "@/lib/use-app-config";
 import { usePaginatedList } from "@/lib/use-paginated-list";
 import { ScrollAdFeedSurface } from "@/lib/use-scroll-ad";
 import type { UserLocale } from "@/lib/user-locale";
+import { usePartnerAccount } from "@/lib/use-work-account";
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -267,6 +268,7 @@ export default function DiscoverPage() {
   }));
   const { busyId, joinChallenge, placeChallenges, surface } =
     useGrowthSurface();
+  const partner = usePartnerAccount();
   const momentHighlight = surface?.highlights?.find(
     (item, index) => item.hasVideo && index === 0,
   );
@@ -419,7 +421,8 @@ export default function DiscoverPage() {
       <ScrollAdFeedSurface on />
       <GrowthFeedFormats
         variant="discover"
-        pinChallenges
+        // Partenaire de livraison : il regarde, sans défi à relever.
+        pinChallenges={!partner}
         playback={{
           clipMs: appConfig.clipMs,
           soundFor,
@@ -849,6 +852,8 @@ export default function DiscoverPage() {
       <div className="discover-results-list">
         {resultRows.map((row) => {
           if (row.kind === "challenge") {
+            // Partenaire de livraison : pas de défi à rejoindre.
+            if (partner) return null;
             const delay = entrance?.get(row.key);
             return (
               <div
@@ -1194,6 +1199,7 @@ function DiscoverCardInfo({
 }) {
   const likes = product.likesCount ?? 0;
   const soldOut = isSoldOut(product);
+  const partner = usePartnerAccount();
   return (
     <div
       role="button"
@@ -1237,7 +1243,7 @@ function DiscoverCardInfo({
           <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold text-white/80">
             Épuisé
           </span>
-        ) : product.shop ? (
+        ) : product.shop && !partner ? (
           <button
             type="button"
             onClick={(e) => {

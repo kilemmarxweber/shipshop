@@ -25,6 +25,8 @@ export async function sendSecurityCode(input: {
   subject: string;
   title: string;
   text: string;
+  /** Affiché en grand dans l'e-mail. */
+  code?: string;
 }) {
   const phone =
     input.phone?.trim() && !isTemporaryPhone(input.phone)
@@ -47,6 +49,8 @@ export async function sendSecurityCode(input: {
           subject: input.subject,
           title: input.title,
           text: input.text,
+          code: input.code,
+          tone: "warning",
           essential: true,
         }).then(
           () => void sent.push("email"),

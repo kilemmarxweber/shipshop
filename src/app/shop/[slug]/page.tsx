@@ -70,6 +70,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { usePartnerAccount } from "@/lib/use-work-account";
 import { copyText } from "@/lib/copy-text";
 
 type ShopProfile = {
@@ -142,6 +143,7 @@ function ShopInner() {
   const { t, locale } = useI18n();
   const appConfig = useAppConfig();
   const { data: session } = authClient.useSession();
+  const partner = usePartnerAccount();
   const openLives = useOpenLives();
   usePageBack({ fallbackHref: "/" });
   useFeedOrientation();
@@ -945,7 +947,11 @@ function ShopInner() {
                     type="button"
                     onClick={() => void onFavorite(p)}
                     aria-pressed={Boolean(p.favoritedByMe)}
-                    className="feed-rail-favorite grid cursor-pointer place-items-center"
+                    className={cn(
+                      "feed-rail-favorite grid cursor-pointer place-items-center",
+                      // Partenaire de livraison : pas de favoris d'achat.
+                      partner && "hidden",
+                    )}
                     aria-label={t(p.favoritedByMe ? "feed.favRemove" : "feed.favAdd")}
                   >
                     <span

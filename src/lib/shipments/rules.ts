@@ -7,8 +7,8 @@
  * si l'envoi est annulé avant la remise au transporteur.
  *
  * À l'arrivée, un partenaire ShipShop de la ville reçoit le colis : le client
- * vient le chercher, ou paie une livraison à domicile. Cet argent-là est gardé
- * jusqu'à la réception, comme toute livraison locale. Sans partenaire dans la
+ * vient le chercher, ou paie une livraison à domicile. Cet argent-là est versé à
+ * la société du livreur dès qu'il a pris le colis. Sans partenaire dans la
  * ville, le client retire son colis auprès du transporteur.
  */
 import type { ShipmentQuoteStatus, ShipmentStatus } from "@/generated/prisma/enums";
@@ -228,6 +228,10 @@ type QuoteMoney = { status: ShipmentQuoteStatus; dueCents: number };
 export const paidCents = (quotes: readonly QuoteMoney[]) =>
   quotes.reduce((sum, quote) => sum + (quote.status === "ACCEPTED" ? quote.dueCents : 0), 0);
 
+/** Prix complet d'un devis : transport, douane et autres frais. */
+export const quoteTotal = (quote: { amountCents: number; customsCents: number; feesCents: number }) =>
+  quote.amountCents + quote.customsCents + quote.feesCents;
+
 /** Étape où revenir quand aucun prix n'attend plus de réponse. */
 export const restingStatus = (paid: number, declined = false): ShipmentStatus =>
   paid > 0 ? "READY" : declined ? "DECLINED" : "TO_WEIGH";
@@ -242,7 +246,15 @@ export type ShipmentQuoteView = {
   billableGrams: number;
   /** Null : montant demandé par le transporteur, saisi par la boutique. */
   pricePerKgCents: number | null;
+  /** Transport seul. */
   amountCents: number;
+  /** Envoi vers un autre pays : douane et formalités. */
+  customsCents: number;
+  /** Autres frais validés par la boutique, avec leur nom. */
+  feesCents: number;
+  feesLabel: string | null;
+  /** Transport, douane et autres frais. */
+  totalCents: number;
   /** À payer en acceptant : le total, ou le complément si une partie est déjà payée. */
   dueCents: number;
   currency: string;
@@ -254,8 +266,10 @@ export type ShipmentQuoteView = {
 
 /** Livraison à domicile depuis le point de retrait. */
 export type FinalDeliveryView = {
-  /** Payée par le client et gardée jusqu'à la réception. 0 : pas demandée. */
+  /** Payée par le client et gardée jusqu'à ce que le livreur prenne le colis. 0 : pas demandée. */
   paidCents: number;
+  /** Déjà versée à la société du livreur : la rendre la reprend sur son portefeuille. */
+  paidOut: boolean;
   currency: string;
   address: string | null;
   commune: string | null;

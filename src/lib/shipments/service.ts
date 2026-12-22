@@ -37,6 +37,7 @@ import {
   OPEN_SHIPMENTS,
   paidCents,
   PARTNER_STATUSES,
+  quoteTotal,
   restingStatus,
   roleCan,
   SHIPMENT_EVENTS,
@@ -65,8 +66,8 @@ export class ShipmentError extends Error {
 const CLOSED_ORDERS = ["CANCELLED", "REFUNDED"] as const;
 
 const INCLUDE = {
-  fromCity: { select: { id: true, name: true } },
-  toCity: { select: { id: true, name: true, lat: true, lng: true } },
+  fromCity: { select: { id: true, name: true, country: { select: { name: true } } } },
+  toCity: { select: { id: true, name: true, lat: true, lng: true, country: { select: { name: true } } } },
   partner: {
     select: {
       id: true,
@@ -106,6 +107,8 @@ const INCLUDE = {
           courier: { select: { name: true, phone: true } },
           product: { select: { title: true, images: true, weightGrams: true, currency: true } },
           pickupReceipt: { select: { id: true, scannedAt: true, redeemedAt: true } },
+          // Livraison à domicile versée à la société du livreur (rendue : reversedAt).
+          platformFees: { where: { kind: "SHIPPING" }, select: { reversedAt: true } },
         },
       },
     },
@@ -158,6 +161,10 @@ function courierView(shipment: Full) {
   return { name: order.courier.name, phone: order.courier.phone, stage, stageLabel: STAGE_LABEL_FR[stage] };
 }
 
+/** Ville, et son pays quand l'envoi passe une frontière. */
+const placeName = (shipment: Full, end: "fromCity" | "toCity") =>
+  shipment.kind === "INTERNATIONAL" ? `${shipment[end].name} (${shipment[end].country.name})` : shipment[end].name;
+
 /** Anciens événements, sans rôle : l'acheteur ou la boutique. */
 const authorOf = (shipment: Full, event: Full["events"][number]) =>
   (event.actorRole as ShipmentActor | null) ??
@@ -183,8 +190,8 @@ export function view(shipment: Full, role: ShipmentRole): ShipmentView {
     role,
     status: shipment.status,
     kind: shipment.kind,
-    from: shipment.fromCity.name,
-    to: shipment.toCity.name,
+    from: placeName(shipment, "fromCity"),
+    to: placeName(shipment, "toCity"),
     preferredMode: shipment.preferredMode,
     shop: { id: shipment.shop.id, name: shipment.shop.name, logoUrl: shipment.shop.logoUrl },
     partner: partner && {
@@ -195,6 +202,9 @@ export function view(shipment: Full, role: ShipmentRole): ShipmentView {
     },
     delivery: {
       paidCents: orders.reduce((total, order) => total + order.shippingCents, 0),
+      paidOut: orders.some(
+        (order) => order.shippingCents > 0 && order.platformFees.some((fee) => !fee.reversedAt),
+      ),
       currency: shown[0]?.product.currency ?? "USD",
       address: shown[0]?.deliveryAddress ?? null,
       commune: shown[0]?.deliveryCommune ?? null,
@@ -227,6 +237,10 @@ export function view(shipment: Full, role: ShipmentRole): ShipmentView {
       billableGrams: quote.billableGrams,
       pricePerKgCents: quote.pricePerKgCents,
       amountCents: quote.amountCents,
+      customsCents: quote.customsCents,
+      feesCents: quote.feesCents,
+      feesLabel: quote.feesLabel,
+      totalCents: quoteTotal(quote),
       dueCents: quote.dueCents,
       currency: quote.currency,
       minDays: quote.minDays,
@@ -425,10 +439,53 @@ export async function act(
 
 export type Who = { id: string; userId: string; audit: AuditCtx };
 
-/** Pesée du colis et prix du transport, à faire accepter par le client. */
+/**
+ * Douane et autres frais d'un devis. Seulement vers un autre pays. Douane fixée
+ * sur le tarif par l'équipe : elle s'applique telle quelle ; sinon, la boutique
+ * l'indique (0 s'il n'y en a pas). Autres frais : toujours avec leur nom.
+ */
+function extraFees(
+  international: boolean,
+  rateCustoms: number | null,
+  input: { customsCents: number | null; feesCents: number; feesLabel: string | null },
+) {
+  const fees = input.feesCents;
+  const feesLabel = fees > 0 ? input.feesLabel?.trim() || null : null;
+  if (!international) {
+    if (input.customsCents || fees) {
+      throw new ShipmentError(400, "La douane et les autres frais ne concernent que les envois vers un autre pays");
+    }
+    return { customs: 0, fees: 0, feesLabel: null };
+  }
+  if (rateCustoms != null && input.customsCents != null && input.customsCents !== rateCustoms) {
+    throw new ShipmentError(400, "La douane de ce tarif est fixée par ShipShop : elle ne peut pas être modifiée");
+  }
+  const customs = rateCustoms ?? input.customsCents;
+  if (customs == null) {
+    throw new ShipmentError(400, "Indique la douane et les formalités (0 s'il n'y en a pas)");
+  }
+  if (fees > 0 && !feesLabel) {
+    throw new ShipmentError(400, "Dis au client à quoi correspondent les autres frais");
+  }
+  return { customs, fees, feesLabel };
+}
+
+/**
+ * Pesée du colis et prix du transport, à faire accepter par le client. Vers un
+ * autre pays : douane et formalités, et d'autres frais si la boutique en a,
+ * chacun sur sa ligne.
+ */
 export async function proposeQuote(
   who: Who,
-  input: { rateId: string; parcels: Parcel[]; manualCents: number | null; note: string | null },
+  input: {
+    rateId: string;
+    parcels: Parcel[];
+    manualCents: number | null;
+    customsCents: number | null;
+    feesCents: number;
+    feesLabel: string | null;
+    note: string | null;
+  },
 ) {
   const { parcels, manualCents, note } = input;
   const { shipment: before } = await load(who.userId, who.id, "quote");
@@ -451,7 +508,9 @@ export async function proposeQuote(
   } else if (manualCents != null) {
     throw new ShipmentError(400, "Le prix de ce tarif est calculé par ShipShop : il ne peut pas être modifié");
   }
-  const total = Math.max(1, amountCents);
+  const cargo = Math.max(1, amountCents);
+  const { customs, fees, feesLabel } = extraFees(before.kind === "INTERNATIONAL", option.customsCents, input);
+  const total = cargo + customs + fees;
   let quoteId = "";
   let dueCents = total;
   const result = await act({ ...who, action: "quote" }, async ({ tx, shipment, userId, audit, log }) => {
@@ -482,7 +541,10 @@ export async function proposeQuote(
         weightGrams: totalGrams(parcels),
         billableGrams: billableGrams(parcels, option.volumetricDivisor),
         pricePerKgCents: option.pricePerKgCents,
-        amountCents: total,
+        amountCents: cargo,
+        customsCents: customs,
+        feesCents: fees,
+        feesLabel,
         dueCents,
         currency: option.currency,
         minDays: option.minDays,
@@ -497,7 +559,17 @@ export async function proposeQuote(
     await writeAudit(tx, {
       ...audit,
       action: "TRANSPORT_QUOTED",
-      detail: { shipmentId: shipment.id, quoteId, totalCents: total, dueCents, currency: option.currency, manual: manualCents != null },
+      detail: {
+        shipmentId: shipment.id,
+        quoteId,
+        totalCents: total,
+        cargoCents: cargo,
+        customsCents: customs,
+        feesCents: fees,
+        dueCents,
+        currency: option.currency,
+        manual: manualCents != null,
+      },
     });
   });
   scheduleNotice("shipment quoted", () =>

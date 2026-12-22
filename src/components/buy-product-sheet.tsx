@@ -43,6 +43,7 @@ import { holdFeedAudio } from "@/lib/feed-audio-focus";
 import { ShopHoursNotice } from "@/components/shop-hours-notice";
 import { VendorNetLine } from "@/components/vendor-net-line";
 import type { ShopHoursFields } from "@/lib/shop-hours";
+import { usePartnerAccount } from "@/lib/use-work-account";
 
 export type BuyProductTarget = {
   id: string;
@@ -89,7 +90,23 @@ const emptyFulfillment = (): FulfillmentState => ({
   distanceKm: null,
 });
 
-export function BuyProductSheet({
+/** Partenaire de livraison : la fiche s'ouvre en lecture, sans achat. */
+export function BuyProductSheet(props: Props) {
+  const partner = usePartnerAccount();
+  return partner ? <PartnerProductOpen {...props} /> : <BuyProductSheetBody {...props} />;
+}
+
+function PartnerProductOpen({ product, open, onOpenChange }: Props) {
+  const router = useRouter();
+  useEffect(() => {
+    if (!open || !product) return;
+    onOpenChange(false);
+    router.push(`/product/${product.id}`);
+  }, [open, product, onOpenChange, router]);
+  return null;
+}
+
+function BuyProductSheetBody({
   product,
   open,
   onOpenChange,

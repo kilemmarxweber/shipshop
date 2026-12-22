@@ -64,6 +64,7 @@ import {
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { usePartnerAccount } from "@/lib/use-work-account";
 
 type Product = ProductMeasures & {
   id: string;
@@ -110,6 +111,7 @@ function ProductInner() {
   const { t } = useI18n();
   const appConfig = useAppConfig();
   const { data: session } = authClient.useSession();
+  const partner = usePartnerAccount();
   usePageBack({ fallbackHref: "/" });
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState<"cart" | "buy" | null>(null);
@@ -590,6 +592,7 @@ function ProductInner() {
                   product.favoritedByMe
                     ? "border-[#E0A800]/50 bg-[#FFD600]/15"
                     : "border-border bg-muted/40",
+                  partner && "hidden",
                 )}
                 aria-label={t(product.favoritedByMe ? "feed.favRemove" : "feed.favAdd")}
                 aria-pressed={Boolean(product.favoritedByMe)}
@@ -755,7 +758,7 @@ function ProductInner() {
           </div>
         )}
 
-        {!isOwner && (product.creatorCommissionBps ?? 0) > 0 ? (
+        {!isOwner && !partner && (product.creatorCommissionBps ?? 0) > 0 ? (
           <div className="rounded-2xl border border-border bg-surface p-3">
             <ProductCommerceTools
               productId={product.id}
@@ -855,7 +858,7 @@ function ProductInner() {
             <div className="space-y-3">
               {!session ? (
                 <AuthInline />
-              ) : (
+              ) : partner ? null : (
                 <>
                   <FulfillmentForm
                     compact

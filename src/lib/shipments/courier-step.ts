@@ -1,4 +1,5 @@
 /** Ce que fait le livreur d'un partenaire, reporté dans l'historique du colis. */
+import { releaseShippingToCourier } from "@/lib/checkout";
 import { addShipmentEvent, type Tx } from "@/lib/shipments/money";
 import { courierFacts, type ShipmentEventType } from "@/lib/shipments/rules";
 
@@ -34,6 +35,7 @@ export async function recordCourierStep(
   const type = COURIER_EVENT[action as keyof typeof COURIER_EVENT];
   if (action === "start" && !seen("COURIER_PICKED_UP")) await add("COURIER_PICKED_UP");
   if (!seen(type)) await add(type, input.note);
+  if (action === "pickup" || action === "start") await payDelivery(tx, shipmentId);
   if (action !== "return") return;
   const orders = await tx.order.findMany({
     where: { handover: { shipment: { id: shipmentId } }, status: { notIn: ["CANCELLED", "REFUNDED"] } },
@@ -42,4 +44,21 @@ export async function recordCourierStep(
   if (!courierFacts(orders).parcelOut) {
     await tx.shipment.update({ where: { id: shipmentId }, data: { status: "TO_DELIVER" } });
   }
+}
+
+/**
+ * Le livreur a le colis : la livraison à domicile est versée à sa société, moins
+ * la part ShipShop. Une seule fois par commande, même s'il le rapporte puis
+ * repart, ou si un autre livreur de la société le reprend.
+ */
+async function payDelivery(tx: Tx, shipmentId: string) {
+  const orders = await tx.order.findMany({
+    where: {
+      handover: { shipment: { id: shipmentId } },
+      status: { notIn: ["CANCELLED", "REFUNDED"] },
+      shippingCents: { gt: 0 },
+    },
+    select: { id: true },
+  });
+  for (const order of orders) await releaseShippingToCourier(tx, order.id);
 }

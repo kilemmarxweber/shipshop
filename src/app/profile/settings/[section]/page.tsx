@@ -179,7 +179,11 @@ function AccountSection({ summary }: { summary: AccountSummary }) {
             href="/kyc"
           />
         )}
-        <SettingsRow icon={Wallet} label="Portefeuille" value={summary.balance} href="/wallet" />
+        {summary.work?.role === "partner" ? (
+          <SettingsRow icon={Wallet} label="Portefeuille de la société" href="/wallet" />
+        ) : (
+          <SettingsRow icon={Wallet} label="Portefeuille" value={summary.balance} href="/wallet" />
+        )}
       </SettingsSection>
       <DeleteAccountCard />
       {zoom && user?.image ? (

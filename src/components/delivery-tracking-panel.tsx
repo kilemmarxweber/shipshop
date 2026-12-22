@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Bike,
@@ -9,6 +10,8 @@ import {
   ChevronUp,
   Clock,
   Loader2,
+  MessageCircle,
+  MessagesSquare,
   Package,
   Phone,
   Share2,
@@ -16,6 +19,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { toast } from "sonner";
+import { chatIntro, whatsappHref } from "@/lib/delivery-chat-client";
 import { fetchJson } from "@/lib/fetch-json";
 import {
   formatDistanceM,
@@ -231,6 +235,32 @@ export function DeliveryTrackingPanel({
             </a>
           )}
         </div>
+        {/* Pendant la course : l'acheteur écrit au livreur ici ou sur WhatsApp. */}
+        {view?.courier?.phone && view.viewer === "buyer" ? (
+          <div className="mt-3 flex gap-2">
+            {view.courier.inApp ? (
+              <Link
+                href={`/orders/${orderId}/chat`}
+                className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-black/10 bg-[#00C853]/10 text-sm font-extrabold text-[#0B3D23] no-underline dark:border-border dark:text-foreground"
+              >
+                <MessagesSquare className="size-4.5 text-[#00855A]" />
+                Écrire
+              </Link>
+            ) : null}
+            {whatsappHref(view.courier.phone) ? (
+              <a
+                href={whatsappHref(view.courier.phone, chatIntro(view.order.product.title)) ?? undefined}
+                target="_blank"
+                rel="noreferrer"
+                title="WhatsApp : message ou appel"
+                className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-black/10 bg-[#00C853]/10 text-sm font-extrabold text-[#0B3D23] no-underline dark:border-border dark:text-foreground"
+              >
+                <MessageCircle className="size-4.5 text-[#128C7E] dark:text-[#25D366]" />
+                WhatsApp
+              </a>
+            ) : null}
+          </div>
+        ) : null}
 
         {view?.order.deliveryAddress && (
           <p className="mt-3 rounded-xl bg-[#F3F4F6] px-3 py-2 text-xs text-[#374151] dark:bg-surface-2 dark:text-muted-foreground">

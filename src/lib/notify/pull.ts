@@ -170,3 +170,67 @@ export async function pullInbox(input: { userId: string; token: string; ack: str
     })),
   };
 }
+
+/** Pas de l'attente : assez court pour paraître immédiat, léger pour la base. */
+const WAIT_STEP_MS = 1_200;
+
+function pause(ms: number, signal?: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    if (signal?.aborted) return resolve();
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true },
+    );
+  });
+}
+
+/** Heure de la base : les livraisons sont datées par elle (pas d'écart d'horloge). */
+export async function databaseNow() {
+  const rows = await withDbRetry(() => prisma.$queryRaw<{ now: Date }[]>`SELECT now() AS now`);
+  return rows[0]?.now ?? new Date();
+}
+
+/**
+ * Attente courte (app ouverte) : rend la main dès qu'une alerte arrive pour
+ * ce téléphone après `since`, ou au bout de `maxMs`, ou si l'app coupe la
+ * demande. L'alerte s'affiche alors en une ou deux secondes au lieu
+ * d'attendre le passage suivant.
+ */
+export async function waitForDelivery(input: {
+  userId: string;
+  token: string;
+  since: Date;
+  maxMs: number;
+  signal?: AbortSignal;
+}) {
+  const device = await withDbRetry(() =>
+    prisma.pushDevice.findUnique({
+      where: { token: input.token },
+      select: { id: true, userId: true },
+    }),
+  );
+  if (!device || device.userId !== input.userId) return false;
+  const end = Date.now() + input.maxMs;
+  while (!input.signal?.aborted && Date.now() < end) {
+    await pause(Math.min(WAIT_STEP_MS, Math.max(0, end - Date.now())), input.signal);
+    if (input.signal?.aborted) return false;
+    const row = await withDbRetry(() =>
+      prisma.pushDelivery.findFirst({
+        where: {
+          deviceId: device.id,
+          status: "WAITING",
+          createdAt: { gt: input.since },
+          job: { userId: input.userId },
+        },
+        select: { id: true },
+      }),
+    );
+    if (row) return true;
+  }
+  return false;
+}

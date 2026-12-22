@@ -7,6 +7,7 @@ import { authClient } from "@/lib/auth-client";
 import { useI18n } from "@/components/i18n-provider";
 import { fetchJson } from "@/lib/fetch-json";
 import { compactCount } from "@/lib/growth/challenge-look";
+import { usePartnerAccount } from "@/lib/use-work-account";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -39,8 +40,10 @@ export function FollowShopButton({
   const router = useRouter();
   const { t, locale } = useI18n();
   const { data: session } = authClient.useSession();
+  const partner = usePartnerAccount();
 
-  if (isOwnShop) {
+  // Partenaire de livraison : il regarde les boutiques, il ne s'abonne pas.
+  if (isOwnShop || partner) {
     if (icon && avatar) {
       return (
         <div

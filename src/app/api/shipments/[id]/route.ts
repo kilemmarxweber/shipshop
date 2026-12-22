@@ -41,6 +41,10 @@ const schema = z.discriminatedUnion("action", [
     parcels: z.array(parcel).min(1, "Ajoute au moins un colis").max(20, "20 colis au maximum"),
     /** Seulement pour un tarif « sur devis ». */
     manualCents: z.number().int().min(1, "Montant invalide").max(100_000_000, "Montant trop élevé").nullable().default(null),
+    /** Vers un autre pays, si le tarif n'a pas de douane fixée. */
+    customsCents: z.number().int().min(0, "Douane invalide").max(100_000_000, "Douane trop élevée").nullable().default(null),
+    feesCents: z.number().int().min(0, "Frais invalides").max(100_000_000, "Frais trop élevés").default(0),
+    feesLabel: z.string().trim().max(80, "Nom des frais trop long").nullable().default(null),
     note,
   }),
   z.object({ action: z.literal("withdraw") }),

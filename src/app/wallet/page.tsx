@@ -5,6 +5,7 @@ import { usePageBack } from "@/components/back-nav-context";
 import { CurrencyPicker } from "@/components/currency-picker";
 import { useI18n, type MessagePath } from "@/components/i18n-provider";
 import { PageLoader } from "@/components/page-loader";
+import { CompanyWallet } from "@/components/wallet/company-wallet";
 import { PhoneField } from "@/components/phone-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,8 +29,10 @@ import { composePhone, isValidContactPhone, splitPhone } from "@/lib/phone";
 import { cn, formatMoney } from "@/lib/utils";
 import { notifyWalletUpdated, WALLET_UPDATED_EVENT } from "@/lib/wallet-events";
 import { ArrowDown, ArrowUp, Wallet } from "lucide-react";
+import { usePartnerState } from "@/lib/use-work-account";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 const PROVIDERS: {
@@ -83,12 +86,34 @@ type Recipient = {
 };
 
 export default function WalletPage() {
+  return (
+    <Suspense fallback={<PageLoader />}>
+      <WalletRoute />
+    </Suspense>
+  );
+}
+
+/**
+ * Partenaire de livraison : le portefeuille de sa société (courses de ses
+ * livreurs). `?mine=1` : son ancien solde personnel, seulement à retirer.
+ */
+function WalletRoute() {
+  const { partner, ready } = usePartnerState();
+  const mine = useSearchParams().get("mine") === "1";
+  if (!ready) return <PageLoader />;
+  if (partner && !mine) return <CompanyWallet />;
+  return <PersonalWallet withdrawOnly={partner} />;
+}
+
+function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
   const { data: session, isPending } = authClient.useSession();
   const { t } = useI18n();
   usePageBack({ fallbackHref: "/profile" });
   const [balance, setBalance] = useState(0);
   /** Comme l'app : « Déposer » ou « Retirer », jamais les deux à la fois. */
   const [walletMode, setWalletMode] = useState<"deposit" | "withdraw">("deposit");
+  // Partenaire : ce solde ne se recharge plus, il se retire seulement.
+  const mode = withdrawOnly ? "withdraw" : walletMode;
   const [displayCurrency, setDisplayCurrency] = useState<AppCurrency>("USD");
   const [balances, setBalances] = useState({ USD: 0, CDF: 0, KW: 0 });
   const [pots, setPots] = useState({
@@ -558,6 +583,14 @@ export default function WalletPage() {
 
   return (
     <div className="mx-auto max-w-lg px-4 pb-6 pt-0">
+      {withdrawOnly ? (
+        <Link
+          href="/wallet"
+          className="mb-3 inline-flex min-h-10 items-center text-sm font-bold text-primary"
+        >
+          ← Portefeuille de la société
+        </Link>
+      ) : null}
       <WalletRefundDue />
       <div className="rounded-3xl border border-border bg-card p-6">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -632,6 +665,7 @@ export default function WalletPage() {
         </div>
       </div>
 
+      {withdrawOnly ? null : (
       <div className="mt-4 grid grid-cols-2 gap-2" role="tablist" aria-label={t("wallet.title")}>
         <WalletModeTab
           on={walletMode === "deposit"}
@@ -648,8 +682,9 @@ export default function WalletPage() {
           onClick={() => setWalletMode("withdraw")}
         />
       </div>
+      )}
 
-      {walletMode === "withdraw" ? (
+      {mode === "withdraw" ? (
       <div className="ss-enter mt-3 rounded-3xl border border-trust/45 bg-card p-4" role="tabpanel">
         <div className="grid grid-cols-3 gap-2">
           {PROVIDERS.map((p) => (

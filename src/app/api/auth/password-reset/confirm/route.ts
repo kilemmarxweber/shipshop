@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { hashPassword } from "better-auth/crypto";
 import { z } from "zod";
 import { runInBackground } from "@/lib/background";
+import { publicAppUrl } from "@/lib/email/email-layout";
 import { sendDirectEmail } from "@/lib/messaging/direct";
 import { looksLikeEmail } from "@/lib/phone";
 import {
@@ -187,6 +188,8 @@ export async function POST(req: Request) {
           to: user.email,
           subject: "ShipShop — mot de passe modifié",
           title: "Mot de passe modifié",
+          tone: "success",
+          cta: { href: `${publicAppUrl()}/auth/login`, label: "Me connecter" },
           text:
             `Bonjour ${user.name},\n` +
             `Le mot de passe de votre compte ShipShop vient d'être modifié.\n` +

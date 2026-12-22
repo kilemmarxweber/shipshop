@@ -2,7 +2,7 @@
 
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { Field, controlClass, parseAmount, sanitizeAmount } from "@/components/admin-transport/shared";
+import { Field, amountText, controlClass, parseAmount, sanitizeAmount } from "@/components/admin-transport/shared";
 import { ShipButton } from "@/components/ship-button";
 import { MODE_ICON } from "@/components/shipments/parts";
 import { formatEstimate, formatWeight, kgText, parseKg, sanitizeCm, sanitizeKg } from "@/lib/product-measures";
@@ -54,8 +54,14 @@ export function WeighForm({
     quote ? quote.parcels.map(parcelText) : [emptyParcel(0)],
   );
   const [amount, setAmount] = useState("");
+  const [customs, setCustoms] = useState(() =>
+    quote && shipment.kind === "INTERNATIONAL" ? amountText(quote.customsCents) || "0" : "",
+  );
+  const [fees, setFees] = useState(() => (quote?.feesCents ? amountText(quote.feesCents) : ""));
+  const [feesLabel, setFeesLabel] = useState(() => quote?.feesLabel ?? "");
   const [note, setNote] = useState("");
   const option = options.find((o) => o.rateId === rateId) ?? options[0];
+  const abroad = shipment.kind === "INTERNATIONAL";
 
   if (!option) {
     return (
@@ -70,8 +76,13 @@ export function WeighForm({
   const weighed = values.every((p) => p.weightGrams > 0);
   const measured = !byVolume || values.every((p) => p.lengthCm && p.widthCm && p.heightCm);
   const manualCents = option.pricePerKgCents == null ? parseAmount(amount) : null;
-  const total = option.pricePerKgCents == null ? manualCents : (cargoCost(values, option)?.amountCents ?? null);
-  const ready = weighed && measured && Boolean(total);
+  const cargo = option.pricePerKgCents == null ? manualCents : (cargoCost(values, option)?.amountCents ?? null);
+  // Douane fixée par l'équipe sur ce tarif, sinon indiquée ici (0 s'il n'y en a pas).
+  const customsCents = abroad ? (option.customsCents ?? parseAmount(customs)) : 0;
+  const feesCents = abroad ? (parseAmount(fees) ?? 0) : 0;
+  const feesNamed = feesCents === 0 || feesLabel.trim().length > 0;
+  const total = cargo != null && customsCents != null ? cargo + customsCents + feesCents : null;
+  const ready = weighed && measured && Boolean(cargo) && customsCents != null && feesNamed;
   const billed = billableGrams(values, option.volumetricDivisor);
   const due = (total ?? 0) - paidCents;
   const estimate = formatEstimate(shipment.estimatedWeight);
@@ -90,6 +101,13 @@ export function WeighForm({
           rateId: option.rateId,
           parcels: byVolume ? values : values.map(({ weightGrams }) => ({ weightGrams })),
           manualCents,
+          ...(abroad
+            ? {
+                customsCents: option.customsCents == null ? customsCents : null,
+                feesCents,
+                feesLabel: feesCents > 0 ? feesLabel.trim() : null,
+              }
+            : {}),
           note,
         });
       }}
@@ -183,6 +201,50 @@ export function WeighForm({
         </Field>
       ) : null}
 
+      {abroad ? (
+        <fieldset className="min-w-0 space-y-3">
+          <legend className="text-xs font-semibold">Envoi vers un autre pays</legend>
+          {option.customsCents != null ? (
+            <p className="text-sm">
+              Douane et formalités : <strong>{formatMoney(option.customsCents, option.currency)}</strong>, fixées par
+              ShipShop pour ce tarif.
+            </p>
+          ) : (
+            <Field label={`Douane et formalités (${option.currency})`} hint="0 s’il n’y en a pas">
+              <input
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="Ex. 15"
+                value={customs}
+                onChange={(event) => setCustoms(sanitizeAmount(event.target.value))}
+                className={controlClass}
+              />
+            </Field>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={`Autres frais (${option.currency}, facultatif)`}>
+              <input
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0"
+                value={fees}
+                onChange={(event) => setFees(sanitizeAmount(event.target.value))}
+                className={controlClass}
+              />
+            </Field>
+            <Field label="Nom de ces frais">
+              <input
+                maxLength={80}
+                placeholder="Ex. emballage renforcé"
+                value={feesLabel}
+                onChange={(event) => setFeesLabel(event.target.value)}
+                className={controlClass}
+              />
+            </Field>
+          </div>
+        </fieldset>
+      ) : null}
+
       <Field label="Message au client (facultatif)">
         <input
           value={note}
@@ -195,14 +257,32 @@ export function WeighForm({
       <div className="rounded-xl bg-muted/50 p-3 text-sm" aria-live="polite">
         {ready ? (
           <>
+            {abroad ? (
+              <>
+                <p className="flex justify-between gap-3">
+                  <span>Transport</span>
+                  <span>{formatMoney(cargo!, option.currency)}</span>
+                </p>
+                <p className="flex justify-between gap-3">
+                  <span>Douane et formalités</span>
+                  <span>{formatMoney(customsCents!, option.currency)}</span>
+                </p>
+                {feesCents > 0 ? (
+                  <p className="flex justify-between gap-3">
+                    <span className="min-w-0 break-words">{feesLabel.trim()}</span>
+                    <span>{formatMoney(feesCents, option.currency)}</span>
+                  </p>
+                ) : null}
+              </>
+            ) : null}
             <p className="flex justify-between gap-3 font-bold">
-              <span>Prix du transport</span>
+              <span>{abroad ? "Total" : "Prix du transport"}</span>
               <span>{formatMoney(total!, option.currency)}</span>
             </p>
             <p className="text-xs text-muted-foreground">
               {formatWeight(totalGrams(values))}
               {billed > totalGrams(values) ? ` · ${formatWeight(billed)} facturés (volume)` : ""}
-              {option.pricePerKgCents != null && total === option.minCents ? " · minimum du transporteur" : ""}
+              {option.pricePerKgCents != null && cargo === option.minCents ? " · minimum du transporteur" : ""}
             </p>
             {paidCents > 0 ? (
               <p className="mt-1 text-xs">
@@ -218,7 +298,11 @@ export function WeighForm({
               ? "Indique le poids pour voir le prix."
               : !measured
                 ? "Ce transporteur tient compte du volume : indique les trois dimensions."
-                : "Indique le montant demandé par le transporteur."}
+                : !cargo
+                  ? "Indique le montant demandé par le transporteur."
+                  : customsCents == null
+                    ? "Indique la douane et les formalités (0 s’il n’y en a pas)."
+                    : "Donne un nom aux autres frais : le client doit savoir ce qu’il paie."}
           </p>
         )}
       </div>

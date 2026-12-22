@@ -10,6 +10,7 @@ import {
   Home,
   Loader2,
   MapPin,
+  MessagesSquare,
   Navigation,
   Package,
   Phone,
@@ -529,6 +530,13 @@ export function CourierSpace() {
               )}
 
               <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
+                {/* Discussion avec le client (sa société la lit). */}
+                <Link
+                  href={`/orders/${job.id}/chat`}
+                  className="inline-flex min-h-9 items-center gap-1 font-semibold text-trust no-underline"
+                >
+                  <MessagesSquare className="size-3.5" /> Écrire au client
+                </Link>
                 {job.buyer.phone && IN_PROGRESS.includes(job.stage) && (
                   <a
                     href={`tel:${job.buyer.phone}`}

@@ -43,6 +43,8 @@ export type RateInput = {
   volumetricDivisor: number | null;
   minDays: number | null;
   maxDays: number | null;
+  /** Route internationale : douane et formalités par envoi. Null : la boutique l'indique. */
+  customsCents: number | null;
   validFrom: string | null;
   validTo: string | null;
   isActive: boolean;
@@ -65,7 +67,14 @@ async function putRate(tx: Tx, audit: AuditCtx, routeId: string, input: RateInpu
       throw new TransportError(400, `${provider.name} ne propose pas ce moyen : ${MODE_LABEL[input.mode]}`);
     }
   }
-  await tx.transportRoute.update({ where: { id: routeId }, data: { updatedAt: new Date() }, select: { id: true } });
+  const route = await tx.transportRoute.update({
+    where: { id: routeId },
+    data: { updatedAt: new Date() },
+    select: { kind: true },
+  });
+  if (input.customsCents != null && route.kind !== "INTERNATIONAL") {
+    throw new TransportError(400, "La douane ne concerne que les routes entre deux pays");
+  }
   if (input.isActive) {
     const others = await tx.transportRate.findMany({
       where: {
@@ -98,8 +107,19 @@ async function putRate(tx: Tx, audit: AuditCtx, routeId: string, input: RateInpu
 
 /** Ce qui change le prix, pour l'historique. */
 function terms(rate: TransportRate) {
-  const { mode, providerId, pricePerKgCents, minCents, currency, volumetricDivisor, isActive } = rate;
-  return { mode, providerId, pricePerKgCents, minCents, currency, volumetricDivisor, isActive, validFrom: isoDay(rate.validFrom), validTo: isoDay(rate.validTo) };
+  const { mode, providerId, pricePerKgCents, minCents, currency, volumetricDivisor, customsCents, isActive } = rate;
+  return {
+    mode,
+    providerId,
+    pricePerKgCents,
+    minCents,
+    currency,
+    volumetricDivisor,
+    customsCents,
+    isActive,
+    validFrom: isoDay(rate.validFrom),
+    validTo: isoDay(rate.validTo),
+  };
 }
 
 export async function createRate(audit: AuditCtx, routeId: string, input: RateInput) {
@@ -115,9 +135,22 @@ export async function updateRate(audit: AuditCtx, id: string, patch: Partial<Rat
   return prisma.$transaction(async (tx) => {
     const existing = await tx.transportRate.findUnique({ where: { id } });
     if (!existing) throw new TransportError(404, "Tarif introuvable");
-    const { mode, providerId, pricePerKgCents, minCents, currency, volumetricDivisor, minDays, maxDays, validFrom, validTo, isActive } =
+    const { mode, providerId, pricePerKgCents, minCents, currency, volumetricDivisor, minDays, maxDays, customsCents, validFrom, validTo, isActive } =
       rateView(existing);
-    const current = { mode, providerId, pricePerKgCents, minCents, currency, volumetricDivisor, minDays, maxDays, validFrom, validTo, isActive };
+    const current = {
+      mode,
+      providerId,
+      pricePerKgCents,
+      minCents,
+      currency,
+      volumetricDivisor,
+      minDays,
+      maxDays,
+      customsCents,
+      validFrom,
+      validTo,
+      isActive,
+    };
     return putRate(tx, audit, existing.routeId, { ...current, ...patch }, existing);
   });
 }
@@ -154,6 +187,53 @@ export async function createRoute(
     }
     return { created };
   });
+}
+
+/**
+ * Relie une ville à toutes les autres villes actives de son pays, en une fois,
+ * avec les moyens et prix choisis par l'équipe. Une route qui existe déjà garde
+ * ses moyens et ses prix.
+ */
+export async function openRoutesFrom(
+  audit: AuditCtx,
+  input: { fromCityId: string; bothWays: boolean; rates: RateInput[] },
+) {
+  if (input.rates.length === 0) {
+    throw new TransportError(400, "Choisissez au moins un moyen de transport : sans lui, rien ne serait proposé");
+  }
+  return prisma.$transaction(
+    async (tx) => {
+      const from = await tx.city.findUnique({ where: { id: input.fromCityId }, select: { id: true, countryIso: true } });
+      if (!from) throw new TransportError(400, "Ville inconnue");
+      const others = await tx.city.findMany({
+        where: { countryIso: from.countryIso, isActive: true, id: { not: from.id } },
+        select: { id: true },
+      });
+      const existing = await tx.transportRoute.findMany({
+        where: { OR: [{ fromCityId: from.id }, { toCityId: from.id }] },
+        select: { fromCityId: true, toCityId: true },
+      });
+      const known = new Set(existing.map((route) => `${route.fromCityId}>${route.toCityId}`));
+      const created: string[] = [];
+      let kept = 0;
+      for (const other of others) {
+        const ways = input.bothWays ? [[from.id, other.id], [other.id, from.id]] : [[from.id, other.id]];
+        for (const [fromCityId, toCityId] of ways) {
+          if (known.has(`${fromCityId}>${toCityId}`)) {
+            kept += 1;
+            continue;
+          }
+          const route = await tx.transportRoute.create({
+            data: { fromCityId: fromCityId!, toCityId: toCityId!, kind: "INTERCITY" },
+          });
+          for (const rate of input.rates) await putRate(tx, audit, route.id, rate);
+          created.push(route.id);
+        }
+      }
+      return { created, kept };
+    },
+    { maxWait: 10_000, timeout: 60_000 },
+  );
 }
 
 export type TransportEstimate = NonNullable<Awaited<ReturnType<typeof estimateTransport>>>;
@@ -201,6 +281,8 @@ export async function estimateTransport(input: { fromCityId: string; toCityId: s
     volumetricDivisor: rate.volumetricDivisor,
     minDays: rate.minDays,
     maxDays: rate.maxDays,
+    /** Envoi international : douane prévue par l'équipe. Null : à confirmer par la boutique. */
+    customsCents: rate.customsCents,
     billableGrams: cost?.billableGrams ?? null,
     /** Null : poids inconnu, ou prix sur devis. */
     amountCents: cost?.amountCents ?? null,

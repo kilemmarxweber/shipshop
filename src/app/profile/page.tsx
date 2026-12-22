@@ -85,9 +85,15 @@ function handleOf(user?: { phone?: string | null; email?: string } | null) {
 }
 
 /** Même ligne que la flèche retour : ⚙ à droite ; défile avec le profil. */
-function SettingsLink() {
+/** `tab` : accueil d'un partenaire, sans ligne « retour » au-dessus. */
+function SettingsLink({ tab = false }: { tab?: boolean }) {
   return (
-    <div className="pointer-events-none relative z-40 -mt-7 flex justify-end px-4 md:px-8">
+    <div
+      className={cn(
+        "pointer-events-none relative z-40 flex justify-end px-4 md:px-8",
+        tab ? "mt-3" : "-mt-7",
+      )}
+    >
       <Link
         href="/profile/settings"
         aria-label="Paramètres"
@@ -111,7 +117,7 @@ export default function ProfilePage() {
   if (!work?.role) return <CatalogProfile />;
   return (
     <div className="relative flex flex-1 flex-col">
-      <SettingsLink />
+      <SettingsLink tab={work.role === "partner"} />
       <div className="pt-5">{work.role === "courier" ? <CourierSpace /> : <PartnerSpace />}</div>
     </div>
   );

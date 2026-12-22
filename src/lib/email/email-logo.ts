@@ -19,8 +19,11 @@ export function resolveEmailLogoFilePath(): string | null {
     if (fileExists(local)) return local;
   }
 
-  const defaultFile = path.join(process.cwd(), "public", "shipshop-logo.png");
-  if (fileExists(defaultFile)) return defaultFile;
+  // Le renard de l'en-tête du site, sinon l'ancien logo panier.
+  for (const name of ["shipshop-fox.png", "shipshop-logo.png"]) {
+    const file = path.join(process.cwd(), "public", name);
+    if (fileExists(file)) return file;
+  }
   return null;
 }
 
@@ -33,7 +36,7 @@ export function getEmailLogoSrc(): string {
     process.env.BETTER_AUTH_URL ||
     "https://shipshop.klambocore.com"
   ).replace(/\/$/, "");
-  return `${origin}/shipshop-logo.png`;
+  return `${origin}/shipshop-fox.png`;
 }
 
 export function buildEmailLogoAttachment(): {

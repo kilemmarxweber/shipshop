@@ -349,7 +349,7 @@ function OrderInner() {
   );
 
   return (
-    <div className="mx-auto max-w-lg px-4 pb-10 pt-0">
+    <div className="mx-auto w-full max-w-lg px-4 pb-10 pt-0">
       <div className="mb-4">
         <h1 className="font-heading text-lg font-bold">Suivi commande</h1>
         <p className="text-[11px] text-muted-foreground">

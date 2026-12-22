@@ -48,7 +48,7 @@ function Actions({
 }
 
 /** Feuille de formulaire ; ne se ferme pas pendant l'envoi. */
-function FormSheet({
+export function FormSheet({
   title,
   message,
   submitLabel,

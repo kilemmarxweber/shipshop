@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { pullInbox } from "@/lib/notify/pull";
+import { databaseNow, pullInbox, waitForDelivery } from "@/lib/notify/pull";
 import { isPullToken } from "@/lib/notify/pull-token";
 import { takeDistributedRateLimit } from "@/lib/security/rate-limit";
 import { getSession } from "@/lib/session";
@@ -9,6 +9,11 @@ const schema = z.object({
   token: z.string().refine(isPullToken),
   /** Livraisons affichées au passage précédent. */
   ack: z.array(z.string().min(1).max(64)).max(200).default([]),
+  /**
+   * App ouverte : secondes d'attente si rien n'est prêt. La réponse part dès
+   * qu'une alerte arrive (temps réel sans service push). 0 : tout de suite.
+   */
+  wait: z.number().int().min(0).max(25).default(0),
 });
 
 /**
@@ -28,10 +33,25 @@ export async function POST(req: Request) {
   if (!limit.allowed) {
     return NextResponse.json({ error: "Trop de demandes" }, { status: 429 });
   }
-  const result = await pullInbox({
-    userId: session.user.id,
-    token: parsed.data.token,
-    ack: parsed.data.ack,
-  });
-  return NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } });
+  const { token, ack, wait } = parsed.data;
+  // 2 s de marge : une alerte écrite pendant le premier retrait n'est pas perdue.
+  const since = wait ? new Date((await databaseNow()).getTime() - 2_000) : null;
+  let result = await pullInbox({ userId: session.user.id, token, ack });
+  if (since && result.registered && result.notifications.length === 0) {
+    const arrived = await waitForDelivery({
+      userId: session.user.id,
+      token,
+      since,
+      maxMs: wait * 1000,
+      signal: req.signal,
+    });
+    if (arrived && !req.signal.aborted) {
+      result = await pullInbox({ userId: session.user.id, token, ack: [] });
+    }
+  }
+  // `longPoll` : l'app sait que ce serveur attend (sinon elle garde son rythme).
+  return NextResponse.json(
+    { ...result, longPoll: wait > 0 },
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
 }
