@@ -6,6 +6,7 @@ import { MediaThumb } from "@/components/media-thumb";
 import { hasPromoPrice } from "@/components/product-price-tag";
 import { compactCount } from "@/lib/growth/challenge-look";
 import type { UserLocale } from "@/lib/user-locale";
+import { usePartnerAccount } from "@/lib/use-work-account";
 import { cn, formatMoney } from "@/lib/utils";
 
 export type FeedBuyProduct = {
@@ -36,6 +37,7 @@ export function FeedBuyCard({
   locale?: UserLocale;
   className?: string;
 }) {
+  const partner = usePartnerAccount();
   const promo = hasPromoPrice(product);
   const percent = promo
     ? (product.promoPercent ??
@@ -106,6 +108,7 @@ export function FeedBuyCard({
           ) : null}
         </p>
       </div>
+      {partner ? null : (
       <button
         type="button"
         onClick={(e) => {
@@ -117,6 +120,7 @@ export function FeedBuyCard({
         <ShoppingBag className="size-4" strokeWidth={2.4} />
         {buyLabel}
       </button>
+      )}
     </div>
   );
 }

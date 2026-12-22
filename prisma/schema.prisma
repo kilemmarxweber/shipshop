@@ -47,6 +47,7 @@ model User {
   favorites              ProductFavorite[]
   conversationsBuy       Conversation[]          @relation("ConversationBuyer")
   messagesSent           Message[]
+  deliveryMessages       DeliveryMessage[]       @relation("DeliveryMessageSender")
   deliveryEvents         DeliveryEvent[]
   sellerKyc              SellerKyc?
   kycReviews             SellerKyc[]             @relation("KycReviewer")
@@ -1485,9 +1486,10 @@ model Courier {
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
-  orders         Order[]
-  locations      DeliveryLocation[]
-  companyEntries CourierCompanyEntry[]
+  orders           Order[]
+  locations        DeliveryLocation[]
+  companyEntries   CourierCompanyEntry[]
+  deliveryMessages DeliveryMessage[]
 
   @@index([isAvailable])
   @@index([shopId, isAvailable])
@@ -1858,6 +1860,7 @@ model Order {
   deliveryLocations DeliveryLocation[]
   deliveryProofs    DeliveryProof[]
   deliveryIncidents DeliveryIncident[]
+  deliveryMessages  DeliveryMessage[]
   parcelLabel       ParcelLabel?
   supportRefund     OrderRefund?
 
@@ -2480,6 +2483,29 @@ model PickupReceipt {
   createdAt  DateTime  @default(now())
 
   @@map("pickup_receipt")
+}
+
+/// Discussion d'une livraison : l'acheteur et le livreur de la course
+/// écrivent ; la société du livreur lit sans écrire.
+model DeliveryMessage {
+  id        String    @id @default(cuid())
+  orderId   String
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    User      @relation("DeliveryMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  /// BUYER ou COURIER.
+  fromRole  String
+  /// Livreur de la course quand le message a été écrit.
+  courierId String?
+  courier   Courier?  @relation(fields: [courierId], references: [id], onDelete: SetNull)
+  body      String
+  /// Lu par l'autre personne de la discussion.
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([orderId, createdAt])
+  @@index([courierId, createdAt])
+  @@map("delivery_message")
 }
 
 model DeliveryEvent {

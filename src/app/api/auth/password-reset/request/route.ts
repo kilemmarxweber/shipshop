@@ -95,6 +95,7 @@ export async function POST(req: Request) {
       subject: "ShipShop — ton code de réinitialisation",
       title: "Code de réinitialisation",
       text,
+      code,
     });
     if (delivery.errors.length) {
       logSecurityEvent({

@@ -10,6 +10,8 @@ export type Messages = {
     cart: string;
     profile: string;
     wallet: string;
+    /** Onglet d'accueil d'un partenaire de livraison. */
+    company: string;
     notifications: string;
   };
   auth: {
@@ -842,6 +844,7 @@ const fr: Messages = {
     cart: "Panier",
     profile: "Profil",
     wallet: "Portefeuille",
+    company: "Société",
     notifications: "Notifications",
   },
   auth: {
@@ -1691,6 +1694,7 @@ const en: Messages = {
     cart: "Cart",
     profile: "Profile",
     wallet: "Wallet",
+    company: "Company",
     notifications: "Notifications",
   },
   auth: {
@@ -2535,6 +2539,7 @@ const pt: Messages = {
     cart: "Carrinho",
     profile: "Perfil",
     wallet: "Carteira",
+    company: "Empresa",
     notifications: "Notificações",
   },
   auth: {

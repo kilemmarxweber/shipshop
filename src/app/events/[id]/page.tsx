@@ -14,6 +14,7 @@ import {
     paymentIdempotencyKey,
 } from "@/lib/payments/idempotency-client";
 import { eventPosterUrl } from "@/lib/tickets/posters";
+import { usePartnerAccount } from "@/lib/use-work-account";
 import { notifyWalletUpdated } from "@/lib/wallet-events";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -48,6 +49,7 @@ export default function EventPage() {
   const router = useRouter();
   const { t } = useI18n();
   const { data: session } = authClient.useSession();
+  const partner = usePartnerAccount();
   const [event, setEvent] = useState<EventDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [typeId, setTypeId] = useState<string | null>(null);
@@ -189,6 +191,9 @@ export default function EventPage() {
         ))}
       </div>
 
+      {/* Partenaire de livraison : il voit l'événement, sans billet à acheter. */}
+      {partner ? null : (
+      <>
       <label className="mt-4 flex items-start gap-2 text-sm">
         <input
           type="checkbox"
@@ -218,6 +223,8 @@ export default function EventPage() {
       >
         {t("tickets.myTickets")}
       </Link>
+      </>
+      )}
     </div>
   );
 }

@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Shield } from "lucide-react";
+import { DeliveryChatThreads } from "@/components/delivery-chat-threads";
 import { ShopBrand } from "@/components/shop-brand";
+import { loadDeliveryChats, type DeliveryChatThread } from "@/lib/delivery-chat-client";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { cn } from "@/lib/utils";
@@ -34,6 +36,15 @@ export default function MessagesPage() {
   const { t, locale } = useI18n();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
+  // Discussions de livraison : acheteur, livreur ou société du livreur.
+  const [threads, setThreads] = useState<DeliveryChatThread[]>([]);
+
+  useEffect(() => {
+    if (!session) return;
+    loadDeliveryChats()
+      .then((data) => setThreads(data.threads))
+      .catch(() => undefined);
+  }, [session]);
 
   useEffect(() => {
     if (isPending) return;
@@ -86,10 +97,13 @@ export default function MessagesPage() {
         </p>
       </div>
 
+      <DeliveryChatThreads threads={threads} />
       {conversations.length === 0 ? (
-        <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-          {t("messages.empty")}
-        </p>
+        threads.length ? null : (
+          <p className="px-4 py-10 text-center text-sm text-muted-foreground">
+            {t("messages.empty")}
+          </p>
+        )
       ) : (
         <ul>
           {conversations.map((c) => {

@@ -1,3 +1,11 @@
+import {
+  appDisplayName,
+  emailInfoCard,
+  emailLayoutHtml,
+  emailNotice,
+  escapeHtml,
+  publicAppUrl,
+} from "@/lib/email/email-layout";
 import { deliverMail, isSmtpConfigured } from "@/lib/email/smtp";
 import type {
     SecurityEventInput,
@@ -88,7 +96,29 @@ export function notifySecurityAlert(input: SecurityEventInput) {
     .filter(Boolean)
     .join("\n");
 
-  void deliverMail({ to, subject, text })
+  const mono = (value: string) =>
+    `<span style="font-family:Consolas,Menlo,monospace;font-size:13px;word-break:break-all;">${escapeHtml(value)}</span>`;
+  const html = emailLayoutHtml({
+    appName: appDisplayName(),
+    title: `Alerte ${input.severity === "critical" ? "critique" : "haute"} : ${input.type}`,
+    intro: "Alerte sécurité ShipShop (anti-scraping / anti-bot). À vérifier dans le centre de sécurité.",
+    tone: "danger",
+    preheader: `${input.severity.toUpperCase()} — ${input.type}`,
+    bodyHtml:
+      emailInfoCard([
+        { label: "Type", valueHtml: mono(input.type) },
+        { label: "Sévérité", valueHtml: escapeHtml(input.severity) },
+        { label: "Quand", valueHtml: escapeHtml(when) },
+        { label: "Endpoint", valueHtml: mono(`${input.method ?? "—"} ${input.endpoint ?? "—"}`) },
+        { label: "UserId", valueHtml: mono(input.userId ?? "anon") },
+        { label: "SessionId", valueHtml: mono(input.sessionId ?? "—") },
+        { label: "IP hash", valueHtml: mono(input.ipHash ?? "—") },
+        ...(detail ? [{ label: "Détail", valueHtml: mono(detail) }] : []),
+      ]) + emailNotice("Aucun mot de passe ni jeton n'est inclus dans cet e-mail.", "warning"),
+    cta: { href: `${publicAppUrl()}/shops/admin/security`, label: "Ouvrir le centre de sécurité" },
+  });
+
+  void deliverMail({ to, subject, text, html })
     .then(() => {
       console.info("[security-alert] mailed", { to, type: input.type });
     })

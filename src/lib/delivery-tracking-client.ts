@@ -20,6 +20,8 @@ export type DeliveryStage =
 export type LatLng = { lat: number; lng: number };
 
 export type TrackingView = {
+  /** Qui regarde : l'acheteur peut écrire au livreur. */
+  viewer?: "buyer" | "courier" | "shop" | "admin";
   order: {
     id: string;
     ref: string;
@@ -50,7 +52,13 @@ export type TrackingView = {
   /** live : GPS du livreur ; plan : estimation avant récupération du colis. */
   etaKind?: "live" | "plan" | null;
   proximityLevel: number;
-  courier: { name: string; photoUrl: string | null; phone: string | null } | null;
+  courier: {
+    name: string;
+    photoUrl: string | null;
+    phone: string | null;
+    /** Le livreur a l'app : discussion possible dans ShipShop. */
+    inApp?: boolean;
+  } | null;
   timeline: {
     key: DeliveryStage;
     label: string;

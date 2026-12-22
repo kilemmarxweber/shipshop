@@ -22,6 +22,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { usePartnerAccount } from "@/lib/use-work-account";
 
 type ShipDealPayload = {
   id: string;
@@ -80,6 +81,7 @@ export default function ShipDealPayPage() {
   const { token } = useParams<{ token: string }>();
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
+  const partner = usePartnerAccount();
   const [deal, setDeal] = useState<ShipDealPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -361,6 +363,10 @@ export default function ShipDealPayPage() {
 
       {preorder && deal.status === "PAID" ? (
         <PreorderBuyerPanel deal={deal} onDeal={setDeal} />
+      ) : payable && partner ? (
+        <p className="mt-6 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-600">
+          Un compte partenaire de livraison ne peut pas payer d’offre.
+        </p>
       ) : payable ? (
         <div className="mt-6 space-y-4 rounded-2xl border border-zinc-200 p-4">
           {preorder ? null : (

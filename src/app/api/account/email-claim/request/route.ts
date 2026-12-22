@@ -110,6 +110,8 @@ export async function POST(req: Request) {
           `Ton code est : ${code}\n` +
           `Il expire dans ${EMAIL_CLAIM_CODE_TTL_MINUTES} minutes.\n\n` +
           `Si tu n'as rien demandé, ignore ce message.`,
+        code,
+        tone: "warning",
         essential: true,
       });
     } catch (cause) {

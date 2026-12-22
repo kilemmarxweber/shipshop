@@ -106,6 +106,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { usePartnerAccount } from "@/lib/use-work-account";
 import { copyText } from "@/lib/copy-text";
 import { compactCount } from "@/lib/growth/challenge-look";
 
@@ -190,6 +191,7 @@ export default function LiveRoomPage({
   const { id } = use(params);
   const router = useRouter();
   const { data: session } = authClient.useSession();
+  const partner = usePartnerAccount();
   usePageBack({ fallbackHref: "/live" });
   const [live, setLive] = useState<LiveDetail | null>(null);
   const [chat, setChat] = useState("");
@@ -2681,7 +2683,7 @@ export default function LiveRoomPage({
               >
                 <Gift className="size-5 text-[#7dffb3]" />
               </LiveRailBtn>
-            ) : (
+            ) : partner ? null : (
               <LiveRailBtn
                 label="Cadeau"
                 onClick={() => {
@@ -2916,7 +2918,7 @@ export default function LiveRoomPage({
               follow: follow && sharedCatalog,
             }))
           }
-          onBuy={isHost ? undefined : (p) => void openBuy(p)}
+          onBuy={isHost || partner ? undefined : (p) => void openBuy(p)}
           onScroll={
             isHost
               ? (y) => {
