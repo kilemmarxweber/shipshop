@@ -35,6 +35,10 @@ jobs:
       - name: Prisma generate
         run: pnpm exec prisma generate
 
+      # Les tests vidéo fabriquent de vraies vidéos : ffmpeg requis.
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
       - name: Unit tests (auth + transfer idempotency + cinetpay)
         run: pnpm run test:unit
 
