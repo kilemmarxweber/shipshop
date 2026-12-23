@@ -30,6 +30,7 @@ import {
   usePageMediaLive,
 } from "@/lib/page-media-session";
 import { cn } from "@/lib/utils";
+import { usePlayableVideoSrc } from "@/lib/video-sources";
 
 type Props = {
   images: string[];
@@ -129,6 +130,8 @@ function SlideMedia({
   const videoRef = useRef<HTMLVideoElement>(null);
   const wasPlayingRef = useRef(false);
   const video = isVideoUrl(src);
+  // Version 480p / 720p selon la connexion, si le serveur en a une.
+  const playSrc = usePlayableVideoSrc(video ? src : null) ?? src;
   const poster = video ? videoPosterUrl(src) : src;
   const [mediaRatio, setMediaRatio] = useState<number | null>(null);
   const [imgBroken, setImgBroken] = useState(false);
@@ -168,8 +171,8 @@ function SlideMedia({
     }
 
     if (el.preload !== "auto") el.preload = "auto";
-    if (el.getAttribute("src") !== src) {
-      el.src = src;
+    if (el.getAttribute("src") !== playSrc) {
+      el.src = playSrc;
     }
 
     if (playing && !document.hidden) {
@@ -194,7 +197,7 @@ function SlideMedia({
       if (!el.muted) el.muted = true;
       if (!el.paused) el.pause();
     }
-  }, [playing, shouldLoad, src, video, muted, onAutoplayBlocked]);
+  }, [playing, shouldLoad, src, playSrc, video, muted, onAutoplayBlocked]);
 
   useEffect(() => {
     if (!video) return;

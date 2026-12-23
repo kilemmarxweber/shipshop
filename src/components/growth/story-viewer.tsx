@@ -11,6 +11,7 @@ import { resolvePartnerStoryHref } from "@/lib/growth/story-href";
 import type { GrowthSurface } from "@/lib/growth/use-growth-surface";
 import { isVideoUrl } from "@/lib/media";
 import { cn } from "@/lib/utils";
+import { prefetchVideoSources, usePlayableVideoSrc } from "@/lib/video-sources";
 
 export type ViewerStory = NonNullable<GrowthSurface["stories"]>[number] & {
   createdAt?: string;
@@ -120,6 +121,9 @@ function StoryPlayer({
   const story = stories[index];
   const uri = story?.mediaUrl?.trim() || null;
   const isVideo = Boolean(uri && isVideoUrl(uri));
+  // Version 480p / 720p selon la connexion, si le serveur en a une.
+  const playUri = usePlayableVideoSrc(isVideo ? uri : null);
+  useEffect(() => prefetchVideoSources(stories.map((s) => s.mediaUrl)), [stories]);
   const duration = isVideo ? VIDEO_MS : PHOTO_MS;
   const paused = held || notice || hidden;
   const coarse = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
@@ -275,7 +279,7 @@ function StoryPlayer({
           <video
             key={`${story.id}:${cycle}`}
             ref={video}
-            src={uri}
+            src={playUri ?? uri}
             playsInline
             preload="auto"
             className="absolute inset-0 size-full object-cover"

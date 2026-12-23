@@ -73,6 +73,9 @@ const CONTENT_TYPES: Record<string, string> = {
   ".mpeg": "video/mpeg",
   ".mpg": "video/mpeg",
   ".wmv": "video/x-ms-wmv",
+  // Vidéos longues (HLS)
+  ".m3u8": "application/vnd.apple.mpegurl",
+  ".ts": "video/mp2t",
 };
 
 function contentTypeFor(filePath: string): string {
