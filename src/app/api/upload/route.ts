@@ -1,5 +1,5 @@
 import { compressImageBuffer } from "@/lib/compress-image.server";
-import { compressVideoBuffer } from "@/lib/compress-video.server";
+import { clipSeconds, compressVideoBuffer } from "@/lib/compress-video.server";
 import { IMAGE_STORED_MAX_BYTES, VIDEO_STORED_MAX_BYTES } from "@/lib/media";
 import { enforceCatalogModeration } from "@/lib/moderation.server";
 import { getSession } from "@/lib/session";
@@ -11,8 +11,11 @@ import {
     writeUploadBuffer,
 } from "@/lib/upload-file.server";
 import { extractVideoPosterJpeg } from "@/lib/video-poster.server";
+import { videoPipelineMode } from "@/lib/video/flag";
+import { enqueueVideoAsset } from "@/lib/video/jobs.server";
+import { checkVideoBuffer } from "@/lib/video/probe.server";
 import { randomUUID } from "crypto";
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 
 export async function POST(req: Request) {
   const session = await getSession();
@@ -78,6 +81,11 @@ export async function POST(req: Request) {
         );
       }
     } else if (kind === "video") {
+      // Signature réelle + pistes lisibles, avant tout traitement.
+      const check = await checkVideoBuffer(raw);
+      if (!check.ok) {
+        return NextResponse.json({ error: check.error }, { status: 400 });
+      }
       try {
         const compressed = await compressVideoBuffer(raw);
         stored = Buffer.from(compressed.buffer);
@@ -128,6 +136,27 @@ export async function POST(req: Request) {
       } catch (error) {
         console.error("[upload] video poster failed:", error);
       }
+    }
+
+    if (kind === "video" && videoPipelineMode() !== "off") {
+      // Versions 480p / 720p fabriquées en arrière-plan : l'envoi n'attend
+      // pas et n'échoue jamais à cause d'elles.
+      const sourceExt = extForMedia(file, kind);
+      const ownerUserId = session.user.id;
+      after(async () => {
+        try {
+          await enqueueVideoAsset({
+            ownerUserId,
+            originalUrl: saved.url,
+            kind: "SHORT",
+            source: raw,
+            ext: sourceExt,
+            maxDurationMs: (await clipSeconds()) * 1000,
+          });
+        } catch (error) {
+          console.error("[upload] video asset:", error);
+        }
+      });
     }
 
     return NextResponse.json({

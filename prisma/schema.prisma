@@ -4141,3 +4141,56 @@ model ContentReport {
   @@index([reporterId, createdAt])
   @@map("content_report")
 }
+
+/// Versions d'une vidéo envoyée (qualités MP4, HLS, miniature). L'URL
+/// d'origine (articles, stories…) ne change jamais : les anciennes versions
+/// de l'app continuent de la lire. File à part (pas media_job, qui est celle
+/// du montage) : scripts/video-worker.mts.
+model VideoAsset {
+  id             String    @id @default(cuid())
+  ownerUserId    String
+  /// URL d'origine telle qu'enregistrée (/uploads/<id>.mp4).
+  originalUrl    String    @unique
+  /// Source privée, hors du dossier public ; null après purge (30 jours).
+  sourcePath     String?
+  /// SHORT (≤ 60 s, MP4) | LONG (HLS)
+  kind           String
+  /// UPLOADING (envoi par morceaux) | QUEUED | RUNNING | DONE | FAILED
+  status         String    @default("QUEUED")
+  /// sha256 de la source + version des réglages : même vidéo = même travail.
+  fingerprint    String
+  /// Article auquel une vidéo longue est attachée (page article).
+  productId      String?
+  /// Durée gardée : même coupe que la version publiée (vidéos courtes).
+  maxDurationMs  Int?
+  /// Envoi par morceaux : taille annoncée et octets reçus.
+  uploadBytes    Int?
+  receivedBytes  Int       @default(0)
+  /// null (pas analysée) | ok | skipped | rejected
+  moderation     String?
+  durationMs     Int?
+  width          Int?
+  height         Int?
+  hasAudio       Boolean   @default(true)
+  /// [{ label, width, height, videoKbps, audioKbps, url, sizeKb }]
+  renditions     Json      @default("[]")
+  hlsUrl         String?
+  fallbackUrl    String?
+  posterUrl      String?
+  sizeKb         Int       @default(0)
+  /// Essais du traitement (3 au plus) ; updatedAt sert de signe de vie.
+  attempts       Int       @default(0)
+  progress       Int       @default(0)
+  error          String?
+  startedAt      DateTime?
+  sourcePurgedAt DateTime?
+  readyAt        DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([fingerprint])
+  @@index([ownerUserId, createdAt])
+  @@index([productId, kind])
+  @@map("video_asset")
+}

@@ -10,7 +10,8 @@ import { isFfmpegAvailable, runFfmpeg } from "@/lib/ffmpeg.server";
 import { getAppConfig } from "@/lib/content-source";
 import { MONTAGE_MAX_SECONDS } from "@/lib/montage";
 
-async function clipSeconds() {
+/** Durée gardée d'une vidéo publiée (secondes). */
+export async function clipSeconds() {
   try {
     return Math.min(
       PRODUCT_VIDEO_MAX_SECONDS,

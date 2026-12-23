@@ -14,6 +14,7 @@ import { PageLoader } from "@/components/page-loader";
 import { ProductCommentsSheet } from "@/components/product-comments-sheet";
 import { ProductCommerceTools } from "@/components/product-commerce-tools";
 import { ProductImageCarousel } from "@/components/product-image-carousel";
+import { ProductLongVideoSection } from "@/components/video/long-video-player";
 import { ProductImageZoom } from "@/components/product-image-zoom";
 import { ProductPriceTag } from "@/components/product-price-tag";
 import { ReportButton } from "@/components/report-button";
@@ -835,6 +836,9 @@ function ProductInner() {
             <p className="text-sm">{measures}</p>
           </section>
         ) : null}
+
+        {/* Vidéo longue de l'article (prête et servie) */}
+        <ProductLongVideoSection productId={product.id} />
 
         {product.description ? (
           <section className="rounded-2xl border border-border bg-surface p-4">
