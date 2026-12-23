@@ -31,6 +31,9 @@ import {
 } from "@/lib/montage";
 import { prisma, PRISMA_FEATURES, withDbRetry } from "@/lib/prisma";
 import { loadFavoriteInfo } from "@/lib/product-favorites";
+import { applyProductMontage, montageInputSchema } from "@/lib/product-video/product.server";
+import { syncProductVideoMix } from "@/lib/video-mix/jobs.server";
+import { videoMixInputSchema } from "@/lib/video-mix/schema";
 import { pickMeasures } from "@/lib/product-measures";
 import { MEASURES_SELECT, measuresShape } from "@/lib/product-measures.server";
 import { enforceApiSecurity, PUBLIC_CATALOG_HARD_MAX } from "@/lib/security";
@@ -174,6 +177,10 @@ const createSchema = z.object({
     .max(SOUNDTRACK_START_MAX_MS)
     .optional(),
   imageMotions: z.array(z.string().max(24)).max(12).optional(),
+  /** Vidéo produit (modèle, durée, brouillon du rendu lancé au « Suivant »). */
+  montage: montageInputSchema.optional().nullable(),
+  /** Musique mixée dans la vidéo (articles « vidéo seulement »), en arrière-plan. */
+  videoMix: videoMixInputSchema.optional().nullable(),
   status: z.enum(["DRAFT", "ACTIVE"]).default("DRAFT"),
 });
 
@@ -353,6 +360,10 @@ export async function GET(req: Request) {
             // Son attaché : modifiable depuis « Éditer » (app vendeur).
             soundtrackStartMs: true,
             imageMotions: true,
+            // Vidéo produit : aperçu en direct et MP4 à partager.
+            montage: true,
+            montageVideoUrl: true,
+            montageStatus: true,
             soundtrack: {
               select: { id: true, title: true, audioUrl: true, durationMs: true },
             },
@@ -1087,7 +1098,62 @@ export async function POST(req: Request) {
       return created;
     });
 
-    return NextResponse.json({ product }, { status: 201 });
+    // Vidéo produit : la recette et le MP4 suivent l'article (jamais bloquant).
+    const video = body.montage
+      ? await applyProductMontage({
+          userId: session.user.id,
+          product,
+          shopName: shop.name,
+          montage: body.montage,
+        })
+      : null;
+
+    // Musique mixée dans la vidéo : file d'attente, jamais bloquant. Le
+    // mixage fait d'avance au « Suivant » (brouillon) est repris s'il correspond.
+    const { draftKey: mixDraftKey, ...mixSettings } = body.videoMix ?? {};
+    const videoMixes = body.videoMix
+      ? await syncProductVideoMix({
+          userId: session.user.id,
+          productId: product.id,
+          settings: mixSettings,
+          draftKey: mixDraftKey ?? null,
+        }).catch((error) => {
+          console.error("[products] mixage non lancé", error);
+          return [];
+        })
+      : [];
+    // Version finale déjà prête : l'article la montre dès la réponse.
+    const mixedImages = videoMixes.some((mix) => mix.status === "DONE")
+      ? (
+          await prisma.product.findUnique({
+            where: { id: product.id },
+            select: { images: true },
+          })
+        )?.images
+      : undefined;
+    const montageReady =
+      video?.montageJob.status === "DONE" && video.montageJob.outputUrl;
+
+    return NextResponse.json(
+      {
+        product: {
+          ...product,
+          ...(mixedImages ? { images: mixedImages } : {}),
+          ...(video
+            ? {
+                montage: video.montage,
+                montageStatus: montageReady ? "READY" : "QUEUED",
+                ...(montageReady
+                  ? { montageVideoUrl: video.montageJob.outputUrl }
+                  : {}),
+              }
+            : {}),
+        },
+        montageJob: video?.montageJob ?? null,
+        videoMixes,
+      },
+      { status: 201 },
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erreur produit";
     return NextResponse.json({ error: message }, { status: 400 });

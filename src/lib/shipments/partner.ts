@@ -58,6 +58,7 @@ async function zoneQuote({ city, partner, order }: LastMile) {
     commune: order.deliveryCommune,
     lat: order.deliveryLat,
     lng: order.deliveryLng,
+    companyId: partner.companyId,
   });
 }
 

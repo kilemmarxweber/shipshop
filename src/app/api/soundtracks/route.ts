@@ -100,6 +100,7 @@ export async function POST(req: Request) {
         title: titleFromForm || titleFromName || "Extrait",
         artist: session.user.name?.trim() || "Moi",
         mood: PRODUCT_CLIP_MOOD,
+        source: "USER_CLIP",
         durationMs: compressed.durationMs,
         audioUrl: saved.url,
         isActive: false,

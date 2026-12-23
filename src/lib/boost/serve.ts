@@ -289,7 +289,7 @@ export async function serveBoosts(input: {
     const m = matchBoostZone(c, input.zone, { allowPartial: false, allowFallback: false });
     if (m.ok) byProduct.set(c.productId, c);
   }
-  const servedAt = Math.floor(now.getTime() / 1000);
+  const servedAt = now.getTime() / 1000;
   // Page fusionnée (organiques + insertions dans l'ordre) → position de chaque
   // organique dans le fil du visiteur.
   const mergedOrder: Array<string | null> = input.organic.map((p) => p.id);

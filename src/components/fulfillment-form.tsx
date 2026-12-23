@@ -40,6 +40,8 @@ export type FulfillmentState = {
   /** Boutiques dans une autre ville : transport payé après la pesée du colis. */
   trips?: Trip[];
   transportMode?: TransportMode | null;
+  /** Change pour redemander le prix après un refus « prix modifié ». */
+  quoteTick?: number;
 };
 
 /** Articles d'une boutique, envoyés ensemble. */
@@ -173,11 +175,42 @@ export function FulfillmentForm({
       const refused = answers.find(({ res, data }) => !res.ok || (!data?.quote && !data?.transport));
       const found = refused ? [] : answers.flatMap(({ data }) => data?.transport ?? []);
       const only = answers.length === 1 ? answers[0]!.data : null;
+      const local = refused
+        ? []
+        : list.flatMap((parcel, index) => {
+            const quote = answers[index]!.data?.quote;
+            return quote ? [{ shopId: parcel.shopId, cents: quote.shippingCents }] : [];
+          });
+      // Plusieurs boutiques de la ville : le serveur donne un frais unique.
+      const round =
+        local.length > 1
+          ? (
+              await fetchJson<{ round: { shopIds: string[]; totalCents: number; distanceKm: number } | null }>(
+                "/api/shipping/round",
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    shopIds: local.map((row) => row.shopId),
+                    cityId: value.deliveryCityId ?? null,
+                    city: value.deliveryCity,
+                    commune: value.deliveryCommune || null,
+                    lat: value.deliveryLat,
+                    lng: value.deliveryLng,
+                  }),
+                },
+              )
+            ).data?.round
+          : null;
+      if (!alive) return;
       const kept = latest.current.transportMode;
       onChange({
         ...latest.current,
-        shippingCents: refused ? 0 : answers.reduce((sum, { data }) => sum + (data?.quote?.shippingCents ?? 0), 0),
-        distanceKm: only?.quote?.distanceKm ?? null,
+        shippingCents: local.reduce(
+          (sum, row) => sum + (round?.shopIds.includes(row.shopId) ? 0 : row.cents),
+          round?.totalCents ?? 0,
+        ),
+        distanceKm: round?.distanceKm ?? only?.quote?.distanceKm ?? null,
         quoteError: refused ? (refused.data?.error ?? "Frais de transport indisponibles. Réessayez.") : null,
         trips: found,
         // Garde le choix du client s'il reste possible, sinon le moyen conseillé.
@@ -202,6 +235,7 @@ export function FulfillmentForm({
     value.deliveryCommune,
     value.deliveryLat,
     value.deliveryLng,
+    value.quoteTick,
     parcelsKey,
   ]);
 

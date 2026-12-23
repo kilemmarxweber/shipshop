@@ -15,6 +15,7 @@ export type CourierProposal = {
     lng: number;
     zoneId: string | null;
     shopId: string | null;
+    companyId: string | null;
   };
   reason: "FREE" | "SAME_AREA" | "NEAREST_BUSY";
   activeOrders: number;
@@ -47,6 +48,12 @@ export async function proposeCouriers(input: {
   /** Colis chez un partenaire de destination : ses livreurs, au départ de son point de retrait. */
   depot?: { companyId: string; cityId: string; lat: number; lng: number };
   limit?: number;
+  /** Tarif d'une société facturé : seuls ses livreurs. */
+  companyId?: string | null;
+  /** Sociétés parmi lesquelles ShipShop choisit (celles qui ont un tarif). */
+  companyIds?: string[];
+  /** Tarif de la boutique facturé : seuls ses livreurs. */
+  shopOnly?: boolean;
 }): Promise<CourierProposal[]> {
   const couriers = await withDbRetry(() =>
     prisma.courier.findMany({
@@ -55,9 +62,15 @@ export async function proposeCouriers(input: {
         archivedAt: null,
         ...(input.depot
           ? { companyId: input.depot.companyId }
-          : input.shopId
-            ? { OR: [{ shopId: input.shopId }, { shopId: null }] }
-            : {}),
+          : input.companyId
+            ? { companyId: input.companyId }
+            : input.companyIds
+              ? { companyId: { in: input.companyIds } }
+            : input.shopOnly && input.shopId
+              ? { shopId: input.shopId, companyId: null }
+              : input.shopId
+                ? { OR: [{ shopId: input.shopId }, { shopId: null }] }
+                : {}),
         // Partenariat suspendu ou terminé : ses livreurs ne sont plus proposés.
         AND: [
           {
@@ -68,7 +81,10 @@ export async function proposeCouriers(input: {
           },
         ],
       },
-      include: { zone: { select: { cityId: true } } },
+      include: {
+        zone: { select: { cityId: true } },
+        zones: { select: { zoneId: true, zone: { select: { cityId: true } } } },
+      },
     }),
   );
   if (couriers.length === 0) return [];
@@ -130,7 +146,9 @@ export async function proposeCouriers(input: {
   for (const c of couriers) {
     const lat = c.lastLat ?? c.lat;
     const lng = c.lastLng ?? c.lng;
-    if (cityId && c.zone && c.zone.cityId !== cityId) continue;
+    // Un livreur sert les villes de toutes ses zones (aucune zone : pas de filtre).
+    const cities = new Set([c.zone?.cityId, ...c.zones.map((row) => row.zone.cityId)].filter(Boolean));
+    if (cityId && cities.size > 0 && !cities.has(cityId)) continue;
     if (haversineKm(lat, lng, pickup.lat, pickup.lng) > CITY_MAX_REACH_KM) continue;
     const busy = byCourier.get(c.id);
     const activeCount = busy?.count ?? 0;
@@ -177,7 +195,9 @@ export async function proposeCouriers(input: {
     // Priorité livreurs rattachés à la boutique
     if (input.shopId && c.shopId === input.shopId) score -= 15;
     // Même zone catalogue
-    if (input.zoneId && c.zoneId === input.zoneId) score -= 10;
+    if (input.zoneId && (c.zoneId === input.zoneId || c.zones.some((row) => row.zoneId === input.zoneId))) {
+      score -= 10;
+    }
 
     proposals.push({
       courier: {
@@ -189,6 +209,7 @@ export async function proposeCouriers(input: {
         lng,
         zoneId: c.zoneId,
         shopId: c.shopId,
+        companyId: c.companyId,
       },
       reason,
       activeOrders: activeCount,
@@ -209,6 +230,9 @@ export async function findBestCourier(input: {
   remoteZone?: boolean;
   shopId?: string | null;
   zoneId?: string | null;
+  companyId?: string | null;
+  shopOnly?: boolean;
+  companyIds?: string[];
 }) {
   const list = await proposeCouriers({ ...input, limit: 1 });
   return list[0] ?? null;

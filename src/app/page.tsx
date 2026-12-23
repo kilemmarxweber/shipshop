@@ -19,6 +19,7 @@ import {
     FeedLoadTrigger,
 } from "@/components/feed-load-trigger";
 import { FeedSoundtrackPlayer } from "@/components/feed-soundtrack-player";
+import { soundOf } from "@/lib/video-mix/client";
 import { FollowShopButton } from "@/components/follow-shop-button";
 import { ChallengesBoardCard } from "@/components/growth/challenges-board-card";
 import { GrowthFeedFormats } from "@/components/growth/feed-formats";
@@ -116,6 +117,10 @@ type Product = {
   category: string;
   images: string[];
   imageMotions?: string[];
+
+  /** Vidéo produit faite à partir des photos (recette jouée en direct). */
+
+  montage?: unknown;
   colors: string[];
   sizes: string[];
   location: string | null;
@@ -521,7 +526,7 @@ export default function FeedPage() {
     }
     const p = row.item;
     const hasAudio =
-      productHasVideo(p.images) || Boolean(p.soundtrack?.audioUrl);
+      productHasVideo(p.images) || Boolean(soundOf(p));
     setFeedSnapAudioFocus(hasAudio ? p.id : null);
   }, [activeSnapIndex, feedRows, tab]);
 
@@ -978,25 +983,29 @@ export default function FeedPage() {
                 className="absolute inset-0"
                 muted={mediaSound(p.id).muted}
                 volume={mediaSound(p.id).volume}
-                hasSoundtrack={Boolean(p.soundtrack?.audioUrl)}
-                clipMs={p.soundtrack?.audioUrl ? appConfig.clipMs : undefined}
+                hasSoundtrack={Boolean(soundOf(p))}
+                clipMs={soundOf(p) ? appConfig.clipMs : undefined}
                 motions={p.imageMotions}
+
+                montage={p.montage}
+
+                montageLogoUrl={p.shop.logoUrl ?? null}
                 feedWarm={isFeedIndexWarm(index, activeSnapIndex)}
                 audioKey={
-                  productHasVideo(p.images) || p.soundtrack?.audioUrl
+                  productHasVideo(p.images) || soundOf(p)
                     ? p.id
                     : undefined
                 }
                 onActivateSound={
-                  productHasVideo(p.images) || p.soundtrack?.audioUrl
+                  productHasVideo(p.images) || soundOf(p)
                     ? () => activateSound(p.id)
                     : undefined
                 }
                 onDoubleLike={() => void toggleLike(p, { forceLike: true })}
               />
-              {p.soundtrack?.audioUrl ? (
+              {soundOf(p) ? (
                 <FeedSoundtrackPlayer
-                  audioUrl={p.soundtrack.audioUrl}
+                  audioUrl={soundOf(p)!}
                   startMs={p.soundtrackStartMs}
                   sound={mediaSound(p.id)}
                   active={audioFocusId === p.id}
@@ -1038,7 +1047,9 @@ export default function FeedPage() {
                       setAuthOpen(true);
                       return;
                     }
-                    router.push("/ai-chat");
+                    router.push(
+                      `/ai-chat?product=${encodeURIComponent(p.id)}&shop=${encodeURIComponent(p.shop.slug)}`,
+                    );
                   }}
                   className="ai-chat-rail-hit grid cursor-pointer place-items-center"
                   aria-label="IA Chat"

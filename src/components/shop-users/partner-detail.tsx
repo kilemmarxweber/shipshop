@@ -7,6 +7,7 @@ import {
   PartnerForm,
   type Confirmation,
 } from "@/components/shop-users/forms";
+import { PartnerRates } from "@/components/shop-users/partner-rates";
 import { CourierRow, PartnerBadge } from "@/components/shop-users/rows";
 import {
   ActionButton,
@@ -195,6 +196,13 @@ export function PartnerDetail({
           ]}
         />
       </Card>
+
+      {manage ? (
+        <>
+          <SectionTitle label="Tarifs de livraison" />
+          <PartnerRates partnerId={partner.id} />
+        </>
+      ) : null}
 
       {manage ? (
         <ManagePartner partner={partner} manage={manage} />

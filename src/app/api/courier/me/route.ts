@@ -11,6 +11,7 @@ import { partnerPickup, PICKUP_HANDOVER } from "@/lib/shipments/pickup";
 import { getOrCreateWallet, getSession } from "@/lib/session";
 import { getBucketCents } from "@/lib/wallet-buckets";
 import { parseCurrency } from "@/lib/money";
+import { collectionsOf } from "@/lib/collect";
 
 /**
  * Espace livreur : sa fiche, ses gains et ses courses en cours. Uniquement ce
@@ -27,6 +28,7 @@ export async function GET() {
       select: {
         id: true,
         name: true,
+        shopId: true,
         isAvailable: true,
         archivedAt: true,
         lat: true,
@@ -50,6 +52,8 @@ export async function GET() {
         where: { courierId: courier.id, status: { in: [...ONGOING_STATUSES] } },
         select: {
           id: true,
+          shopId: true,
+          checkoutId: true,
           status: true,
           deliveryStage: true,
           courierId: true,
@@ -84,7 +88,9 @@ export async function GET() {
     const stage = currentStage(order);
     const gain = courierGain(order, feeBps);
     // Société payée : 0 aussi pour les apps qui calculent le gain elles-mêmes.
-    const gainCents = courier.company ? 0 : gain.gainCents;
+    // Livreur de la boutique : le transport est versé à la boutique.
+    const paidElsewhere = Boolean(courier.company) || courier.shopId === order.shopId;
+    const gainCents = paidElsewhere ? 0 : gain.gainCents;
     const cover = coverOf(order.product.images);
     // Colis venu d'une autre ville : à prendre chez le partenaire, pas à la boutique.
     const pickup = partnerPickup(order.handover);
@@ -105,7 +111,7 @@ export async function GET() {
       currency: gain.currency,
       // Apps déjà installées : elles calculent encore livraison − frais.
       shippingCents: order.shippingCents,
-      shippingFeeCents: courier.company ? order.shippingCents : gain.feeCents,
+      shippingFeeCents: paidElsewhere ? order.shippingCents : gain.feeCents,
       deliveryAddress: order.deliveryAddress,
       deliveryCommune: order.deliveryCommune,
       deliveryLat: order.deliveryLat,
@@ -129,14 +135,13 @@ export async function GET() {
         // Numéro donné pour cette livraison, sinon celui du compte.
         phone: reachablePhone(order.contactPhone) ?? reachablePhone(order.buyer.phone),
       },
-      // null : pas d'étiquette, retrait par le bouton « Colis récupéré ».
-      parcel: order.parcelLabel && !pickup
-        ? {
-            ready: Boolean(order.parcelLabel.readyAt),
-            readyAt: order.parcelLabel.readyAt,
-            scannedAt: order.parcelLabel.scannedAt,
-          }
-        : null,
+      // Le retrait passe toujours par le scan de l'étiquette (en boutique ou
+      // chez le partenaire), même si elle n'est pas encore préparée.
+      parcel: {
+            ready: Boolean(order.parcelLabel?.readyAt),
+            readyAt: order.parcelLabel?.readyAt ?? null,
+            scannedAt: order.parcelLabel?.scannedAt ?? null,
+          },
     };
   });
   return NextResponse.json({
@@ -154,6 +159,7 @@ export async function GET() {
       paidToCompany: Boolean(courier.company),
     },
     jobs,
+    collections: collectionsOf(courier.id, orders),
     wallet: { currency, courierCents: getBucketCents(wallet, "COURIER", currency) },
   });
 }

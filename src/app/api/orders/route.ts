@@ -1,3 +1,4 @@
+import { hideHandoverSecrets } from "@/lib/handover";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
@@ -62,7 +63,21 @@ const HISTORY = ["DELIVERED", "PICKED_UP", "CANCELLED", "REFUNDED"];
 /** À traiter par la boutique (un échec n'attend plus rien d'elle). */
 const OPEN = ACTIVE.filter((status) => status !== "FAILED");
 
-/** Commande vue par la boutique : article, livreur, code de remise, client. */
+/** Jamais les pièces d'identité ni l'adresse du livreur. */
+const LIST_COURIER = {
+  id: true,
+  name: true,
+  firstName: true,
+  phone: true,
+  userId: true,
+  lat: true,
+  lng: true,
+  lastLat: true,
+  lastLng: true,
+  lastSeenAt: true,
+} satisfies Prisma.CourierSelect;
+
+/** Commande vue par la boutique : article, livreur, client (sans le code de remise). */
 const VENDOR_INCLUDE = {
   product: {
     select: { id: true, title: true, images: true, status: true },
@@ -70,7 +85,10 @@ const VENDOR_INCLUDE = {
   shop: {
     select: { id: true, name: true, slug: true, ...SHOP_HOURS_SELECT },
   },
-  courier: true,
+  // La boutique vérifie de visu qui se présente (le scan reste seul à libérer le colis).
+  courier: {
+    select: { ...LIST_COURIER, passportPhotoUrl: true, company: { select: { legalName: true } } },
+  },
   pickupReceipt: true,
   handover: {
     select: {
@@ -141,7 +159,7 @@ export async function GET(req: Request) {
       ]);
       return NextResponse.json({
         orders: orders.map((order) => ({
-          ...order,
+          ...hideHandoverSecrets(order),
           buyer: { ...order.buyer, phone: reachablePhone(order.buyer.phone) },
         })),
         shopCounts,
@@ -175,7 +193,7 @@ export async function GET(req: Request) {
       );
       return NextResponse.json({
         orders: orders.map((order) => ({
-          ...order,
+          ...hideHandoverSecrets(order),
           buyer: { ...order.buyer, phone: reachablePhone(order.buyer.phone) },
         })),
       });
@@ -195,7 +213,7 @@ export async function GET(req: Request) {
           shop: {
             select: { id: true, name: true, slug: true, ...SHOP_HOURS_SELECT },
           },
-          courier: true,
+          courier: { select: LIST_COURIER },
           pickupReceipt: true,
           handover: {
             select: {

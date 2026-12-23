@@ -7,7 +7,6 @@ import {
   readHandoverProof,
   sendHandover,
   type HandoverItem,
-  type HandoverOrder,
   type HandoverProof,
 } from "@/lib/handover-client";
 import { haptic } from "@/lib/motion";
@@ -42,7 +41,7 @@ type HandoverPhase =
   | { kind: "error"; message: string };
 
 /** Étapes d'une remise, communes au scan et au code saisi. */
-export function useHandover(orders: HandoverOrder[], onChanged: (orderId?: string) => void) {
+export function useHandover(onChanged: (orderId?: string) => void) {
   const [phase, setPhase] = useState<HandoverPhase>({ kind: "idle" });
   // La caméra renvoie le même QR plusieurs fois par seconde.
   const lock = useRef(false);
@@ -78,7 +77,7 @@ export function useHandover(orders: HandoverOrder[], onChanged: (orderId?: strin
     phase,
     submit(raw: string, from: "camera" | "typed") {
       if (!raw.trim() || lock.current) return;
-      const proof = readHandoverProof(raw, orders, from);
+      const proof = readHandoverProof(raw, from);
       if ("error" in proof) {
         haptic("error");
         setPhase({ kind: "error", message: proof.error });

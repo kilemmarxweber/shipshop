@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { cancelOrder } from "@/lib/checkout";
 import { TRACKED_STAGES, currentStage } from "@/lib/delivery/stages";
+import { cartOfOrder } from "@/lib/cart-handover";
+import { hideHandoverSecrets } from "@/lib/handover";
 import { canStaffShop } from "@/lib/shop-access";
 import { ensureOrderItemQr } from "@/lib/shop-handover";
 import { reachablePhone } from "@/lib/phone";
@@ -142,8 +144,12 @@ export async function GET(
     shipment: await shipmentOfHandover(session.user.id, order.handoverId),
     buyer: { ...order.buyer, phone: reachablePhone(order.buyer.phone) },
   };
+  const full = receipt ? { ...safe, pickupReceipt: receipt } : safe;
   return NextResponse.json({
-    order: receipt ? { ...safe, pickupReceipt: receipt } : safe,
+    order:
+      order.buyerId === session.user.id
+        ? { ...full, checkoutId: await cartOfOrder(order.id, order.buyerId) }
+        : hideHandoverSecrets(full),
   });
 }
 

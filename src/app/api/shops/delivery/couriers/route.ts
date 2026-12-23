@@ -5,6 +5,17 @@ import {
   listManagedShops,
   requirePlatformDeliveryAdmin,
 } from "@/lib/delivery-access";
+import {
+  afterAccountCreated,
+  attachCourierAccount,
+  loadZones,
+  newTemporaryPassword,
+  replaceCourierZones,
+  requestedZoneIds,
+  zoneIdsSchema,
+} from "@/lib/people/courier-account";
+import { PeopleError } from "@/lib/people/errors";
+import { normalizeAccountPhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
@@ -15,6 +26,8 @@ const createSchema = z.object({
   lat: z.number(),
   lng: z.number(),
   zoneId: z.string().optional().nullable(),
+  /** Une ou plusieurs zones ; la première est la zone principale. */
+  zoneIds: zoneIdsSchema.optional(),
   shopId: z.string().optional().nullable(),
   isAvailable: z.boolean().optional(),
   firstName: z.string().max(80).optional(),
@@ -133,19 +146,25 @@ export async function POST(req: Request) {
       shopId = shops[0]!.id;
     }
 
-    const courier = await withDbRetry(() =>
-      prisma.courier.create({
+    // Numéro au format des comptes : c'est l'identifiant de connexion du livreur.
+    const phone = normalizeAccountPhone(body.phone) ?? body.phone.trim();
+    const zoneIds = requestedZoneIds(body) ?? [];
+    await loadZones(zoneIds);
+    const secret = body.userId ? null : await newTemporaryPassword();
+
+    const { courier, account } = await prisma.$transaction(async (tx) => {
+      const created = await tx.courier.create({
         data: {
           name: body.name.trim(),
           firstName: body.firstName?.trim() || null,
           lastName: body.lastName?.trim() || null,
           postnom: body.postnom?.trim() || null,
-          phone: body.phone.trim(),
+          phone,
           email: body.email?.trim() || null,
           address: body.address.trim(),
           lat: body.lat,
           lng: body.lng,
-          zoneId: body.zoneId ?? null,
+          zoneId: zoneIds[0] ?? null,
           shopId,
           companyId: body.companyId ?? null,
           userId: body.userId ?? null,
@@ -154,15 +173,44 @@ export async function POST(req: Request) {
           idBackUrl: body.idBackUrl ?? null,
           isAvailable: body.isAvailable ?? true,
         },
+        select: { id: true, name: true },
+      });
+      await replaceCourierZones(tx, created.id, zoneIds);
+      // Livreur indépendant ou de boutique : son compte est créé par l'équipe
+      // ShipShop (mot de passe provisoire montré une seule fois).
+      const account = secret
+        ? await attachCourierAccount(tx, {
+            courierId: created.id,
+            name: created.name,
+            phone,
+            email: body.email?.trim() || null,
+            companyId: null,
+            ...secret,
+          })
+        : null;
+      const courier = await tx.courier.findUniqueOrThrow({
+        where: { id: created.id },
         include: {
           zone: { select: { id: true, commune: true, kind: true } },
           shop: { select: { id: true, name: true, slug: true } },
           company: { select: { id: true, legalName: true } },
         },
-      }),
+      });
+      return { courier, account };
+    });
+    if (account) await afterAccountCreated(account);
+    return NextResponse.json(
+      {
+        courier,
+        credentials: account?.kind === "created" ? account.credentials : null,
+        accountLinked: account?.kind === "linked",
+      },
+      { status: 201, headers: { "Cache-Control": "no-store" } },
     );
-    return NextResponse.json({ courier }, { status: 201 });
   } catch (error) {
+    if (error instanceof PeopleError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     const message =
       error instanceof Error ? error.message : "Création livreur impossible";
     return NextResponse.json({ error: message }, { status: 400 });

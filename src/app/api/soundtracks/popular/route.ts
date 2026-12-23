@@ -1,8 +1,18 @@
 import { NextResponse } from "next/server";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { popularLibrary } from "@/lib/sounds/library.server";
 
-/** Sons déjà publiés, classés par nombre de produits actifs. */
+/**
+ * Tendances : sons de la bibliothèque les plus utilisés par des boutiques
+ * différentes (14 jours), puis la mise en avant. Bibliothèque encore vide :
+ * ancien classement (sons des articles actifs).
+ */
 export async function GET() {
+  const library = await popularLibrary(12).catch(() => []);
+  if (library.length) {
+    return NextResponse.json({ tracks: library });
+  }
+
   const ranked = await withDbRetry(() =>
     prisma.product.groupBy({
       by: ["soundtrackId"],

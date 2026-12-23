@@ -325,7 +325,7 @@ export async function getShipment(userId: string, id: string) {
   const can = (action: ShipmentAction) => shown.actions.includes(action);
   const [trip, offer, couriers, partners] = await Promise.all([
     can("quote")
-      ? estimateTransport({ fromCityId: shipment.fromCityId, toCityId: shipment.toCityId, parcels: null })
+      ? estimateTransport({ fromCityId: shipment.fromCityId, toCityId: shipment.toCityId, parcels: null, onQuote: true })
       : null,
     offerFor(shipment, shown),
     can("assign_courier") ? courierChoices(lastMile(shipment)) : [],
@@ -489,7 +489,7 @@ export async function proposeQuote(
 ) {
   const { parcels, manualCents, note } = input;
   const { shipment: before } = await load(who.userId, who.id, "quote");
-  const trip = await estimateTransport({ fromCityId: before.fromCityId, toCityId: before.toCityId, parcels });
+  const trip = await estimateTransport({ fromCityId: before.fromCityId, toCityId: before.toCityId, parcels, onQuote: true });
   const option = trip?.options.find((o) => o.rateId === input.rateId);
   if (!option) throw new ShipmentError(409, "Ce tarif n'est plus disponible sur cette route : choisis-en un autre");
   if (option.volumetricDivisor && parcels.some((p) => !p.lengthCm || !p.widthCm || !p.heightCm)) {
@@ -684,6 +684,14 @@ async function assignPartner(tx: Tx, shipment: Full) {
 
 export async function handOver(who: Who, input: { reference: string | null; note: string | null }) {
   const result = await act({ ...who, action: "hand_over" }, async ({ tx, shipment, userId, log }) => {
+    // Étiquette collée avant le départ : le livreur la scanne à l'arrivée.
+    const toDeliver = openOrders(shipment).filter((order) => order.fulfillmentType === "DELIVERY");
+    const labelled = await tx.parcelLabel.count({
+      where: { orderId: { in: toDeliver.map((order) => order.id) }, readyAt: { not: null } },
+    });
+    if (labelled < toDeliver.length) {
+      throw new ShipmentError(409, "Préparez et collez l’étiquette de chaque article avant de remettre le colis");
+    }
     const quote = currentQuote(shipment);
     const carrier = [quote && MODE_LABEL[quote.mode], quote?.providerName].filter(Boolean).join(" · ");
     await tx.shipment.update({

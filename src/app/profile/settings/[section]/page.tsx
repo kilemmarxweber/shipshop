@@ -100,6 +100,7 @@ const PUBLICATION_TABS: [string, string, string, LucideIcon][] = [
 const ADMIN_LINKS: [string, string, LucideIcon][] = [
   ["/shops/messaging", "Messagerie & SMS", MessagesSquare],
   ["/shops/admin/products", "Modération produits", Shield],
+  ["/shops/admin/users", "Tous les utilisateurs", UserRoundCog],
   ["/shops/admin/vendors", "Vendeurs & clients", UsersRound],
   ["/shops/admin/ledger", "Paiements", Banknote],
   ["/shops/admin/attention", "KPI attention", Activity],

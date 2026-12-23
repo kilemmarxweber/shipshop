@@ -79,6 +79,7 @@ type OrderDetail = {
     lat?: number;
     lng?: number;
   } & ShopHoursFields;
+  courierPickedUpAt?: string | null;
   courier: {
     id: string;
     name: string;
@@ -335,6 +336,9 @@ function OrderInner() {
     REFUNDABLE.has(order.status) &&
     !handedOver &&
     !awaitingConfirm &&
+    // Colis en route : le serveur refuse l'annulation.
+    order.status !== "OUT_FOR_DELIVERY" &&
+    !(order.courierPickedUpAt && order.status !== "FAILED") &&
     // Colis parti avec le transporteur : plus d'annulation par le client.
     !(shipment && (!isBuyer || SHIPPED.has(shipment.status)));
   const canReport =
@@ -559,7 +563,11 @@ function OrderInner() {
               )}
             </div>
           ) : null}
-          {!handedOver ? (
+          {!handedOver && !isBuyer ? (
+            <p className="text-[11px] text-muted-foreground">
+              Le code s’affiche uniquement chez l’acheteur.
+            </p>
+          ) : !handedOver ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={qrImageUrl(
@@ -581,13 +589,15 @@ function OrderInner() {
               </p>
             </div>
           )}
-          <Link
-            href={`/api/orders/${order.id}/receipt`}
-            target="_blank"
-            className="mt-4 inline-flex h-9 cursor-pointer items-center rounded-lg bg-primary px-3 text-xs font-bold text-white"
-          >
-            Ouvrir le QR plein écran
-          </Link>
+          {isBuyer ? (
+            <Link
+              href={`/api/orders/${order.id}/receipt`}
+              target="_blank"
+              className="mt-4 inline-flex h-9 cursor-pointer items-center rounded-lg bg-primary px-3 text-xs font-bold text-white"
+            >
+              Ouvrir le QR plein écran
+            </Link>
+          ) : null}
           {order.handover && order.handover.orders.length > 0 ? (
             <ul className="mt-4 space-y-2 text-left">
               {order.handover.orders.map((item) => {

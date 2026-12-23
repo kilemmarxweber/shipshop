@@ -17,6 +17,7 @@ import { PartnerStoryFrame } from "@/components/growth/partner-story-frame";
 import { HScroll } from "@/components/h-scroll";
 import { ProductImageCarousel } from "@/components/product-image-carousel";
 import { FeedSoundtrackPlayer } from "@/components/feed-soundtrack-player";
+import { soundOf } from "@/lib/video-mix/client";
 import {
   VideoSoundButton,
   type VideoSoundState,
@@ -153,7 +154,7 @@ export function GrowthFeedFormats({
                     <HighlightMomentMedia
                       cardKey={cardKey}
                       images={media}
-                      soundtrackUrl={item.soundtrack?.audioUrl}
+                      soundtrackUrl={soundOf(item) ?? undefined}
                       soundtrackStartMs={item.soundtrackStartMs}
                       clipMs={playback.clipMs}
                       sound={playback.soundFor(cardKey)}
@@ -221,7 +222,7 @@ export function GrowthFeedFormats({
                     <div className="absolute top-2 right-2 z-20">
                       <VideoSoundButton
                         images={media}
-                        hasSoundtrack={Boolean(item.soundtrack?.audioUrl)}
+                        hasSoundtrack={Boolean(soundOf(item))}
                         sound={playback.soundFor(cardKey)}
                         onChange={(next) => playback.onSoundChange(cardKey, next)}
                       />

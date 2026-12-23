@@ -9,6 +9,11 @@ import { CatalogCell, CatalogListRow } from "@/components/profile/catalog-items"
 import { CatalogToolbar } from "@/components/profile/catalog-toolbar";
 import { ProfileLiveButton } from "@/components/profile/profile-live-button";
 import { ProfileAvatar } from "@/components/profile/settings-ui";
+import {
+  loadShopOrders,
+  openOrderCount,
+  ShopOrdersPanel,
+} from "@/components/profile/shop-orders-panel";
 import { ShopPicker, type ShopPickerShop } from "@/components/shop-picker";
 import { PartnerSpace } from "@/components/shop-users/partner-space";
 import { Button } from "@/components/ui/button";
@@ -32,13 +37,16 @@ import {
 import { useAccountSummary } from "@/lib/use-account-summary";
 import { usePaginatedList } from "@/lib/use-paginated-list";
 import { useRequireSession } from "@/lib/use-require-session";
+import { useResource } from "@/lib/use-resource";
 import { useWorkAccount } from "@/lib/use-work-account";
 import { cn } from "@/lib/utils";
 import {
   Filter,
+  LayoutGrid,
   Loader2,
   Pencil,
-  Plus,
+  PlusCircle,
+  Receipt,
   Settings,
   SquareCheckBig,
   Trash2,
@@ -142,6 +150,8 @@ function CatalogProfile() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Vendeur : le catalogue d'abord, les commandes à un clic. */
+  const [pane, setPane] = useState<"catalogue" | "orders">("catalogue");
 
   // Boutiques d'abord : la boutique mémorisée doit encore être à soi avant
   // de charger son catalogue (une seule requête, pas deux).
@@ -205,6 +215,15 @@ function CatalogProfile() {
     () => shops?.find((shop) => shop.id === shopId) ?? null,
     [shops, shopId],
   );
+  const seller = (shops?.length ?? 0) > 0;
+  const showOrders = seller && pane === "orders";
+  // Commandes de la boutique choisie (« all » : toutes mes boutiques) ; le
+  // compteur de l'onglet est chargé même sur le catalogue.
+  const shopOrders = useResource(
+    seller && userId ? `shop-orders:${userId}:${shopId || "all"}` : null,
+    () => loadShopOrders(shopId),
+  );
+  const openOrders = openOrderCount(shopOrders.data);
 
   if (!allowed || !session || !shops) return <PageLoader />;
 
@@ -384,9 +403,27 @@ function CatalogProfile() {
         ) : null}
 
         <div className="grid gap-3 md:grid-cols-2 md:items-start">
-          {shops.length > 0 ? (
-            <div className="flex items-start gap-2">
-              <div className="min-w-0 flex-1">
+          <Link
+            href="/wallet"
+            className={cn(
+              "flex items-center justify-between rounded-2xl border border-trust/30 bg-trust/10 px-3.5 py-3 no-underline transition-colors hover:bg-trust/15",
+              !seller && "md:col-span-2",
+            )}
+          >
+            <span>
+              <span className="block text-xs font-bold text-muted-foreground">
+                Budget des achats
+              </span>
+              <span className="mt-0.5 block text-[22px] font-extrabold text-trust tabular-nums">
+                {summary ? summary.balance : "…"}
+              </span>
+            </span>
+            <Wallet className="size-[22px] text-trust" />
+          </Link>
+
+          {seller && shops ? (
+            <div className="flex flex-col gap-2">
+              <div className="min-w-0">
                 {shops.length === 1 ? (
                   <p className="flex h-[46px] items-center gap-2 rounded-xl border border-[rgba(127,127,140,0.22)] bg-[rgba(127,127,140,0.12)] px-3 text-sm font-bold">
                     <span className="sr-only">Boutique : </span>
@@ -405,33 +442,55 @@ function CatalogProfile() {
               </div>
               <Link
                 href="/onboarding"
-                aria-label="Ajouter une boutique"
-                className="grid size-[46px] shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground transition-opacity hover:opacity-90"
+                className="inline-flex min-h-8 items-center gap-1.5 self-start text-sm font-extrabold text-primary no-underline hover:underline"
               >
-                <Plus className="size-[22px]" />
+                <PlusCircle aria-hidden className="size-[18px]" />
+                Ajouter une autre boutique
               </Link>
             </div>
           ) : null}
-
-          <Link
-            href="/wallet"
-            className={cn(
-              "flex items-center justify-between rounded-2xl border border-trust/30 bg-trust/10 px-3.5 py-3 no-underline transition-colors hover:bg-trust/15",
-              shops.length === 0 && "md:col-span-2",
-            )}
-          >
-            <span>
-              <span className="block text-xs font-bold text-muted-foreground">
-                Budget des achats
-              </span>
-              <span className="mt-0.5 block text-[22px] font-extrabold text-trust tabular-nums">
-                {summary ? summary.balance : "…"}
-              </span>
-            </span>
-            <Wallet className="size-[22px] text-trust" />
-          </Link>
         </div>
 
+        {seller ? (
+          <div
+            role="tablist"
+            aria-label="Boutique"
+            className="flex gap-[3px] rounded-[14px] border border-[rgba(127,127,140,0.22)] bg-card p-[3px]"
+          >
+            {(
+              [
+                { key: "catalogue", label: "Catalogue", Icon: LayoutGrid },
+                {
+                  key: "orders",
+                  label: openOrders ? `Commandes · ${openOrders}` : "Commandes",
+                  Icon: Receipt,
+                },
+              ] as const
+            ).map(({ key, label, Icon }) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={pane === key}
+                onClick={() => {
+                  setPane(key);
+                  exitSelect();
+                }}
+                className={cn(
+                  "flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[11px] text-sm font-extrabold transition-colors",
+                  pane === key
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Icon aria-hidden className="size-4" />
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        {showOrders ? null : (
         <CatalogToolbar
           total={total}
           counts={counts}
@@ -446,8 +505,19 @@ function CatalogProfile() {
           onView={changeView}
           onOpenShop={openShop}
         />
+        )}
       </div>
 
+      {showOrders ? (
+        <ShopOrdersPanel
+          orders={shopOrders.data}
+          loading={shopOrders.loading}
+          error={shopOrders.error}
+          onRetry={shopOrders.retry}
+          multiShop={!shopId && (shops?.length ?? 0) > 1}
+        />
+      ) : (
+      <>
       {firstLoad ? (
         <div
           role="status"
@@ -534,6 +604,8 @@ function CatalogProfile() {
           <Loader2 className="size-6 animate-spin text-trust" />
         </div>
       ) : null}
+      </>
+      )}
 
       {/* Au-dessus de la barre d'onglets, collé au bas pendant le défilement. */}
       {selectMode ? (
@@ -569,7 +641,7 @@ function CatalogProfile() {
             </button>
           </div>
         </div>
-      ) : products.length > 0 ? (
+      ) : products.length > 0 && !showOrders ? (
         // Flotte pendant le défilement ; en fin de liste, se pose sous la
         // dernière ligne au lieu de masquer son crayon.
         <div className="pointer-events-none sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-30 mt-3 flex justify-end px-4 md:px-8">

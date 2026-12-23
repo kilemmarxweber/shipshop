@@ -4,6 +4,13 @@ import {
   canManageShopDelivery,
   courierManageAccess,
 } from "@/lib/delivery-access";
+import {
+  loadZones,
+  replaceCourierZones,
+  requestedZoneIds,
+  zoneIdsSchema,
+} from "@/lib/people/courier-account";
+import { PeopleError } from "@/lib/people/errors";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { logSecurityEvent } from "@/lib/security/security-events";
 import { getSession } from "@/lib/session";
@@ -15,6 +22,8 @@ const patchSchema = z.object({
   lat: z.number().optional(),
   lng: z.number().optional(),
   zoneId: z.string().optional().nullable(),
+  /** Toutes les zones (remplace la liste) ; la première est la principale. */
+  zoneIds: zoneIdsSchema.optional(),
   shopId: z.string().optional().nullable(),
   isAvailable: z.boolean().optional(),
   archivedAt: z.string().datetime().optional().nullable(),
@@ -38,6 +47,7 @@ const PARTNER_FIELDS = new Set([
   "lat",
   "lng",
   "zoneId",
+  "zoneIds",
   "isAvailable",
   "email",
   "firstName",
@@ -83,8 +93,19 @@ export async function PATCH(
       }
     }
 
-    const courier = await withDbRetry(() =>
-      prisma.courier.update({
+    // `zoneIds` remplace toutes les zones ; l'ancien `zoneId` seul change la
+    // zone principale et garde les autres.
+    const zoneIds = body.zoneIds ? requestedZoneIds(body) : undefined;
+    if (zoneIds) await loadZones(zoneIds);
+    else if (body.zoneId) await loadZones([body.zoneId]);
+
+    const courier = await prisma.$transaction(async (tx) => {
+      if (zoneIds) {
+        await replaceCourierZones(tx, id, zoneIds);
+      } else if (body.zoneId) {
+        await tx.courierZone.createMany({ data: [{ courierId: id, zoneId: body.zoneId }], skipDuplicates: true });
+      }
+      return tx.courier.update({
         where: { id },
         data: {
           ...(body.name !== undefined ? { name: body.name.trim() } : {}),
@@ -97,7 +118,11 @@ export async function PATCH(
             : {}),
           ...(body.lat !== undefined ? { lat: body.lat } : {}),
           ...(body.lng !== undefined ? { lng: body.lng } : {}),
-          ...(body.zoneId !== undefined ? { zoneId: body.zoneId } : {}),
+          ...(zoneIds
+            ? { zoneId: zoneIds[0] ?? null }
+            : body.zoneId !== undefined
+              ? { zoneId: body.zoneId }
+              : {}),
           ...(body.shopId !== undefined ? { shopId: body.shopId } : {}),
           ...(body.isAvailable !== undefined
             ? { isAvailable: body.isAvailable }
@@ -127,10 +152,13 @@ export async function PATCH(
           zone: { select: { id: true, commune: true, kind: true } },
           shop: { select: { id: true, name: true, slug: true } },
         },
-      }),
-    );
+      });
+    });
     return NextResponse.json({ courier });
   } catch (error) {
+    if (error instanceof PeopleError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     const message =
       error instanceof Error ? error.message : "Mise à jour impossible";
     return NextResponse.json({ error: message }, { status: 400 });

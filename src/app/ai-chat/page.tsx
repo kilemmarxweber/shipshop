@@ -1,16 +1,28 @@
 "use client";
 
 import { BackButton } from "@/components/back-button";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { Send, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarDays,
+  Compass,
+  Radio,
+  Receipt,
+  Search,
+  Send,
+  ShoppingBag,
+  SquarePen,
+  Store,
+  Tag,
+  Trophy,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 type ProductCard = {
   id: string;
@@ -20,36 +32,179 @@ type ProductCard = {
   images?: string[];
 };
 
+type AssistLink = {
+  id: string;
+  kind: "product" | "shop" | "live" | "event" | "challenge" | "order" | "wanted" | "route";
+  title: string;
+  subtitle?: string | null;
+  href: string;
+  imageUrl?: string | null;
+};
+
+type Focus = { shopSlug?: string | null; productId?: string | null; lastQuery?: string | null };
+
 type ChatMessage = {
   id: string;
   role: "user" | "assistant";
   text: string;
   products?: ProductCard[];
+  links?: AssistLink[];
+  followUps?: string[];
 };
 
-const SUGGESTIONS = [
-  "Quel est le meilleur smartphone ?",
-  "Montre-moi des robes élégantes",
-  "Aide-moi à trouver un produit",
+type ChatReply = {
+  reply?: string;
+  products?: ProductCard[];
+  links?: AssistLink[];
+  followUps?: string[];
+  focus?: Focus;
+  error?: string;
+};
+
+/** Mêmes questions que l'app. */
+const QUICK_TOPICS = [
+  "C’est quoi ShipShop ?",
+  "Comment acheter ?",
+  "Quels moyens de paiement ?",
+  "Comment se passe la livraison ?",
+  "Comment vendre sur ShipShop ?",
+  "Comment fonctionne Je cherche ?",
 ];
 
-export default function AiChatPage() {
+const PRODUCT_TOPICS = [
+  "Ce produit est-il disponible ?",
+  "La boutique est-elle vérifiée ?",
+  "Est-elle ouverte maintenant ?",
+  "Puis-je négocier le prix ?",
+];
+
+const SUGGESTIONS = [
+  { icon: "/ai/icon-0.webp", label: "Quel est le meilleur smartphone ?", glow: "rgba(255,90,31,0.22)" },
+  { icon: "/ai/icon-1.webp", label: "Montre-moi des robes élégantes", glow: "rgba(168,85,247,0.22)" },
+  { icon: "/ai/icon-2.webp", label: "Aide-moi à trouver un produit", glow: "rgba(34,211,238,0.20)" },
+];
+
+const LINK_ICON: Record<AssistLink["kind"], LucideIcon> = {
+  product: Tag,
+  shop: Store,
+  live: Radio,
+  event: CalendarDays,
+  challenge: Trophy,
+  order: Receipt,
+  wanted: Search,
+  route: Compass,
+};
+
+const HISTORY_KEY = "ai.chat.v1";
+const HISTORY_MAX = 40;
+/** Moment où l'on a quitté le chat (onglet caché ou page fermée). */
+const LEFT_AT_KEY = "ai.chat.leftAt.v1";
+/** Absent plus de 3 min : conversation effacée au retour (comme l'app). */
+const IDLE_CLEAR_MS = 3 * 60_000;
+
+function leftTooLong() {
+  const at = Number(localStorage.getItem(LEFT_AT_KEY) ?? 0);
+  return at > 0 && Date.now() - at > IDLE_CLEAR_MS;
+}
+
+function loadHistory(): ChatMessage[] {
+  try {
+    if (leftTooLong()) {
+      localStorage.removeItem(HISTORY_KEY);
+      return [];
+    }
+    const rows = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]") as ChatMessage[];
+    return Array.isArray(rows) ? rows.slice(-HISTORY_MAX) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Liens de l'assistant écrits pour l'app (« /(tabs)/… ») → pages du site. */
+function siteHref(href: string) {
+  const path = href.replace(/^\/\(tabs\)/, "") || "/";
+  if (path === "/boutique" || path.startsWith("/boutique?")) return "/discover";
+  return path;
+}
+
+/** Espace insécable avant ? ! : ; — la ponctuation ne passe jamais seule à la ligne. */
+function keepPunct(text: string) {
+  return text.replace(/ ([?!:;»])/g, "\u00a0$1").replace(/« /g, "«\u00a0");
+}
+
+function TypingDots() {
+  return (
+    <div
+      className="mr-auto flex items-center gap-1.5 rounded-2xl rounded-bl-md bg-card px-4 py-3"
+      aria-label="L'assistant écrit"
+    >
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          className="size-2 animate-bounce rounded-full bg-muted-foreground"
+          style={{ animationDelay: `${i * 140}ms` }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function AiChat() {
   const router = useRouter();
+  const params = useSearchParams();
+  const fromProduct = params.get("product");
+  const fromShop = params.get("shop");
   const { data: session } = authClient.useSession();
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: "welcome",
-      role: "assistant",
-      text: "Bonjour ! Je suis votre assistant ShipShop. Posez-moi une question sur le catalogue réel.",
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [ready, setReady] = useState(false);
+  const [focus, setFocus] = useState<Focus>({ productId: fromProduct, shopSlug: fromShop });
   const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const empty = messages.length === 0;
+  const lastBot = [...messages].reverse().find((m) => m.role === "assistant");
+
+  // Historique local, lu après le montage (même rendu que le serveur).
+  useEffect(() => {
+    const restore = () => {
+      setMessages(loadHistory());
+      setReady(true);
+    };
+    restore();
+  }, []);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (ready) localStorage.setItem(HISTORY_KEY, JSON.stringify(messages.slice(-HISTORY_MAX)));
+  }, [messages, ready]);
+
+  // Onglet caché puis revenu après plus de 3 min : on repart de zéro.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        localStorage.setItem(LEFT_AT_KEY, String(Date.now()));
+      } else if (leftTooLong()) {
+        setMessages([]);
+        setFocus({ productId: fromProduct, shopSlug: fromShop });
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      localStorage.setItem(LEFT_AT_KEY, String(Date.now()));
+    };
+  }, [fromProduct, fromShop]);
+
+  useEffect(() => {
+    if (messages.length === 0) return;
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, busy]);
+
+  function resetConversation() {
+    setMessages([]);
+    setFocus({ productId: fromProduct, shopSlug: fromShop });
+    inputRef.current?.focus();
+  }
 
   async function send(text: string) {
     const trimmed = text.trim();
@@ -59,33 +214,26 @@ export default function AiChatPage() {
       return;
     }
     setInput("");
-    setMessages((prev) => [
-      ...prev,
-      { id: `u_${Date.now()}`, role: "user", text: trimmed },
-    ]);
+    setMessages((prev) => [...prev, { id: `u_${Date.now()}`, role: "user", text: trimmed }]);
     setBusy(true);
     try {
-      const { res, data } = await fetchJson<{
-        reply?: string;
-        products?: ProductCard[];
-        error?: string;
-      }>("/api/ai/chat", {
+      const { res, data } = await fetchJson<ChatReply>("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: trimmed }),
+        // Le contexte (produit, boutique, dernière recherche) suit la conversation.
+        body: JSON.stringify({ message: trimmed, focus }),
       });
-      if (!res.ok) {
-        throw new Error(data?.error ?? "Assistant indisponible");
-      }
+      if (!res.ok && !data?.reply) throw new Error(data?.error ?? "Assistant indisponible");
+      if (data?.focus) setFocus(data.focus);
       setMessages((prev) => [
         ...prev,
         {
           id: `a_${Date.now()}`,
           role: "assistant",
-          text:
-            data?.reply ??
-            "Je n’ai pas trouvé de réponse. Reformulez ou ouvrez Découvrir.",
+          text: data?.reply ?? "Je n’ai pas trouvé de réponse. Reformulez ou ouvrez Découvrir.",
           products: data?.products ?? [],
+          links: data?.links ?? [],
+          followUps: data?.followUps ?? [],
         },
       ]);
     } catch (cause) {
@@ -95,123 +243,236 @@ export default function AiChatPage() {
           id: `e_${Date.now()}`,
           role: "assistant",
           text:
-            cause instanceof Error
+            cause instanceof Error && cause.message !== "Failed to fetch"
               ? cause.message
-              : "Assistant indisponible. Réessayez plus tard.",
+              : "Pas de connexion. Réessayez dans un instant.",
         },
       ]);
     } finally {
       setBusy(false);
+      inputRef.current?.focus();
     }
   }
 
-  return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-lg flex-1 flex-col px-4 pb-4 pt-3">
-      <div className="mb-3 flex items-center gap-2">
-        <BackButton fallbackHref="/" />
-        <h1 className="font-heading text-lg font-bold">IA Chat</h1>
-      </div>
+  const topics = fromProduct || fromShop ? PRODUCT_TOPICS : QUICK_TOPICS;
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1">
-        {messages.length <= 1 ? (
-          <div className="mb-4 flex flex-col items-center gap-3 px-2 text-center">
-            <span className="grid size-16 place-items-center rounded-full bg-muted text-primary">
-              <Sparkles className="size-7" />
-            </span>
-            <p className="text-sm text-muted-foreground">
-              Recherche guidée sur le catalogue ShipShop — prix et stocks réels
-              uniquement.
+  return (
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-lg flex-1 flex-col px-3 pt-2 pb-3">
+      <header className="mb-2 flex items-center gap-2">
+        <BackButton fallbackHref="/" />
+        {/* eslint-disable-next-line @next/next/no-img-element -- petite image locale */}
+        <img src="/ai/robot.webp" alt="" className="size-10 shrink-0 rounded-full bg-card object-contain p-0.5" />
+        <div className="min-w-0 flex-1">
+          <h1 className="font-heading text-base leading-tight font-extrabold">Assistant ShipShop</h1>
+          <p className={cn("text-xs font-semibold", busy ? "text-primary" : "text-emerald-500")}>
+            {busy ? "écrit…" : "En ligne · réponse immédiate"}
+          </p>
+        </div>
+        {!empty ? (
+          <button
+            type="button"
+            onClick={resetConversation}
+            className="grid size-10 cursor-pointer place-items-center rounded-full hover:bg-muted"
+            aria-label="Nouvelle conversation"
+            title="Nouvelle conversation"
+          >
+            <SquarePen className="size-5" />
+          </button>
+        ) : null}
+      </header>
+
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-0.5" aria-live="polite">
+        {empty ? (
+          <div className="flex flex-col items-center px-1 pb-3 text-center">
+            {/* eslint-disable-next-line @next/next/no-img-element -- petite image locale */}
+            <img src="/ai/robot.webp" alt="Assistant ShipShop" className="h-36 w-auto object-contain" />
+            <p className="font-heading text-2xl font-extrabold">Bonjour !</p>
+            <p className="text-sm">Je suis votre assistant</p>
+            <p className="text-sm font-extrabold">ShipShop 🤖</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Posez-moi une question, trouvez un produit
+              <br />
+              ou demandez conseil.
             </p>
-            <div className="flex w-full flex-col gap-2">
-              {SUGGESTIONS.map((label) => (
+
+            {fromProduct || fromShop ? (
+              <div className="mt-4 flex w-full items-center gap-2 rounded-2xl border border-primary/30 bg-primary/10 px-3 py-2.5 text-left text-sm font-semibold">
+                <Tag className="size-4 shrink-0 text-primary" />
+                Pose-moi une question sur ce {fromProduct ? "produit" : "vendeur"} et sa boutique.
+              </div>
+            ) : null}
+
+            {/* Toujours 2 par ligne, même largeur : une question longue passe sur 2 lignes. */}
+            <div className="mt-3 grid w-full grid-cols-2 gap-2">
+              {topics.map((topic) => (
                 <button
-                  key={label}
+                  key={topic}
                   type="button"
-                  onClick={() => void send(label)}
-                  className="rounded-2xl border border-border bg-card px-3 py-2.5 text-left text-sm font-medium"
+                  onClick={() => void send(topic)}
+                  className="min-h-11 cursor-pointer rounded-2xl border border-border bg-card px-3 py-2 text-center text-[13px] leading-4 font-bold text-balance transition-colors hover:border-primary/50 active:scale-[0.98]"
                 >
-                  {label}
+                  {keepPunct(topic)}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-3 flex w-full flex-col gap-2">
+              {SUGGESTIONS.map((s) => (
+                <button
+                  key={s.label}
+                  type="button"
+                  onClick={() => void send(s.label)}
+                  className="flex cursor-pointer items-center gap-3 rounded-full border border-border bg-card px-2.5 py-2 text-left text-sm font-bold transition-colors hover:border-primary/50 active:scale-[0.99]"
+                >
+                  <span
+                    className="grid size-11 shrink-0 place-items-center rounded-full"
+                    style={{ background: s.glow }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- petite icône locale */}
+                    <img src={s.icon} alt="" className="size-7 object-contain" />
+                  </span>
+                  {keepPunct(s.label)}
                 </button>
               ))}
             </div>
           </div>
-        ) : null}
-
-        {messages.map((item) => (
-          <div
-            key={item.id}
-            className={cn(
-              "max-w-[92%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed",
-              item.role === "user"
-                ? "ml-auto bg-primary text-primary-foreground"
-                : "mr-auto bg-card text-foreground",
-            )}
-          >
-            <p>{item.text}</p>
-            {item.products?.length ? (
-              <div className="mt-2 space-y-2">
-                {item.products.map((p) => (
-                  <Link
-                    key={p.id}
-                    href={`/product/${p.id}`}
-                    className="flex gap-2 rounded-xl border border-border/60 bg-background/70 p-2"
-                  >
-                    {p.images?.[0] ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={p.images[0]}
-                        alt=""
-                        className="size-12 rounded-lg object-cover"
-                      />
-                    ) : (
-                      <span className="grid size-12 place-items-center rounded-lg bg-muted text-[10px] text-muted-foreground">
-                        —
-                      </span>
+        ) : (
+          <div className="flex flex-col gap-3 pb-2">
+            {messages.map((item) => {
+              const extraLinks = item.links?.filter((link) => link.kind !== "product") ?? [];
+              return (
+                <div key={item.id} className="flex flex-col gap-2">
+                  <div
+                    className={cn(
+                      "max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-line",
+                      item.role === "user"
+                        ? "ml-auto rounded-br-md bg-primary text-primary-foreground"
+                        : "mr-auto rounded-bl-md bg-card text-foreground",
                     )}
-                    <span className="min-w-0 flex-1">
-                      <span className="line-clamp-2 text-xs font-bold text-foreground">
-                        {p.title}
-                      </span>
-                      <span className="mt-0.5 block text-xs font-extrabold text-emerald-600">
-                        {formatMoney(p.priceCents, p.currency)}
-                      </span>
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            ) : null}
+                  >
+                    {keepPunct(item.text)}
+                  </div>
+
+                  {item.products?.length ? (
+                    <div>
+                      <p className="mb-1.5 flex items-baseline justify-between px-1 text-xs">
+                        <span className="font-extrabold">Sélection</span>
+                        <span className="text-muted-foreground">
+                          {item.products.length} article{item.products.length > 1 ? "s" : ""}
+                        </span>
+                      </p>
+                      <div className="-mx-1 flex snap-x gap-2.5 overflow-x-auto px-1 pb-1">
+                        {item.products.map((p) => (
+                          <Link
+                            key={p.id}
+                            href={`/product/${p.id}`}
+                            className="w-40 shrink-0 snap-start overflow-hidden rounded-2xl border border-border bg-card no-underline"
+                          >
+                            <span className="relative block aspect-square bg-muted">
+                              {p.images?.[0] ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={p.images[0]} alt="" loading="lazy" className="size-full object-cover" />
+                              ) : (
+                                <ShoppingBag className="absolute inset-0 m-auto size-7 text-muted-foreground" />
+                              )}
+                              <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/75 px-2 py-0.5 text-xs font-extrabold text-white">
+                                {formatMoney(p.priceCents, p.currency)}
+                              </span>
+                            </span>
+                            <span className="line-clamp-2 px-2 pt-1.5 text-xs font-bold text-foreground">
+                              {p.title}
+                            </span>
+                            <span className="flex items-center gap-1 px-2 pt-1 pb-2 text-xs font-extrabold text-primary">
+                              Voir <ArrowRight className="size-3" />
+                            </span>
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {item.id === lastBot?.id && !busy && item.followUps?.length ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      {item.followUps.map((q) => (
+                        <button
+                          key={q}
+                          type="button"
+                          onClick={() => void send(q)}
+                          className="min-h-10 cursor-pointer rounded-2xl border border-primary/45 px-2.5 py-1.5 text-center text-[13px] leading-4 font-bold text-balance text-primary last:odd:col-span-2 hover:bg-primary/10"
+                        >
+                          {keepPunct(q)}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  {extraLinks.length ? (
+                    <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                      {extraLinks.map((link) => {
+                        const Icon = LINK_ICON[link.kind] ?? Compass;
+                        return (
+                          <Link
+                            key={`${link.kind}-${link.id}`}
+                            href={siteHref(link.href)}
+                            className="flex max-w-60 shrink-0 items-center gap-2 rounded-full border border-border bg-card py-1.5 pr-3 pl-1.5 text-xs font-bold text-foreground no-underline hover:border-primary/50"
+                          >
+                            <span className="grid size-7 shrink-0 place-items-center overflow-hidden rounded-full bg-primary/10">
+                              {link.imageUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={link.imageUrl} alt="" className="size-full object-cover" />
+                              ) : (
+                                <Icon className="size-3.5 text-primary" />
+                              )}
+                            </span>
+                            <span className="truncate">{link.title}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+            {busy ? <TypingDots /> : null}
           </div>
-        ))}
-        {busy ? (
-          <p className="text-xs text-muted-foreground">Recherche…</p>
-        ) : null}
+        )}
         <div ref={bottomRef} />
       </div>
 
       <form
-        className="mt-3 flex items-center gap-2"
+        className="mt-2 flex items-center gap-2 rounded-full border border-border bg-card py-1.5 pr-1.5 pl-4"
         onSubmit={(e) => {
           e.preventDefault();
           void send(input);
         }}
       >
-        <Input
+        <input
+          ref={inputRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Posez votre question…"
-          disabled={busy}
-          className="h-11 flex-1 bg-card"
+          placeholder="Pose ta question ou cherche un produit…"
+          maxLength={500}
+          enterKeyHint="send"
+          className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+          aria-label="Message à l'assistant"
         />
-        <Button
+        <button
           type="submit"
-          size="icon"
-          className="size-11 shrink-0"
           disabled={busy || !input.trim()}
           aria-label="Envoyer"
+          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-[#FF7A3D] via-[#FF5A1F] to-[#E8460F] text-white transition-opacity disabled:opacity-45"
         >
           <Send className="size-4" />
-        </Button>
+        </button>
       </form>
     </div>
+  );
+}
+
+export default function AiChatPage() {
+  return (
+    <Suspense fallback={null}>
+      <AiChat />
+    </Suspense>
   );
 }

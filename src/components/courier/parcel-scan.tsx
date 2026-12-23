@@ -18,6 +18,7 @@ type Parcel = {
   shopName: string;
   product: { title: string; image: string | null };
   quantity: number;
+  items?: { title: string; quantity: number }[];
   destination: string | null;
   buyerFirstName: string | null;
 };
@@ -242,6 +243,13 @@ export function ParcelScan({
               ) : null}
               <div className="min-w-0">
                 <p className="line-clamp-2 font-bold">{phase.parcel.product.title}</p>
+                {(phase.parcel.items?.length ?? 0) > 1
+                  ? phase.parcel.items!.map((item, index) => (
+                      <p key={index}>
+                        • {item.quantity} × {item.title}
+                      </p>
+                    ))
+                  : null}
                 <p className="text-sm text-muted-foreground">
                   Quantité : {phase.parcel.quantity}
                 </p>

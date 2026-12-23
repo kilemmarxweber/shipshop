@@ -647,7 +647,7 @@ function DeliverDialog({
 
   function onScan(value: string) {
     if (value === refused.current) return;
-    const proof = readHandoverProof(value, [], "camera");
+    const proof = readHandoverProof(value, "camera");
     if ("error" in proof) {
       // Même mauvais QR toujours dans le cadre : un seul message.
       refused.current = value;
@@ -669,7 +669,12 @@ function DeliverDialog({
     const { res, data } = await fetchJson<{ error?: string }>("/api/orders/confirm-handover", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(raw.startsWith("{") ? { qrPayload: raw } : { orderId: job.id, code: raw }),
+      // Toujours la course ouverte : le QR d'un autre colis est refusé.
+      body: JSON.stringify(
+        /^(\{|CHIPSHOP)/.test(raw)
+          ? { orderId: job.id, qrPayload: raw }
+          : { orderId: job.id, code: raw },
+      ),
     });
     // 409 = déjà scanné : on continue vers la confirmation.
     if (!res.ok && res.status !== 409) {

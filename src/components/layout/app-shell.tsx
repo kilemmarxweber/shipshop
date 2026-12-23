@@ -284,7 +284,8 @@ export function AppShell({
                 "app-main",
                 feedLayout && "app-main-feed",
                 pathname.startsWith("/shop/") && "app-main-shop-feed",
-                pathname.startsWith("/messages/") && "app-main-chat",
+                // Assistant : comme une discussion, la saisie reste visible en bas.
+                (pathname.startsWith("/messages/") || pathname === "/ai-chat") && "app-main-chat",
                 pathname.startsWith("/discover") && "app-main-discover",
                 liveRoom && "app-main-live",
                 !hideChrome &&

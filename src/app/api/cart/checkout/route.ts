@@ -1,4 +1,6 @@
 import { isInsufficientFunds, purchaseProduct } from "@/lib/checkout";
+import { recordCheckout } from "@/lib/checkout-record";
+import { planRound, roundOption } from "@/lib/delivery/round";
 import { announceLivePurchases } from "@/lib/growth/live-purchase";
 import { notifyOrderEvent } from "@/lib/messaging/notify";
 import { notifyBuyerOrdersPaid, scheduleNotice } from "@/lib/notify/order-notices";
@@ -50,8 +52,14 @@ const schema = z.object({
   attributedCreatorId: z.string().min(1).optional().nullable(),
   /** Boutique dans une autre ville : moyen de transport choisi. */
   transportMode: z.enum(TRANSPORT_MODES).optional().nullable(),
+  /** Aucune route ouverte : l'acheteur a demandé le transport sur devis. */
+  transportOnQuote: z.boolean().optional(),
+  /** Frais de livraison affichés au client : jamais débité davantage. */
+  expectedShippingCents: z.number().int().min(0).optional().nullable(),
   idempotencyKey: z.string().min(8).max(128).optional(),
 });
+
+const SHIPPING_CHANGED = "Le prix de la livraison a changé : vérifiez le panier avant de payer";
 
 type CheckoutPayload = {
   orders: {
@@ -168,7 +176,7 @@ export async function POST(req: Request) {
           commune: fulfillment.deliveryCommune,
           lat: fulfillment.deliveryLat,
           lng: fulfillment.deliveryLng,
-        });
+        }, null, fulfillment.transportOnQuote);
         if (plan.trip) chooseMode(plan.trip, fulfillment.transportMode);
       }
     }
@@ -279,6 +287,19 @@ export async function POST(req: Request) {
         const checkoutId = checkoutPaymentId(session.user.id, key);
         const orders: CheckoutPayload["orders"] = [];
         const tickets = [];
+        // Plusieurs boutiques de la ville : un seul livreur, un seul frais.
+        const round =
+          fulfillment.fulfillmentType === "DELIVERY"
+            ? await planRound({
+                shopIds: [...byShop.keys()],
+                cityId: fulfillment.deliveryCityId,
+                city: fulfillment.deliveryCity,
+                commune: fulfillment.deliveryCommune,
+                lat: fulfillment.deliveryLat,
+                lng: fulfillment.deliveryLng,
+              })
+            : null;
+        let shippingTotal = 0;
         let balanceCents = wallet.balanceCents;
         let unit = 0;
         for (const [shopId, items] of byShop) {
@@ -304,6 +325,7 @@ export async function POST(req: Request) {
                   shippingCents: 0,
                   attributedCreatorId: fulfillment.attributedCreatorId,
                   checkoutId,
+                  round: first ? roundOption(round, shopId, checkoutId) : undefined,
                   paymentRef: `PAY:${checkoutId}:${item.productId}:${unit}`,
                 },
               );
@@ -313,6 +335,7 @@ export async function POST(req: Request) {
                 courierId: purchased.order.courierId ?? null,
               });
               ticketOrderIds.push(purchased.order.id);
+              shippingTotal += purchased.order.shippingCents;
               balanceCents = purchased.balanceCents;
               first = false;
             }
@@ -327,6 +350,20 @@ export async function POST(req: Request) {
             itemCount: items.length,
           });
         }
+        // Disponibilités changées depuis l'affichage : rien n'est débité.
+        if (fulfillment.expectedShippingCents != null && shippingTotal > fulfillment.expectedShippingCents) {
+          throw new Error(SHIPPING_CHANGED);
+        }
+        await recordCheckout(tx, {
+          checkoutId,
+          buyerId: session.user.id,
+          orderIds: orders.map((order) => order.id),
+          fulfillmentType: fulfillment.fulfillmentType,
+          deliveryCityId: fulfillment.deliveryCityId,
+          deliveryCity: fulfillment.deliveryCity,
+          deliveryAddress: fulfillment.deliveryAddress,
+          contactPhone: fulfillment.contactPhone,
+        });
         await tx.cartItem.deleteMany({ where: { userId: session.user.id } });
         const fresh: CheckoutPayload = {
           orders,
@@ -396,6 +433,9 @@ export async function POST(req: Request) {
         },
         { status: 402 },
       );
+    }
+    if (error instanceof Error && error.message === SHIPPING_CHANGED) {
+      return NextResponse.json({ error: SHIPPING_CHANGED, code: "SHIPPING_CHANGED" }, { status: 400 });
     }
     const message = publicCheckoutError(error);
     return NextResponse.json({ error: message }, { status: 400 });

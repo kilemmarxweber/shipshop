@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { qrImageUrl } from "@/lib/handover";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { canStaffShop } from "@/lib/shop-access";
 
 /**
  * Reçu client = QR à présenter (pas les détails complets).
@@ -35,10 +34,8 @@ export async function GET(
   }
 
   const isBuyer = order.buyerId === session.user.id;
-  // Boutique (propriétaire) ou équipe ShipShop : pas « membre de
-  // l'organisation », que partagent tous les comptes de l'app.
-  const member = await canStaffShop(session.user.id, order.shopId);
-  if (!isBuyer && !member) {
+  // Le QR prouve que l'acheteur est présent : personne d'autre ne l'obtient.
+  if (!isBuyer) {
     return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
   }
 
@@ -48,8 +45,6 @@ export async function GET(
   const mode =
     order.fulfillmentType === "PICKUP" ? "Retrait boutique" : "Livraison";
 
-  // Client : QR only. Vendeur : QR + code pour saisie manuelle.
-  const showCode = Boolean(member);
 
   const html = `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
@@ -72,11 +67,8 @@ export async function GET(
     <h1>Chip Shop — QR de remise</h1>
     <p class="muted">${mode} · ${order.shop.name}<br/>Présentez ce QR au vendeur ou au livreur.<br/>Les détails restent masqués jusqu'au scan.</p>
     <div class="qr"><img src="${qr}" alt="QR remise" width="240" height="240"/></div>
-    ${
-      showCode
-        ? `<div class="code">${order.handover?.code ?? order.pickupReceipt.code}</div><p class="hint">Code boutique (vendeur)</p>`
-        : `<p class="hint">Ne partagez ce QR qu'au moment de la remise</p>`
-    }
+    <div class="code">${order.handover?.code ?? order.pickupReceipt.code}</div>
+    <p class="hint">Ne partagez ce QR et ce code qu'au moment de la remise</p>
     <div class="badge ${redeemed ? "ok" : "wait"}">
       ${redeemed ? "Remise déjà confirmée" : "En attente de scan / validation"}
     </div>

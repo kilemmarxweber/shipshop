@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { hideHandoverSecrets } from "@/lib/handover";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { canStaffShop } from "@/lib/shop-access";
 import { ensureOrderItemQr } from "@/lib/shop-handover";
 
 export async function GET(
@@ -42,18 +44,10 @@ export async function GET(
   if (!handover) {
     return NextResponse.json({ error: "QR introuvable" }, { status: 404 });
   }
-  if (handover.buyerId !== session.user.id) {
-    const member = await withDbRetry(() =>
-      prisma.member.findFirst({
-        where: {
-          userId: session.user.id,
-          organization: { shops: { some: { id: handover.shopId } } },
-        },
-      }),
-    );
-    if (!member) {
-      return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-    }
+  const isBuyer = handover.buyerId === session.user.id;
+  // Pas « membre de l'organisation » : tous les comptes de l'app le sont.
+  if (!isBuyer && !(await canStaffShop(session.user.id, handover.shopId))) {
+    return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
   }
   const orders = await Promise.all(
     handover.orders.map(async (order) => {
@@ -65,5 +59,14 @@ export async function GET(
       return { ...order, pickupReceipt };
     }),
   );
-  return NextResponse.json({ handover: { ...handover, orders } });
+  return NextResponse.json({
+    handover: isBuyer
+      ? { ...handover, orders }
+      : {
+          ...handover,
+          code: "",
+          qrPayload: "",
+          orders: orders.map(hideHandoverSecrets),
+        },
+  });
 }

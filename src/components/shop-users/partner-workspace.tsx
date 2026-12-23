@@ -4,6 +4,7 @@ import { DateFilter } from "@/components/deliveries/date-filter";
 import { DeliveryList } from "@/components/deliveries/delivery-list";
 import { WorkTabs } from "@/components/deliveries/tabs";
 import { PartnerForm } from "@/components/shop-users/forms";
+import { PartnerRates } from "@/components/shop-users/partner-rates";
 import { AddCourier, type PartnerManagement } from "@/components/shop-users/partner-detail";
 import { FleetRow, PartnerBadge } from "@/components/shop-users/rows";
 import {
@@ -28,6 +29,7 @@ const TABS = [
   { key: "delivered", label: "Livrées" },
   { key: "parcels", label: "Colis" },
   { key: "couriers", label: "Livreurs" },
+  { key: "rates", label: "Tarifs" },
   { key: "company", label: "Société" },
 ] as const;
 
@@ -99,6 +101,8 @@ export function PartnerWorkspace({
           ) : null}
         </>
       ) : null}
+
+      {tab === "rates" ? <PartnerRates partnerId={partner.id} /> : null}
 
       {tab === "company" ? <Company partner={partner} reload={manage.reload} /> : null}
     </>

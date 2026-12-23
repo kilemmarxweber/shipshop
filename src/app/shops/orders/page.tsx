@@ -1,6 +1,7 @@
 "use client";
 
 import { usePageBack } from "@/components/back-nav-context";
+import { ChangeCourierDialog } from "@/components/deliveries/change-courier-dialog";
 import { useI18n } from "@/components/i18n-provider";
 import { QrScanCamera } from "@/components/qr-scan-camera";
 import { HandoverSteps, useHandover } from "@/components/seller/handover-steps";
@@ -28,19 +29,13 @@ import type { ShopHoursFields } from "@/lib/shop-hours";
 import { useRequireSession } from "@/lib/use-require-session";
 import { cn, formatMoney } from "@/lib/utils";
 import { notifyWalletUpdated } from "@/lib/wallet-events";
-import { ChevronLeft, Loader2, Package, QrCode, X } from "lucide-react";
+import { ArrowLeftRight, ChevronLeft, Loader2, Package, QrCode, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 type Shop = ShopPickerShop & { logoUrl?: string | null } & ShopHoursFields;
-type Courier = {
-  id: string;
-  name: string;
-  phone: string;
-  address?: string | null;
-  isAvailable: boolean;
-};
 type ShopCount = { shopId: string; total: number; open: number };
 type Order = {
   id: string;
@@ -52,12 +47,16 @@ type Order = {
   saleFeeCents?: number;
   saleFeeBps?: number;
   fulfillmentType: string;
+  courierPickedUpAt?: string | null;
+  returnedAt?: string | null;
   deliveryCommune: string | null;
   deliveryAddress: string | null;
   contactPhone: string | null;
   product: { title: string; images: string[] };
   buyer: { name: string; phone: string | null };
   courier: {
+    passportPhotoUrl?: string | null;
+    company?: { legalName: string } | null;
     id: string;
     name: string;
     phone?: string | null;
@@ -101,6 +100,20 @@ const CHIP =
  * ou code saisi, une ou plusieurs boutiques à la fois (un bloc chacune).
  */
 export default function VendorOrdersPage() {
+  return (
+    <Suspense fallback={null}>
+      <VendorOrdersRoute />
+    </Suspense>
+  );
+}
+
+/** `?scan=1` : le scanner s'ouvre tout de suite (bouton du profil vendeur). */
+function VendorOrdersRoute() {
+  const scan = useSearchParams().get("scan") === "1";
+  return <VendorOrders scan={scan} />;
+}
+
+function VendorOrders({ scan }: { scan: boolean }) {
   usePageBack({ fallbackHref: "/profile/settings/seller" });
   const { t } = useI18n();
   const { session } = useRequireSession();
@@ -114,9 +127,9 @@ export default function VendorOrdersPage() {
   const [before, setBefore] = useState<string[]>([]);
   const [data, setData] = useState<OrdersData | null>(null);
   const [limit, setLimit] = useState({ blocks: BLOCKS_STEP, orders: ORDERS_STEP });
-  const [couriers, setCouriers] = useState<Courier[]>([]);
+  const [changing, setChanging] = useState<{ id: string; title: string } | null>(null);
   const [scanInput, setScanInput] = useState("");
-  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(scan);
   const [labelOrder, setLabelOrder] = useState<ParcelLabelOrder | null>(null);
   const [cancelOrderId, setCancelOrderId] = useState<string | null>(null);
   const [coachSeen, setCoachSeen] = useState(false);
@@ -169,9 +182,6 @@ export default function VendorOrdersPage() {
     if (!userId) return;
     const start = () => void loadShops();
     start();
-    void fetchJson<{ couriers?: Courier[] }>("/api/couriers").then(({ data: next }) =>
-      setCouriers((next?.couriers ?? []).filter((courier) => courier.isAvailable)),
-    );
   }, [userId, loadShops]);
 
   useEffect(() => {
@@ -198,7 +208,7 @@ export default function VendorOrdersPage() {
 
   const current = data?.scope === scope ? data : null;
   const orders = current?.orders ?? EMPTY_ORDERS;
-  const handover = useHandover(orders, notifyOrdersChanged);
+  const handover = useHandover(notifyOrdersChanged);
 
   // Blocs : d'abord les boutiques qui ont des commandes en cours, puis la plus
   // récemment active (les commandes arrivent déjà de la plus récente).
@@ -300,7 +310,9 @@ export default function VendorOrdersPage() {
     const awaitingClient =
       o.status === "AWAITING_CONFIRM" || Boolean(o.pickupReceipt?.scannedAt && !redeemed);
     const date = (iso: string | null | undefined) => (iso ? new Date(iso) : null);
-    const canCancel = isOrderCancellable(
+    // Le livreur a le colis : annulation après son retour seulement.
+    const withCourier = Boolean(o.courierPickedUpAt && !o.returnedAt);
+    const canCancel = !withCourier && isOrderCancellable(
       o.status,
       date(o.pickupReceipt?.redeemedAt),
       date(o.pickupReceipt?.scannedAt),
@@ -362,10 +374,24 @@ export default function VendorOrdersPage() {
               <p className="font-semibold text-primary">{SHIPMENT_STATUS_LABEL[shipment.status]}</p>
             ) : null}
             {o.courier ? (
-              <p className="font-semibold text-trust">
-                Livreur : {o.courier.name}
-                {o.courier.phone ? ` · ${o.courier.phone}` : ""}
-              </p>
+              <div className="flex items-center gap-2">
+                {o.courier.passportPhotoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={o.courier.passportPhotoUrl}
+                    alt={`Photo de ${o.courier.name}`}
+                    className="size-10 rounded-full object-cover"
+                  />
+                ) : null}
+                <div>
+                  <p className="font-semibold text-trust">
+                    Livreur : {o.courier.name}
+                    {o.courier.phone ? ` · ${o.courier.phone}` : ""}
+                  </p>
+                  {o.courier.company ? <p>{o.courier.company.legalName}</p> : null}
+                  <p className="text-muted-foreground">Vérification facultative : seul le scan du QR libère le colis.</p>
+                </div>
+              </div>
             ) : null}
             {awaitingClient ? (
               <p className="font-semibold text-amber-600 dark:text-amber-400">
@@ -423,30 +449,14 @@ export default function VendorOrdersPage() {
               >
                 Auto-livreur
               </button>
-              {couriers.length > 0 ? (
-                <select
-                  aria-label="Choisir le livreur"
-                  value=""
-                  onChange={(event) => {
-                    if (event.target.value) void assignCourier(o.id, event.target.value);
-                  }}
-                  className="h-9 max-w-full min-w-0 cursor-pointer rounded-[10px] border border-border bg-card px-2 text-xs font-bold sm:max-w-44"
-                >
-                  <option value="">{o.courier ? "Changer de livreur" : "Choisir un livreur"}</option>
-                  {couriers.map((courier) => (
-                    <option key={courier.id} value={courier.id}>
-                      {courier.name}
-                      {courier.address ? ` — ${courier.address}` : ""}
-                    </option>
-                  ))}
-                </select>
-              ) : null}
+              {/* Livreurs proches classés par le serveur, avec la distance. */}
               <button
                 type="button"
-                onClick={() => void setStatus(o.id, "OUT_FOR_DELIVERY")}
-                className={cn(CHIP, "border-transparent bg-muted")}
+                onClick={() => setChanging({ id: o.id, title: o.product.title })}
+                className={cn(CHIP, "gap-1.5 border-border hover:bg-muted")}
               >
-                En livraison
+                <ArrowLeftRight className="size-3.5" />
+                {o.courier ? "Changer de livreur" : "Choisir le livreur"}
               </button>
               <button
                 type="button"
@@ -679,6 +689,14 @@ export default function VendorOrdersPage() {
       </FullScreen>
 
       <ParcelLabelDialog order={labelOrder} onClose={() => setLabelOrder(null)} />
+      {changing ? (
+        <ChangeCourierDialog
+          orderId={changing.id}
+          title={changing.title}
+          onClose={() => setChanging(null)}
+          onDone={() => void loadOrders()}
+        />
+      ) : null}
       <CancelDialog
         key={cancelOrderId ?? "none"}
         orderId={cancelOrderId}

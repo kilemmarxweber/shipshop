@@ -228,6 +228,8 @@ export default function CartPage() {
             deliveryLat: fulfillment.deliveryLat,
             deliveryLng: fulfillment.deliveryLng,
             transportMode: fulfillment.transportMode ?? null,
+            expectedShippingCents:
+              fulfillment.fulfillmentType === "DELIVERY" ? fulfillment.shippingCents : null,
             contactPhone,
             attributedCreatorId: readCreatorAttribution(),
             idempotencyKey,
@@ -258,6 +260,9 @@ export default function CartPage() {
       // La réponse d'un paiement précédent s'était perdue : le prochain essai est un nouvel achat.
       if (data?.code === "ALREADY_PAID") clearPaymentIdempotencyKey(intent);
       toast.error(data?.error ?? "Paiement impossible");
+      if (data?.code === "SHIPPING_CHANGED") {
+        setFulfillment((current) => ({ ...current, quoteTick: (current.quoteTick ?? 0) + 1 }));
+      }
       await loadCart();
       return;
     }

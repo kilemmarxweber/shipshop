@@ -5,6 +5,7 @@ import { writeAudit, type AuditCtx } from "@/lib/payments/ledger";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { OPEN_PARTNER } from "@/lib/shipments/open-partner";
 import {
+  TRANSPORT_MODES,
   classifyDelivery,
   periodsOverlap,
   transportOptions,
@@ -243,7 +244,13 @@ export type TransportEstimate = NonNullable<Awaited<ReturnType<typeof estimateTr
  * montants sont une estimation : seul le colis pesé par la boutique fait foi.
  * Null si une des villes est inconnue ou fermée.
  */
-export async function estimateTransport(input: { fromCityId: string; toCityId: string; parcels: Parcel[] | null }) {
+export async function estimateTransport(input: {
+  fromCityId: string;
+  toCityId: string;
+  parcels: Parcel[] | null;
+  /** Même pays, aucune route ouverte : la boutique fixe le prix elle-même. */
+  onQuote?: boolean;
+}) {
   const [cities, route, zones, partners] = await withDbRetry(() =>
     Promise.all([
       prisma.city.findMany({
@@ -271,7 +278,7 @@ export async function estimateTransport(input: { fromCityId: string; toCityId: s
   const rates = route?.isActive
     ? route.rates.filter((rate) => rate.provider?.isActive !== false).map(rateView)
     : [];
-  const options = transportOptions(kind, rates, day, input.parcels).map(({ rate, cost }) => ({
+  let options = transportOptions(kind, rates, day, input.parcels).map(({ rate, cost }) => ({
     rateId: rate.id,
     mode: rate.mode,
     provider: rate.provider?.name ?? null,
@@ -287,6 +294,24 @@ export async function estimateTransport(input: { fromCityId: string; toCityId: s
     /** Null : poids inconnu, ou prix sur devis. */
     amountCents: cost?.amountCents ?? null,
   }));
+  const open = options.length > 0;
+  const quotable = !open && (kind === "INTERCITY" || kind === "REGIONAL");
+  if (quotable && input.onQuote) {
+    options = TRANSPORT_MODES.map((mode) => ({
+      rateId: `devis:${mode}`,
+      mode,
+      provider: null,
+      pricePerKgCents: null,
+      minCents: 0,
+      currency: "USD",
+      volumetricDivisor: null,
+      minDays: null,
+      maxDays: null,
+      customsCents: null,
+      billableGrams: null,
+      amountCents: null,
+    }));
+  }
   return {
     kind,
     from: { id: from.id, name: from.name, country: from.country.name },
@@ -299,5 +324,7 @@ export async function estimateTransport(input: { fromCityId: string; toCityId: s
     /** Il peut aussi livrer à domicile : zones ouvertes et au moins un livreur. */
     finalDelivery: zones > 0 && partners.some(({ company }) => company.couriers.length > 0),
     options,
+    /** Sans route : transport sur devis, seulement si l'acheteur le demande. */
+    onQuote: quotable,
   };
 }

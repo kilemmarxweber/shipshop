@@ -2,6 +2,7 @@
 
 import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
 import { Heart } from "lucide-react";
+import { MontageStage, playableMontage } from "@/components/montage-stage";
 import {
   clearFeedAudioScore,
   requestFeedAudioFocus,
@@ -58,6 +59,10 @@ type Props = {
   onPlaybackEnded?: () => void;
   /** Styles Ken Burns (même ordre que images). */
   motions?: string[];
+  /** Vidéo produit (recette `montage`) : jouée en direct à la place du diaporama. */
+  montage?: unknown;
+  /** Logo de la boutique pour l'image de fin de la vidéo. */
+  montageLogoUrl?: string | null;
   /** Minute de son : le diaporama couvre toute la fenêtre (lent s’il y a peu d’images). */
   clipMs?: number;
   /** Découvrir : la tuile choisie joue même si elle n’est pas la 1re de la grille. */
@@ -81,6 +86,9 @@ const SWIPE_MIN_PX = 42;
 const TAP_MAX_PX = 12;
 const IN_VIEW_RATIO = 0.5;
 const LEFT_VIEW_RATIO = 0.35;
+
+/** Même règle que l'app : au-delà de 1,3 × la largeur de la carte, vidéo entière. */
+const VIDEO_COVER_TOLERANCE = 1.3;
 
 function mediaClass(fit: "cover" | "contain" | "reel") {
   if (fit === "reel") return "ss-reel-fg";
@@ -134,6 +142,8 @@ function SlideMedia({
   const playSrc = usePlayableVideoSrc(video ? src : null) ?? src;
   const poster = video ? videoPosterUrl(src) : src;
   const [mediaRatio, setMediaRatio] = useState<number | null>(null);
+  /** Vidéo bien plus large que sa carte : montrée entière (sinon : plein cadre). */
+  const [videoWide, setVideoWide] = useState(false);
   const [imgBroken, setImgBroken] = useState(false);
   const [posterBroken, setPosterBroken] = useState(false);
   const portraitFocus = Boolean(mediaRatio && mediaRatio < 0.9);
@@ -148,6 +158,7 @@ function SlideMedia({
     setImgBroken(false);
     setPosterBroken(false);
     setMediaRatio(null);
+    setVideoWide(false);
     wasPlayingRef.current = false;
   }, [src]);
 
@@ -294,14 +305,19 @@ function SlideMedia({
             onLoadedMetadata={(e) => {
               const el = e.currentTarget;
               if (el.videoWidth > 0 && el.videoHeight > 0) {
-                setMediaRatio(el.videoWidth / el.videoHeight);
+                const ratio = el.videoWidth / el.videoHeight;
+                setMediaRatio(ratio);
+                const box = el.parentElement?.getBoundingClientRect();
+                setVideoWide(Boolean(box && box.height > 0 && ratio > (box.width / box.height) * VIDEO_COVER_TOLERANCE));
               }
             }}
             onEnded={() => {
               if (!loop) onPlaybackEnded?.();
             }}
             className={cn(
-              mediaClass(fit),
+              // Carte « contain » (fiche article) : les photos restent entières,
+              // la vidéo remplit la carte comme sur le mur, sans zoom.
+              fit === "contain" && !videoWide ? "ss-reel-fg-cover" : mediaClass(fit),
               portraitFocus && "ss-reel-fg-portrait",
             )}
             style={portraitVars}
@@ -416,16 +432,26 @@ export function ProductImageCarousel({
   loop = true,
   onPlaybackEnded,
   motions,
+  montage,
+  montageLogoUrl = null,
   clipMs,
   forcePlay = false,
   feedWarm,
 }: Props) {
   const videoMuted = hasSoundtrack || muted;
   const cleaned = images.filter((u) => typeof u === "string" && u.trim());
+  // La vignette .jpg d'une vidéo (enregistrée à l'envoi) n'est pas une photo :
+  // la vidéo l'affiche déjà en attendant de jouer (jamais de zoom dessus).
+  const posters = new Set(cleaned.filter((u) => isVideoUrl(u)).map(videoPosterUrl));
+  const kept = cleaned
+    .map((url, at) => ({ url, at }))
+    .filter(({ url }) => !posters.has(url));
   const list =
-    cleaned.length > 0
-      ? cleaned
+    kept.length > 0
+      ? kept.map(({ url }) => url)
       : ["https://picsum.photos/seed/chipshop/800/1000"];
+  /** Animation choisie pour chaque photo : index dans `images`. */
+  const motionIndex = kept.map(({ at }) => at);
   const feedId = useId();
   const pageKey = useFrozenPageKey();
   const pageLive = usePageMediaLive();
@@ -453,6 +479,9 @@ export function ProductImageCarousel({
   const currentIsVideo = isVideoUrl(list[index] ?? "");
   const coverSrc = list[0];
   const imagesKey = list.join("\n");
+  // Recette vidéo : seulement pour des photos (une vidéo garde son lecteur).
+  // (vérification légère : renvoie le même objet recette, pas de copie)
+  const montageSpec = cleaned.length > 0 ? playableMontage(montage, list) : null;
 
   useEffect(() => {
     setColdPosterFailed(false);
@@ -800,7 +829,26 @@ export function ProductImageCarousel({
           }}
         />
       ) : null}
-      {coldShell
+      {!coldShell && montageSpec ? (
+        eager || stickyWarm || nearView || feedWarm === true ? (
+          <MontageStage
+            spec={montageSpec}
+            images={list}
+            playing={cardMayPlay}
+            logoUrl={montageLogoUrl}
+            fit={fit}
+          />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={coverSrc}
+            alt=""
+            draggable={false}
+            className="absolute inset-0 size-full object-cover"
+          />
+        )
+      ) : null}
+      {coldShell || montageSpec
         ? null
         : list.map((src, i) => {
         const active = i === index;
@@ -850,7 +898,7 @@ export function ProductImageCarousel({
                 loop={loop}
                 onAutoplayBlocked={onAutoplayBlocked}
                 onPlaybackEnded={active ? onPlaybackEnded : undefined}
-                motion={isVid ? undefined : playbackMotion(i, motions)}
+                motion={isVid ? undefined : playbackMotion(motionIndex[i] ?? i, motions)}
                 motionMs={Math.max(slotMs, 4200)}
                 animate={Boolean(active && playing && !isVid)}
               />
@@ -860,7 +908,7 @@ export function ProductImageCarousel({
         );
       })}
       {!coldShell && likeBurst ? <HeartBurst /> : null}
-      {!coldShell && showDots && list.length > 1 ? (
+      {!coldShell && !montageSpec && showDots && list.length > 1 ? (
         <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 gap-1.5">
           {list.map((_, i) => (
             <button

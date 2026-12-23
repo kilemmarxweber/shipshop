@@ -241,6 +241,19 @@ pm2 save
 pm2 startup    # suivre la commande sudo qu’il affiche
 ```
 
+Vidéos produit (MP4 fabriqués à partir des photos) : un worker séparé, priorité basse.
+
+```bash
+pm2 start "pnpm exec tsx scripts/media-worker.mts" --name shipshop-media
+pm2 save
+```
+
+- ffmpeg requis (`FFMPEG_PATH` dans `.env`, ou `/usr/bin/ffmpeg`) ; version 5 ou plus conseillée.
+- `MEDIA_WORKER_CONCURRENCY` (1 par défaut) : rendus en même temps.
+- `MEDIA_WORKER_FAST_LANE` (1 par défaut, `0` pour l’enlever) : une place de plus pour les travaux courts (textes posés sur la vidéo, musique mixée), pour qu’une publication n’attende jamais derrière la longue vidéo d’un autre vendeur.
+- **Sans ce worker, aucune vidéo n’est fabriquée** : les articles restent « Vidéo en préparation ». En local : `npm run media:worker` à côté de `npm run dev`.
+- La police des textes (Poppins, licence OFL) est dans `assets/fonts/` : rien à installer.
+
 Commandes utiles :
 
 ```bash

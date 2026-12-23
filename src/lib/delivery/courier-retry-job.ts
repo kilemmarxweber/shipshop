@@ -15,6 +15,8 @@
 import { releaseShippingToCourier } from "@/lib/checkout";
 import { findBestCourier, formatCourierAssignNote } from "@/lib/courier-match";
 import { notifyCourierJob, notifyOrderEvent } from "@/lib/messaging/notify";
+import { companyRates } from "@/lib/shipping";
+import { roundCourier } from "@/lib/delivery/round";
 import { prisma, withDbRetry } from "@/lib/prisma";
 
 /** Laisse le vendeur attribuer lui-même juste après le paiement. */
@@ -49,9 +51,12 @@ export async function runCourierRetryJob(opts: { limit?: number; now?: Date } = 
         id: true,
         shopId: true,
         zoneId: true,
+        deliveryCompanyId: true,
+        roundId: true,
         deliveryLat: true,
         deliveryLng: true,
         deliveryCommune: true,
+        deliveryCityId: true,
         zone: { select: { kind: true } },
       },
     }),
@@ -62,14 +67,27 @@ export async function runCourierRetryJob(opts: { limit?: number; now?: Date } = 
   for (const order of waiting) {
     if (order.deliveryLat == null || order.deliveryLng == null) continue;
     try {
-      const best = await findBestCourier({
+      const request = {
         destLat: order.deliveryLat,
         destLng: order.deliveryLng,
         commune: order.deliveryCommune,
         remoteZone: order.zone?.kind === "REMOTE",
         shopId: order.shopId,
         zoneId: order.zoneId,
-      });
+      };
+      // Tournée : d'abord le livreur qui a déjà les autres boutiques.
+      let best = order.roundId
+        ? await roundCourier({ ...request, id: order.id, roundId: order.roundId })
+        : null;
+      best ??= await findBestCourier({ ...request, companyId: order.deliveryCompanyId });
+      // La société facturée n'a plus personne : ShipShop en prend une autre,
+      // sans changer le prix déjà payé.
+      let companyId = order.deliveryCompanyId;
+      if (!best && companyId && order.deliveryCityId) {
+        const rates = await companyRates(order.deliveryCityId);
+        best = await findBestCourier({ ...request, companyIds: rates.map((rate) => rate.companyId) });
+        companyId = best?.courier.companyId ?? companyId;
+      }
       if (!best) {
         summary.waiting += 1;
         continue;
@@ -79,7 +97,7 @@ export async function runCourierRetryJob(opts: { limit?: number; now?: Date } = 
         prisma.$transaction(async (tx) => {
           const claimed = await tx.order.updateMany({
             where: { id: order.id, status: "PAID", courierId: null },
-            data: {
+            data: { deliveryCompanyId: companyId,
               courierId: best.courier.id,
               status: "ASSIGNED",
               courierDistanceKm: best.eta.distanceKm,

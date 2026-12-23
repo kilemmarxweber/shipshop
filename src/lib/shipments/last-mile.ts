@@ -136,6 +136,9 @@ export async function requestDelivery(who: Who, input: { cents: number; currency
   return result;
 }
 
+/** Nouvelle course : l'étiquette doit être rescannée. */
+const LABEL_UNSCANNED = { scannedAt: null, scannedByCourierId: null, scanMethod: null };
+
 const NO_COURIER = {
   courierId: null,
   courierAcceptedAt: null,
@@ -183,6 +186,7 @@ export async function cancelDelivery(who: Who, input: { note: string | null }) {
           where: { id: order.id },
           data: { ...NO_COURIER, status: "OUT_FOR_DELIVERY", deliveryStage: null, deliveryStageAt: new Date() },
         });
+        await tx.parcelLabel.updateMany({ where: { orderId: order.id }, data: LABEL_UNSCANNED });
       }
       await tx.shipment.update({ where: { id: shipment.id }, data: { status: "AT_PARTNER" } });
     },
@@ -229,6 +233,7 @@ export async function assignCourier(who: Who, input: { courierId: string }) {
             etaAt: choice.etaAt,
           },
         });
+        await tx.parcelLabel.updateMany({ where: { orderId: order.id }, data: LABEL_UNSCANNED });
         await tx.deliveryEvent.create({
           data: {
             orderId: order.id,

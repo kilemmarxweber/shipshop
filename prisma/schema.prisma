@@ -13,6 +13,7 @@ datasource db {
 
 model User {
   id                  String    @id @default(cuid())
+  checkouts Checkout[]
   name                String
   email               String
   emailVerified       Boolean   @default(false)
@@ -510,6 +511,12 @@ model Product {
   soundtrackId         String?
   soundtrack           Soundtrack?    @relation(fields: [soundtrackId], references: [id], onDelete: SetNull)
   soundtrackStartMs    Int            @default(0)
+  /// Recette de la vidéo (modèle, plans, textes), reconstruite par le serveur.
+  montage              Json?
+  /// Vraie vidéo MP4 fabriquée en arrière-plan (partage WhatsApp, TikTok…).
+  montageVideoUrl      String?
+  /// QUEUED | RUNNING | READY | FAILED (null = pas de vidéo).
+  montageStatus        String?
   /// Commission créateur (bps) si le produit est ouvert à ShipCreator. 0 = fermé.
   creatorCommissionBps Int            @default(0)
   compareAtCents       Int?
@@ -668,9 +675,117 @@ model Soundtrack {
   user       User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt  DateTime  @default(now())
   products   Product[]
+  /// SHIPSHOP (créations) | FREE (libre vérifié) | SEED | USER_CLIP | LEGACY
+  source     String    @default("LEGACY")
+  /// Clé stable (ex. openverse:<id>) : un son importé une fois, puis réutilisé.
+  sourceKey  String?   @unique
+  genre      String?
+  moods      String[]  @default([])
+  bpm        Int?
+  /// 1 calme, 2 moyen, 3 énergique.
+  energy     Int?
+  /// Le fichier est déjà coupé au refrain : 0 pour la bibliothèque.
+  hookMs     Int       @default(0)
+  /// CC0, CC-BY-4.0… (null = création ShipShop ou import utilisateur)
+  license    String?
+  licenseUrl String?
+  /// Page d'origine du son (crédit CC BY).
+  creditUrl  String?
+  /// Mise en avant éditoriale, ajoutée au classement des tendances.
+  trendScore Float     @default(0)
+  /// Hébergeur d'origine vu par Openverse (jamendo, wikimedia, ccmixter…).
+  provider       String?
+  /// Page de l'auteur (attribution).
+  creatorUrl     String?
+  /// Fichier audio d'origine (jamais servi tel quel : copie locale).
+  audioSourceUrl String?
+  /// Version de la licence (4.0, 3.0…).
+  licenseVersion String?
+  /// UNVERIFIED | SOURCE_VERIFIED | OPENVERSE_ONLY | REJECTED | BLOCKED
+  verification   String    @default("UNVERIFIED")
+  verifiedAt     DateTime?
+  /// Retrait (licence invalide, réclamation) : son désactivé, vidéos rétablies.
+  blockedAt      DateTime?
+  blockedReason  String?
+  videoMixes     VideoMix[]
 
   @@index([userId])
+  @@index([source, isActive])
   @@map("soundtrack")
+}
+
+/// Musique posée sur la vidéo d'un article : mixage ffmpeg en arrière-plan.
+/// La vidéo d'origine n'est jamais supprimée : elle sert au retour arrière
+/// (son retiré ou bloqué) et à un nouveau mixage.
+model VideoMix {
+  id             String     @id @default(cuid())
+  userId         String
+  /// Article concerné (simple identifiant : la table produit n'est pas liée).
+  productId      String?
+  draftKey       String?
+  /// Vidéo d'origine (/uploads/…), jamais modifiée.
+  originalUrl    String
+  soundtrackId   String
+  soundtrack     Soundtrack @relation(fields: [soundtrackId], references: [id], onDelete: Restrict)
+  /// Début du passage choisi dans la musique.
+  musicStartMs   Int        @default(0)
+  /// Volumes en % (0 à 200).
+  musicVolume    Int        @default(100)
+  originalVolume Int        @default(100)
+  fadeIn         Boolean    @default(true)
+  fadeOut        Boolean    @default(true)
+  /// QUEUED | RUNNING | DONE | FAILED | CANCELLED | REVERTED
+  status         String     @default("QUEUED")
+  /// Version finale (/uploads/videos/mix/<id>.mp4).
+  outputUrl      String?
+  /// { title, artist, license, licenseVersion, licenseUrl, sourceUrl, creatorUrl, provider, credit }
+  attribution    Json       @default("{}")
+  /// Vidéo + son + réglages : même empreinte = même résultat.
+  fingerprint    String
+  attempts       Int        @default(0)
+  progress       Int        @default(0)
+  error          String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@index([productId])
+  @@index([status, createdAt])
+  @@index([soundtrackId])
+  @@map("video_mix")
+}
+
+/// Vidéo MP4 fabriquée en arrière-plan : BASE (photos + son) au « Suivant »,
+/// TEXT (titre, prix) à la publication. Un seul travail actif par brouillon
+/// ou par article : un nouveau modèle annule l'ancien.
+model MediaJob {
+  id          String    @id @default(cuid())
+  /// BASE | TEXT
+  kind        String
+  /// QUEUED | RUNNING | DONE | FAILED | CANCELLED
+  status      String    @default("QUEUED")
+  userId      String
+  productId   String?
+  /// Brouillon de publication (article pas encore créé).
+  draftKey    String?
+  /// Empreinte (modèle, photos, son, durée) : même empreinte = même vidéo.
+  fingerprint String
+  spec        Json
+  /// Passe TEXT : vidéo de base sur laquelle poser les textes.
+  baseJobId   String?
+  progress    Int       @default(0)
+  outputUrl   String?
+  posterUrl   String?
+  attempts    Int       @default(0)
+  error       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  startedAt   DateTime?
+  doneAt      DateTime?
+
+  @@index([status, createdAt])
+  @@index([userId, draftKey])
+  @@index([productId])
+  @@map("media_job")
 }
 
 enum WantedCondition {
@@ -958,6 +1073,7 @@ model Province {
 model City {
   /// Identifiant stable : pays + nom d'origine (CD-KINSHASA)
   id            String               @id
+  companyDeliveryRates CompanyDeliveryRate[]
   countryIso    String
   country       Country              @relation(fields: [countryIso], references: [iso2], onDelete: Restrict)
   provinceId    String?
@@ -1321,9 +1437,10 @@ model DeliveryZone {
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
 
-  couriers  Courier[]
-  orders    Order[]
-  shopRates ShopDeliveryRate[]
+  couriers     Courier[]
+  courierZones CourierZone[]
+  orders       Order[]
+  shopRates    ShopDeliveryRate[]
 
   @@unique([cityId, commune])
   @@map("delivery_zone")
@@ -1351,34 +1468,36 @@ model ShopDeliveryRate {
 /// Partenaire de livraison : créé par l'équipe ShipShop, il ajoute ses livreurs.
 /// Statut : actif (isActive), suspendu (isActive = false), terminé (endedAt).
 model CourierCompany {
-  id           String                 @id @default(cuid())
-  legalName    String
-  rccm         String?
-  idnat        String?
-  phone        String?
-  email        String?
-  isActive     Boolean                @default(true)
+  id                  String                 @id @default(cuid())
+  legalName           String
+  rccm                String?
+  idnat               String?
+  phone               String?
+  email               String?
+  isActive            Boolean                @default(true)
   /// Logo ou photo (chemin /uploads/…)
-  logoUrl      String?
+  logoUrl             String?
   /// Nom du responsable affiché
-  contactName  String?
-  address      String?
+  contactName         String?
+  address             String?
   /// Zone de couverture (communes, villes), texte libre
-  coverage     String?
+  coverage            String?
   /// Suspension temporaire : plus de nouvelles courses pour ses livreurs
-  suspendedAt  DateTime?
+  suspendedAt         DateTime?
   /// Fin du partenariat : livreurs et historique conservés
-  endedAt      DateTime?
+  endedAt             DateTime?
   /// Motif de la dernière suspension ou de la fin
-  statusReason String?
-  createdAt    DateTime               @default(now())
-  updatedAt    DateTime               @updatedAt
-  couriers     Courier[]
-  members      CourierCompanyMember[]
+  statusReason        String?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  couriers            Courier[]
+  provisionedCouriers Courier[]              @relation("CourierAccountProvider")
+  members             CourierCompanyMember[]
   /// Villes où il reçoit les colis venus d'ailleurs
-  destinations DestinationPartner[]
-  entries      CourierCompanyEntry[]
-  withdrawals  Withdrawal[]
+  destinations        DestinationPartner[]
+  entries             CourierCompanyEntry[]
+  withdrawals         Withdrawal[]
+  deliveryRates       CompanyDeliveryRate[]
 
   @@map("courier_company")
 }
@@ -1453,39 +1572,47 @@ model ShopCustomerNote {
 }
 
 model Courier {
-  id               String          @id @default(cuid())
-  name             String
-  firstName        String?
-  lastName         String?
-  postnom          String?
-  phone            String
-  email            String?
+  id                            String          @id @default(cuid())
+  name                          String
+  firstName                     String?
+  lastName                      String?
+  postnom                       String?
+  phone                         String
+  email                         String?
   /// Adresse physique de base du livreur (quartier / avenue)
-  address          String?
-  lat              Float
-  lng              Float
-  zoneId           String?
-  zone             DeliveryZone?   @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  address                       String?
+  lat                           Float
+  lng                           Float
+  zoneId                        String?
+  zone                          DeliveryZone?   @relation(fields: [zoneId], references: [id], onDelete: SetNull)
   /// null = livreur plateforme ; sinon rattaché à une boutique
-  shopId           String?
-  shop             Shop?           @relation(fields: [shopId], references: [id], onDelete: SetNull)
-  userId           String?         @unique
-  user             User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
-  companyId        String?
-  company          CourierCompany? @relation(fields: [companyId], references: [id], onDelete: SetNull)
-  passportPhotoUrl String?
-  idFrontUrl       String?
-  idBackUrl        String?
-  archivedAt       DateTime?
-  archivedReason   String?
-  isAvailable      Boolean         @default(true)
+  shopId                        String?
+  shop                          Shop?           @relation(fields: [shopId], references: [id], onDelete: SetNull)
+  userId                        String?         @unique
+  user                          User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  companyId                     String?
+  company                       CourierCompany? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  passportPhotoUrl              String?
+  idFrontUrl                    String?
+  idBackUrl                     String?
+  archivedAt                    DateTime?
+  archivedReason                String?
+  isAvailable                   Boolean         @default(true)
   /// Dernière position GPS (mise à jour livreur / mock)
-  lastLat          Float?
-  lastLng          Float?
-  lastSeenAt       DateTime?
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
+  lastLat                       Float?
+  lastLng                       Float?
+  lastSeenAt                    DateTime?
+  /// Compte ShipShop créé pour le livreur par une organisation (mot de passe
+  /// provisoire). null : le livreur a son propre compte (ou pas encore).
+  accountProvisionedAt          DateTime?
+  /// Partenaire qui a créé le compte ; null avec une date : l'équipe ShipShop.
+  accountProvisionedByCompanyId String?
+  accountProvisionedByCompany   CourierCompany? @relation("CourierAccountProvider", fields: [accountProvisionedByCompanyId], references: [id], onDelete: SetNull)
+  createdAt                     DateTime        @default(now())
+  updatedAt                     DateTime        @updatedAt
 
+  /// Toutes ses zones de livraison (la première est aussi dans `zoneId`)
+  zones            CourierZone[]
   orders           Order[]
   locations        DeliveryLocation[]
   companyEntries   CourierCompanyEntry[]
@@ -1496,6 +1623,19 @@ model Courier {
   @@index([companyId])
   @@index([archivedAt])
   @@map("courier")
+}
+
+/// Zones où un livreur travaille (une ou plusieurs).
+model CourierZone {
+  courierId String
+  courier   Courier      @relation(fields: [courierId], references: [id], onDelete: Cascade)
+  zoneId    String
+  zone      DeliveryZone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+
+  @@id([courierId, zoneId])
+  @@index([zoneId])
+  @@map("courier_zone")
 }
 
 // ─── Domain: wallet ─────────────────────────────────────────────────
@@ -1738,6 +1878,8 @@ model ShopHandover {
   buyerId     String
   buyer       User      @relation(fields: [buyerId], references: [id], onDelete: Cascade)
   shopId      String
+  checkoutId  String?
+  checkout    Checkout?  @relation(fields: [checkoutId], references: [id], onDelete: SetNull)
   shop        Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
   code        String    @unique
   qrPayload   String
@@ -1750,6 +1892,7 @@ model ShopHandover {
 
   @@index([shopId, completedAt])
   @@index([buyerId, createdAt])
+  @@index([checkoutId])
   @@map("shop_handover")
 }
 
@@ -1809,6 +1952,13 @@ model Order {
   zoneId              String?
   zone                DeliveryZone?   @relation(fields: [zoneId], references: [id], onDelete: SetNull)
   courierId           String?
+  /// Société de livraison dont le tarif a été facturé : ses livreurs (ou ceux de la boutique) font la course.
+  deliveryCompanyId   String?
+  /// Commande principale (un achat, plusieurs boutiques). Absente sur les anciens achats non repris.
+  checkoutId          String?
+  checkout            Checkout?            @relation(fields: [checkoutId], references: [id], onDelete: SetNull)
+  /// Tournée : plusieurs boutiques, un seul livreur et un seul frais partagé.
+  roundId             String?
   courier             Courier?        @relation(fields: [courierId], references: [id], onDelete: SetNull)
   distanceKm          Float?
   /// Distance livreur → client (km) au moment de l'assignation / MAJ GPS
@@ -1871,6 +2021,8 @@ model Order {
   @@index([courierId])
   @@index([deliveryCityId])
   @@index([handoverId])
+  @@index([checkoutId])
+  @@index([roundId])
   @@index([attributedCreatorId])
   @@index([shopId, purchaseType, status])
   @@map("order")
@@ -2594,9 +2746,12 @@ model ParcelLabel {
   scannedByCourierId String?
   /// QR | CODE
   scanMethod         String?
+  /// Étiquettes de même groupe : un seul colis physique, retiré en un scan.
+  groupId            String?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
+  @@index([groupId])
   @@map("parcel_label")
 }
 
@@ -4193,4 +4348,41 @@ model VideoAsset {
   @@index([ownerUserId, createdAt])
   @@index([productId, kind])
   @@map("video_asset")
+}
+
+/// Tarif d'une société de livraison dans une ville : prise en charge + prix au km (cents USD).
+model CompanyDeliveryRate {
+  id             String         @id @default(cuid())
+  companyId      String
+  company        CourierCompany @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  cityId         String
+  city           City           @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  baseCents      Int
+  ratePerKmCents Int
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@unique([companyId, cityId])
+  @@index([cityId])
+  @@map("company_delivery_rate")
+}
+
+/// Commande principale : un paiement, une référence, une sous-commande (ShopHandover) par boutique.
+model Checkout {
+  /// Numéro de paiement (`c_…`), le même que dans les écritures du portefeuille.
+  id              String          @id
+  reference       String          @unique
+  buyerId         String
+  buyer           User            @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  fulfillmentType FulfillmentType
+  deliveryCityId  String?
+  deliveryCity    String?
+  deliveryAddress String?
+  contactPhone    String?
+  createdAt       DateTime        @default(now())
+  orders          Order[]
+  handovers       ShopHandover[]
+
+  @@index([buyerId, createdAt])
+  @@map("checkout")
 }

@@ -14,15 +14,19 @@ export type DeliveryPlan = { local: ShippingQuote; trip: null } | { local: null;
 export async function planDelivery(
   input: ShippingQuoteInput,
   parcels: Parcel[] | null = null,
+  /** L'acheteur accepte un prix fixé par la boutique quand aucune route n'existe. */
+  onQuote = false,
 ): Promise<DeliveryPlan> {
   try {
     return { local: await quoteShipping(input), trip: null };
   } catch (error) {
     if (!(error instanceof ShippingUnavailableError) || !error.trip) throw error;
     if (error.code !== "INTERCITY" && error.code !== "INTERNATIONAL") throw error;
-    const trip = await estimateTransport({ ...error.trip, parcels });
+    const trip = await estimateTransport({ ...error.trip, parcels, onQuote });
+    // Route absente : comptée même quand l'achat passe sur devis.
+    if (trip && (!trip.covered || trip.onQuote)) await noteUncovered(error.trip);
     if (!trip?.covered) {
-      if (trip) await noteUncovered(error.trip);
+      if (trip?.onQuote) error.canRequestQuote = true;
       throw error;
     }
     return { local: null, trip };

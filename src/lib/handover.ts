@@ -1,12 +1,16 @@
+import { qrSvgMarkup } from "@/lib/qr-svg";
 /** Payload QR Chip Shop pour remise commande (retrait / livraison). */
 
 export type HandoverQrPayload = {
-  v: 1 | 2;
+  v: 1 | 2 | 3;
   /** orderId (v1) */
   o?: string;
   /** shopHandoverId (v2 — un QR par boutique) */
   g?: string;
+  /** Numéro de paiement (v3 — un seul QR pour tout le panier) */
+  k?: string;
   c: string;
+  /** Boutique (absente en v3 : le QR en couvre plusieurs). */
   s: string;
 };
 
@@ -22,6 +26,25 @@ export function buildHandoverQrPayload(input: {
     s: input.shopId,
   };
   return JSON.stringify(payload);
+}
+
+/**
+ * Le code de remise est la preuve que l'acheteur est bien là : seul l'acheteur
+ * le reçoit. Boutique et livreur le lisent sur SON téléphone ; s'ils pouvaient
+ * le lire dans l'API, ils valideraient une remise sans lui.
+ */
+export function hideHandoverSecrets<
+  T extends { pickupReceipt?: object | null; handover?: object | null },
+>(order: T): T {
+  return {
+    ...order,
+    ...(order.pickupReceipt
+      ? { pickupReceipt: { ...order.pickupReceipt, code: "", qrPayload: "" } }
+      : {}),
+    ...(order.handover
+      ? { handover: { ...order.handover, code: "", qrPayload: "" } }
+      : {}),
+  };
 }
 
 export function buildShopHandoverQrPayload(input: {
@@ -44,6 +67,9 @@ export function parseHandoverQrPayload(
   const trimmed = raw.trim();
   try {
     const data = JSON.parse(trimmed) as Partial<HandoverQrPayload>;
+    if (data.v === 3 && typeof data.k === "string" && typeof data.c === "string") {
+      return { v: 3, k: data.k, c: data.c.toUpperCase(), s: "" };
+    }
     if (
       data.v === 2 &&
       typeof data.g === "string" &&
@@ -83,8 +109,9 @@ export function parseHandoverQrPayload(
   return null;
 }
 
+/** Image du QR générée chez nous : le code de remise ne part vers aucun tiers. */
 export function qrImageUrl(data: string, size = 240) {
-  return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&margin=8&data=${encodeURIComponent(data)}`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvgMarkup(data, String(size)))}`;
 }
 
 /** Fenêtre pour signaler un souci après remise (48 h). */

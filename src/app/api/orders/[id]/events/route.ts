@@ -9,9 +9,12 @@ import {
 import { notifyOrderEvent } from "@/lib/messaging/notify";
 import type { DeliveryEventKey } from "@/lib/messaging/templates";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { moveRound, roundCourier } from "@/lib/delivery/round";
 import { getSession } from "@/lib/session";
 import { hasShipment, SHIPMENT_ORDER_ERROR } from "@/lib/shipments/plan";
+import { canChangeCourier, COURIER_COMPANY_ERROR, courierAllowed, COURIER_LOCKED_ERROR } from "@/lib/delivery/reassign";
 import { canStaffShop } from "@/lib/shop-access";
+import { hideHandoverSecrets } from "@/lib/handover";
 
 const schema = z.object({
   status: z.enum([
@@ -80,6 +83,46 @@ export async function POST(
       );
     }
 
+    const refuse = (error: string) => NextResponse.json({ error }, { status: 409 });
+    if (
+      order.status === "DELIVERED" ||
+      order.status === "PICKED_UP" ||
+      order.escrowReleasedAt ||
+      order.pickupReceipt?.scannedAt ||
+      order.pickupReceipt?.redeemedAt
+    ) {
+      return refuse("Commande déjà remise : son statut ne change plus");
+    }
+    const delivery = order.fulfillmentType === "DELIVERY";
+    if (delivery ? body.status === "READY_FOR_PICKUP" : body.status === "OUT_FOR_DELIVERY" || body.status === "ASSIGNED") {
+      return refuse("Ce statut ne correspond pas au mode de remise de la commande");
+    }
+    if (order.courierPickedUpAt && !order.returnedAt) {
+      return refuse("Le livreur a le colis : le statut avance avec ses étapes ou le scan de retour");
+    }
+    // Le départ est prouvé par le scan de l'étiquette (livreur, ou boutique
+    // pour un livreur sans l'application) : jamais par un simple bouton.
+    if (body.status === "OUT_FOR_DELIVERY") {
+      return refuse("Le départ passe par le scan de l’étiquette du colis");
+    }
+    const courierId = body.courierId ?? order.courierId;
+    const courier = courierId
+      ? await withDbRetry(() =>
+          prisma.courier.findUnique({
+            where: { id: courierId },
+            include: { company: { select: { isActive: true, endedAt: true } } },
+          }),
+        )
+      : null;
+    if (body.courierId && body.courierId !== order.courierId) {
+      if (!canChangeCourier(order)) return refuse(COURIER_LOCKED_ERROR);
+      const companyOff = courier?.company && (!courier.company.isActive || courier.company.endedAt);
+      if (!courier || !courier.isAvailable || courier.archivedAt || companyOff) {
+        return refuse("Livreur indisponible");
+      }
+      if (!courierAllowed(order, courier)) return refuse(COURIER_COMPANY_ERROR);
+    }
+
     const needsCourier =
       order.fulfillmentType === "DELIVERY" &&
       !order.courierId &&
@@ -94,14 +137,18 @@ export async function POST(
           { status: 400 },
         );
       }
-      autoCourier = await findBestCourier({
+      const request = {
         destLat: order.deliveryLat,
         destLng: order.deliveryLng,
         commune: order.deliveryCommune,
         remoteZone: order.zone?.kind === "REMOTE",
         shopId: order.shopId,
         zoneId: order.zoneId,
-      });
+      };
+      autoCourier = order.roundId
+        ? await roundCourier({ ...request, id: order.id, roundId: order.roundId })
+        : null;
+      autoCourier ??= await findBestCourier({ ...request, companyId: order.deliveryCompanyId });
       if (!autoCourier) {
         return NextResponse.json(
           { error: "Aucun livreur disponible près de cette position" },
@@ -140,6 +187,17 @@ export async function POST(
           },
         });
 
+        // Tournée : les autres boutiques gardent le même livreur.
+        if (next.courier && next.courierId !== order.courierId) {
+          await moveRound(
+            tx,
+            order,
+            next.courier,
+            { courierDistanceKm: data.courierDistanceKm, etaMinutes: data.etaMinutes, etaAt: data.etaAt },
+            session.user.id,
+          );
+        }
+
         const noteParts = [
           body.note ?? `Statut → ${body.status}`,
           autoCourier
@@ -165,7 +223,6 @@ export async function POST(
     );
 
     const notifyMap: Partial<Record<string, DeliveryEventKey>> = {
-      OUT_FOR_DELIVERY: "OUT_FOR_DELIVERY",
       READY_FOR_PICKUP: "PICKUP_READY",
     };
     const eventKey = notifyMap[body.status];
@@ -176,7 +233,7 @@ export async function POST(
       void notifyOrderEvent(id, "COURIER_ASSIGNED").catch(console.error);
     }
 
-    return NextResponse.json({ order: updated });
+    return NextResponse.json({ order: hideHandoverSecrets(updated) });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Mise à jour impossible";

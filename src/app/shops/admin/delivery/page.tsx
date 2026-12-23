@@ -197,7 +197,19 @@ export default function AdminDeliveryPage() {
       toast.error(data?.error ?? "Échec");
       return;
     }
-    toast.success("Livreur ajouté");
+    const credentials = (data as { credentials?: { login: string; temporaryPassword: string } | null })
+      ?.credentials;
+    if (credentials) {
+      // Montré une seule fois : à transmettre au livreur, qui le changera.
+      const text = `ShipShop — compte livreur\nNuméro : ${credentials.login}\nMot de passe provisoire : ${credentials.temporaryPassword}\nÀ changer à la première connexion.`;
+      toast.success("Livreur ajouté · compte créé", {
+        description: `Numéro : ${credentials.login} · Mot de passe provisoire : ${credentials.temporaryPassword}`,
+        duration: Infinity,
+        action: { label: "Copier", onClick: () => void navigator.clipboard?.writeText(text) },
+      });
+    } else {
+      toast.success("Livreur ajouté");
+    }
     setNewCourier({
       name: "",
       phone: "",

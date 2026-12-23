@@ -1,0 +1,80 @@
+/**
+ * Changer le livreur d'une commande déjà affectée (souvent automatiquement au
+ * paiement). Autorisé à la boutique et à l'équipe ShipShop pour tout livreur
+ * proposé, et au partenaire de livraison pour ses propres livreurs.
+ */
+import { currentStage, type DeliveryStage } from "@/lib/delivery/stages";
+import { prisma, withDbRetry } from "@/lib/prisma";
+import { canStaffShop } from "@/lib/shop-access";
+
+/** Le colis est entre les mains du livreur (ou la course est finie). */
+const LOCKED_STAGES: ReadonlySet<DeliveryStage> = new Set([
+  "PICKED_UP",
+  "IN_TRANSIT",
+  "NEAR_DESTINATION",
+  "ARRIVED",
+  "DELIVERED",
+  "RETURNED",
+  "CANCELLED",
+]);
+
+export const COURIER_LOCKED_ERROR =
+  "Le livreur a déjà récupéré le colis : impossible de changer de livreur.";
+
+export function canChangeCourier(order: {
+  status: string;
+  deliveryStage?: string | null;
+  courierId?: string | null;
+  courierPickedUpAt?: Date | null;
+}) {
+  // Échec après le retrait : le colis est encore chez ce livreur.
+  if (order.courierPickedUpAt) return false;
+  return !LOCKED_STAGES.has(currentStage(order));
+}
+
+export const COURIER_COMPANY_ERROR =
+  "Le transport de cette commande a été facturé au tarif d'une autre société : choisis un de ses livreurs, ou un livreur de la boutique.";
+
+/** Course facturée au tarif d'une société : ses livreurs, ou ceux de la boutique (qui livre elle-même). */
+export function courierAllowed(
+  order: { shopId: string; deliveryCompanyId?: string | null },
+  courier: { companyId: string | null; shopId: string | null },
+) {
+  return (
+    !order.deliveryCompanyId ||
+    courier.companyId === order.deliveryCompanyId ||
+    (!courier.companyId && courier.shopId === order.shopId)
+  );
+}
+
+export type AssignActor =
+  | { kind: "staff" }
+  /** Partenaire du livreur actuel : seulement vers ses propres livreurs. */
+  | { kind: "partner"; companyId: string };
+
+export async function assignActor(
+  userId: string,
+  order: { shopId: string; courier: { companyId: string | null } | null },
+): Promise<AssignActor | null> {
+  if (await canStaffShop(userId, order.shopId)) return { kind: "staff" };
+  const companyId = order.courier?.companyId;
+  if (!companyId) return null;
+  const member = await withDbRetry(() =>
+    prisma.courierCompanyMember.findUnique({
+      where: { companyId_userId: { companyId, userId } },
+      select: { id: true },
+    }),
+  );
+  return member ? { kind: "partner", companyId } : null;
+}
+
+/** Livreurs actifs de la société (pour filtrer les propositions). */
+export async function companyCourierIds(companyId: string) {
+  const rows = await withDbRetry(() =>
+    prisma.courier.findMany({
+      where: { companyId, archivedAt: null },
+      select: { id: true },
+    }),
+  );
+  return new Set(rows.map((row) => row.id));
+}

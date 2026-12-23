@@ -6,6 +6,7 @@ import { BuyProductSheet } from "@/components/buy-product-sheet";
 import { FeedLoadSentinel } from "@/components/feed-load-trigger";
 import { SponsoredMark } from "@/components/sponsored-mark";
 import { FeedSoundtrackPlayer } from "@/components/feed-soundtrack-player";
+import { soundOf } from "@/lib/video-mix/client";
 import { ChallengeCard } from "@/components/growth/challenge-card";
 import { SellerMeta } from "@/components/growth/cover-image";
 import {
@@ -81,6 +82,10 @@ type Product = {
   soldCount?: number;
   images: string[];
   imageMotions?: string[];
+
+  /** Vidéo produit faite à partir des photos (recette jouée en direct). */
+
+  montage?: unknown;
   colors?: string[];
   sizes?: string[];
   category: string;
@@ -120,7 +125,7 @@ type CardEntry = {
 };
 
 function hasAudio(p: Product) {
-  return Boolean(p.soundtrack?.audioUrl) || productHasVideo(p.images);
+  return Boolean(soundOf(p)) || productHasVideo(p.images);
 }
 
 /** Médias carte Discover : URLs valides, cover fiable si pas de vidéo. */
@@ -633,7 +638,7 @@ export default function DiscoverPage() {
                     sound={soundFor(entry.key)}
                     focused={soundOn(entry.key)}
                     onPlaybackEnded={
-                      entry.product.soundtrack?.audioUrl
+                      soundOf(entry.product)
                         ? undefined
                         : () => playNext(entry.key)
                     }
@@ -678,7 +683,7 @@ export default function DiscoverPage() {
                     sound={soundFor(entry.key)}
                     focused={soundOn(entry.key)}
                     onPlaybackEnded={
-                      entry.product.soundtrack?.audioUrl
+                      soundOf(entry.product)
                         ? undefined
                         : () => playNext(entry.key)
                     }
@@ -722,7 +727,7 @@ export default function DiscoverPage() {
                     sound={soundFor(entry.key)}
                     focused={soundOn(entry.key)}
                     onPlaybackEnded={
-                      entry.product.soundtrack?.audioUrl
+                      soundOf(entry.product)
                         ? undefined
                         : () => playNext(entry.key)
                     }
@@ -766,7 +771,7 @@ export default function DiscoverPage() {
                     sound={soundFor(entry.key)}
                     focused={soundOn(entry.key)}
                     onPlaybackEnded={
-                      entry.product.soundtrack?.audioUrl
+                      soundOf(entry.product)
                         ? undefined
                         : () => playNext(entry.key)
                     }
@@ -897,20 +902,24 @@ export default function DiscoverPage() {
                 intervalMs={3500}
                 muted={mediaSound(cardKey).muted}
                 volume={mediaSound(cardKey).volume}
-                hasSoundtrack={Boolean(p.soundtrack?.audioUrl)}
-                clipMs={p.soundtrack?.audioUrl ? appConfig.clipMs : undefined}
+                hasSoundtrack={Boolean(soundOf(p))}
+                clipMs={soundOf(p) ? appConfig.clipMs : undefined}
                 motions={p.imageMotions}
+
+                montage={p.montage}
+
+                montageLogoUrl={p.shop?.logoUrl ?? null}
                 audioKey={audio ? cardKey : undefined}
                 forcePlay={focused}
                 loop={userPinned === cardKey}
                 onActivateSound={() => setBuyProduct(p)}
                 onPlaybackEnded={
-                  p.soundtrack?.audioUrl ? undefined : () => playNext(cardKey)
+                  soundOf(p) ? undefined : () => playNext(cardKey)
                 }
               />
-              {p.soundtrack?.audioUrl ? (
+              {soundOf(p) ? (
                 <FeedSoundtrackPlayer
-                  audioUrl={p.soundtrack.audioUrl}
+                  audioUrl={soundOf(p)!}
                   startMs={p.soundtrackStartMs}
                   sound={mediaSound(cardKey)}
                   active={focused}
@@ -927,7 +936,7 @@ export default function DiscoverPage() {
                 <div className="absolute top-3 right-3 z-20 sm:top-2 sm:right-2">
                   <VideoSoundButton
                     images={p.images}
-                    hasSoundtrack={Boolean(p.soundtrack?.audioUrl)}
+                    hasSoundtrack={Boolean(soundOf(p))}
                     sound={soundFor(cardKey)}
                     onChange={(next) => {
                       setAudioOff(next.muted);
@@ -1076,16 +1085,16 @@ function DiscoverStripCard({
           intervalMs={audio ? 3500 : 0}
           muted={sound.muted}
           volume={sound.volume}
-          hasSoundtrack={Boolean(product.soundtrack?.audioUrl)}
-          clipMs={product.soundtrack?.audioUrl ? appClipMs : undefined}
+          hasSoundtrack={Boolean(soundOf(product))}
+          clipMs={soundOf(product) ? appClipMs : undefined}
           audioKey={audio ? cardKey : undefined}
           forcePlay={focused}
           onActivateSound={onBuy}
           onPlaybackEnded={onPlaybackEnded}
         />
-        {product.soundtrack?.audioUrl ? (
+        {soundOf(product) ? (
           <FeedSoundtrackPlayer
-            audioUrl={product.soundtrack.audioUrl}
+            audioUrl={soundOf(product)!}
             startMs={product.soundtrackStartMs}
             sound={sound}
             active={focused}
@@ -1102,7 +1111,7 @@ function DiscoverStripCard({
           <div className="absolute top-2.5 right-2.5 z-20">
             <VideoSoundButton
               images={product.images}
-              hasSoundtrack={Boolean(product.soundtrack?.audioUrl)}
+              hasSoundtrack={Boolean(soundOf(product))}
               sound={sound}
               onChange={onSoundChange}
             />

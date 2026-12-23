@@ -291,6 +291,11 @@ function simulate(
 
 /* ---------- Jetons signés (scénario 13) ---------- */
 {
+  // Heure d'envoi à la milliseconde : « vue 1 s » se mesure depuis le vrai envoi.
+  const at = NOW.getTime() + 937;
+  const precise = signServeToken("viewerA", { boostId: "b1", productId: "p1", servedAt: at / 1000, position: 1, since: -1, repeat: 1 });
+  const back = verifyServeToken(precise, "viewerA", { ttlHours: 24, nowMs: at });
+  assert.equal(Math.round(back!.servedAt * 1000), at, "milliseconde conservée");
   const claims = { boostId: "b1", productId: "p1", servedAt: Math.floor(NOW.getTime() / 1000), position: 8, since: 6, repeat: 2 };
   const token = signServeToken("viewerA", claims);
   const ok = verifyServeToken(token, "viewerA", { ttlHours: 24, nowMs: NOW.getTime() + 5000 });

@@ -72,7 +72,7 @@ export function resolveViewer(
 export type ServeClaims = {
   boostId: string;
   productId: string;
-  /** Secondes epoch du placement */
+  /** Secondes epoch du placement, à la milliseconde près. */
   servedAt: number;
   /** Position dans le fil de CE visiteur */
   position: number;
@@ -85,7 +85,9 @@ export type ServeClaims = {
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 
 function payload(c: ServeClaims, nonce: string) {
-  return [c.boostId, c.productId, c.servedAt, c.position, c.since, c.repeat, nonce].join(".");
+  // En millisecondes : arrondie à la seconde, la règle « vue au moins 1 s »
+  // acceptait une vue renvoyée presque aussitôt.
+  return [c.boostId, c.productId, Math.round(c.servedAt * 1000), c.position, c.since, c.repeat, nonce].join(".");
 }
 
 export function signServeToken(viewer: string, claims: ServeClaims) {
@@ -111,11 +113,13 @@ export function verifyServeToken(
   const expected = Buffer.from(hmac(`${body}|${viewer}`, 22));
   const given = Buffer.from(sig);
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
-  const servedAt = Number(servedRaw);
+  const served = Number(servedRaw);
   const position = Number(posRaw);
   const since = Number(sinceRaw);
   const repeat = Number(repeatRaw);
-  if (![servedAt, position, since, repeat].every(Number.isInteger)) return null;
+  if (![served, position, since, repeat].every(Number.isInteger)) return null;
+  // Jetons émis avant ce changement : en secondes (ils expirent d'eux-mêmes).
+  const servedAt = served > 1e11 ? served / 1000 : served;
   const now = opts.nowMs ?? Date.now();
   if (servedAt * 1000 > now + 60_000) return null;
   if (now - servedAt * 1000 > opts.ttlHours * 3_600_000) return null;

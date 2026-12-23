@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Field, controlClass, dialogClass } from "@/components/admin-transport/shared";
 import { ShipButton } from "@/components/ship-button";
+import { ParcelLabelDialog, type ParcelLabelOrder } from "@/components/seller/parcel-label-dialog";
 import { PartnerActions } from "@/components/shipments/partner-actions";
 import { PartnerPlace, QuoteDetails, RefundNotice, ShipmentHistory, ShipmentSteps } from "@/components/shipments/parts";
 import { ProblemForm } from "@/components/shipments/problem-form";
@@ -23,6 +24,7 @@ export function ShipmentDialog({ id, onClose, onChanged }: { id: string; onClose
   const [panel, setPanel] = useState<Panel>(null);
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
+  const [labelOrder, setLabelOrder] = useState<ParcelLabelOrder | null>(null);
 
   function show(next: Panel) {
     setPanel(next);
@@ -62,8 +64,18 @@ export function ShipmentDialog({ id, onClose, onChanged }: { id: string; onClose
             <p key={order.id} className="break-words">
               {order.quantity > 1 ? `${order.quantity} × ` : ""}
               {order.title}
+              {current.role !== "BUYER" && status !== "RECEIVED" && status !== "CANCELLED" ? (
+                <button
+                  type="button"
+                  onClick={() => setLabelOrder({ id: order.id, productTitle: order.title })}
+                  className="ml-2 cursor-pointer text-xs font-bold text-primary underline"
+                >
+                  Étiquette colis
+                </button>
+              ) : null}
             </p>
           ))}
+          <ParcelLabelDialog order={labelOrder} onClose={() => setLabelOrder(null)} />
           {recipient ? (
             <p className="pt-1 text-xs break-words text-muted-foreground">
               À écrire sur le colis : {[recipient.name, recipient.phone, recipient.address].filter(Boolean).join(" · ")}

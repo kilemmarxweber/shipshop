@@ -16,6 +16,8 @@ const schema = z.object({
   busStopName: z.string().max(120).optional().nullable(),
   /** L'app sait proposer l'envoi vers une autre ville (sinon : refus habituel). */
   transport: z.boolean().default(false),
+  /** L'acheteur demande un transport sur devis (aucune route ouverte). */
+  onQuote: z.boolean().default(false),
   /** Articles du colis, pour estimer son poids et le prix du transport. */
   items: z
     .array(z.object({ productId: z.string().min(1).max(80), quantity: z.number().int().min(1).max(999) }))
@@ -55,7 +57,7 @@ export async function POST(req: Request) {
     const body = schema.parse(await req.json());
     const estimatedWeight = body.transport ? await weighItems(body.shopId, body.items) : null;
     const plan = body.transport
-      ? await planDelivery(body, estimatedWeight?.grams ? [{ weightGrams: estimatedWeight.grams }] : null)
+      ? await planDelivery(body, estimatedWeight?.grams ? [{ weightGrams: estimatedWeight.grams }] : null, body.onQuote)
       : { local: await quoteShipping(body), trip: null };
     if (plan.trip) {
       return NextResponse.json({ quote: null, courier: null, transport: { ...plan.trip, estimatedWeight } });
@@ -87,6 +89,8 @@ export async function POST(req: Request) {
         remoteZone: quote.kind === "REMOTE",
         shopId: body.shopId,
         zoneId: quote.zoneId,
+        companyId: quote.deliveryCompanyId,
+        shopOnly: quote.provider === "SHOP",
       });
       if (best) {
         courier = {
@@ -109,6 +113,8 @@ export async function POST(req: Request) {
       error instanceof Error ? error.message : "Devis transport impossible";
     // `code` : l'app distingue « ville non desservie » d'une erreur de saisie.
     const code = error instanceof ShippingUnavailableError ? error.code : undefined;
-    return NextResponse.json({ error: message, code }, { status: 400 });
+    const canRequestQuote =
+      error instanceof ShippingUnavailableError && error.canRequestQuote ? true : undefined;
+    return NextResponse.json({ error: message, code, canRequestQuote }, { status: 400 });
   }
 }
