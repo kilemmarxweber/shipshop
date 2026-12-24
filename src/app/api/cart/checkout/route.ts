@@ -232,6 +232,7 @@ export async function POST(req: Request) {
               cartItems.map((item) => ({
                 productId: item.productId,
                 quantity: item.quantity,
+                variantKey: item.variantKey,
               })),
             )
           : "";
@@ -263,11 +264,16 @@ export async function POST(req: Request) {
           throw new Error("Panier vide");
         }
 
+        // Stock par produit, toutes variantes confondues.
+        const wanted = new Map<string, number>();
+        for (const item of cartItems) {
+          wanted.set(item.productId, (wanted.get(item.productId) ?? 0) + Math.max(1, item.quantity));
+        }
         const unavailable = cartItems.filter(
           (item) =>
             item.product.status !== "ACTIVE" ||
             item.product.quantity <= 0 ||
-            item.product.quantity < Math.max(1, item.quantity),
+            item.product.quantity < (wanted.get(item.productId) ?? 1),
         );
         if (unavailable.length > 0) {
           throw new Error("Certains produits ne sont plus disponibles");
@@ -325,7 +331,11 @@ export async function POST(req: Request) {
                 tx,
                 session.user.id,
                 item.productId,
-                fulfillment,
+                {
+                  ...fulfillment,
+                  optionColor: item.optionColor,
+                  optionSize: item.optionSize,
+                },
                 {
                   handoverId: handover.id,
                   skipShippingQuote: !first,

@@ -21,7 +21,7 @@ async function requireAdmin() {
   if (!isOwner) {
     return {
       error: NextResponse.json(
-        { error: "Réservé à l'owner ou à un admin Chip Shop" },
+        { error: "Réservé à l'owner ou à un admin ShipShop" },
         { status: 403 },
       ),
     };

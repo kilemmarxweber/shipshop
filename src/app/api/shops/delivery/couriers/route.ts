@@ -127,7 +127,7 @@ export async function POST(req: Request) {
     const platform = await requirePlatformDeliveryAdmin(session.user.id);
     if (!platform.ok) {
       return NextResponse.json(
-        { error: "Seul le owner ChipShop enregistre un livreur" },
+        { error: "Seul le owner ShipShop enregistre un livreur" },
         { status: 403 },
       );
     }

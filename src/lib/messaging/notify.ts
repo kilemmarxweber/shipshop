@@ -81,7 +81,7 @@ export async function buildOrderNotifyVars(orderId: string): Promise<TemplateVar
       : "—";
 
   return {
-    brand: config.brandPrefix || "Chip Shop",
+    brand: config.brandPrefix || "ShipShop",
     shop_name: order.shop.name,
     customer_name: order.buyer.name,
     customer_phone: order.contactPhone || reachablePhone(order.buyer.phone) || "",

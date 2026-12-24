@@ -1,5 +1,8 @@
 "use client";
 
+import { mediaCoverUrl } from "@/lib/media";
+
+import { variantLabel } from "@/lib/cart-variant";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
@@ -12,10 +15,11 @@ import {
   Weight,
 } from "lucide-react";
 import { toast } from "sonner";
+import { SettlementLines } from "@/components/settlement-lines";
 import { authClient } from "@/lib/auth-client";
+import type { Settlement } from "@/lib/settlement";
 import { fetchJson } from "@/lib/fetch-json";
 import { ISSUE_TYPE_LABELS, qrImageUrl } from "@/lib/handover";
-import { SALE_FEE_BPS_DEFAULT } from "@/lib/platform-fee-math";
 import { formatEstimate, type WeightEstimate } from "@/lib/product-measures";
 import type { OrderShipment } from "@/lib/shipments/client";
 import { SHIPPED } from "@/lib/shipments/rules";
@@ -28,7 +32,8 @@ import {
 import { usePageBack } from "@/components/back-nav-context";
 import { useI18n } from "@/components/i18n-provider";
 import { PageLoader } from "@/components/page-loader";
-import { isTransitStepActive } from "@/lib/order-status-label";
+import { handoverState, orderRefreshMs, qrStillNeeded } from "@/lib/order-live";
+import { isTransitStepActive, orderStatusLabel } from "@/lib/order-status-label";
 import { ShopHoursNotice } from "@/components/shop-hours-notice";
 import type { ShopHoursFields } from "@/lib/shop-hours";
 import { Button } from "@/components/ui/button";
@@ -56,9 +61,8 @@ type OrderDetail = {
   escrowReleasedAt?: string | null;
   productCents: number;
   shippingCents: number;
-  saleFeeCents?: number;
-  saleFeeBps?: number;
-  shippingFeeCents?: number;
+  /** Envoyé à la boutique seulement. */
+  settlement?: Settlement | null;
   totalCents: number;
   amountCents: number;
   fulfillmentType: "DELIVERY" | "PICKUP";
@@ -74,6 +78,8 @@ type OrderDetail = {
   proximityNotifiedAt: string | null;
   deliveryLat: number | null;
   deliveryLng: number | null;
+  optionColor?: string | null;
+  optionSize?: string | null;
   product: { title: string; images: string[] };
   shop: {
     id: string;
@@ -106,6 +112,8 @@ type OrderDetail = {
     orders: {
       id: string;
       status: string;
+      optionColor?: string | null;
+      optionSize?: string | null;
       product: { title: string; images: string[] };
       pickupReceipt: { scannedAt: string | null; redeemedAt: string | null } | null;
     }[];
@@ -227,14 +235,25 @@ function OrderInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  // La boutique scanne sur son téléphone : la page relit seule, avant comme
+  // après le scan, et dès que l'onglet redevient visible.
+  const parcel = order?.handover?.orders.length ? order.handover.orders : order ? [order] : [];
+  const refreshMs = orderRefreshMs(parcel);
+  const needsQr = qrStillNeeded(parcel);
+
   useEffect(() => {
-    if (!session || !awaitingConfirm) return;
-    const t = setInterval(() => {
-      load().catch(() => undefined);
-    }, 4000);
-    return () => clearInterval(t);
+    if (!session || !refreshMs) return;
+    const pull = () => {
+      if (document.visibilityState === "visible") load().catch(() => undefined);
+    };
+    const t = setInterval(pull, refreshMs);
+    document.addEventListener("visibilitychange", pull);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", pull);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, awaitingConfirm, id]);
+  }, [session, refreshMs, id]);
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -320,13 +339,6 @@ function OrderInner() {
   }
 
   const total = order.totalCents || order.amountCents;
-  const estimatedSaleFeeCents = Math.floor(
-    (Math.max(0, order.productCents) * (order.saleFeeBps ?? SALE_FEE_BPS_DEFAULT)) /
-      10_000,
-  );
-  const saleFeeCents =
-    order.saleFeeCents != null ? order.saleFeeCents : estimatedSaleFeeCents;
-  const vendorNetCents = Math.max(0, order.productCents - saleFeeCents);
   const estimatedWeight = formatEstimate(order.estimatedWeight);
   const handedOver = Boolean(order.pickupReceipt?.redeemedAt);
   const isBuyer =
@@ -363,7 +375,9 @@ function OrderInner() {
           order.status === "DELIVERED" ||
           order.status === "PICKED_UP"
             ? t("buy.sellerPaid")
-            : isTransitStepActive(order)
+            : awaitingConfirm
+              ? orderStatusLabel(t, "AWAITING_CONFIRM")
+              : isTransitStepActive(order)
               ? order.fulfillmentType === "PICKUP"
                 ? t("buy.readyPickup")
                 : t("buy.onTheWay")
@@ -394,9 +408,11 @@ function OrderInner() {
               : "border-border text-muted-foreground",
           )}
         >
-          {order.fulfillmentType === "PICKUP"
-            ? t("buy.readyPickup")
-            : t("buy.onTheWay")}
+          {awaitingConfirm && !handedOver
+            ? orderStatusLabel(t, "AWAITING_CONFIRM")
+            : order.fulfillmentType === "PICKUP"
+              ? t("buy.readyPickup")
+              : t("buy.onTheWay")}
         </div>
         <div
           className={cn(
@@ -416,24 +432,25 @@ function OrderInner() {
         <div className="flex gap-3">
           <div
             className="size-14 rounded-xl bg-cover bg-center"
-            style={{ backgroundImage: `url(${order.product.images[0]})` }}
+            style={{ backgroundImage: `url(${mediaCoverUrl(order.product.images)})` }}
           />
           <div className="min-w-0 flex-1">
             <p className="font-semibold">{order.product.title}</p>
+            {variantLabel(order) ? (
+              <p className="text-xs font-semibold">{variantLabel(order)}</p>
+            ) : null}
             <p className="text-xs text-muted-foreground">@{order.shop.name}</p>
             <ShopHoursNotice hours={order.shop} className="mt-1" />
             <p className="mt-1 font-heading font-bold text-trust">
               {formatMoney(total)}
             </p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              Produit {formatMoney(order.productCents)} · Vendeur{" "}
-              {formatMoney(vendorNetCents)} · ShipShop {formatMoney(saleFeeCents)}
-              {order.shippingCents > 0
-                ? ` · Livreur ${formatMoney(Math.max(0, order.shippingCents - (order.shippingFeeCents ?? 50)))} · Course ShipShop ${formatMoney(order.shippingFeeCents ?? 50)}`
-                : ""}
-            </p>
           </div>
         </div>
+        {!isBuyer && order.settlement ? (
+          <div className="mt-3">
+            <SettlementLines settlement={order.settlement} />
+          </div>
+        ) : null}
         <div className="mt-3 space-y-1 text-xs text-muted-foreground">
           <p>
             Produit{" "}
@@ -541,7 +558,7 @@ function OrderInner() {
               QR de cet article
             </p>
           </div>
-          <p className="mb-4 text-[11px] text-muted-foreground">
+          <p className={cn("mb-4 text-[11px] text-muted-foreground", !needsQr && "hidden")}>
             Présentez ce QR chez {order.shop.name}. Une fois scanné et confirmé,
             ce produit est payé. Les autres boutiques gardent leur propre QR.
           </p>
@@ -554,7 +571,7 @@ function OrderInner() {
                 <>
                   <p className="mt-1 text-[11px] text-muted-foreground">
                     Confirmez que vous avez bien reçu le colis. Le statut boutique
-                    passera alors à livré (SUCCESS).
+                    passera alors à « terminé ».
                   </p>
                   <Button
                     className="mt-3 h-10 w-full cursor-pointer"
@@ -577,7 +594,7 @@ function OrderInner() {
             <p className="text-[11px] text-muted-foreground">
               Le code s’affiche uniquement chez l’acheteur.
             </p>
-          ) : !handedOver ? (
+          ) : !handedOver && needsQr ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={qrImageUrl(
@@ -589,7 +606,7 @@ function OrderInner() {
               height={220}
               className="mx-auto rounded-2xl bg-white p-3"
             />
-          ) : (
+          ) : !handedOver ? null : (
             <div className="rounded-2xl border border-trust/30 bg-trust/10 px-4 py-8 text-sm font-semibold text-trust">
               Remise confirmée
               <p className="mt-1 text-[11px] font-normal text-muted-foreground">
@@ -599,7 +616,7 @@ function OrderInner() {
               </p>
             </div>
           )}
-          {isBuyer ? (
+          {isBuyer && needsQr ? (
             <Link
               href={`/api/orders/${order.id}/receipt`}
               target="_blank"
@@ -611,11 +628,7 @@ function OrderInner() {
           {order.handover && order.handover.orders.length > 0 ? (
             <ul className="mt-4 space-y-2 text-left">
               {order.handover.orders.map((item) => {
-                const done =
-                  Boolean(item.pickupReceipt?.redeemedAt) ||
-                  ["DELIVERED", "PICKED_UP", "CANCELLED", "REFUNDED"].includes(
-                    item.status,
-                  );
+                const state = handoverState(item);
                 return (
                   <li
                     key={item.id}
@@ -624,14 +637,17 @@ function OrderInner() {
                     <div
                       className="size-9 shrink-0 rounded-lg bg-cover bg-center"
                       style={{
-                        backgroundImage: `url(${item.product.images[0] ?? ""})`,
+                        backgroundImage: `url(${mediaCoverUrl(item.product.images) ?? ""})`,
                       }}
                     />
                     <p className="min-w-0 flex-1 truncate text-xs font-semibold">
                       {item.product.title}
                     </p>
+                    {variantLabel(item) ? (
+                      <span className="shrink-0 text-[10px] text-muted-foreground">{variantLabel(item)}</span>
+                    ) : null}
                     <span className="text-[10px] text-muted-foreground">
-                      {done ? "OK" : "À remettre"}
+                      {state === "done" ? "OK" : state === "scanned" ? "À confirmer" : "À remettre"}
                     </span>
                   </li>
                 );
@@ -707,7 +723,7 @@ function OrderInner() {
                   )}
                 </div>
                 <div className="pb-3">
-                  <p className="text-sm font-semibold">{e.status}</p>
+                  <p className="text-sm font-semibold">{orderStatusLabel(t, e.status)}</p>
                   {e.note && (
                     <p className="text-xs text-muted-foreground">{e.note}</p>
                   )}

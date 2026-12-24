@@ -205,7 +205,7 @@ export default function AdminSecurityPage() {
   if (!allowed) {
     return (
       <div className="px-5 py-16 text-center text-sm text-muted-foreground">
-        Réservé à l&apos;owner ou à un admin Chip Shop.
+        Réservé à l&apos;owner ou à un admin ShipShop.
       </div>
     );
   }

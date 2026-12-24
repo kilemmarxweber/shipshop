@@ -62,6 +62,7 @@ export async function GET() {
           fulfillmentType: true,
           trackingEndedAt: true,
           courierAtStoreAt: true,
+          returnDeclaredAt: true,
           createdAt: true,
           etaAt: true,
           quantity: true,
@@ -106,6 +107,7 @@ export async function GET() {
         !order.trackingEndedAt &&
         GPS_ACTIVE_STAGES.has(stage),
       courierAtStoreAt: order.courierAtStoreAt,
+      returnDeclaredAt: order.returnDeclaredAt,
       createdAt: order.createdAt,
       etaAt: order.etaAt,
       quantity: order.quantity,
@@ -163,6 +165,7 @@ export async function GET() {
     jobs,
     collections: collectionsOf(courier.id, orders),
     missions: assigned.missions,
+    offers: assigned.offers,
     collects: assigned.collects,
     transfers: assigned.transfers,
     wallet: { currency, courierCents: getBucketCents(wallet, "COURIER", currency) },

@@ -1,3 +1,5 @@
+import { canStaffShop } from "@/lib/shop-access";
+import { ORDER_COURIER_SELECT, hideSaleFees } from "@/lib/order-privacy";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
@@ -266,7 +268,7 @@ export async function POST(
             etaMinutes: eta!.etaMinutes,
             etaAt: eta!.etaAt,
           },
-          include: { courier: true, product: true, shop: true },
+          include: { courier: { select: { ...ORDER_COURIER_SELECT, shopId: true, companyId: true } }, product: true, shop: true },
         });
         await tx.deliveryEvent.create({
           data: {
@@ -313,7 +315,9 @@ export async function POST(
       ...moved.map((orderId) => notifyCourierJob(orderId)),
     ]);
 
-    return NextResponse.json({ order: updated, eta });
+    // Une société partenaire assigne aussi : la part ShipShop reste à la boutique.
+    const isSeller = await canStaffShop(session.user.id, order.shopId);
+    return NextResponse.json({ order: isSeller ? updated : hideSaleFees(updated), eta });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Assignation impossible";

@@ -1,5 +1,7 @@
 "use client";
 
+import { mediaCoverUrl } from "@/lib/media";
+
 import { Reveal, SuccessBurst } from "@/components/motion/success-burst";
 import { ShipButton } from "@/components/ship-button";
 import {
@@ -141,9 +143,9 @@ export function HandoverSteps({
                 aria-label={`Remettre ${item.title}`}
                 className="flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-border bg-card p-2.5 text-left transition-colors hover:border-trust focus-visible:border-trust"
               >
-                {item.images[0] ? (
+                {mediaCoverUrl(item.images) ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.images[0]} alt="" className="size-14 shrink-0 rounded-xl object-cover" />
+                  <img src={mediaCoverUrl(item.images) ?? undefined} alt="" className="size-14 shrink-0 rounded-xl object-cover" />
                 ) : (
                   <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-muted">
                     <Package className="size-5 text-muted-foreground" />

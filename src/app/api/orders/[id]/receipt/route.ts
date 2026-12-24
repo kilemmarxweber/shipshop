@@ -48,7 +48,7 @@ export async function GET(
 
   const html = `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>QR remise Chip Shop</title>
+<title>QR remise ShipShop</title>
 <style>
   *{box-sizing:border-box}
   body{font-family:system-ui,sans-serif;background:#0a0a0f;color:#fff;margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
@@ -64,7 +64,7 @@ export async function GET(
   .code{margin-top:14px;font-size:22px;font-weight:800;letter-spacing:3px;color:#ff7a45;font-family:ui-monospace,monospace}
 </style></head><body>
   <div class="card">
-    <h1>Chip Shop — QR de remise</h1>
+    <h1>ShipShop — QR de remise</h1>
     <p class="muted">${mode} · ${order.shop.name}<br/>Présentez ce QR au vendeur ou au livreur.<br/>Les détails restent masqués jusqu'au scan.</p>
     <div class="qr"><img src="${qr}" alt="QR remise" width="240" height="240"/></div>
     <div class="code">${order.handover?.code ?? order.pickupReceipt.code}</div>

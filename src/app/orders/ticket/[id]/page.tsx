@@ -1,12 +1,14 @@
 "use client";
 
+import { mediaCoverUrl } from "@/lib/media";
+
+import { variantLabel } from "@/lib/cart-variant";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { QrCode } from "lucide-react";
 import { fetchJson } from "@/lib/fetch-json";
 import { qrImageUrl } from "@/lib/handover";
-import { resolveSaleFeeCents } from "@/lib/platform-fee-math";
 import { formatMoney } from "@/lib/utils";
 import { usePageBack } from "@/components/back-nav-context";
 import { PageLoader } from "@/components/page-loader";
@@ -26,9 +28,8 @@ type Ticket = {
     status: string;
     productCents?: number;
     shippingCents?: number;
-    saleFeeCents?: number;
-    saleFeeBps?: number;
-    shippingFeeCents?: number;
+    optionColor?: string | null;
+    optionSize?: string | null;
     product: { title: string; images: string[]; priceCents: number };
     pickupReceipt: {
       scannedAt: string | null;
@@ -136,12 +137,15 @@ export default function ShopTicketPage() {
                   <div
                     className="size-10 shrink-0 rounded-lg bg-cover bg-center"
                     style={{
-                      backgroundImage: `url(${item.product.images[0] ?? ""})`,
+                      backgroundImage: `url(${mediaCoverUrl(item.product.images) ?? ""})`,
                     }}
                   />
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold">
                     {item.product.title}
                   </span>
+                  {variantLabel(item) ? (
+                    <span className="shrink-0 text-[10px] text-muted-foreground">{variantLabel(item)}</span>
+                  ) : null}
                   <span className="text-[10px] text-muted-foreground">
                     {done
                       ? "Payé"
@@ -151,19 +155,8 @@ export default function ShopTicketPage() {
                   </span>
                 </Link>
                 <p className="pb-2 pt-1 text-[10px] text-muted-foreground">
-                  Vendeur{" "}
-                  {formatMoney(
-                    Math.max(
-                      0,
-                      (item.productCents ?? item.product.priceCents) -
-                        resolveSaleFeeCents(
-                          item.productCents ?? item.product.priceCents,
-                          item.saleFeeCents,
-                          item.saleFeeBps,
-                        ),
-                    ),
-                  )}{" "}
-                  · ce produit seulement
+                  {formatMoney(item.productCents ?? item.product.priceCents)} · ce
+                  produit seulement
                 </p>
                 {!done && !scanned && payload ? (
                   // eslint-disable-next-line @next/next/no-img-element

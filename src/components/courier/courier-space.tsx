@@ -39,8 +39,7 @@ import {
   TransferCard,
   type CourierCollect,
   type CourierMission,
-  type CourierTransfer,
-} from "@/components/courier/missions";
+  type CourierTransfer, OfferCard, type CourierOffer } from "@/components/courier/missions";
 import { ParcelScan } from "@/components/courier/parcel-scan";
 import { DateFilter } from "@/components/deliveries/date-filter";
 import {
@@ -87,6 +86,7 @@ type Job = {
   stageLabel: string;
   gpsActive: boolean;
   courierAtStoreAt?: string | null;
+  returnDeclaredAt?: string | null;
   createdAt: string;
   quantity: number;
   /** Ce que touche le livreur, part ShipShop déduite. */
@@ -173,7 +173,8 @@ function primaryActions(job: Job): { action: Exclude<Action, "fail">; label: str
     case "ARRIVED":
       return [{ action: "deliver", label: "Confirmer la livraison" }];
     case "DELIVERY_FAILED":
-      return [{ action: "return", label: `Colis rendu ${place}` }];
+      // Annoncé : la suite appartient à la boutique.
+      return job.returnDeclaredAt ? [] : [{ action: "return", label: `Je rapporte le colis ${place}` }];
     default:
       return [];
   }
@@ -213,9 +214,10 @@ export function CourierSpace() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [assigned, setAssigned] = useState<{
     missions: CourierMission[];
+    offers: CourierOffer[];
     collects: CourierCollect[];
     transfers: CourierTransfer[];
-  }>({ missions: [], collects: [], transfers: [] });
+  }>({ missions: [], offers: [], collects: [], transfers: [] });
   const [wallet, setWallet] = useState<{ currency: string; courierCents: number } | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -231,6 +233,7 @@ export function CourierSpace() {
       courier?: typeof courier;
       jobs?: Job[];
       missions?: CourierMission[];
+      offers?: CourierOffer[];
       collects?: CourierCollect[];
       transfers?: CourierTransfer[];
       wallet?: { currency: string; courierCents: number };
@@ -244,7 +247,7 @@ export function CourierSpace() {
     setError(null);
     setCourier(data?.courier ?? null);
     setJobs(data?.jobs ?? []);
-    setAssigned({ missions: data?.missions ?? [], collects: data?.collects ?? [], transfers: data?.transfers ?? [] });
+    setAssigned({ missions: data?.missions ?? [], offers: data?.offers ?? [], collects: data?.collects ?? [], transfers: data?.transfers ?? [] });
     setWallet(data?.wallet ?? null);
   }, []);
 
@@ -423,9 +426,12 @@ export function CourierSpace() {
           onDone={() => void load()}
         />
       ))}
+      {assigned.offers.map((offer) => (
+        <OfferCard key={offer.id} offer={offer} paidToCompany={Boolean(courier.paidToCompany)} onDone={() => void load()} />
+      ))}
       {/* Une course seule et déjà acceptée n'a rien à ajouter à sa carte. */}
       {assigned.missions
-        .filter((mission) => mission.canAccept || mission.jobIds.length > 1)
+        .filter((mission) => mission.canAccept || mission.canCede || mission.offered || mission.jobIds.length > 1)
         .map((mission) => (
           <MissionCard key={mission.id} mission={mission} onDone={() => void load()} />
         ))}
@@ -539,6 +545,12 @@ export function CourierSpace() {
                   )}
                 </span>
               </button>
+
+              {job.stage === "DELIVERY_FAILED" && job.returnDeclaredAt ? (
+                <p className="mt-2 text-xs font-bold text-amber-600 dark:text-amber-400">
+                  Retour annoncé : en attente de la confirmation de la boutique
+                </p>
+              ) : null}
 
               {actions.length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-2 *:flex-auto">

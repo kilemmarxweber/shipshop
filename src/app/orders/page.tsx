@@ -1,5 +1,8 @@
 "use client";
 
+import { mediaCoverUrl } from "@/lib/media";
+
+import { variantLabel as orderVariant } from "@/lib/cart-variant";
 import { usePageBack } from "@/components/back-nav-context";
 import { useI18n } from "@/components/i18n-provider";
 import { ListSkeleton } from "@/components/motion/skeleton";
@@ -24,6 +27,8 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 type Order = {
+  optionColor?: string | null;
+  optionSize?: string | null;
   id: string;
   amountCents: number;
   totalCents?: number;
@@ -298,8 +303,8 @@ export default function OrdersPage() {
                     <div
                       className="size-11 shrink-0 rounded-xl bg-surface-2 bg-cover bg-center"
                       style={
-                        row.product.images[0]
-                          ? { backgroundImage: `url(${row.product.images[0]})` }
+                        mediaCoverUrl(row.product.images)
+                          ? { backgroundImage: `url(${mediaCoverUrl(row.product.images)})` }
                           : undefined
                       }
                     />
@@ -355,8 +360,8 @@ export default function OrdersPage() {
                   <div
                     className="size-11 shrink-0 rounded-xl bg-surface-2 bg-cover bg-center"
                     style={
-                      o.product.images[0]
-                        ? { backgroundImage: `url(${o.product.images[0]})` }
+                      mediaCoverUrl(o.product.images)
+                        ? { backgroundImage: `url(${mediaCoverUrl(o.product.images)})` }
                         : undefined
                     }
                   />
@@ -364,6 +369,9 @@ export default function OrdersPage() {
                     <p className="truncate text-sm font-semibold">
                       {o.product.title}
                     </p>
+                    {orderVariant(o) ? (
+                      <p className="text-[11px] text-muted-foreground">{orderVariant(o)}</p>
+                    ) : null}
                     <p className="text-[11px] text-muted-foreground">
                       {o.shop.name} · {formatMoney(total, o.currency)}
                       {o.fulfillmentType === "DELIVERY"

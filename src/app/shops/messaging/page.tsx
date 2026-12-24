@@ -204,7 +204,7 @@ export default function MessagingSettingsPage() {
       <div className="px-5 py-16 text-center">
         <p className="text-muted-foreground">
           Réservé à l&apos;<strong>owner</strong> ou à un <strong>admin</strong>{" "}
-          Chip Shop.
+          ShipShop.
         </p>
       </div>
     );
@@ -221,7 +221,7 @@ export default function MessagingSettingsPage() {
       <div className="mb-6">
         <h1 className="font-heading text-xl font-bold">Messages & notifs</h1>
         <p className="text-xs text-muted-foreground">
-          Config owner / admin · Klambo / Infobip · templates Chip Shop pour
+          Config owner / admin · Klambo / Infobip · templates ShipShop pour
           tous les vendeurs
         </p>
       </div>
@@ -229,7 +229,7 @@ export default function MessagingSettingsPage() {
       <section className="mb-8 space-y-4 rounded-2xl border border-border bg-surface p-4">
         <h2 className="font-heading text-sm font-bold">Marque & canaux</h2>
         <div className="space-y-2">
-          <Label>Préfixe marque (ex. Chip Shop)</Label>
+          <Label>Préfixe marque (ex. ShipShop)</Label>
           <Input
             value={config.brandPrefix}
             onChange={(e) =>

@@ -1,3 +1,4 @@
+import { hideSaleFees } from "@/lib/order-privacy";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
@@ -210,12 +211,17 @@ async function scanOrder(input: {
     );
   }
 
+  // Le livreur scanne aussi : seule la boutique reçoit la part ShipShop.
+  const isSeller =
+    order.buyer.id !== input.userId && (await canStaffShop(input.userId, order.shopId));
+  const forScanner = <T extends object>(row: T) => (isSeller ? row : hideSaleFees(row));
+
   if (order.pickupReceipt.scannedAt || order.status === "AWAITING_CONFIRM") {
     return NextResponse.json({
       status: "AWAITING_CONFIRM",
-      order: hideHandoverSecrets(order),
+      order: forScanner(hideHandoverSecrets(order)),
       message:
-        "Article déjà scanné — en attente de confirmation du client dans Chip Shop",
+        "Article déjà scanné — en attente de confirmation du client dans ShipShop",
     });
   }
 
@@ -308,7 +314,7 @@ async function scanOrder(input: {
   ).length;
 
   return NextResponse.json({
-    order: hideHandoverSecrets(updated),
+    order: forScanner(hideHandoverSecrets(updated)),
     status: "AWAITING_CONFIRM",
     remaining,
     handoverCompleted: remaining === 0,

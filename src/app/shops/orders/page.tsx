@@ -1,5 +1,10 @@
 "use client";
 
+import { mediaCoverUrl } from "@/lib/media";
+import { variantLabel } from "@/lib/cart-variant";
+import { SettlementLines } from "@/components/settlement-lines";
+import type { Settlement } from "@/lib/settlement";
+
 import { usePageBack } from "@/components/back-nav-context";
 import { ChangeCourierDialog } from "@/components/deliveries/change-courier-dialog";
 import { useI18n } from "@/components/i18n-provider";
@@ -23,7 +28,6 @@ import {
   notifyOrdersChanged,
 } from "@/lib/order-events";
 import { orderStatusLabel } from "@/lib/order-status-label";
-import { resolveSaleFeeCents } from "@/lib/platform-fee-math";
 import { SHIPMENT_STATUS_LABEL, type ShipmentStatus } from "@/lib/shipments/rules";
 import type { ShopHoursFields } from "@/lib/shop-hours";
 import { useRequireSession } from "@/lib/use-require-session";
@@ -46,14 +50,19 @@ type Order = {
   productCents?: number;
   saleFeeCents?: number;
   saleFeeBps?: number;
+  settlement?: Settlement | null;
   fulfillmentType: string;
   courierPickedUpAt?: string | null;
   /** Collecte entre boutiques : un livreur porte ce colis à la boutique qui expédie. */
   collectMissionId?: string | null;
   returnedAt?: string | null;
+  returnDeclaredAt?: string | null;
+  deliveryStage?: string | null;
   deliveryCommune: string | null;
   deliveryAddress: string | null;
   contactPhone: string | null;
+  optionColor?: string | null;
+  optionSize?: string | null;
   product: { title: string; images: string[] };
   buyer: { name: string; phone: string | null };
   courier: {
@@ -306,6 +315,19 @@ function VendorOrders({ scan }: { scan: boolean }) {
     void loadOrders();
   }
 
+  async function confirmReturn(orderId: string) {
+    if (!window.confirm("Vous avez bien le colis en main ?")) return;
+    const { res, data } = await fetchJson<{ error?: string }>(`/api/orders/${orderId}/confirm-return`, {
+      method: "POST",
+    });
+    if (!res.ok) {
+      toast.error(data?.error ?? "Confirmation impossible");
+      return;
+    }
+    toast.success("Retour confirmé");
+    void loadOrders();
+  }
+
   /** Une commande, dans la liste simple comme dans le bloc d'une boutique. */
   function renderOrder(o: Order) {
     const redeemed = Boolean(o.pickupReceipt?.redeemedAt);
@@ -323,19 +345,12 @@ function VendorOrders({ scan }: { scan: boolean }) {
     const shipment = o.handover?.shipment;
     const delivering =
       o.fulfillmentType === "DELIVERY" && !redeemed && !awaitingClient && !closed && !shipment;
-    const net =
-      o.productCents == null
-        ? null
-        : Math.max(
-            0,
-            o.productCents - resolveSaleFeeCents(o.productCents, o.saleFeeCents, o.saleFeeBps),
-          );
     return (
       <article key={o.id} className="flex flex-col gap-2.5 rounded-2xl border border-border bg-card p-3">
         <div className="flex gap-2.5">
-          {o.product.images[0] ? (
+          {mediaCoverUrl(o.product.images) ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={o.product.images[0]} alt="" className="size-12 shrink-0 rounded-xl object-cover" />
+            <img src={mediaCoverUrl(o.product.images) ?? undefined} alt="" className="size-12 shrink-0 rounded-xl object-cover" />
           ) : (
             <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-muted">
               <Package className="size-5 text-muted-foreground" />
@@ -355,6 +370,9 @@ function VendorOrders({ scan }: { scan: boolean }) {
                 {orderStatusLabel(t, o.status)}
               </span>
             </div>
+            {variantLabel(o) ? (
+              <p className="text-xs font-bold text-foreground">{variantLabel(o)}</p>
+            ) : null}
             <p className="break-words">
               {o.buyer.name} ·{" "}
               <span className="whitespace-nowrap">{o.contactPhone || o.buyer.phone || "—"}</span>
@@ -367,8 +385,8 @@ function VendorOrders({ scan }: { scan: boolean }) {
                   : "Retrait en boutique"}{" "}
               ·{" "}
               {formatMoney(o.totalCents || o.amountCents)}
-              {net === null ? null : ` · net ${formatMoney(net)}`}
             </p>
+            {o.settlement ? <SettlementLines settlement={o.settlement} /> : null}
             {o.deliveryAddress ? (
               <p>{[o.deliveryCommune, o.deliveryAddress].filter(Boolean).join(" — ")}</p>
             ) : null}
@@ -401,9 +419,23 @@ function VendorOrders({ scan }: { scan: boolean }) {
               </p>
             ) : null}
             {redeemed ? <p className="font-semibold text-trust">Livré, confirmé par le client</p> : null}
+            {withCourier && o.returnDeclaredAt ? (
+              <p className="font-semibold text-amber-600 dark:text-amber-400">
+                Le livreur rapporte le colis : confirmez quand vous l&apos;avez
+              </p>
+            ) : null}
           </div>
         </div>
         <div className="flex flex-wrap gap-1.5">
+          {withCourier && o.deliveryStage === "DELIVERY_FAILED" ? (
+            <button
+              type="button"
+              className={cn(CHIP, "border-transparent bg-primary text-primary-foreground")}
+              onClick={() => void confirmReturn(o.id)}
+            >
+              J&apos;ai reçu le retour
+            </button>
+          ) : null}
           <Link href={`/orders/${o.id}`} className={cn(CHIP, "border-border no-underline hover:bg-muted")}>
             Suivi
           </Link>

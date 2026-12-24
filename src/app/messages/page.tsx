@@ -114,11 +114,9 @@ export default function MessagesPage() {
 
   const isUnread = (row: Conversation) =>
     (row.unreadCount ?? 0) > 0 || Boolean(row.urgentPending);
-  const unreadMessages = conversations.reduce(
-    (sum, row) => sum + (row.unreadCount ?? 0),
-    0,
-  );
+  // Des conversations, pas des messages : même chiffre que l'en-tête et l'app.
   const unreadThreads = conversations.filter(isUnread).length;
+  const unreadMessages = unreadThreads;
   const readThreads = conversations.length - unreadThreads;
   const rows =
     filter === "all"

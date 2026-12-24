@@ -16,6 +16,19 @@ export type CourierMission = {
   shops: string[];
   canAccept: boolean;
   canRefuse: boolean;
+  canCede?: boolean;
+  offered?: boolean;
+};
+
+export type CourierOffer = {
+  id: string;
+  shops: string[];
+  destination: string | null;
+  distanceKm: number | null;
+  etaMinutes: number | null;
+  gainCents: number;
+  currency: string;
+  expiresAt: string;
 };
 
 export type CourierCollect = {
@@ -85,6 +98,71 @@ export function MissionCard({ mission, onDone }: { mission: CourierMission; onDo
         {mission.statusLabel} · {mission.shops.join(" → ")} → client
       </p>
       <Decision id={mission.id} canAccept={mission.canAccept} canRefuse={mission.canRefuse} onDone={onDone} />
+      {mission.offered ? (
+        <p className="font-bold text-amber-600 dark:text-amber-400">
+          Proposée à un autre livreur : elle reste la vôtre tant qu’il n’a pas accepté.
+        </p>
+      ) : null}
+      {mission.canCede ? <CedeButton id={mission.id} onDone={onDone} /> : null}
+    </div>
+  );
+}
+
+/** Colis pas retiré à temps : le livreur peut passer la main. */
+function CedeButton({ id, onDone }: { id: string; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  async function cede() {
+    if (!window.confirm("Céder cette course à un autre livreur ?")) return;
+    setBusy(true);
+    const { res, data } = await fetchJson<{ error?: string; offered?: boolean }>(`/api/courier/missions/${id}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "cede" }),
+    });
+    setBusy(false);
+    if (!res.ok) return void toast.error(data?.error ?? "Action impossible");
+    if (data?.offered) toast.success("Course proposée à un autre livreur");
+    else toast.error("Aucun livreur disponible : la course reste la vôtre");
+    onDone();
+  }
+  return (
+    <Button variant="outline" className="min-h-11 w-full" disabled={busy} onClick={() => void cede()}>
+      Céder la course
+    </Button>
+  );
+}
+
+export function OfferCard({ offer, paidToCompany, onDone }: { offer: CourierOffer; paidToCompany: boolean; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  async function answer(action: "accept" | "decline") {
+    setBusy(true);
+    const { res, data } = await fetchJson<{ error?: string }>(`/api/courier/offers/${offer.id}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    setBusy(false);
+    if (!res.ok) toast.error(data?.error ?? "Action impossible");
+    else toast.success(action === "accept" ? "La course est à vous" : "Proposition refusée");
+    onDone();
+  }
+  return (
+    <div className={CARD}>
+      <p className="font-heading text-base font-extrabold">Course à reprendre</p>
+      <p className="text-muted-foreground">
+        {offer.shops.join(" → ")} → {offer.destination ?? "client"}
+        {offer.distanceKm != null ? ` · ${offer.distanceKm} km` : ""}
+        {offer.etaMinutes != null ? ` · ${offer.etaMinutes} min` : ""}
+        {paidToCompany ? "" : ` · Gain ${formatMoney(offer.gainCents, offer.currency)}`}
+      </p>
+      <div className="flex gap-2">
+        <Button className="min-h-11 flex-1" disabled={busy} onClick={() => void answer("accept")}>
+          Prendre la course
+        </Button>
+        <Button variant="outline" className="min-h-11 flex-1" disabled={busy} onClick={() => void answer("decline")}>
+          Laisser
+        </Button>
+      </div>
     </div>
   );
 }

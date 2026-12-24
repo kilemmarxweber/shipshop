@@ -1,3 +1,5 @@
+import { mediaCoverUrl } from "@/lib/media";
+import { variantLabel } from "@/lib/cart-variant";
 import { NextResponse } from "next/server";
 import { cartCode, cartOrderIds, cartQrPayload } from "@/lib/cart-handover";
 import { checkoutProgress, checkoutReference } from "@/lib/checkout-record";
@@ -30,6 +32,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         productCents: true,
         shippingCents: true,
         totalCents: true,
+        optionColor: true,
+        optionSize: true,
         product: { select: { title: true, images: true, currency: true } },
         shop: { select: { id: true, name: true, city: { select: { name: true } } } },
         pickupReceipt: { select: { scannedAt: true, redeemedAt: true } },
@@ -43,7 +47,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   }
 
   const closed = HANDOVER_CLOSED_STATUSES as readonly string[];
-  const open = orders.some((o) => !o.pickupReceipt?.redeemedAt && !closed.includes(o.status));
+  // Un article scanné n'a plus besoin du QR : il attend la confirmation.
+  const open = orders.some(
+    (o) => !o.pickupReceipt?.redeemedAt && !o.pickupReceipt?.scannedAt && !closed.includes(o.status),
+  );
   const byShop = new Map<string, typeof orders>();
   for (const order of orders) {
     byShop.set(order.shop.id, [...(byShop.get(order.shop.id) ?? []), order]);
@@ -78,8 +85,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         code: list[0].handover?.code ?? "",
         orders: list.map((o) => ({
           id: o.id,
-          title: o.product.title,
-          image: o.product.images[0] ?? null,
+          title: [o.product.title, variantLabel(o)].filter(Boolean).join(" · "),
+          image: mediaCoverUrl(o.product.images),
           currency: o.product.currency,
           fulfillmentType: o.fulfillmentType,
           status: o.status,

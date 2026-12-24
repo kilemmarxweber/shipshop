@@ -1027,8 +1027,12 @@ model CartItem {
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   quantity  Int      @default(1)
   createdAt DateTime @default(now())
+  /// Variante choisie ; une ligne par produit et par variante.
+  optionColor String?
+  optionSize  String?
+  variantKey  String  @default("")
 
-  @@unique([userId, productId])
+  @@unique([userId, productId, variantKey])
   @@index([userId])
   @@map("cart_item")
 }
@@ -1506,6 +1510,7 @@ model CourierCompany {
   entries             CourierCompanyEntry[]
   withdrawals         Withdrawal[]
   deliveryRates       CompanyDeliveryRate[]
+  lossClaims          LossClaim[]
 
   @@map("courier_company")
 }
@@ -1542,6 +1547,8 @@ enum CompanyEntryKind {
   WITHDRAWAL
   /// Retrait refusé par l'opérateur : argent remis
   WITHDRAWAL_REVERSAL
+  /// Colis perdu ou abîmé : la société paie le remplacement ou le remboursement
+  LOSS_CHARGE
 }
 
 /// Compte ShipShop qui gère un partenaire de livraison (ajoute ses livreurs).
@@ -2003,6 +2010,8 @@ model Order {
   courierArrivedAt    DateTime?
   deliveredAt         DateTime?
   returnedAt          DateTime?
+  /// Retour annoncé par le livreur ; `returnedAt` attend la boutique.
+  returnDeclaredAt    DateTime?
   /// Fin du suivi GPS (livrée, échouée, annulée, retournée)
   trackingEndedAt     DateTime?
   /// Rang du plus petit seuil de proximité déjà notifié (0 = aucun)
@@ -2026,6 +2035,8 @@ model Order {
   deliveryMessages  DeliveryMessage[]
   parcelLabel       ParcelLabel?
   supportRefund     OrderRefund?
+  lossClaim         LossClaim?          @relation("LossOriginal")
+  replacesClaim     LossClaim?          @relation("LossReplacement")
 
   /// Mission de livraison (un livreur, un frais, un ou plusieurs arrêts)
   missionId        String?
@@ -3053,6 +3064,8 @@ enum PlatformFeeKind {
   DEPOSIT
   TRANSFER_EXTERNAL
   TRANSFER_INTERNAL
+  /// Amende d'une société qui reprend après une facture de perte avancée
+  LOSS_PENALTY
 }
 
 enum WalletBucket {
@@ -4442,6 +4455,7 @@ model DeliveryMission {
   updatedAt  DateTime  @updatedAt
 
   assignments   MissionAssignment[]
+  offers        MissionOffer[]
   orders        Order[]             @relation("OrderMission")
   collectOrders Order[]             @relation("OrderCollect")
 
@@ -4453,6 +4467,10 @@ model DeliveryMission {
 
 /// Qui a été responsable d'une mission, et pourquoi il ne l'est plus.
 model MissionAssignment {
+  /// Motif d'une réaffectation manuelle.
+  reason String?
+  /// Rappel « vous pouvez céder la course » déjà envoyé.
+  cessionRemindedAt DateTime?
   id          String          @id @default(cuid())
   missionId   String
   mission     DeliveryMission @relation(fields: [missionId], references: [id], onDelete: Cascade)
@@ -4469,6 +4487,25 @@ model MissionAssignment {
   @@map("mission_assignment")
 }
 
+/// Course proposée à un autre livreur. Une seule en attente par mission (index partiel en SQL).
+model MissionOffer {
+  id            String          @id @default(cuid())
+  missionId     String
+  mission       DeliveryMission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  fromCourierId String
+  toCourierId   String
+  /// PENDING | ACCEPTED | DECLINED | EXPIRED | CANCELLED
+  status        String          @default("PENDING")
+  expiresAt     DateTime
+  createdAt     DateTime        @default(now())
+  decidedAt     DateTime?
+
+  @@index([missionId])
+  @@index([toCourierId, status])
+  @@index([status, expiresAt])
+  @@map("mission_offer")
+}
+
 /// Société de livraison annoncée à un acheteur : gardée le temps de payer.
 model DeliveryQuoteHold {
   buyerId   String
@@ -4479,4 +4516,43 @@ model DeliveryQuoteHold {
 
   @@id([buyerId, shopId, cityId])
   @@map("delivery_quote_hold")
+}
+
+/// Colis perdu ou abîmé, déclaré par la société de livraison. Elle a 24 h
+/// pour être informée, puis son portefeuille est débité (ou facture).
+model LossClaim {
+  id                 String         @id @default(cuid())
+  orderId            String         @unique
+  order              Order          @relation("LossOriginal", fields: [orderId], references: [id], onDelete: Cascade)
+  companyId          String
+  company            CourierCompany @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  declaredById       String
+  type               String
+  note               String
+  /// NOTIFIED | INVOICED | REPLACED | REFUNDED
+  status             String         @default("NOTIFIED")
+  dueAt              DateTime
+  currency           String
+  /// Montant à la charge de la société (estimé à la déclaration)
+  amountCents        Int
+  replacementOrderId String?        @unique
+  replacementOrder   Order?         @relation("LossReplacement", fields: [replacementOrderId], references: [id], onDelete: SetNull)
+  invoiceNumber      String?        @unique
+  invoicedAt         DateTime?
+  /// WALLET | INVOICE
+  paidBy             String?
+  paymentReference   String?
+  buyerRefundedAt    DateTime?
+  cededToCompanyId   String?
+  settledAt          DateTime?
+  /// Facture avancée par ShipShop (paidBy PLATFORM) puis remboursée avec 50 % d'amende
+  repaidAt           DateTime?
+  penaltyCents       Int            @default(0)
+  repaymentReference String?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@index([companyId, status])
+  @@index([status, dueAt])
+  @@map("loss_claim")
 }

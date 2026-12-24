@@ -12,7 +12,8 @@ export type PlatformFeeLedgerKind =
   | "TICKET"
   | "DEPOSIT"
   | "TRANSFER_EXTERNAL"
-  | "TRANSFER_INTERNAL";
+  | "TRANSFER_INTERNAL"
+  | "LOSS_PENALTY";
 
 function treasuryKey(currency: AppCurrency) {
   if (currency === "CDF") return "cdfCents" as const;

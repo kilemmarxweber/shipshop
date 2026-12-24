@@ -168,6 +168,13 @@ export async function planOrderRefund(
       409,
     );
   }
+  if (await tx.lossClaim.count({ where: { OR: [{ orderId }, { replacementOrderId: orderId }] } })) {
+    throw new OrderRefundError(
+      "Colis perdu ou remplacé : réglé par le dossier de perte.",
+      "ORDER_CLOSED",
+      409,
+    );
+  }
   if (order.status === "REFUNDED" || order.status === "CANCELLED") {
     throw new OrderRefundError(
       "Commande déjà annulée ou remboursée.",

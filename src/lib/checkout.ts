@@ -1,5 +1,7 @@
+import { ORDER_COURIER_SELECT } from "@/lib/order-privacy";
 import type { FulfillmentType, Prisma, TransportMode } from "@/generated/prisma/client";
 import { randomUUID } from "node:crypto";
+import { quoteSellerFees } from "@/lib/seller-fees";
 import { composeAddress } from "@/lib/address";
 import { creditCompanyDelivery } from "@/lib/company-wallet/ledger";
 import { recordFunnelEvent } from "@/lib/commerce-funnel";
@@ -29,23 +31,16 @@ import { lockWallet } from "@/lib/payments/ledger";
 import { PURCHASE_PROVIDER } from "@/lib/payments/rails";
 import {
     courierNetCents,
-    creatorFeeCents,
     getPlatformFeeSettings,
     refundProductCents,
-    saleFeeBpsForMonthlyGmvUsd,
-    saleFeeCents,
     shippingFeeCents,
     shouldRefundShipping,
-    vendorNetCents,
 } from "@/lib/platform-fees";
 import { creditTreasury } from "@/lib/platform-ledger";
 import { resolveCity } from "@/lib/geo/cities";
 import { lockForCancel, onOrderCancelled } from "@/lib/shipments/money";
 import { chooseMode, openShipment, planDelivery } from "@/lib/shipments/plan";
-import {
-    grantShipCashOnEscrow,
-    rewardFeeBps,
-} from "@/lib/shiprewards/grant";
+import { grantShipCashOnEscrow } from "@/lib/shiprewards/grant";
 import {
     createShopHandover,
     maybeCompleteShopHandover,
@@ -58,7 +53,6 @@ import {
     onShipDealOrderRefunded,
     onShipDealOrderSettled,
 } from "@/lib/shipdeal-preorder/settle";
-import { shopMonthGmvUsdCents } from "@/lib/shop-volume";
 import type { TransportEstimate } from "@/lib/transport/service";
 import { applyBucketDelta, drainBucketsData } from "@/lib/wallet-buckets";
 
@@ -600,7 +594,7 @@ export async function purchaseProduct(
     include: {
       product: true,
       shop: { select: { id: true, name: true, slug: true } },
-      courier: true,
+      courier: { select: { ...ORDER_COURIER_SELECT, shopId: true, companyId: true } },
       pickupReceipt: true,
     },
   });
@@ -735,7 +729,7 @@ export async function purchaseProduct(
     include: {
       product: true,
       shop: { select: { id: true, name: true, slug: true } },
-      courier: true,
+      courier: { select: { ...ORDER_COURIER_SELECT, shopId: true, companyId: true } },
       pickupReceipt: true,
       handover: true,
       deliveryEvents: { orderBy: { createdAt: "asc" } },
@@ -773,6 +767,9 @@ async function refundOrderInternal(
   }
   if (order.status === "CANCELLED" || order.status === "REFUNDED") {
     throw new Error("Commande déjà remboursée");
+  }
+  if (await tx.lossClaim.count({ where: { OR: [{ orderId }, { replacementOrderId: orderId }] } })) {
+    throw new Error("Colis perdu ou remplacé : le dossier est suivi par ShipShop");
   }
   // Colis chez le livreur : la boutique ne l'annule plus, il faut d'abord
   // qu'il revienne (« retour » du livreur, ou scan de retour en boutique).
@@ -892,7 +889,7 @@ async function refundOrderInternal(
       product: true,
       shop: { select: { id: true, name: true, slug: true } },
       pickupReceipt: true,
-      courier: true,
+      courier: { select: { ...ORDER_COURIER_SELECT, shopId: true, companyId: true } },
     },
   });
 
@@ -1067,6 +1064,9 @@ export async function releaseShippingToCourier(tx: Tx, orderId: string) {
     },
   });
   if (!order || order.shippingCents <= 0) return null;
+  // Colis perdu : son transport suit la commande de remplacement, ou revient
+  // à l'acheteur (lib/delivery/loss).
+  if (await tx.lossClaim.count({ where: { orderId } })) return null;
   // Transport rendu à l'acheteur par le support (la course n'a pas eu lieu) :
   // plus rien à verser. Le verrou évite qu'un livreur soit payé pendant que
   // ce remboursement est décidé.
@@ -1221,51 +1221,8 @@ export async function releaseEscrowToSeller(tx: Tx, orderId: string) {
   }
   // Précommande d'une boutique vérifiée : le prix net a déjà été versé au
   // paiement (avance). La remise n'enregistre que la commission figée.
-  const advance =
-    order.purchaseType === "SHIPDEAL"
-      ? await activeAdvanceForOrder(tx, order.id)
-      : null;
-
-  const currency = parseCurrency(order.product.currency);
-  const fx = shopFxRates(order.shop);
-  const feeSettings = await getPlatformFeeSettings();
-  const monthlyGmvUsd = await shopMonthGmvUsdCents(tx, order.shopId);
-  const volumeBps = saleFeeBpsForMonthlyGmvUsd(
-    monthlyGmvUsd,
-    feeSettings.saleFeeBpsDefault,
-  );
-  const rewardState = await tx.shopRewardState.findUnique({
-    where: { shopId: order.shopId },
-  });
-  const reward = rewardFeeBps(volumeBps, rewardState, order.promoTier);
-  const feeBps = advance ? advance.feeBps : reward.feeBps;
-  const consumeGrant = advance ? false : reward.consumeGrant;
-  const computedFee = saleFeeCents(
-    order.productCents,
-    currency,
-    fx,
-    monthlyGmvUsd,
-    feeBps,
-    feeSettings.saleFeeBpsDefault,
-  );
-  const fee = advance ? advance.feeCents : computedFee;
-  const creatorBps =
-    !advance &&
-    order.attributedCreatorId &&
-    order.product.creatorCommissionBps > 0
-      ? order.product.creatorCommissionBps
-      : 0;
-  const creatorFee = creatorFeeCents(order.productCents, creatorBps);
-  const computedCredit = vendorNetCents(
-    order.productCents,
-    currency,
-    fx,
-    monthlyGmvUsd,
-    creatorBps,
-    feeBps,
-    feeSettings.saleFeeBpsDefault,
-  );
-  const creditCents = advance ? advance.netCents : computedCredit;
+  const { advance, currency, fx, feeBps, rewardState, consumeGrant, fee, creatorFee, creditCents } =
+    await quoteSellerFees(tx, order);
 
   if (order.productCents <= 0) {
     await tx.order.update({

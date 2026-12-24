@@ -1,5 +1,7 @@
 "use client";
 
+import { mediaCoverUrl } from "@/lib/media";
+
 /**
  * Onglet « Commandes » du profil vendeur : l'essentiel des commandes de la
  * boutique choisie, sans passer par le menu. Scanner un QR, voir ce qui est
@@ -168,7 +170,7 @@ export function ShopOrdersPanel({
       ) : (
         <ul className="flex flex-col gap-2">
           {list.slice(0, SHOWN).map((order) => {
-            const cover = order.product.images[0];
+            const cover = mediaCoverUrl(order.product.images);
             const place =
               order.fulfillmentType === "PICKUP"
                 ? "Retrait"

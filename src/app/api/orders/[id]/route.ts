@@ -1,4 +1,6 @@
+import { hideSaleFees } from "@/lib/order-privacy";
 import { NextResponse } from "next/server";
+import { withSettlements } from "@/lib/seller-fees";
 import { cancelOrder } from "@/lib/checkout";
 import { TRACKED_STAGES, currentStage } from "@/lib/delivery/stages";
 import { cartOfOrder } from "@/lib/cart-handover";
@@ -144,7 +146,11 @@ export async function GET(
     shipment: await shipmentOfHandover(session.user.id, order.handoverId),
     buyer: { ...order.buyer, phone: reachablePhone(order.buyer.phone) },
   };
-  const full = receipt ? { ...safe, pickupReceipt: receipt } : safe;
+  const complete = receipt ? { ...safe, pickupReceipt: receipt } : safe;
+  // La part ShipShop n'est envoyée qu'à la boutique, jamais sur son propre achat.
+  const isSeller =
+    order.buyerId !== session.user.id && (await canStaffShop(session.user.id, order.shopId));
+  const full = isSeller ? (await withSettlements([complete]))[0] : hideSaleFees(complete);
   return NextResponse.json({
     order:
       order.buyerId === session.user.id
@@ -168,7 +174,7 @@ export async function DELETE(
       prisma.$transaction((tx) => cancelOrder(tx, session.user.id, id)),
     );
     return NextResponse.json({
-      order: result.order,
+      order: hideSaleFees(result.order),
       balanceCents: result.balanceCents,
       refundCents: result.refundCents,
     });

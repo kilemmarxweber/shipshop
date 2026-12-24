@@ -10,7 +10,7 @@ export async function ensureDefaultSoundtracks() {
     {
       id: "st-news",
       title: "Flash actualités",
-      artist: "Chip Shop",
+      artist: "ShipShop",
       mood: "news",
       durationMs: files[0]!.durationMs,
       audioUrl: files[0]!.url,
@@ -18,7 +18,7 @@ export async function ensureDefaultSoundtracks() {
     {
       id: "st-market",
       title: "Marché Kin",
-      artist: "Chip Shop",
+      artist: "ShipShop",
       mood: "upbeat",
       durationMs: files[1]!.durationMs,
       audioUrl: files[1]!.url,
@@ -26,7 +26,7 @@ export async function ensureDefaultSoundtracks() {
     {
       id: "st-soft",
       title: "Doux matin",
-      artist: "Chip Shop",
+      artist: "ShipShop",
       mood: "calm",
       durationMs: files[2]!.durationMs,
       audioUrl: files[2]!.url,

@@ -1,160 +1,8 @@
 import { NextResponse } from "next/server";
+import { createAppNotice } from "@/lib/app-notice";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { formatMoney } from "@/lib/utils";
 import { recordUserActivity } from "@/lib/growth/activity";
-
-const LIKE_MARKER = "❤️ Nouveau like Chip Shop";
-
-function likeKind(productId: string) {
-  return `product_like:${productId}`;
-}
-
-function buildLikeMessage(input: {
-  clientName: string;
-  product: {
-    title: string;
-    priceCents: number;
-    category: string;
-    colors: string[];
-    sizes: string[];
-  };
-}) {
-  const { clientName, product } = input;
-  const lines = [
-    LIKE_MARKER,
-    "",
-    `Client : ${clientName}`,
-    `Produit : ${product.title}`,
-    `Prix : ${formatMoney(product.priceCents)}`,
-    `Catégorie : ${product.category}`,
-  ];
-  if (product.colors.length) {
-    lines.push(`Couleurs : ${product.colors.join(", ")}`);
-  }
-  if (product.sizes.length) {
-    lines.push(`Tailles : ${product.sizes.join(", ")}`);
-  }
-  lines.push("");
-  lines.push("Un client a aimé votre produit.");
-  return lines.join("\n");
-}
-
-async function notifySellerOfLike(
-  buyerId: string,
-  buyerName: string,
-  product: {
-    id: string;
-    shopId: string;
-    title: string;
-    priceCents: number;
-    category: string;
-    colors: string[];
-    sizes: string[];
-  },
-) {
-  let conversation = await withDbRetry(() =>
-    prisma.conversation.findUnique({
-      where: {
-        buyerId_shopId: {
-          buyerId,
-          shopId: product.shopId,
-        },
-      },
-    }),
-  );
-
-  if (!conversation) {
-    conversation = await withDbRetry(() =>
-      prisma.conversation.create({
-        data: {
-          buyerId,
-          shopId: product.shopId,
-          productId: product.id,
-        },
-      }),
-    );
-  } else if (!conversation.productId) {
-    conversation = await withDbRetry(() =>
-      prisma.conversation.update({
-        where: { id: conversation!.id },
-        data: { productId: product.id },
-      }),
-    );
-  }
-
-  const body = buildLikeMessage({
-    clientName: buyerName,
-    product,
-  });
-
-  await withDbRetry(() =>
-    prisma.message.create({
-      data: {
-        conversationId: conversation!.id,
-        senderId: buyerId,
-        body,
-        kind: likeKind(product.id),
-      },
-    }),
-  );
-  await withDbRetry(() =>
-    prisma.conversation.update({
-      where: { id: conversation!.id },
-      data: { updatedAt: new Date() },
-    }),
-  );
-
-  return conversation.id;
-}
-
-async function removeLikeMessages(buyerId: string, productId: string) {
-  const product = await withDbRetry(() =>
-    prisma.product.findUnique({
-      where: { id: productId },
-      select: { shopId: true },
-    }),
-  );
-  if (!product) return;
-
-  const conversation = await withDbRetry(() =>
-    prisma.conversation.findUnique({
-      where: {
-        buyerId_shopId: {
-          buyerId,
-          shopId: product.shopId,
-        },
-      },
-      select: { id: true },
-    }),
-  );
-  if (!conversation) return;
-
-  await withDbRetry(() =>
-    prisma.message.deleteMany({
-      where: {
-        conversationId: conversation.id,
-        senderId: buyerId,
-        OR: [
-          { kind: likeKind(productId) },
-          {
-            AND: [
-              { body: { startsWith: LIKE_MARKER } },
-              { body: { contains: `Réf. produit : ${productId}` } },
-            ],
-          },
-        ],
-      },
-    }),
-  );
-
-  await withDbRetry(() =>
-    prisma.conversation.update({
-      where: { id: conversation.id },
-      data: { updatedAt: new Date() },
-    }),
-  );
-}
 
 export async function POST(
   _req: Request,
@@ -167,7 +15,10 @@ export async function POST(
 
   const { id: productId } = await params;
   const product = await withDbRetry(() =>
-    prisma.product.findUnique({ where: { id: productId } }),
+    prisma.product.findUnique({
+      where: { id: productId },
+      select: { id: true, title: true, shop: { select: { ownerUserId: true } } },
+    }),
   );
   if (!product) {
     return NextResponse.json({ error: "Produit introuvable" }, { status: 404 });
@@ -181,21 +32,32 @@ export async function POST(
     }),
   );
 
-  let conversationId: string | undefined;
+  let notified = false;
   if (!existing) {
     await withDbRetry(() =>
       prisma.productLike.create({
         data: { userId: session.user.id, productId },
       }),
     );
-    try {
-      conversationId = await notifySellerOfLike(
-        session.user.id,
-        session.user.name ?? "Client Chip Shop",
-        product,
-      );
-    } catch (error) {
-      console.error("[like notify]", error);
+    // Centre d'activité, sans push ni message ; une seule fois par personne et
+    // par article, même après « je n'aime plus ».
+    const ownerId = product.shop.ownerUserId;
+    if (ownerId && ownerId !== session.user.id) {
+      try {
+        await createAppNotice({
+          userId: ownerId,
+          title: "Nouveau like",
+          body: `${session.user.name ?? "Un client"} a aimé « ${product.title} ».`,
+          href: `/product/${product.id}`,
+          category: "shops",
+          eventType: "PRODUCT_LIKE",
+          dedupeKey: `like:${product.id}:${session.user.id}`,
+          push: false,
+        });
+        notified = true;
+      } catch (error) {
+        console.error("[like notice]", error);
+      }
     }
     void recordUserActivity(session.user.id, "like");
   }
@@ -204,12 +66,7 @@ export async function POST(
     prisma.productLike.count({ where: { productId } }),
   );
 
-  return NextResponse.json({
-    liked: true,
-    likesCount,
-    conversationId,
-    notified: Boolean(!existing && conversationId),
-  });
+  return NextResponse.json({ liked: true, likesCount, notified });
 }
 
 export async function DELETE(
@@ -229,15 +86,9 @@ export async function DELETE(
     }),
   );
 
-  try {
-    await removeLikeMessages(session.user.id, productId);
-  } catch (error) {
-    console.error("[like unnotify]", error);
-  }
-
   const likesCount = await withDbRetry(() =>
     prisma.productLike.count({ where: { productId } }),
   );
 
-  return NextResponse.json({ liked: false, likesCount, messageRemoved: true });
+  return NextResponse.json({ liked: false, likesCount });
 }

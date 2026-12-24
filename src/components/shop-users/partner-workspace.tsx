@@ -2,6 +2,7 @@
 
 import { DateFilter } from "@/components/deliveries/date-filter";
 import { DeliveryList } from "@/components/deliveries/delivery-list";
+import { LossPanel } from "@/components/delivery/loss-panel";
 import { MissionsPanel } from "@/components/delivery/missions-panel";
 import { WorkTabs } from "@/components/deliveries/tabs";
 import { PartnerForm } from "@/components/shop-users/forms";
@@ -22,7 +23,7 @@ import { usePeopleAction } from "@/components/shop-users/use-people-action";
 import { PartnerParcels } from "@/components/shipments/partner-parcels";
 import { ALL_DAYS, type DayFilter } from "@/lib/day-filter";
 import { partnersApi, plural, type PartnerDetail } from "@/lib/shop-users-client";
-import { Map as MapIcon, MapPin, Search, SquarePen, User, Users } from "lucide-react";
+import { Map as MapIcon, MapPin, Search, SquarePen, TriangleAlert, User, Users } from "lucide-react";
 import { useState } from "react";
 
 const TABS = [
@@ -52,6 +53,7 @@ export function PartnerWorkspace({
 }) {
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("ongoing");
   const [day, setDay] = useState<DayFilter>(ALL_DAYS);
+  const [losses, setLosses] = useState(false);
   const active = partner.status === "active";
   return (
     <>
@@ -70,6 +72,17 @@ export function PartnerWorkspace({
       )}
 
       <WorkTabs label="Espace partenaire" options={TABS} value={tab} onChange={setTab} />
+
+      {tab === "ongoing" ? (
+        <>
+          <ActionButton
+            icon={TriangleAlert}
+            label={losses ? "Fermer les colis perdus" : "Colis perdus ou abîmés"}
+            onClick={() => setLosses((on) => !on)}
+          />
+          {losses ? <LossPanel companyId={partner.id} /> : null}
+        </>
+      ) : null}
 
       {tab === "ongoing" || tab === "delivered" ? (
         <>

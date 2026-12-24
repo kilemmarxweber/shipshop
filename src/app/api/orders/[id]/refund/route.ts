@@ -1,3 +1,4 @@
+import { hideSaleFees } from "@/lib/order-privacy";
 import { NextResponse } from "next/server";
 import { refundUndeliveredOrder } from "@/lib/checkout";
 import { notifyOrderCancelled, scheduleNotice } from "@/lib/notify/order-notices";
@@ -22,7 +23,7 @@ export async function POST(
     );
     scheduleNotice("order refunded", () => notifyOrderCancelled(id, { by: "buyer" }));
     return NextResponse.json({
-      order: result.order,
+      order: hideSaleFees(result.order),
       balanceCents: result.balanceCents,
       refundCents: result.refundCents,
     });
