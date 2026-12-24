@@ -87,6 +87,7 @@ type Job = {
   stageLabel: string;
   gpsActive: boolean;
   courierAtStoreAt?: string | null;
+  returnDeclaredAt?: string | null;
   createdAt: string;
   quantity: number;
   /** Ce que touche le livreur, part ShipShop déduite. */
@@ -173,7 +174,8 @@ function primaryActions(job: Job): { action: Exclude<Action, "fail">; label: str
     case "ARRIVED":
       return [{ action: "deliver", label: "Confirmer la livraison" }];
     case "DELIVERY_FAILED":
-      return [{ action: "return", label: `Colis rendu ${place}` }];
+      // Annoncé : la suite appartient à la boutique.
+      return job.returnDeclaredAt ? [] : [{ action: "return", label: `Je rapporte le colis ${place}` }];
     default:
       return [];
   }
@@ -539,6 +541,12 @@ export function CourierSpace() {
                   )}
                 </span>
               </button>
+
+              {job.stage === "DELIVERY_FAILED" && job.returnDeclaredAt ? (
+                <p className="mt-2 text-xs font-bold text-amber-600 dark:text-amber-400">
+                  Retour annoncé : en attente de la confirmation de la boutique
+                </p>
+              ) : null}
 
               {actions.length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-2 *:flex-auto">

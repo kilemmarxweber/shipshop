@@ -325,7 +325,14 @@ export async function applyCourierAction(input: CourierActionInput) {
       409,
     );
   }
-  const to: DeliveryStage = COURIER_RULES[input.action].to;
+  // Le livreur ne clôt pas seul un retour : il l'annonce, la boutique confirme
+  // (elle-même, ou pour un livreur sans l'application en scannant le colis).
+  const declaringReturn = input.action === "return" && !input.onBehalfOf;
+  if (input.action === "return" && !order.courierPickedUpAt) {
+    throw new DeliveryError("Vous n'avez pas ce colis", 409);
+  }
+  if (declaringReturn && order.returnDeclaredAt) return { stage: from, from };
+  const to: DeliveryStage = declaringReturn ? from : COURIER_RULES[input.action].to;
   const shipment = order.handover?.shipment ?? null;
   // Expédition groupée : verrou et historique sont ceux de l'expédition principale.
   const shipmentId = shipment ? (shipment.leadId ?? shipment.id) : null;
@@ -446,7 +453,8 @@ export async function applyCourierAction(input: CourierActionInput) {
       break;
     }
     case "return":
-      data.returnedAt = now;
+      if (declaringReturn) data.returnDeclaredAt = now;
+      else data.returnedAt = now;
       data.trackingEndedAt = order.trackingEndedAt ?? now;
       break;
   }
@@ -483,7 +491,9 @@ export async function applyCourierAction(input: CourierActionInput) {
           status,
           stage: to,
           fromStage: from,
-          note: input.note?.slice(0, 500) || null,
+          note:
+            input.note?.slice(0, 500) ||
+            (declaringReturn ? "Retour annoncé par le livreur, à confirmer par la boutique" : null),
           actorUserId: input.userId,
           lat: position?.lat ?? null,
           lng: position?.lng ?? null,
@@ -501,7 +511,7 @@ export async function applyCourierAction(input: CourierActionInput) {
               : { action: input.action },
         },
       });
-      if (shipmentId) {
+      if (shipmentId && !declaringReturn) {
         await recordCourierStep(tx, {
           shipmentId,
           action: input.action,
@@ -554,6 +564,10 @@ export async function applyCourierAction(input: CourierActionInput) {
 
   // Notifications (après commit)
   const fresh = (await loadOrder(order.id)) ?? order;
+  if (declaringReturn) {
+    await notifyReturnDeclared(fresh).catch((error) => console.error("[notify] return", error));
+    return { stage: to, from };
+  }
   const partnerNotice = PARTNER_STEP[input.action];
   if (partnerNotice) {
     await notifyPartner(order.id, undefined, partnerNotice, {
@@ -590,6 +604,66 @@ export async function applyCourierAction(input: CourierActionInput) {
       break;
   }
   return { stage: to, from };
+}
+
+async function notifyReturnDeclared(order: DeliveryOrder) {
+  if (!order.shop.ownerUserId) return;
+  await enqueueNotificationSafe({
+    userId: order.shop.ownerUserId,
+    eventType: "ORDER_RETURN_DECLARED",
+    category: "orders",
+    priority: "high",
+    title: "Retour à confirmer",
+    body: `${courierDisplayName(order)} rapporte « ${order.product.title} ». Confirmez quand vous avez le colis.`,
+    href: "/shops/orders",
+    data: { orderId: order.id },
+    dedupeKey: `return-declared:${order.id}`,
+    groupKey: "shop-orders",
+  });
+}
+
+/**
+ * Réception physique d'un colis rapporté. L'appelant vérifie que la personne
+ * détient bien le colis (boutique, ShipShop ou point de retrait partenaire).
+ */
+export async function confirmReturn(userId: string, orderId: string) {
+  const order = await loadOrder(orderId);
+  if (!order) throw new DeliveryError("Commande introuvable", 404);
+  const shipmentId = order.handover?.shipment?.id;
+  // Entre villes, c'est le partenaire de destination qui reprend le colis.
+  const companyId = shipmentId
+    ? (
+        await withDbRetry(() =>
+          prisma.shipment.findUnique({
+            where: { id: shipmentId },
+            select: { partner: { select: { companyId: true } } },
+          }),
+        )
+      )?.partner?.companyId
+    : null;
+  const holds =
+    (await canStaffShop(userId, order.shopId)) ||
+    (companyId
+      ? Boolean(
+          await withDbRetry(() =>
+            prisma.courierCompanyMember.findUnique({
+              where: { companyId_userId: { companyId, userId } },
+              select: { id: true },
+            }),
+          ),
+        )
+      : false);
+  if (!holds) throw new DeliveryError("Accès refusé", 403);
+  if (!order.courierId || !order.courierPickedUpAt || order.returnedAt || currentStage(order) !== "DELIVERY_FAILED") {
+    throw new DeliveryError("Aucun retour à confirmer pour ce colis", 409);
+  }
+  return applyCourierAction({
+    userId,
+    orderId,
+    action: "return",
+    onBehalfOf: order.courierId,
+    note: "Colis reçu par la boutique",
+  });
 }
 
 /** Étapes suivies par la société partenaire du livreur. */

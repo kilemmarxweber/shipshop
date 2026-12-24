@@ -56,6 +56,8 @@ type Order = {
   /** Collecte entre boutiques : un livreur porte ce colis à la boutique qui expédie. */
   collectMissionId?: string | null;
   returnedAt?: string | null;
+  returnDeclaredAt?: string | null;
+  deliveryStage?: string | null;
   deliveryCommune: string | null;
   deliveryAddress: string | null;
   contactPhone: string | null;
@@ -313,6 +315,19 @@ function VendorOrders({ scan }: { scan: boolean }) {
     void loadOrders();
   }
 
+  async function confirmReturn(orderId: string) {
+    if (!window.confirm("Vous avez bien le colis en main ?")) return;
+    const { res, data } = await fetchJson<{ error?: string }>(`/api/orders/${orderId}/confirm-return`, {
+      method: "POST",
+    });
+    if (!res.ok) {
+      toast.error(data?.error ?? "Confirmation impossible");
+      return;
+    }
+    toast.success("Retour confirmé");
+    void loadOrders();
+  }
+
   /** Une commande, dans la liste simple comme dans le bloc d'une boutique. */
   function renderOrder(o: Order) {
     const redeemed = Boolean(o.pickupReceipt?.redeemedAt);
@@ -404,9 +419,23 @@ function VendorOrders({ scan }: { scan: boolean }) {
               </p>
             ) : null}
             {redeemed ? <p className="font-semibold text-trust">Livré, confirmé par le client</p> : null}
+            {withCourier && o.returnDeclaredAt ? (
+              <p className="font-semibold text-amber-600 dark:text-amber-400">
+                Le livreur rapporte le colis : confirmez quand vous l&apos;avez
+              </p>
+            ) : null}
           </div>
         </div>
         <div className="flex flex-wrap gap-1.5">
+          {withCourier && o.deliveryStage === "DELIVERY_FAILED" ? (
+            <button
+              type="button"
+              className={cn(CHIP, "border-transparent bg-primary text-primary-foreground")}
+              onClick={() => void confirmReturn(o.id)}
+            >
+              J&apos;ai reçu le retour
+            </button>
+          ) : null}
           <Link href={`/orders/${o.id}`} className={cn(CHIP, "border-border no-underline hover:bg-muted")}>
             Suivi
           </Link>

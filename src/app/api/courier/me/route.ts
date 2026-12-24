@@ -62,6 +62,7 @@ export async function GET() {
           fulfillmentType: true,
           trackingEndedAt: true,
           courierAtStoreAt: true,
+          returnDeclaredAt: true,
           createdAt: true,
           etaAt: true,
           quantity: true,
@@ -106,6 +107,7 @@ export async function GET() {
         !order.trackingEndedAt &&
         GPS_ACTIVE_STAGES.has(stage),
       courierAtStoreAt: order.courierAtStoreAt,
+      returnDeclaredAt: order.returnDeclaredAt,
       createdAt: order.createdAt,
       etaAt: order.etaAt,
       quantity: order.quantity,

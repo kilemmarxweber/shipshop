@@ -2007,6 +2007,8 @@ model Order {
   courierArrivedAt    DateTime?
   deliveredAt         DateTime?
   returnedAt          DateTime?
+  /// Retour annoncé par le livreur ; `returnedAt` attend la boutique.
+  returnDeclaredAt    DateTime?
   /// Fin du suivi GPS (livrée, échouée, annulée, retournée)
   trackingEndedAt     DateTime?
   /// Rang du plus petit seuil de proximité déjà notifié (0 = aucun)
