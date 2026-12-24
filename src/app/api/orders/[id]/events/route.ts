@@ -79,7 +79,7 @@ export async function POST(
       return NextResponse.json(
         {
           error:
-            "QR déjà scanné — attendez la confirmation du client dans Chip Shop",
+            "QR déjà scanné — attendez la confirmation du client dans ShipShop",
         },
         { status: 409 },
       );

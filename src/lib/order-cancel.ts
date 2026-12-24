@@ -4,7 +4,7 @@ export const CANCEL_REASONS = {
   OUT_OF_STOCK: {
     label: "Stock épuisé",
     apology:
-      "Nous sommes sincèrement désolés : le stock de cet article est épuisé. Votre commande a été annulée et le montant a été entièrement remboursé sur votre portefeuille Chip Shop.",
+      "Nous sommes sincèrement désolés : le stock de cet article est épuisé. Votre commande a été annulée et le montant a été entièrement remboursé sur votre portefeuille ShipShop.",
     restoreStock: false,
   },
   DEFECTIVE: {
@@ -22,7 +22,7 @@ export const CANCEL_REASONS = {
   UNAVAILABLE: {
     label: "Produit indisponible",
     apology:
-      "Nous sommes désolés : ce produit n'est plus disponible. Votre commande a été annulée et le montant remboursé sur votre portefeuille Chip Shop.",
+      "Nous sommes désolés : ce produit n'est plus disponible. Votre commande a été annulée et le montant remboursé sur votre portefeuille ShipShop.",
     restoreStock: false,
   },
   LOGISTICS: {
@@ -34,7 +34,7 @@ export const CANCEL_REASONS = {
   OTHER: {
     label: "Autre motif",
     apology:
-      "Nous sommes sincèrement désolés de ne pas pouvoir honorer votre commande. Elle a été annulée et le montant a été remboursé sur votre portefeuille Chip Shop.",
+      "Nous sommes sincèrement désolés de ne pas pouvoir honorer votre commande. Elle a été annulée et le montant a été remboursé sur votre portefeuille ShipShop.",
     restoreStock: true,
   },
 } as const;
@@ -55,7 +55,7 @@ export function buildVendorCancelMessage(input: {
   const meta = CANCEL_REASONS[input.reason];
   const amount = (input.refundCents / 100).toFixed(2);
   const lines = [
-    "❌ Annulation de commande — Chip Shop",
+    "❌ Annulation de commande — ShipShop",
     "",
     `Boutique : ${input.shopName}`,
     `Produit : ${input.productTitle}`,

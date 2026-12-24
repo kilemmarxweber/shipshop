@@ -221,7 +221,7 @@ async function scanOrder(input: {
       status: "AWAITING_CONFIRM",
       order: forScanner(hideHandoverSecrets(order)),
       message:
-        "Article déjà scanné — en attente de confirmation du client dans Chip Shop",
+        "Article déjà scanné — en attente de confirmation du client dans ShipShop",
     });
   }
 

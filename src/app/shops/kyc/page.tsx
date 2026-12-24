@@ -116,7 +116,7 @@ export default function ShopsKycPage() {
       <div className="px-5 py-16 text-center">
         <p className="text-muted-foreground">
           Réservé à l&apos;<strong>owner</strong> ou à un <strong>admin</strong>{" "}
-          Chip Shop.
+          ShipShop.
         </p>
       </div>
     );

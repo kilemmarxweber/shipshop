@@ -47,7 +47,7 @@ export async function PATCH(
   const { isOwner } = await assertChipShopOwner(session.user.id);
   if (!isOwner) {
     return NextResponse.json(
-      { error: "Réservé à l'owner ou à un admin Chip Shop" },
+      { error: "Réservé à l'owner ou à un admin ShipShop" },
       { status: 403 },
     );
   }
@@ -212,7 +212,7 @@ export async function DELETE(
   const { isOwner } = await assertChipShopOwner(session.user.id);
   if (!isOwner) {
     return NextResponse.json(
-      { error: "Réservé à l'owner ou à un admin Chip Shop" },
+      { error: "Réservé à l'owner ou à un admin ShipShop" },
       { status: 403 },
     );
   }

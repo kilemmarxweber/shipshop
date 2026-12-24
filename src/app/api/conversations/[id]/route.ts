@@ -1,3 +1,4 @@
+import { NOT_A_LIKE } from "@/lib/like-messages";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
@@ -60,7 +61,7 @@ export async function GET(
   const [messages, openIssues] = await Promise.all([
     withDbRetry(() =>
       prisma.message.findMany({
-        where: { conversationId: id },
+        where: { conversationId: id, ...NOT_A_LIKE },
         orderBy: { createdAt: "asc" },
         include: {
           sender: { select: { id: true, name: true, image: true } },

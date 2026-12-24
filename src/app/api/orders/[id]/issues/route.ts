@@ -91,7 +91,7 @@ export async function POST(
 
     const typeLabel = ISSUE_TYPE_LABELS[body.type] ?? body.type;
     const urgentBody = [
-      "🚨 SIGNALEMENT URGENT — Chip Shop",
+      "🚨 SIGNALEMENT URGENT — ShipShop",
       "",
       `Type : ${typeLabel}`,
       `Commande : ${order.id}`,

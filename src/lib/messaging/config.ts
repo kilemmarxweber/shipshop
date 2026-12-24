@@ -17,7 +17,7 @@ export async function ensureMessagingSetup() {
       prisma.messagingConfig.create({
         data: {
           organizationId: org.id,
-          brandPrefix: "Chip Shop",
+          brandPrefix: "ShipShop",
           smsBaseUrl: DEFAULT_INFOBIP_BASE_URL,
           smsSender: DEFAULT_INFOBIP_SENDER,
         },

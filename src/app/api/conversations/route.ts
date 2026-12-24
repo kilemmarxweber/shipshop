@@ -1,3 +1,4 @@
+import { HAS_REAL_MESSAGE, NOT_A_LIKE } from "@/lib/like-messages";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { conversationInboxWhere } from "@/lib/conversation-access";
@@ -22,7 +23,7 @@ export async function GET() {
     const inboxWhere = await conversationInboxWhere(session.user.id);
     const conversations = await withDbRetry(() =>
       prisma.conversation.findMany({
-        where: inboxWhere,
+        where: { AND: [inboxWhere, HAS_REAL_MESSAGE] },
         include: {
           shop: {
             select: {
@@ -39,6 +40,7 @@ export async function GET() {
           },
           buyer: { select: { id: true, name: true, image: true } },
           messages: {
+            where: NOT_A_LIKE,
             orderBy: { createdAt: "desc" },
             take: 1,
             select: {
@@ -56,6 +58,7 @@ export async function GET() {
                 where: {
                   senderId: { not: session.user.id },
                   readAt: null,
+                  ...NOT_A_LIKE,
                 },
               },
             },
