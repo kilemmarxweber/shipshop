@@ -15,7 +15,8 @@ const item = {
   product: { title: "Sac", creatorCommissionBps: 200 },
 };
 const shop = { name: "Chez A", contactEmail: "a@b.cd", suspendedReason: "x", organizationId: "g" };
-const order = { ...item, shop, handover: { code: "AB", orders: [item, { ...item, id: "o2" }] } };
+const courier = { name: "Jo", companyId: "c1", shopId: "s1" };
+const order = { ...item, shop, courier, handover: { code: "AB", orders: [item, { ...item, id: "o2" }] } };
 
 const safe = hideSaleFees(order);
 const json = JSON.stringify(safe);
@@ -23,6 +24,7 @@ for (const field of FEES) assert.ok(!json.includes(`"${field}"`), field);
 
 // La fiche boutique reste utile, sans ses champs privés.
 assert.deepEqual(safe.shop, { name: "Chez A" });
+assert.deepEqual(safe.courier, { name: "Jo" });
 
 // Ce que l'acheteur paie reste visible.
 assert.equal(safe.productCents, 2000);

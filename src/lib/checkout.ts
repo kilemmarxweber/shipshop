@@ -601,7 +601,7 @@ export async function purchaseProduct(
     include: {
       product: true,
       shop: { select: { id: true, name: true, slug: true } },
-      courier: { select: ORDER_COURIER_SELECT },
+      courier: { select: { ...ORDER_COURIER_SELECT, shopId: true, companyId: true } },
       pickupReceipt: true,
     },
   });
@@ -736,7 +736,7 @@ export async function purchaseProduct(
     include: {
       product: true,
       shop: { select: { id: true, name: true, slug: true } },
-      courier: { select: ORDER_COURIER_SELECT },
+      courier: { select: { ...ORDER_COURIER_SELECT, shopId: true, companyId: true } },
       pickupReceipt: true,
       handover: true,
       deliveryEvents: { orderBy: { createdAt: "asc" } },
@@ -893,7 +893,7 @@ async function refundOrderInternal(
       product: true,
       shop: { select: { id: true, name: true, slug: true } },
       pickupReceipt: true,
-      courier: { select: ORDER_COURIER_SELECT },
+      courier: { select: { ...ORDER_COURIER_SELECT, shopId: true, companyId: true } },
     },
   });
 

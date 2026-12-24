@@ -56,6 +56,13 @@ function strip(order: Row): Row {
     for (const field of SHOP_PRIVATE_FIELDS) delete shop[field];
     safe.shop = shop;
   }
+  // Rattachements du livreur : utiles au serveur, pas à l’acheteur.
+  if (isRow(safe.courier)) {
+    const courier = { ...safe.courier };
+    delete courier.shopId;
+    delete courier.companyId;
+    safe.courier = courier;
+  }
   // Colis : les autres articles remis avec celui-ci.
   if (isRow(safe.handover) && Array.isArray(safe.handover.orders)) {
     safe.handover = {
