@@ -43,7 +43,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   }
 
   const closed = HANDOVER_CLOSED_STATUSES as readonly string[];
-  const open = orders.some((o) => !o.pickupReceipt?.redeemedAt && !closed.includes(o.status));
+  // Un article scanné n'a plus besoin du QR : il attend la confirmation.
+  const open = orders.some(
+    (o) => !o.pickupReceipt?.redeemedAt && !o.pickupReceipt?.scannedAt && !closed.includes(o.status),
+  );
   const byShop = new Map<string, typeof orders>();
   for (const order of orders) {
     byShop.set(order.shop.id, [...(byShop.get(order.shop.id) ?? []), order]);

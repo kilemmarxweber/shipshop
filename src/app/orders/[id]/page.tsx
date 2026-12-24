@@ -27,7 +27,8 @@ import {
 import { usePageBack } from "@/components/back-nav-context";
 import { useI18n } from "@/components/i18n-provider";
 import { PageLoader } from "@/components/page-loader";
-import { isTransitStepActive } from "@/lib/order-status-label";
+import { handoverState, orderRefreshMs, qrStillNeeded } from "@/lib/order-live";
+import { isTransitStepActive, orderStatusLabel } from "@/lib/order-status-label";
 import { ShopHoursNotice } from "@/components/shop-hours-notice";
 import type { ShopHoursFields } from "@/lib/shop-hours";
 import { Button } from "@/components/ui/button";
@@ -224,14 +225,25 @@ function OrderInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  // La boutique scanne sur son téléphone : la page relit seule, avant comme
+  // après le scan, et dès que l'onglet redevient visible.
+  const parcel = order?.handover?.orders.length ? order.handover.orders : order ? [order] : [];
+  const refreshMs = orderRefreshMs(parcel);
+  const needsQr = qrStillNeeded(parcel);
+
   useEffect(() => {
-    if (!session || !awaitingConfirm) return;
-    const t = setInterval(() => {
-      load().catch(() => undefined);
-    }, 4000);
-    return () => clearInterval(t);
+    if (!session || !refreshMs) return;
+    const pull = () => {
+      if (document.visibilityState === "visible") load().catch(() => undefined);
+    };
+    const t = setInterval(pull, refreshMs);
+    document.addEventListener("visibilitychange", pull);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", pull);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, awaitingConfirm, id]);
+  }, [session, refreshMs, id]);
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -353,7 +365,9 @@ function OrderInner() {
           order.status === "DELIVERED" ||
           order.status === "PICKED_UP"
             ? t("buy.sellerPaid")
-            : isTransitStepActive(order)
+            : awaitingConfirm
+              ? orderStatusLabel(t, "AWAITING_CONFIRM")
+              : isTransitStepActive(order)
               ? order.fulfillmentType === "PICKUP"
                 ? t("buy.readyPickup")
                 : t("buy.onTheWay")
@@ -384,9 +398,11 @@ function OrderInner() {
               : "border-border text-muted-foreground",
           )}
         >
-          {order.fulfillmentType === "PICKUP"
-            ? t("buy.readyPickup")
-            : t("buy.onTheWay")}
+          {awaitingConfirm && !handedOver
+            ? orderStatusLabel(t, "AWAITING_CONFIRM")
+            : order.fulfillmentType === "PICKUP"
+              ? t("buy.readyPickup")
+              : t("buy.onTheWay")}
         </div>
         <div
           className={cn(
@@ -415,16 +431,12 @@ function OrderInner() {
             <p className="mt-1 font-heading font-bold text-trust">
               {formatMoney(total)}
             </p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              Produit {formatMoney(order.productCents)}
-              {/* L'API n'envoie la commission qu'à la boutique. */}
-              {!isBuyer && order.saleFeeCents != null
-                ? ` · Vous encaissez ${formatMoney(Math.max(0, order.productCents - order.saleFeeCents))} · Commission ShipShop ${formatMoney(order.saleFeeCents)}`
-                : ""}
-              {order.shippingCents > 0
-                ? ` · Livraison ${formatMoney(order.shippingCents)}`
-                : ""}
-            </p>
+            {/* Vue vendeur : l'API n'envoie la commission qu'à la boutique. */}
+            {!isBuyer && order.saleFeeCents != null ? (
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {`Vous encaissez ${formatMoney(Math.max(0, order.productCents - order.saleFeeCents))} · Commission ShipShop ${formatMoney(order.saleFeeCents)}`}
+              </p>
+            ) : null}
           </div>
         </div>
         <div className="mt-3 space-y-1 text-xs text-muted-foreground">
@@ -534,7 +546,7 @@ function OrderInner() {
               QR de cet article
             </p>
           </div>
-          <p className="mb-4 text-[11px] text-muted-foreground">
+          <p className={cn("mb-4 text-[11px] text-muted-foreground", !needsQr && "hidden")}>
             Présentez ce QR chez {order.shop.name}. Une fois scanné et confirmé,
             ce produit est payé. Les autres boutiques gardent leur propre QR.
           </p>
@@ -547,7 +559,7 @@ function OrderInner() {
                 <>
                   <p className="mt-1 text-[11px] text-muted-foreground">
                     Confirmez que vous avez bien reçu le colis. Le statut boutique
-                    passera alors à livré (SUCCESS).
+                    passera alors à « terminé ».
                   </p>
                   <Button
                     className="mt-3 h-10 w-full cursor-pointer"
@@ -570,7 +582,7 @@ function OrderInner() {
             <p className="text-[11px] text-muted-foreground">
               Le code s’affiche uniquement chez l’acheteur.
             </p>
-          ) : !handedOver ? (
+          ) : !handedOver && needsQr ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={qrImageUrl(
@@ -582,7 +594,7 @@ function OrderInner() {
               height={220}
               className="mx-auto rounded-2xl bg-white p-3"
             />
-          ) : (
+          ) : !handedOver ? null : (
             <div className="rounded-2xl border border-trust/30 bg-trust/10 px-4 py-8 text-sm font-semibold text-trust">
               Remise confirmée
               <p className="mt-1 text-[11px] font-normal text-muted-foreground">
@@ -592,7 +604,7 @@ function OrderInner() {
               </p>
             </div>
           )}
-          {isBuyer ? (
+          {isBuyer && needsQr ? (
             <Link
               href={`/api/orders/${order.id}/receipt`}
               target="_blank"
@@ -604,11 +616,7 @@ function OrderInner() {
           {order.handover && order.handover.orders.length > 0 ? (
             <ul className="mt-4 space-y-2 text-left">
               {order.handover.orders.map((item) => {
-                const done =
-                  Boolean(item.pickupReceipt?.redeemedAt) ||
-                  ["DELIVERED", "PICKED_UP", "CANCELLED", "REFUNDED"].includes(
-                    item.status,
-                  );
+                const state = handoverState(item);
                 return (
                   <li
                     key={item.id}
@@ -624,7 +632,7 @@ function OrderInner() {
                       {item.product.title}
                     </p>
                     <span className="text-[10px] text-muted-foreground">
-                      {done ? "OK" : "À remettre"}
+                      {state === "done" ? "OK" : state === "scanned" ? "À confirmer" : "À remettre"}
                     </span>
                   </li>
                 );
@@ -700,7 +708,7 @@ function OrderInner() {
                   )}
                 </div>
                 <div className="pb-3">
-                  <p className="text-sm font-semibold">{e.status}</p>
+                  <p className="text-sm font-semibold">{orderStatusLabel(t, e.status)}</p>
                   {e.note && (
                     <p className="text-xs text-muted-foreground">{e.note}</p>
                   )}

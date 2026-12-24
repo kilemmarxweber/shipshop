@@ -209,6 +209,27 @@ async function main() {
     assertClean(await rider.call("GET", `/api/orders/${placed.order.id}`), "détail livreur");
   });
 
+  await step("QR du panier : retiré dès que l'article est scanné", async () => {
+    await buyer.call("POST", "/api/cart", { productId: product.id, quantity: 1 });
+    const cart = await buyer.call("POST", "/api/cart/checkout", {
+      contactPhone: "+243810000009",
+      fulfillmentType: "PICKUP",
+      idempotencyKey: `${tag}-cart-key`,
+    });
+    assertClean(cart, "POST /api/cart/checkout");
+    const orderIdInCart = cart.orders[0].id;
+    const checkoutId = (await buyer.call("GET", `/api/orders/${orderIdInCart}`)).order.checkoutId;
+    assert.ok(checkoutId, "pas de numéro de paiement : cas non vérifié");
+    const path = `/api/checkouts/${encodeURIComponent(checkoutId)}`;
+    const before = (await buyer.call("GET", path)).checkout;
+    assert.ok(before.qrPayload, "QR absent avant le scan");
+    await seller.call("POST", "/api/orders/confirm-handover", {
+      orderId: orderIdInCart,
+      qrPayload: before.qrPayload,
+    });
+    assert.equal((await buyer.call("GET", path)).checkout.qrPayload, "");
+  });
+
   await prisma.$disconnect();
   console.log(failed ? `${failed} échec(s)` : "tout passe");
   process.exit(failed ? 1 : 0);
