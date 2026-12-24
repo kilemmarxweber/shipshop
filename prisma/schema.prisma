@@ -4448,6 +4448,7 @@ model DeliveryMission {
   updatedAt  DateTime  @updatedAt
 
   assignments   MissionAssignment[]
+  offers        MissionOffer[]
   orders        Order[]             @relation("OrderMission")
   collectOrders Order[]             @relation("OrderCollect")
 
@@ -4459,6 +4460,8 @@ model DeliveryMission {
 
 /// Qui a été responsable d'une mission, et pourquoi il ne l'est plus.
 model MissionAssignment {
+  /// Rappel « vous pouvez céder la course » déjà envoyé.
+  cessionRemindedAt DateTime?
   id          String          @id @default(cuid())
   missionId   String
   mission     DeliveryMission @relation(fields: [missionId], references: [id], onDelete: Cascade)
@@ -4473,6 +4476,25 @@ model MissionAssignment {
   @@index([missionId, startedAt])
   @@index([courierId, startedAt])
   @@map("mission_assignment")
+}
+
+/// Course proposée à un autre livreur. Une seule en attente par mission (index partiel en SQL).
+model MissionOffer {
+  id            String          @id @default(cuid())
+  missionId     String
+  mission       DeliveryMission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  fromCourierId String
+  toCourierId   String
+  /// PENDING | ACCEPTED | DECLINED | EXPIRED | CANCELLED
+  status        String          @default("PENDING")
+  expiresAt     DateTime
+  createdAt     DateTime        @default(now())
+  decidedAt     DateTime?
+
+  @@index([missionId])
+  @@index([toCourierId, status])
+  @@index([status, expiresAt])
+  @@map("mission_offer")
 }
 
 /// Société de livraison annoncée à un acheteur : gardée le temps de payer.

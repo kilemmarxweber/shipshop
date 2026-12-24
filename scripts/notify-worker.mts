@@ -15,6 +15,7 @@
  * `--once` : un seul passage puis sortie (test, cron).
  */
 import "dotenv/config";
+import { runCessionJob } from "../src/lib/delivery/cession";
 import { runCourierRetryJob } from "../src/lib/delivery/courier-retry-job";
 import { purgeOldLocations } from "../src/lib/delivery/service";
 import { checkPushReceipts, processDueJobs } from "../src/lib/notify/engine";
@@ -59,6 +60,8 @@ async function tick() {
   }
   if (now - lastCourierRetry > COURIER_RETRY_INTERVAL_MS) {
     lastCourierRetry = now;
+    const cession = await runCessionJob();
+    if (cession.reminded || cession.expired) console.log("[notify-worker] cession", JSON.stringify(cession));
     const retry = await runCourierRetryJob();
     if (retry.checked) console.log("[notify-worker] courier retry", JSON.stringify(retry));
   }

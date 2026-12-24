@@ -4,6 +4,7 @@
  * les missions des autres.
  */
 import { collectPayload } from "@/lib/collect";
+import { courierCessions } from "@/lib/delivery/cession";
 import { collectAsOrders, MISSION_STATUS_LABEL, missionReference, missionStatus, type MissionStop } from "@/lib/delivery/mission";
 import { TRANSFERABLE } from "@/lib/delivery/mission-actions";
 import { currentStage } from "@/lib/delivery/stages";
@@ -15,6 +16,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 const OPEN = { status: { notIn: ["CANCELLED" as const, "REFUNDED" as const] } };
 
 export async function courierMissions(courier: { id: string; companyId: string | null }) {
+  const cessions = await courierCessions(courier);
   const [rows, transfers, settings] = await Promise.all([
     withDbRetry(() =>
       prisma.deliveryMission.findMany({
@@ -93,6 +95,12 @@ export async function courierMissions(courier: { id: string; companyId: string |
         shops: (row.stops as MissionStop[]).map((stop) => stop.name),
         canAccept: !row.acceptedAt && mine.some((order) => currentStage(order) === "ASSIGNED"),
         canRefuse: mine.every((order) => !order.courierPickedUpAt),
+        canCede:
+          cessions.lateMissionIds.has(row.id) &&
+          !cessions.offeredMissionIds.has(row.id) &&
+          mine.every((order) => !order.courierPickedUpAt),
+        /** Proposée à un autre livreur : reste la sienne jusqu'à son accord. */
+        offered: cessions.offeredMissionIds.has(row.id),
       },
     ];
   });
@@ -134,6 +142,7 @@ export async function courierMissions(courier: { id: string; companyId: string |
   return {
     missions,
     collects,
+    offers: cessions.offers,
     transfers: transfers
       .filter((order) => TRANSFERABLE.has(currentStage(order)))
       .map((order) => ({

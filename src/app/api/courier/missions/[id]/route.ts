@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { acceptMission, refuseMission } from "@/lib/delivery/mission-actions";
+import { cedeMission } from "@/lib/delivery/cession";
 import { DeliveryError } from "@/lib/delivery/service";
 import { getSession } from "@/lib/session";
 
-const schema = z.object({ action: z.enum(["accept", "refuse"]) });
+const schema = z.object({ action: z.enum(["accept", "refuse", "cede"]) });
 
-/** Le livreur accepte ou refuse sa mission, toutes boutiques comprises. */
+/** Le livreur accepte, refuse ou cède sa mission, toutes boutiques comprises. */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
@@ -17,6 +18,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (body.data.action === "accept") {
       await acceptMission(session.user.id, id);
       return NextResponse.json({ ok: true });
+    }
+    if (body.data.action === "cede") {
+      return NextResponse.json({ ok: true, ...(await cedeMission(session.user.id, id)) });
     }
     return NextResponse.json({ ok: true, ...(await refuseMission(session.user.id, id)) });
   } catch (error) {

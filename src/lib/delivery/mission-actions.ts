@@ -65,6 +65,8 @@ export const refusedBy = (assignments: { courierId: string; endReason: string | 
 export async function findMissionCourier(
   mission: Mission,
   excludeIds: string[],
+  /** Proposition à accepter dans l'application : il faut un compte. */
+  opts: { withAccount?: boolean } = {},
 ): Promise<{ proposal: CourierProposal | null; companyId: string | null }> {
   const order = openOrdersOf(mission)[0];
   const stops = mission.stops as MissionStop[];
@@ -82,7 +84,7 @@ export async function findMissionCourier(
     shopId: stops[0]!.shopId,
     zoneId: collect ? null : order.zoneId,
     excludeIds,
-    withAccount: collect,
+    withAccount: collect || opts.withAccount,
   };
   let companyId = collect ? null : order.deliveryCompanyId;
   let proposal = collect ? null : await findBestCourier({ ...request, companyId });

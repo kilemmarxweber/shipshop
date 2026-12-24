@@ -165,6 +165,7 @@ export async function GET() {
     jobs,
     collections: collectionsOf(courier.id, orders),
     missions: assigned.missions,
+    offers: assigned.offers,
     collects: assigned.collects,
     transfers: assigned.transfers,
     wallet: { currency, courierCents: getBucketCents(wallet, "COURIER", currency) },
