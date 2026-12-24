@@ -1,5 +1,6 @@
 import { hideSaleFees } from "@/lib/order-privacy";
 import { NextResponse } from "next/server";
+import { withSettlements } from "@/lib/seller-fees";
 import { cancelOrder } from "@/lib/checkout";
 import { TRACKED_STAGES, currentStage } from "@/lib/delivery/stages";
 import { cartOfOrder } from "@/lib/cart-handover";
@@ -147,8 +148,9 @@ export async function GET(
   };
   const complete = receipt ? { ...safe, pickupReceipt: receipt } : safe;
   // La part ShipShop n'est envoyée qu'à la boutique, jamais sur son propre achat.
-  const isSeller = !isBuyer && (await canStaffShop(session.user.id, order.shopId));
-  const full = isSeller ? complete : hideSaleFees(complete);
+  const isSeller =
+    order.buyerId !== session.user.id && (await canStaffShop(session.user.id, order.shopId));
+  const full = isSeller ? (await withSettlements([complete]))[0] : hideSaleFees(complete);
   return NextResponse.json({
     order:
       order.buyerId === session.user.id

@@ -354,6 +354,7 @@ function BuyProductSheetBody({
                   {/* « Vous encaissez… » : pour le vendeur seulement, jamais l'acheteur. */}
                   {session && product.shop.ownerUserId === session.user.id ? (
                     <VendorNetLine
+                      shopId={product.shop.id}
                       priceCents={product.priceCents}
                       currency={product.currency}
                       className="mt-1 text-[11px] leading-snug text-muted-foreground"

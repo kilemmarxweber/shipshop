@@ -12,7 +12,9 @@ import {
   Weight,
 } from "lucide-react";
 import { toast } from "sonner";
+import { SettlementLines } from "@/components/settlement-lines";
 import { authClient } from "@/lib/auth-client";
+import type { Settlement } from "@/lib/settlement";
 import { fetchJson } from "@/lib/fetch-json";
 import { ISSUE_TYPE_LABELS, qrImageUrl } from "@/lib/handover";
 import { formatEstimate, type WeightEstimate } from "@/lib/product-measures";
@@ -56,7 +58,8 @@ type OrderDetail = {
   escrowReleasedAt?: string | null;
   productCents: number;
   shippingCents: number;
-  saleFeeCents?: number;
+  /** Envoyé à la boutique seulement. */
+  settlement?: Settlement | null;
   totalCents: number;
   amountCents: number;
   fulfillmentType: "DELIVERY" | "PICKUP";
@@ -431,14 +434,13 @@ function OrderInner() {
             <p className="mt-1 font-heading font-bold text-trust">
               {formatMoney(total)}
             </p>
-            {/* Vue vendeur : l'API n'envoie la commission qu'à la boutique. */}
-            {!isBuyer && order.saleFeeCents != null ? (
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                {`Vous encaissez ${formatMoney(Math.max(0, order.productCents - order.saleFeeCents))} · Commission ShipShop ${formatMoney(order.saleFeeCents)}`}
-              </p>
-            ) : null}
           </div>
         </div>
+        {!isBuyer && order.settlement ? (
+          <div className="mt-3">
+            <SettlementLines settlement={order.settlement} />
+          </div>
+        ) : null}
         <div className="mt-3 space-y-1 text-xs text-muted-foreground">
           <p>
             Produit{" "}

@@ -32,6 +32,7 @@ const FORBIDDEN = [
   "passportPhotoUrl",
   "idFrontUrl",
   "idBackUrl",
+  "settlement",
 ];
 
 function assertClean(body: unknown, where: string) {
@@ -228,6 +229,48 @@ async function main() {
       qrPayload: before.qrPayload,
     });
     assert.equal((await buyer.call("GET", path)).checkout.qrPayload, "");
+  });
+
+  await step("vendeur : montant annoncé avant la remise = montant versé", async () => {
+    const placed = await buy({ idempotencyKey: `${tag}-settle-key` });
+    const id = placed.order.id as string;
+    const mine = async () =>
+      (await seller.call("GET", `/api/orders?shopId=${shop.id}`)).orders.find((o: { id: string }) => o.id === id);
+    const before = await mine();
+    assert.equal(before.settlement.status, "pending");
+    assert.equal(before.settlement.estimated, true);
+    assert.equal(before.settlement.grossCents, 5000);
+    assert.ok(before.settlement.commissionCents > 0, "commission absente avant la remise");
+    assert.equal(before.settlement.netCents, 5000 - before.settlement.commissionCents);
+    // Anciennes apps : le champ historique n'est plus à zéro.
+    assert.equal(before.saleFeeCents, before.settlement.commissionCents);
+
+    const code = (await buyer.call("GET", `/api/orders/${id}`)).order.pickupReceipt.qrPayload;
+    await seller.call("POST", "/api/orders/confirm-handover", { orderId: id, qrPayload: code });
+    await buyer.call("POST", `/api/orders/${id}/confirm-receipt`, {});
+
+    const after = await mine();
+    assert.equal(after.settlement.status, "available");
+    assert.equal(after.settlement.estimated, false);
+    assert.equal(after.settlement.netCents, before.settlement.netCents);
+    const credit = await prisma.walletTransaction.findFirstOrThrow({ where: { reference: `ESC-${id.slice(0, 8)}` } });
+    assert.equal(credit.amountCents, after.settlement.netCents, "portefeuille différent de l'affichage");
+    const detail = await seller.call("GET", `/api/orders/${id}`);
+    assert.deepEqual(detail.order.settlement, after.settlement);
+  });
+
+  await step("vendeur : une commande annulée n'annonce aucun gain", async () => {
+    const list = (await seller.call("GET", `/api/orders?shopId=${shop.id}`)).orders;
+    const cancelled = list.find((o: { status: string }) => o.status === "CANCELLED");
+    assert.ok(cancelled, "aucune commande annulée à vérifier");
+    assert.equal(cancelled.settlement.status, "refunded");
+    assert.equal(cancelled.settlement.netCents, 0);
+  });
+
+  await step("taux de commission : la boutique seule", async () => {
+    const rate = await seller.call("GET", `/api/shops/fee-rate?shopId=${shop.id}`);
+    assert.ok(rate.feeBps > 0);
+    await assert.rejects(buyer.call("GET", `/api/shops/fee-rate?shopId=${shop.id}`), /403/);
   });
 
   await prisma.$disconnect();

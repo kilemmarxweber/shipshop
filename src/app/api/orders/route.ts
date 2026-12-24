@@ -1,6 +1,7 @@
 import { hideBodySaleFees, hideSaleFees } from "@/lib/order-privacy";
 import { hideHandoverSecrets } from "@/lib/handover";
 import { NextResponse } from "next/server";
+import { withSettlements } from "@/lib/seller-fees";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { isInsufficientFunds, purchaseProduct } from "@/lib/checkout";
@@ -159,7 +160,7 @@ export async function GET(req: Request) {
         shopOrderCounts(where, OPEN),
       ]);
       return NextResponse.json({
-        orders: orders.map((order) => ({
+        orders: (await withSettlements(orders)).map((order) => ({
           ...hideHandoverSecrets(order),
           buyer: { ...order.buyer, phone: reachablePhone(order.buyer.phone) },
         })),
@@ -193,7 +194,7 @@ export async function GET(req: Request) {
         }),
       );
       return NextResponse.json({
-        orders: orders.map((order) => ({
+        orders: (await withSettlements(orders)).map((order) => ({
           ...hideHandoverSecrets(order),
           buyer: { ...order.buyer, phone: reachablePhone(order.buyer.phone) },
         })),

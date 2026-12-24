@@ -1,4 +1,6 @@
 "use client";
+import { SettlementLines } from "@/components/settlement-lines";
+import type { Settlement } from "@/lib/settlement";
 
 import { usePageBack } from "@/components/back-nav-context";
 import { ChangeCourierDialog } from "@/components/deliveries/change-courier-dialog";
@@ -23,7 +25,6 @@ import {
   notifyOrdersChanged,
 } from "@/lib/order-events";
 import { orderStatusLabel } from "@/lib/order-status-label";
-import { resolveSaleFeeCents } from "@/lib/platform-fee-math";
 import { SHIPMENT_STATUS_LABEL, type ShipmentStatus } from "@/lib/shipments/rules";
 import type { ShopHoursFields } from "@/lib/shop-hours";
 import { useRequireSession } from "@/lib/use-require-session";
@@ -46,6 +47,7 @@ type Order = {
   productCents?: number;
   saleFeeCents?: number;
   saleFeeBps?: number;
+  settlement?: Settlement | null;
   fulfillmentType: string;
   courierPickedUpAt?: string | null;
   /** Collecte entre boutiques : un livreur porte ce colis à la boutique qui expédie. */
@@ -323,13 +325,6 @@ function VendorOrders({ scan }: { scan: boolean }) {
     const shipment = o.handover?.shipment;
     const delivering =
       o.fulfillmentType === "DELIVERY" && !redeemed && !awaitingClient && !closed && !shipment;
-    const net =
-      o.productCents == null
-        ? null
-        : Math.max(
-            0,
-            o.productCents - resolveSaleFeeCents(o.productCents, o.saleFeeCents, o.saleFeeBps),
-          );
     return (
       <article key={o.id} className="flex flex-col gap-2.5 rounded-2xl border border-border bg-card p-3">
         <div className="flex gap-2.5">
@@ -367,8 +362,8 @@ function VendorOrders({ scan }: { scan: boolean }) {
                   : "Retrait en boutique"}{" "}
               ·{" "}
               {formatMoney(o.totalCents || o.amountCents)}
-              {net === null ? null : ` · net ${formatMoney(net)}`}
             </p>
+            {o.settlement ? <SettlementLines settlement={o.settlement} /> : null}
             {o.deliveryAddress ? (
               <p>{[o.deliveryCommune, o.deliveryAddress].filter(Boolean).join(" — ")}</p>
             ) : null}
