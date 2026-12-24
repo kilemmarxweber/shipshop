@@ -1,5 +1,7 @@
 "use client";
 
+import { mediaCoverUrl } from "@/lib/media";
+
 import { useI18n } from "@/components/i18n-provider";
 import { ShopPicker } from "@/components/shop-picker";
 import { authClient } from "@/lib/auth-client";
@@ -829,8 +831,8 @@ function AttentionOrderRow({ order }: { order: AttentionOrder }) {
       <div
         className="size-9 shrink-0 rounded-lg bg-cover bg-center bg-muted/40"
         style={
-          order.product.images[0]
-            ? { backgroundImage: `url(${order.product.images[0]})` }
+          mediaCoverUrl(order.product.images)
+            ? { backgroundImage: `url(${mediaCoverUrl(order.product.images)})` }
             : undefined
         }
       />

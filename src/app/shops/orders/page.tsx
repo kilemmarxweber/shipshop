@@ -1,4 +1,6 @@
 "use client";
+
+import { mediaCoverUrl } from "@/lib/media";
 import { variantLabel } from "@/lib/cart-variant";
 import { SettlementLines } from "@/components/settlement-lines";
 import type { Settlement } from "@/lib/settlement";
@@ -331,9 +333,9 @@ function VendorOrders({ scan }: { scan: boolean }) {
     return (
       <article key={o.id} className="flex flex-col gap-2.5 rounded-2xl border border-border bg-card p-3">
         <div className="flex gap-2.5">
-          {o.product.images[0] ? (
+          {mediaCoverUrl(o.product.images) ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={o.product.images[0]} alt="" className="size-12 shrink-0 rounded-xl object-cover" />
+            <img src={mediaCoverUrl(o.product.images) ?? undefined} alt="" className="size-12 shrink-0 rounded-xl object-cover" />
           ) : (
             <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-muted">
               <Package className="size-5 text-muted-foreground" />

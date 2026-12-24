@@ -1,5 +1,7 @@
 "use client";
 
+import { mediaCoverUrl } from "@/lib/media";
+
 import { variantLabel as orderVariant } from "@/lib/cart-variant";
 import { usePageBack } from "@/components/back-nav-context";
 import { useI18n } from "@/components/i18n-provider";
@@ -301,8 +303,8 @@ export default function OrdersPage() {
                     <div
                       className="size-11 shrink-0 rounded-xl bg-surface-2 bg-cover bg-center"
                       style={
-                        row.product.images[0]
-                          ? { backgroundImage: `url(${row.product.images[0]})` }
+                        mediaCoverUrl(row.product.images)
+                          ? { backgroundImage: `url(${mediaCoverUrl(row.product.images)})` }
                           : undefined
                       }
                     />
@@ -358,8 +360,8 @@ export default function OrdersPage() {
                   <div
                     className="size-11 shrink-0 rounded-xl bg-surface-2 bg-cover bg-center"
                     style={
-                      o.product.images[0]
-                        ? { backgroundImage: `url(${o.product.images[0]})` }
+                      mediaCoverUrl(o.product.images)
+                        ? { backgroundImage: `url(${mediaCoverUrl(o.product.images)})` }
                         : undefined
                     }
                   />

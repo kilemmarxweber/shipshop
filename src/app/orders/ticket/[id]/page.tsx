@@ -1,5 +1,7 @@
 "use client";
 
+import { mediaCoverUrl } from "@/lib/media";
+
 import { variantLabel } from "@/lib/cart-variant";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -135,7 +137,7 @@ export default function ShopTicketPage() {
                   <div
                     className="size-10 shrink-0 rounded-lg bg-cover bg-center"
                     style={{
-                      backgroundImage: `url(${item.product.images[0] ?? ""})`,
+                      backgroundImage: `url(${mediaCoverUrl(item.product.images) ?? ""})`,
                     }}
                   />
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold">

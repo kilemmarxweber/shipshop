@@ -1,5 +1,7 @@
 "use client";
 
+import { mediaCoverUrl } from "@/lib/media";
+
 import { variantLabel } from "@/lib/cart-variant";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -379,7 +381,7 @@ export default function CartPage() {
                       href={`/product/${item.product.id}`}
                       className="size-14 shrink-0 rounded-xl bg-cover bg-center"
                       style={{
-                        backgroundImage: `url(${item.product.images[0]})`,
+                        backgroundImage: `url(${mediaCoverUrl(item.product.images)})`,
                       }}
                     />
                     <div className="min-w-0 flex-1">

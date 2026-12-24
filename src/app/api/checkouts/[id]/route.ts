@@ -1,3 +1,4 @@
+import { mediaCoverUrl } from "@/lib/media";
 import { variantLabel } from "@/lib/cart-variant";
 import { NextResponse } from "next/server";
 import { cartCode, cartOrderIds, cartQrPayload } from "@/lib/cart-handover";
@@ -85,7 +86,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         orders: list.map((o) => ({
           id: o.id,
           title: [o.product.title, variantLabel(o)].filter(Boolean).join(" · "),
-          image: o.product.images[0] ?? null,
+          image: mediaCoverUrl(o.product.images),
           currency: o.product.currency,
           fulfillmentType: o.fulfillmentType,
           status: o.status,

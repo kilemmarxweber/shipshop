@@ -3,6 +3,7 @@
  * article, mode, livreur, commune, montants, tampon « colis reçu ».
  * Seule la commune figure (pas l'adresse) : le reçu peut être partagé.
  */
+import { mediaCoverUrl } from "@/lib/media";
 import { variantLabel } from "@/lib/cart-variant";
 import { escapeHtml } from "@/lib/export-doc";
 import { formatMoney } from "@/lib/money";
@@ -141,7 +142,7 @@ export function receiptFromOrder(order: ReceiptOrder): ReceiptData {
     ref: orderRef(order.id),
     shopName: order.shop.name,
     productTitle: [order.product.title, variantLabel(order)].filter(Boolean).join(" · "),
-    productImage: order.product.images.find((url) => !/\.(mp4|webm|mov|m3u8)(\?|$)/i.test(url)) ?? null,
+    productImage: mediaCoverUrl(order.product.images),
     mode: order.fulfillmentType === "PICKUP" ? "PICKUP" : "DELIVERY",
     productCents: product,
     shippingCents: shipping,

@@ -1,5 +1,7 @@
 "use client";
 
+import { mediaCoverUrl } from "@/lib/media";
+
 import { variantLabel } from "@/lib/cart-variant";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -430,7 +432,7 @@ function OrderInner() {
         <div className="flex gap-3">
           <div
             className="size-14 rounded-xl bg-cover bg-center"
-            style={{ backgroundImage: `url(${order.product.images[0]})` }}
+            style={{ backgroundImage: `url(${mediaCoverUrl(order.product.images)})` }}
           />
           <div className="min-w-0 flex-1">
             <p className="font-semibold">{order.product.title}</p>
@@ -635,7 +637,7 @@ function OrderInner() {
                     <div
                       className="size-9 shrink-0 rounded-lg bg-cover bg-center"
                       style={{
-                        backgroundImage: `url(${item.product.images[0] ?? ""})`,
+                        backgroundImage: `url(${mediaCoverUrl(item.product.images) ?? ""})`,
                       }}
                     />
                     <p className="min-w-0 flex-1 truncate text-xs font-semibold">
