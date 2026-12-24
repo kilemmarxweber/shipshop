@@ -9,6 +9,9 @@ import {
   type CompressVariant,
 } from "@/lib/media";
 
+/** Côté le plus long d'une photo produit enregistrée. */
+const PRODUCT_PHOTO_MAX_SIDE = 1920;
+
 function boundsFor(variant: CompressVariant) {
   if (variant === "avatar") {
     return { width: AVATAR_MAX_EDGE, height: AVATAR_MAX_EDGE };
@@ -52,13 +55,15 @@ export async function compressImageBuffer(
     return { buffer: input, ext: isWebp ? "webp" : "jpg" };
   }
 
-  // Produit mur d’accueil : canvas 9:16, produit entier (pas de coupe G/D).
+  // Photo produit : proportions d'origine gardées, jamais de bandes dans le
+  // fichier (côté le plus long à 1920 px au plus). L'affichage cadre : en
+  // hauteur ou carrée = plein écran, en largeur = entière sur fond flou.
   if (variant === "product") {
     const wall = sharp(input, { failOn: "none" }).rotate().resize({
-      width: 1080,
-      height: 1920,
-      fit: "contain",
-      background: { r: 14, g: 14, b: 20, alpha: 1 },
+      width: PRODUCT_PHOTO_MAX_SIDE,
+      height: PRODUCT_PHOTO_MAX_SIDE,
+      fit: "inside",
+      withoutEnlargement: true,
       kernel: sharp.kernel.cubic,
     });
 

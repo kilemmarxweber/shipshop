@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, History, Rocket, Save, Settings2 } from "lucide-react";
+import { History, Rocket, Save, Settings2 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { formatMoney } from "@/lib/utils";
@@ -195,9 +194,6 @@ export default function BoostAdminPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-4 py-5">
       <div>
-        <Link href="/shops" className="mb-2 inline-flex items-center gap-1 text-xs text-primary">
-          <ArrowLeft className="size-3" /> Boutiques
-        </Link>
         <h1 className="flex items-center gap-2 font-heading text-xl font-bold">
           <Rocket className="size-5 text-primary" /> ShipBoost — supervision
         </h1>

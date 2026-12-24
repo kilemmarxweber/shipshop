@@ -12,11 +12,11 @@ import { notifyCourierJob, notifyOrderEvent } from "@/lib/messaging/notify";
 import { formatMoney, shopFxRates } from "@/lib/money";
 import { notifyCourierRemoved, scheduleNotice } from "@/lib/notify/order-notices";
 import { writeAudit } from "@/lib/payments/ledger";
-import { deliveryShortfall, refundFinalDelivery } from "@/lib/shipments/money";
+import { addShipmentEvent, deliveryShortfall, refundFinalDelivery, type Tx } from "@/lib/shipments/money";
 import { notifyShipment } from "@/lib/shipments/notices";
 import { OPEN_PARTNER } from "@/lib/shipments/open-partner";
 import { courierChoices, deliveryOffer } from "@/lib/shipments/partner";
-import { act, lastMile, moveOrders, openOrders, ShipmentError, type Who } from "@/lib/shipments/service";
+import { act, lastMile, moveOrders, openOrders, reload, ShipmentError, siblingsOf, type Who } from "@/lib/shipments/service";
 
 /** L'équipe confie le colis à un partenaire, ou le laisse au transporteur (null). */
 export async function setPartner(who: Who, input: { partnerId: string | null }) {
@@ -67,6 +67,23 @@ export async function partnerReceive(who: Who, input: { note: string | null }) {
   return result;
 }
 
+/** Les colis du même achat déjà chez ce partenaire partent avec la même livraison. */
+async function joinSiblings(tx: Tx, shipment: Parameters<typeof siblingsOf>[1]) {
+  const siblings = (await siblingsOf(tx, shipment)).filter((row) => row.status === "AT_PARTNER");
+  if (!siblings.length) return shipment;
+  const ids = siblings.map((row) => row.id);
+  await tx.shipment.updateMany({
+    where: { OR: [{ id: { in: ids } }, { leadId: { in: ids } }], status: "AT_PARTNER" },
+    data: { leadId: shipment.id },
+  });
+  await addShipmentEvent(tx, {
+    shipmentId: shipment.id,
+    type: "GROUPED",
+    note: `Livraison commune avec ${siblings.map((row) => row.shop.name).join(", ")}`,
+  });
+  return reload(tx, shipment.id);
+}
+
 /**
  * Le client paie sa livraison à domicile, au prix qu'il a vu. La somme est
  * gardée dans la commande jusqu'à ce que le livreur prenne le colis.
@@ -81,16 +98,18 @@ export async function requestDelivery(who: Who, input: { cents: number; currency
         ["TO_DELIVER", "DELIVERING"].includes(shipment.status) &&
         openOrders(shipment).reduce((sum, order) => sum + order.shippingCents, 0) === input.cents,
     },
-    async ({ tx, shipment, userId, audit, log }) => {
-      const offer = await deliveryOffer(lastMile(shipment));
+    async ({ tx, shipment: alone, userId, audit, log }) => {
+      const offer = await deliveryOffer(lastMile(alone));
       if (!offer) throw new ShipmentError(409, "La livraison à domicile n'est plus disponible : viens chercher ton colis au point de retrait");
       if (offer.cents !== input.cents || offer.currency !== input.currency) {
         throw new ShipmentError(409, "Le prix de la livraison a changé : vérifie le nouveau montant");
       }
+      const shipment = await joinSiblings(tx, alone);
       const orders = openOrders(shipment);
       // Un article dont une livraison a été versée puis rendue ne peut pas en porter une autre :
       // ShipShop n'enregistre sa part qu'une fois par article.
-      const order = orders.find((row) => !row.platformFees.length);
+      // Envoi groupé : la course est portée par un article dans la devise du prix annoncé.
+      const order = orders.find((row) => !row.platformFees.length && row.product.currency === offer.currency);
       if (!order) {
         throw new ShipmentError(
           409,
@@ -135,6 +154,9 @@ export async function requestDelivery(who: Who, input: { cents: number; currency
   }
   return result;
 }
+
+/** Nouvelle course : l'étiquette doit être rescannée. */
+const LABEL_UNSCANNED = { scannedAt: null, scannedByCourierId: null, scanMethod: null };
 
 const NO_COURIER = {
   courierId: null,
@@ -183,6 +205,7 @@ export async function cancelDelivery(who: Who, input: { note: string | null }) {
           where: { id: order.id },
           data: { ...NO_COURIER, status: "OUT_FOR_DELIVERY", deliveryStage: null, deliveryStageAt: new Date() },
         });
+        await tx.parcelLabel.updateMany({ where: { orderId: order.id }, data: LABEL_UNSCANNED });
       }
       await tx.shipment.update({ where: { id: shipment.id }, data: { status: "AT_PARTNER" } });
     },
@@ -229,6 +252,7 @@ export async function assignCourier(who: Who, input: { courierId: string }) {
             etaAt: choice.etaAt,
           },
         });
+        await tx.parcelLabel.updateMany({ where: { orderId: order.id }, data: LABEL_UNSCANNED });
         await tx.deliveryEvent.create({
           data: {
             orderId: order.id,

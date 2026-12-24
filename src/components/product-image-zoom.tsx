@@ -10,6 +10,15 @@ const MIN_SCALE = 1;
 const MAX_SCALE = 4.5;
 const TAP_PX = 10;
 
+/**
+ * Photos à zoomer : jamais une vidéo ni sa vignette (une vidéo se regarde
+ * telle quelle, sans zoom).
+ */
+export function zoomablePhotoUrls(images: string[]) {
+  const posters = new Set(images.filter((url) => isVideoUrl(url)).map(videoPosterUrl));
+  return images.filter((url, i) => !isVideoUrl(url) && !posters.has(url) && images.indexOf(url) === i);
+}
+
 export function inspectImageUrls(images: string[]) {
   const out: string[] = [];
   for (const url of images) {
@@ -222,7 +231,7 @@ export function ProductImageZoom({
   taking,
   trigger = "pane",
 }: Props) {
-  const stills = useMemo(() => inspectImageUrls(images), [images]);
+  const stills = useMemo(() => zoomablePhotoUrls(images), [images]);
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);
   const src = stills[Math.min(index, Math.max(0, stills.length - 1))] ?? null;

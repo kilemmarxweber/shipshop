@@ -205,7 +205,7 @@ export default function SettingsRootPage() {
         />
       </SettingsCard>
       <p className="mt-1 text-center text-[11px] text-muted-foreground">
-        ShipShop · Kinshasa
+        ShipShop
       </p>
 
       <Dialog

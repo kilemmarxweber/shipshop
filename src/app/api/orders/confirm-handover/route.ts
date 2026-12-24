@@ -2,8 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
   HANDOVER_CLOSED_STATUSES,
+  hideHandoverSecrets,
   parseHandoverQrPayload,
 } from "@/lib/handover";
+import { cartCode, cartOfOrder, cartOrderIds } from "@/lib/cart-handover";
+import { takeDistributedRateLimit } from "@/lib/security/rate-limit";
 import {
   notifyBuyerConfirmInApp,
   notifyOrderEvent,
@@ -32,6 +35,17 @@ async function assertCanScanHandover(
   return canStaffShop(userId, shopId);
 }
 
+const WRONG_PARCEL =
+  "Ce code appartient à un autre colis : vérifiez le nom et l'article avant de remettre";
+
+/** « cs-ab12cd-9f3e », « AB12CD9F3E » → formes exactes enregistrées. */
+function codeForms(typed: string) {
+  const body = typed.replace(/[^A-Z0-9]/g, "").replace(/^CS/, "");
+  if (body.length === 6) return `CS-${body}`;
+  if (body.length === 10) return `CS-${body.slice(0, 6)}-${body.slice(6)}`;
+  return typed;
+}
+
 function isClosed(status: string) {
   return (HANDOVER_CLOSED_STATUSES as readonly string[]).includes(status);
 }
@@ -43,13 +57,79 @@ type PendingOrder = {
   pickupReceipt: { scannedAt: Date | null; redeemedAt: Date | null } | null;
 };
 
-function pendingItems(orders: PendingOrder[]) {
+function pendingItems<T extends PendingOrder>(orders: T[]) {
   return orders.filter(
     (o) =>
       !isClosed(o.status) &&
       !o.pickupReceipt?.redeemedAt &&
       !o.pickupReceipt?.scannedAt,
   );
+}
+
+/**
+ * QR du panier : seuls les articles que CE compte peut remettre (sa boutique,
+ * ou les courses dont il est le livreur). Les autres boutiques ne sont ni
+ * montrées ni touchées.
+ */
+async function scanCart(input: {
+  checkoutId: string;
+  code: string;
+  orderId?: string;
+  userId: string;
+  note?: string;
+}) {
+  if (input.code !== cartCode(input.checkoutId)) {
+    return NextResponse.json({ error: "QR panier invalide" }, { status: 400 });
+  }
+  const ids = await cartOrderIds(input.checkoutId);
+  const orders = await withDbRetry(() =>
+    prisma.order.findMany({
+      where: { id: { in: ids } },
+      include: {
+        product: { select: { title: true, images: true } },
+        shop: { select: { id: true, name: true } },
+        pickupReceipt: true,
+        courier: { select: { userId: true } },
+        handover: { select: { shipment: { select: { id: true } } } },
+      },
+      orderBy: { createdAt: "asc" },
+    }),
+  );
+  const staffed = new Set<string>();
+  for (const shopId of new Set(orders.map((o) => o.shopId))) {
+    if (await canStaffShop(input.userId, shopId)) staffed.add(shopId);
+  }
+  const mine = orders.filter((o) =>
+    // Entre villes, seul le livreur du partenaire remet : pas la boutique.
+    o.courier?.userId === input.userId ? true : staffed.has(o.shopId) && !o.handover?.shipment,
+  );
+  if (mine.length === 0) {
+    return NextResponse.json(
+      { error: "Aucun article de ce panier n'est à remettre par votre boutique" },
+      { status: 403 },
+    );
+  }
+  const pending = pendingItems(mine);
+  if (input.orderId && !pending.some((o) => o.id === input.orderId)) {
+    return NextResponse.json({ error: WRONG_PARCEL }, { status: 422 });
+  }
+  if (pending.length === 0) {
+    return NextResponse.json({
+      handoverCompleted: true,
+      message: "Vos articles de ce panier sont déjà remis ou annulés",
+    });
+  }
+  const chosen = input.orderId ?? (pending.length === 1 ? pending[0].id : null);
+  if (!chosen) {
+    const shops = new Set(pending.map((o) => o.shop.name));
+    return NextResponse.json({
+      needsItem: true,
+      shopName: shops.size === 1 ? pending[0].shop.name : null,
+      items: pending.map((o) => ({ id: o.id, title: o.product.title, images: o.product.images })),
+      message: "Choisis l’article que tu remets maintenant",
+    });
+  }
+  return scanOrder({ orderId: chosen, userId: input.userId, note: input.note, fromQr: true });
 }
 
 async function scanOrder(input: {
@@ -67,7 +147,7 @@ async function scanOrder(input: {
         shop: { select: { id: true, name: true } },
         buyer: { select: { id: true, name: true } },
         courier: { select: { userId: true } },
-        handover: { include: { shipment: { select: { id: true, status: true } } } },
+        handover: { include: { shipment: { select: { id: true, leadId: true, status: true } } } },
       },
     }),
   );
@@ -96,6 +176,26 @@ async function scanOrder(input: {
     return NextResponse.json({ error: SHIPMENT_ORDER_ERROR }, { status: 409 });
   }
 
+  // Livraison : le livreur ne remet que ce qu'il a retiré (étiquette scannée),
+  // et la boutique ne valide pas un colis qui est entre ses mains.
+  if (order.fulfillmentType === "DELIVERY" && order.courier?.userId) {
+    if (byCourier && !order.courierPickedUpAt) {
+      return NextResponse.json(
+        {
+          error: "Scannez d'abord l'étiquette du colis à la boutique",
+          code: "PARCEL_SCAN_REQUIRED",
+        },
+        { status: 422 },
+      );
+    }
+    if (!byCourier && order.courierPickedUpAt) {
+      return NextResponse.json(
+        { error: "Ce colis est chez le livreur : lui seul valide la remise" },
+        { status: 422 },
+      );
+    }
+  }
+
   if (order.pickupReceipt.redeemedAt) {
     return NextResponse.json(
       { error: "Livraison déjà confirmée par le client", alreadyRedeemed: true },
@@ -113,7 +213,7 @@ async function scanOrder(input: {
   if (order.pickupReceipt.scannedAt || order.status === "AWAITING_CONFIRM") {
     return NextResponse.json({
       status: "AWAITING_CONFIRM",
-      order,
+      order: hideHandoverSecrets(order),
       message:
         "Article déjà scanné — en attente de confirmation du client dans Chip Shop",
     });
@@ -122,14 +222,28 @@ async function scanOrder(input: {
   const updated = await withDbRetry(() =>
     prisma.$transaction(async (tx) => {
       if (shipment) {
-        await lockShipment(tx, shipment.id);
+        await lockShipment(tx, shipment.leadId ?? shipment.id);
         const now = await tx.shipment.findUniqueOrThrow({ where: { id: shipment.id }, select: { status: true } });
         if (now.status !== "DELIVERING") throw new Error(SHIPMENT_ORDER_ERROR);
       }
-      await tx.pickupReceipt.update({
-        where: { id: order.pickupReceipt!.id },
-        data: { scannedAt: new Date() },
+      // Verrou sur la commande (comme l'annulation) : jamais de remise sur une
+      // commande annulée entre-temps, ni deux scans du même article.
+      const open = await tx.order.updateMany({
+        where: {
+          id: order.id,
+          status: { notIn: [...HANDOVER_CLOSED_STATUSES, "AWAITING_CONFIRM"] },
+        },
+        data: { updatedAt: new Date() },
       });
+      const claimed = open.count
+        ? await tx.pickupReceipt.updateMany({
+            where: { id: order.pickupReceipt!.id, scannedAt: null, redeemedAt: null },
+            data: { scannedAt: new Date() },
+          })
+        : { count: 0 };
+      if (claimed.count !== 1) {
+        throw new Error("La commande vient de changer : actualisez avant de remettre");
+      }
 
       const next = await tx.order.update({
         where: { id: order.id },
@@ -158,7 +272,11 @@ async function scanOrder(input: {
 
       await maybeCompleteShopHandover(tx, order.handoverId);
       if (shipment) {
-        await recordCourierStep(tx, { shipmentId: shipment.id, action: "scan", actorUserId: input.userId });
+        await recordCourierStep(tx, {
+          shipmentId: shipment.leadId ?? shipment.id,
+          action: "scan",
+          actorUserId: input.userId,
+        });
       }
 
       return next;
@@ -190,7 +308,7 @@ async function scanOrder(input: {
   ).length;
 
   return NextResponse.json({
-    order: updated,
+    order: hideHandoverSecrets(updated),
     status: "AWAITING_CONFIRM",
     remaining,
     handoverCompleted: remaining === 0,
@@ -212,6 +330,19 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 
+  // Freine la recherche de codes au hasard.
+  const limited = await takeDistributedRateLimit(
+    `handover:${session.user.id}`,
+    60,
+    10 * 60 * 1000,
+  );
+  if (!limited.allowed) {
+    return NextResponse.json(
+      { error: "Trop d’essais, réessayez dans quelques minutes" },
+      { status: 429, headers: { "Retry-After": String(limited.retryAfterSec) } },
+    );
+  }
+
   try {
     const body = schema.parse(await req.json());
     let orderId = body.orderId;
@@ -223,8 +354,25 @@ export async function POST(req: Request) {
 
     if (parsed) {
       code = parsed.c;
+      if (parsed.v === 3) {
+        return scanCart({
+          checkoutId: parsed.k!,
+          code: parsed.c,
+          orderId,
+          userId: session.user.id,
+          note: body.note,
+        });
+      }
       if (parsed.v === 2) handoverId = parsed.g;
-      else orderId = parsed.o;
+      else {
+        // L'écran annonce une commande, le QR en désigne une autre.
+        if (orderId && orderId !== parsed.o) {
+          return NextResponse.json({ error: WRONG_PARCEL }, { status: 422 });
+        }
+        orderId = parsed.o;
+      }
+    } else if (code) {
+      code = codeForms(code);
     }
 
     if (handoverId && code) {
@@ -261,8 +409,12 @@ export async function POST(req: Request) {
         ? null
         : await withDbRetry(() =>
             prisma.order.findMany({
-              where: { handoverId: handover.id, courier: { userId: session.user.id } },
-              select: { id: true },
+              where: {
+                courier: { userId: session.user.id },
+                // Envoi groupé : le même livreur porte aussi les colis rattachés.
+                handover: { OR: [{ id: handover.id }, { shipment: { lead: { handoverId: handover.id } } }] },
+              },
+              include: { product: { select: { title: true, images: true } }, pickupReceipt: true },
             }),
           );
       if (carried && carried.length === 0) {
@@ -271,16 +423,13 @@ export async function POST(req: Request) {
           { status: 403 },
         );
       }
-      if (handover.completedAt) {
+      const pending = pendingItems(carried ?? handover.orders);
+      if (handover.completedAt && pending.length === 0) {
         return NextResponse.json({
           handoverCompleted: true,
           message: "QR boutique déjà terminé — tous les articles sont remis ou annulés",
         });
       }
-
-      const pending = pendingItems(handover.orders).filter(
-        (o) => !carried || carried.some((c) => c.id === o.id),
-      );
       if (pending.length === 0) {
         return NextResponse.json({
           handoverCompleted: true,
@@ -288,6 +437,9 @@ export async function POST(req: Request) {
         });
       }
 
+      if (orderId && !pending.some((o) => o.id === orderId)) {
+        return NextResponse.json({ error: WRONG_PARCEL }, { status: 422 });
+      }
       const chosen =
         orderId && pending.some((o) => o.id === orderId)
           ? orderId
@@ -372,6 +524,14 @@ export async function POST(req: Request) {
       }
     }
 
+    // Code d'article saisi seul (la boutique ne le connaît pas d'avance).
+    if (!orderId && code) {
+      const receipt = await withDbRetry(() =>
+        prisma.pickupReceipt.findUnique({ where: { code }, select: { orderId: true } }),
+      );
+      orderId = receipt?.orderId;
+    }
+
     if (!orderId || !code) {
       return NextResponse.json(
         { error: "orderId + code, ou qrPayload requis" },
@@ -395,7 +555,10 @@ export async function POST(req: Request) {
       order.handover?.code ?? order.pickupReceipt.code
     ).toUpperCase();
     const itemCode = order.pickupReceipt.code.toUpperCase();
-    if (code !== expected && code !== itemCode) {
+    // QR panier : article choisi après le scan.
+    const checkoutId = code.startsWith("CT-") ? await cartOfOrder(order.id, order.buyerId) : null;
+    const fromCart = checkoutId != null && code === cartCode(checkoutId);
+    if (code !== expected && code !== itemCode && !fromCart) {
       return NextResponse.json({ error: "Code QR / reçu invalide" }, { status: 400 });
     }
 

@@ -4,6 +4,8 @@ import { AuthInline } from "@/components/auth-inline";
 import { usePageBack } from "@/components/back-nav-context";
 import { CurrencyPicker } from "@/components/currency-picker";
 import { FeedSoundtrackPlayer } from "@/components/feed-soundtrack-player";
+import { soundOf } from "@/lib/video-mix/client";
+import { SoundCredit } from "@/components/sound-credit";
 import { FoxDispatchOverlay } from "@/components/fox-dispatch-overlay";
 import { FulfillmentForm, type FulfillmentState } from "@/components/fulfillment-form";
 import { useI18n } from "@/components/i18n-provider";
@@ -14,8 +16,9 @@ import { PageLoader } from "@/components/page-loader";
 import { ProductCommentsSheet } from "@/components/product-comments-sheet";
 import { ProductCommerceTools } from "@/components/product-commerce-tools";
 import { ProductImageCarousel } from "@/components/product-image-carousel";
+import { LongVideoCard } from "@/components/video/long-video-card";
 import { ProductLongVideoSection } from "@/components/video/long-video-player";
-import { ProductImageZoom } from "@/components/product-image-zoom";
+import { ProductImageZoom, zoomablePhotoUrls } from "@/components/product-image-zoom";
 import { ProductPriceTag } from "@/components/product-price-tag";
 import { ReportButton } from "@/components/report-button";
 import { ShareMenu } from "@/components/share-menu";
@@ -81,6 +84,10 @@ type Product = ProductMeasures & {
   category: string;
   images: string[];
   imageMotions?: string[];
+
+  /** Vidéo produit faite à partir des photos (recette jouée en direct). */
+
+  montage?: unknown;
   colors: string[];
   sizes: string[];
   location: string | null;
@@ -251,8 +258,6 @@ function ProductInner() {
     const { res, data } = await fetchJson<{
       liked?: boolean;
       likesCount?: number;
-      notified?: boolean;
-      messageRemoved?: boolean;
       error?: string;
     }>(`/api/products/${product.id}/like`, { method });
 
@@ -271,12 +276,6 @@ function ProductInner() {
           }
         : prev,
     );
-
-    if (data?.liked && data.notified) {
-      toast.success("Like envoyé au vendeur");
-    } else if (data && !data.liked && data.messageRemoved) {
-      toast.success("Like retiré — message vendeur annulé");
-    }
   }
 
   const isOwner = Boolean(product?.canManage);
@@ -637,16 +636,23 @@ function ProductInner() {
             fit="contain"
             className="aspect-[4/5] w-full max-h-[min(78dvh,720px)] bg-[#0E0E14]"
             intervalMs={2800}
-            hasSoundtrack={Boolean(product.soundtrack?.audioUrl)}
-            clipMs={product.soundtrack?.audioUrl ? appConfig.clipMs : undefined}
+            hasSoundtrack={Boolean(soundOf(product))}
+            clipMs={soundOf(product) ? appConfig.clipMs : undefined}
             motions={product.imageMotions}
+
+            montage={product.montage}
+
+            montageLogoUrl={product.shop.logoUrl ?? null}
             onDoubleLike={() => {
               if (!product.likedByMe) void toggleLike();
             }}
           />
-          <p className="pointer-events-none absolute top-3 left-3 z-20 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-bold text-white">
-            Contain · proportions gardées
-          </p>
+          {zoomablePhotoUrls(product.images).length > 0 ? (
+            // Photos entières ; une vidéo, elle, remplit la carte (sans zoom).
+            <p className="pointer-events-none absolute top-3 left-3 z-20 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-bold text-white">
+              Contain · proportions gardées
+            </p>
+          ) : null}
           <ProductImageZoom
             images={product.images}
             alt={product.title}
@@ -659,15 +665,17 @@ function ProductInner() {
             remaining={product.quantity}
             taking={1}
           />
-          {product.soundtrack?.audioUrl ? (
+          {soundOf(product) ? (
             <FeedSoundtrackPlayer
-              audioUrl={product.soundtrack.audioUrl}
+              audioUrl={soundOf(product)!}
               startMs={product.soundtrackStartMs}
               sound={DEFAULT_VIDEO_SOUND}
               active
             />
           ) : null}
         </div>
+
+        <SoundCredit soundtrackId={product.soundtrack?.id} />
 
         <ProductStats
           views={product.viewsCount ?? 0}
@@ -839,6 +847,7 @@ function ProductInner() {
 
         {/* Vidéo longue de l'article (prête et servie) */}
         <ProductLongVideoSection productId={product.id} />
+        {isOwner ? <LongVideoCard productId={product.id} /> : null}
 
         {product.description ? (
           <section className="rounded-2xl border border-border bg-surface p-4">

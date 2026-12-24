@@ -245,6 +245,7 @@ export const YOUR_SHOP: Record<UserLocale, string> = {
 };
 
 const INCIDENT_LABEL_EN: Record<string, string> = {
+  MISSING_PARCEL: "missing parcel",
   CUSTOMER_ABSENT: "customer absent",
   WRONG_ADDRESS: "address not found",
   PACKAGE_DAMAGED: "damaged parcel",
@@ -255,6 +256,7 @@ const INCIDENT_LABEL_EN: Record<string, string> = {
 };
 
 const INCIDENT_LABEL_PT: Record<string, string> = {
+  MISSING_PARCEL: "encomenda em falta",
   CUSTOMER_ABSENT: "cliente ausente",
   WRONG_ADDRESS: "morada não encontrada",
   PACKAGE_DAMAGED: "encomenda danificada",
@@ -273,6 +275,7 @@ export function incidentLabel(type: string | null | undefined, locale = "fr") {
 }
 
 export const INCIDENT_LABEL_FR: Record<string, string> = {
+  MISSING_PARCEL: "colis manquant",
   CUSTOMER_ABSENT: "client absent",
   WRONG_ADDRESS: "adresse introuvable",
   PACKAGE_DAMAGED: "colis endommagé",

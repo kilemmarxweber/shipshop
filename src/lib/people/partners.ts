@@ -6,10 +6,25 @@
  * Rien n'est supprimé : retirer un livreur ne touche ni son compte ni ses
  * courses ; terminer un partenariat garde livreurs et historique.
  */
+import { MAX_WEIGHT_GRAMS, VEHICLE_TYPES } from "@/lib/delivery/vehicle";
 import { z } from "zod";
+import {
+  afterAccountCreated,
+  attachCourierAccount,
+  createAccountForCourier,
+  loadZones,
+  newTemporaryPassword,
+  replaceCourierZones,
+  requestedZoneIds,
+  resetCourierPassword,
+  zoneIdsSchema,
+  type CourierCredentials,
+} from "@/lib/people/courier-account";
+import { PeopleError } from "@/lib/people/errors";
 import { normalizeAccountPhone } from "@/lib/phone";
 import { enqueueNotificationSafe } from "@/lib/notify/engine";
 import { canTransition, partnerStatus, type PartnerAction } from "@/lib/people/partner-status";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { logSecurityEvent } from "@/lib/security/security-events";
 import { isPublicUploadPath } from "@/lib/upload-url";
@@ -17,16 +32,7 @@ import { isPublicUploadPath } from "@/lib/upload-url";
 /** Kinshasa centre : position de départ d'un livreur sans zone. */
 const DEFAULT_POSITION = { lat: -4.305, lng: 15.311 };
 
-export class PeopleError extends Error {
-  constructor(
-    message: string,
-    public status: number,
-    public code: string,
-    public extra?: Record<string, unknown>,
-  ) {
-    super(message);
-  }
-}
+export { PeopleError };
 
 const text = (max: number) => z.string().trim().max(max);
 const optionalText = (max: number) =>
@@ -118,7 +124,13 @@ export const addCourierSchema = z
     phone,
     email,
     address: text(240).min(3),
+    /** Ancienne app : une seule zone. */
     zoneId: z.string().trim().max(40).nullish(),
+    /** Une ou plusieurs zones ; la première est la zone principale. */
+    zoneIds: zoneIdsSchema.optional(),
+    vehicleType: z.enum(VEHICLE_TYPES).nullish(),
+    /** Charge maximale ; vide : sans limite connue. */
+    maxWeightGrams: z.number().int().min(100).max(MAX_WEIGHT_GRAMS).nullish(),
     /** Rattacher un livreur indépendant déjà inscrit avec ce numéro. */
     attachExisting: z.boolean().optional(),
   })
@@ -133,14 +145,36 @@ export const updateCourierSchema = z
     email,
     address: text(240).min(3),
     zoneId: z.string().trim().max(40).nullable(),
+    zoneIds: zoneIdsSchema,
     isAvailable: z.boolean(),
+    vehicleType: z.enum(VEHICLE_TYPES).nullish(),
+    /** Charge maximale ; vide : sans limite connue. */
+    maxWeightGrams: z.number().int().min(100).max(MAX_WEIGHT_GRAMS).nullish(),
   })
   .strict()
   .partial();
 
+/**
+ * - `remove_from_partner`, `release_shop` : affectation du livreur ;
+ * - `create_account` : compte ShipShop pour un livreur qui n'en a pas ;
+ * - `reset_password` : nouveau mot de passe provisoire (owner du partenaire) ;
+ * - `suspend`, `reactivate` : suspension par l'équipe ShipShop.
+ */
 export const courierActionSchema = z
-  .object({ action: z.enum(["remove_from_partner", "release_shop"]) })
+  .object({
+    action: z.enum([
+      "remove_from_partner",
+      "release_shop",
+      "create_account",
+      "reset_password",
+      "suspend",
+      "reactivate",
+    ]),
+    reason: optionalText(240),
+  })
   .strict();
+
+export const memberRoleSchema = z.object({ role: z.enum(["owner", "manager"]) }).strict();
 
 function audit(type: string, actorId: string, detail: Record<string, unknown>) {
   logSecurityEvent({
@@ -324,13 +358,51 @@ export async function addPartnerMember(
   return member;
 }
 
+/** Le partenaire garde toujours au moins un owner. */
+async function assertKeepsAnOwner(
+  tx: Prisma.TransactionClient,
+  companyId: string,
+  memberId: string,
+) {
+  const owners = await tx.courierCompanyMember.count({
+    where: { companyId, role: "owner", id: { not: memberId } },
+  });
+  if (owners === 0) {
+    throw new PeopleError(
+      "Le partenaire doit garder au moins un owner : nommez-en un autre d'abord",
+      409,
+      "LAST_OWNER",
+    );
+  }
+}
+
 /** Retire l'accès à l'espace partenaire ; le compte ShipShop reste intact. */
 export async function removePartnerMember(actorId: string, companyId: string, memberId: string) {
-  const result = await withDbRetry(() =>
-    prisma.courierCompanyMember.deleteMany({ where: { id: memberId, companyId } }),
-  );
-  if (result.count === 0) throw new PeopleError("Responsable introuvable", 404, "NOT_FOUND");
+  await prisma.$transaction(async (tx) => {
+    const member = await tx.courierCompanyMember.findFirst({ where: { id: memberId, companyId } });
+    if (!member) throw new PeopleError("Responsable introuvable", 404, "NOT_FOUND");
+    if (member.role === "owner") await assertKeepsAnOwner(tx, companyId, memberId);
+    await tx.courierCompanyMember.delete({ where: { id: memberId } });
+  });
   audit("partner.member_removed", actorId, { companyId, memberId });
+}
+
+/** Owner ↔ responsable (manager). */
+export async function setPartnerMemberRole(
+  actorId: string,
+  companyId: string,
+  memberId: string,
+  input: z.infer<typeof memberRoleSchema>,
+) {
+  const member = await prisma.$transaction(async (tx) => {
+    const current = await tx.courierCompanyMember.findFirst({ where: { id: memberId, companyId } });
+    if (!current) throw new PeopleError("Responsable introuvable", 404, "NOT_FOUND");
+    if (current.role === input.role) return current;
+    if (current.role === "owner") await assertKeepsAnOwner(tx, companyId, memberId);
+    return tx.courierCompanyMember.update({ where: { id: memberId }, data: { role: input.role } });
+  });
+  audit("partner.member_role", actorId, { companyId, memberId, role: input.role });
+  return member;
 }
 
 // ─── Livreurs du partenaire ─────────────────────────────────────────────────
@@ -365,17 +437,19 @@ export async function addPartnerCourier(
   if (partnerStatus(company) !== "active") {
     throw new PeopleError("Partenariat suspendu ou terminé : ajout impossible", 409, "PARTNER_INACTIVE");
   }
-  const zone = input.zoneId
-    ? await withDbRetry(() =>
-        prisma.deliveryZone.findUnique({
-          where: { id: input.zoneId! },
-          select: { id: true, centerLat: true, centerLng: true },
-        }),
-      )
-    : null;
-  if (input.zoneId && !zone) throw new PeopleError("Zone inconnue", 400, "BAD_ZONE");
+  const zoneIds = requestedZoneIds(input) ?? [];
+  const zones = await loadZones(zoneIds);
+  const zone = zones[0] ?? null;
+  // Haché avant la transaction : le hachage est lent.
+  const secret = await newTemporaryPassword();
 
-  const result = await prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx): Promise<{
+    courierId: string;
+    userId: string | null;
+    attached: boolean;
+    credentials: CourierCredentials | null;
+    accountCreated: boolean;
+  }> => {
     const existing = await tx.courier.findFirst({
       where: { phone: input.phone },
       select: { id: true, name: true, companyId: true, userId: true, archivedAt: true },
@@ -405,15 +479,15 @@ export async function addPartnerCourier(
       if (attached.count === 0) {
         throw new PeopleError("Le livreur vient d'être modifié, réessayez", 409, "CONFLICT");
       }
-      return { courierId: existing.id, userId: existing.userId, attached: true };
+      return {
+        courierId: existing.id,
+        userId: existing.userId,
+        attached: true,
+        credentials: null,
+        accountCreated: false,
+      };
     }
 
-    // Compte ShipShop du livreur (même numéro) : lié s'il n'est pas déjà livreur.
-    const account = await tx.user.findUnique({
-      where: { phone: input.phone },
-      select: { id: true, courierProfile: { select: { id: true } } },
-    });
-    const userId = account && !account.courierProfile ? account.id : null;
     const created = await tx.courier.create({
       data: {
         name: fullName(input),
@@ -426,16 +500,45 @@ export async function addPartnerCourier(
         zoneId: zone?.id ?? null,
         lat: zone?.centerLat ?? DEFAULT_POSITION.lat,
         lng: zone?.centerLng ?? DEFAULT_POSITION.lng,
+        vehicleType: input.vehicleType ?? null,
+        maxWeightGrams: input.maxWeightGrams ?? null,
         companyId,
-        userId,
         isAvailable: true,
       },
-      select: { id: true },
+      select: { id: true, name: true },
     });
-    return { courierId: created.id, userId, attached: false };
+    await replaceCourierZones(tx, created.id, zoneIds);
+    // Compte ShipShop : celui du même numéro s'il existe, sinon un compte neuf
+    // avec mot de passe provisoire, transmis par le partenaire au livreur.
+    const account = await attachCourierAccount(tx, {
+      courierId: created.id,
+      name: created.name,
+      phone: input.phone,
+      email: input.email,
+      companyId,
+      ...secret,
+    });
+    return {
+      courierId: created.id,
+      userId: account.kind === "none" ? null : account.userId,
+      attached: false,
+      credentials: account.kind === "created" ? account.credentials : null,
+      accountCreated: account.kind === "created",
+    };
   });
+  if (result.accountCreated && result.userId) {
+    await afterAccountCreated({ kind: "created", userId: result.userId, credentials: result.credentials! });
+  }
 
-  audit("partner.courier_added", actorId, { companyId, ...result });
+  // Jamais le mot de passe dans le journal.
+  audit("partner.courier_added", actorId, {
+    companyId,
+    courierId: result.courierId,
+    userId: result.userId,
+    attached: result.attached,
+    accountCreated: result.accountCreated,
+    zones: zoneIds.length,
+  });
   await notifyCourier(
     result.userId,
     "partner.courier_added",
@@ -460,13 +563,11 @@ export async function updatePartnerCourier(
   if (input.isAvailable === true && courier.archivedAt) {
     throw new PeopleError("Livreur suspendu par ShipShop", 409, "COURIER_SUSPENDED");
   }
-  let zone: { id: string } | null | undefined;
-  if (input.zoneId) {
-    zone = await withDbRetry(() =>
-      prisma.deliveryZone.findUnique({ where: { id: input.zoneId! }, select: { id: true } }),
-    );
-    if (!zone) throw new PeopleError("Zone inconnue", 400, "BAD_ZONE");
-  }
+  const zoneIds = requestedZoneIds(input);
+  if (zoneIds) await loadZones(zoneIds);
+  const fields = { ...input };
+  delete fields.zoneIds;
+  delete fields.zoneId;
   const names = {
     firstName: input.firstName ?? courier.firstName ?? "",
     lastName: input.lastName ?? courier.lastName ?? "",
@@ -474,15 +575,17 @@ export async function updatePartnerCourier(
   };
   const renamed =
     input.firstName !== undefined || input.lastName !== undefined || input.postnom !== undefined;
-  const updated = await withDbRetry(() =>
-    prisma.courier.update({
+  const updated = await prisma.$transaction(async (tx) => {
+    if (zoneIds) await replaceCourierZones(tx, courierId, zoneIds);
+    return tx.courier.update({
       where: { id: courierId },
       data: {
-        ...input,
+        ...fields,
+        ...(zoneIds ? { zoneId: zoneIds[0] ?? null } : {}),
         ...(renamed && names.firstName && names.lastName ? { name: fullName(names) } : {}),
       },
-    }),
-  );
+    });
+  });
   audit("partner.courier_updated", actorId, { companyId, courierId, fields: Object.keys(input) });
   if (input.isAvailable !== undefined && input.isAvailable !== courier.isAvailable) {
     await notifyCourier(
@@ -498,12 +601,107 @@ export async function updatePartnerCourier(
   return updated;
 }
 
+export type PartnerActor = { role: "platform" | "partner"; memberRole: string | null };
+
+/** Owner du partenaire ou équipe ShipShop : gestion des accès. */
+export function isPartnerOwner(actor: PartnerActor) {
+  return actor.role === "platform" || actor.memberRole === "owner";
+}
+
 export async function partnerCourierAction(
   actorId: string,
   companyId: string,
   courierId: string,
   input: z.infer<typeof courierActionSchema>,
+  actor: PartnerActor,
+): Promise<{ ongoing?: number; credentials?: CourierCredentials; linked?: boolean }> {
+  const inFleet = await withDbRetry(() =>
+    prisma.courier.findFirst({ where: { id: courierId, companyId }, select: { id: true, userId: true } }),
+  );
+  if (!inFleet) throw new PeopleError("Livreur introuvable dans ce partenaire", 404, "NOT_FOUND");
+
+  switch (input.action) {
+    case "create_account": {
+      const outcome = await createAccountForCourier(courierId, actor.role === "platform" ? null : companyId);
+      audit("partner.courier_account_created", actorId, { companyId, courierId, kind: outcome.kind });
+      return outcome.kind === "created" ? { credentials: outcome.credentials } : { linked: true };
+    }
+    case "reset_password": {
+      if (!isPartnerOwner(actor)) {
+        throw new PeopleError("Réservé à l'owner du partenaire", 403, "OWNER_ONLY");
+      }
+      const credentials = await resetCourierPassword({
+        courierId,
+        actorId,
+        companyId: actor.role === "platform" ? null : companyId,
+      });
+      audit("partner.courier_password_reset", actorId, { companyId, courierId });
+      await notifyCourier(
+        inFleet.userId,
+        "partner.courier_password_reset",
+        "Nouveau mot de passe",
+        "Votre organisation vous a donné un nouveau mot de passe provisoire. Changez-le à la prochaine connexion.",
+        `${courierId}:${Date.now()}`,
+      );
+      return { credentials };
+    }
+    case "suspend":
+    case "reactivate":
+      if (actor.role !== "platform") {
+        throw new PeopleError("La suspension se gère par l'équipe ShipShop", 403, "FORBIDDEN");
+      }
+      await setCourierSuspension(actorId, courierId, input.action, input.reason ?? null);
+      return {};
+    default:
+      return assignmentAction(actorId, companyId, courierId, input.action);
+  }
+}
+
+/** Suspension ShipShop : plus aucune course, même si son partenaire le remet disponible. */
+export async function setCourierSuspension(
+  actorId: string,
+  courierId: string,
+  action: "suspend" | "reactivate",
+  reason: string | null,
 ) {
+  const result = await withDbRetry(() =>
+    prisma.courier.updateMany({
+      where: action === "suspend" ? { id: courierId, archivedAt: null } : { id: courierId, archivedAt: { not: null } },
+      data:
+        action === "suspend"
+          ? { archivedAt: new Date(), archivedReason: reason, isAvailable: false }
+          : { archivedAt: null, archivedReason: null, isAvailable: true },
+    }),
+  );
+  if (result.count === 0) {
+    throw new PeopleError(
+      action === "suspend" ? "Livreur déjà suspendu" : "Ce livreur n'est pas suspendu",
+      409,
+      "BAD_TRANSITION",
+    );
+  }
+  audit(`courier.${action}`, actorId, { courierId, reason });
+  const courier = await withDbRetry(() =>
+    prisma.courier.findUnique({ where: { id: courierId }, select: { userId: true } }),
+  );
+  await notifyCourier(
+    courier?.userId ?? null,
+    `courier.${action}`,
+    action === "suspend" ? "Compte livreur suspendu" : "Compte livreur réactivé",
+    action === "suspend"
+      ? `ShipShop a suspendu votre activité de livreur${reason ? ` : ${reason}` : ""}.`
+      : "Vous pouvez de nouveau recevoir des courses.",
+    `${courierId}:${Date.now()}`,
+  );
+}
+
+async function assignmentAction(
+  actorId: string,
+  companyId: string,
+  courierId: string,
+  action: "remove_from_partner" | "release_shop",
+) {
+  const input = { action };
   const company = await withDbRetry(() =>
     prisma.courierCompany.findUniqueOrThrow({ where: { id: companyId }, select: { legalName: true } }),
   );

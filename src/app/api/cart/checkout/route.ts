@@ -1,4 +1,7 @@
 import { isInsufficientFunds, purchaseProduct } from "@/lib/checkout";
+import { recordCheckout } from "@/lib/checkout-record";
+import { planCart } from "@/lib/delivery/cart-plan";
+import { missionOption, type PlannedMission } from "@/lib/delivery/mission-plan";
 import { announceLivePurchases } from "@/lib/growth/live-purchase";
 import { notifyOrderEvent } from "@/lib/messaging/notify";
 import { notifyBuyerOrdersPaid, scheduleNotice } from "@/lib/notify/order-notices";
@@ -16,7 +19,7 @@ import {
 import { idempotencyFrom } from "@/lib/payments/ledger";
 import { prisma } from "@/lib/prisma";
 import { getOrCreateWallet, getSession } from "@/lib/session";
-import { chooseMode, planDelivery } from "@/lib/shipments/plan";
+import { createCollectRun, notifyCollectRun, type CollectPlan } from "@/lib/shipments/collect-run";
 import { createShopHandover } from "@/lib/shop-handover";
 import { TRANSPORT_MODES } from "@/lib/transport/rules";
 import { NextResponse } from "next/server";
@@ -50,8 +53,19 @@ const schema = z.object({
   attributedCreatorId: z.string().min(1).optional().nullable(),
   /** Boutique dans une autre ville : moyen de transport choisi. */
   transportMode: z.enum(TRANSPORT_MODES).optional().nullable(),
+  /** Aucune route ouverte : l'acheteur a demandé le transport sur devis. */
+  transportOnQuote: z.boolean().optional(),
+  /**
+   * Le client a vu la collecte entre boutiques et son prix (/api/cart/plan).
+   * Sans ce drapeau (anciennes versions), chaque boutique expédie de son côté.
+   */
+  groupTransport: z.boolean().optional(),
+  /** Frais de livraison affichés au client : jamais débité davantage. */
+  expectedShippingCents: z.number().int().min(0).optional().nullable(),
   idempotencyKey: z.string().min(8).max(128).optional(),
 });
+
+const SHIPPING_CHANGED = "Le prix de la livraison a changé : vérifiez le panier avant de payer";
 
 type CheckoutPayload = {
   orders: {
@@ -64,6 +78,8 @@ type CheckoutPayload = {
   count: number;
   checkoutId?: string;
   replayed?: boolean;
+  /** Collectes entre boutiques créées par ce paiement. */
+  collectIds?: string[];
 };
 
 function issuePath(issue: { path?: unknown }) {
@@ -154,23 +170,30 @@ export async function POST(req: Request) {
 
     await getOrCreateWallet(session.user.id);
 
+    // Calculé avant la transaction : le serveur d'itinéraires ne doit pas être
+    // appelé pendant qu'un portefeuille est verrouillé.
+    let missions: PlannedMission[] = [];
+    let collects: CollectPlan[] = [];
     if (fulfillment.fulfillmentType === "DELIVERY") {
       const preview = await prisma.cartItem.findMany({
         where: { userId: session.user.id },
-        select: { product: { select: { shopId: true } } },
+        select: { quantity: true, product: { select: { shopId: true, weightGrams: true } } },
       });
-      const shops = [...new Set(preview.map((item) => item.product.shopId))];
-      for (const shopId of shops) {
-        const plan = await planDelivery({
-          shopId,
+      ({ missions, collects } = await planCart({
+        items: preview,
+        to: {
+          buyerId: session.user.id,
           cityId: fulfillment.deliveryCityId,
           city: fulfillment.deliveryCity,
           commune: fulfillment.deliveryCommune,
           lat: fulfillment.deliveryLat,
           lng: fulfillment.deliveryLng,
-        });
-        if (plan.trip) chooseMode(plan.trip, fulfillment.transportMode);
-      }
+        },
+        transportMode: fulfillment.transportMode,
+        transportOnQuote: fulfillment.transportOnQuote,
+        strict: true,
+        groupTransport: fulfillment.groupTransport === true,
+      }));
     }
 
     const result = await prisma.$transaction(
@@ -279,6 +302,11 @@ export async function POST(req: Request) {
         const checkoutId = checkoutPaymentId(session.user.id, key);
         const orders: CheckoutPayload["orders"] = [];
         const tickets = [];
+        // Panier modifié depuis le découpage : les parts de chaque mission seraient fausses.
+        if (missions.some((mission) => mission.stops.some((stop) => !byShop.has(stop.shopId)))) {
+          throw new Error(SHIPPING_CHANGED);
+        }
+        let shippingTotal = 0;
         let balanceCents = wallet.balanceCents;
         let unit = 0;
         for (const [shopId, items] of byShop) {
@@ -304,6 +332,7 @@ export async function POST(req: Request) {
                   shippingCents: 0,
                   attributedCreatorId: fulfillment.attributedCreatorId,
                   checkoutId,
+                  mission: first ? missionOption(missions, shopId) : undefined,
                   paymentRef: `PAY:${checkoutId}:${item.productId}:${unit}`,
                 },
               );
@@ -313,6 +342,7 @@ export async function POST(req: Request) {
                 courierId: purchased.order.courierId ?? null,
               });
               ticketOrderIds.push(purchased.order.id);
+              shippingTotal += purchased.order.shippingCents;
               balanceCents = purchased.balanceCents;
               first = false;
             }
@@ -327,6 +357,37 @@ export async function POST(req: Request) {
             itemCount: items.length,
           });
         }
+        const collectIds: string[] = [];
+        for (const plan of collects) {
+          const lead = byShop.get(plan.lead.shopId)?.[0]?.product;
+          if (!lead) continue;
+          const fee = await createCollectRun(tx, plan, {
+            buyerId: session.user.id,
+            currency: lead.currency,
+            shop: lead.shop,
+            orderIds: orders.map((order) => order.id),
+          });
+          if (!fee) continue;
+          shippingTotal += fee;
+          collectIds.push(plan.id);
+        }
+        if (collectIds.length) {
+          balanceCents = (await tx.wallet.findUniqueOrThrow({ where: { userId: session.user.id } })).balanceCents;
+        }
+        // Disponibilités changées depuis l'affichage : rien n'est débité.
+        if (fulfillment.expectedShippingCents != null && shippingTotal > fulfillment.expectedShippingCents) {
+          throw new Error(SHIPPING_CHANGED);
+        }
+        await recordCheckout(tx, {
+          checkoutId,
+          buyerId: session.user.id,
+          orderIds: orders.map((order) => order.id),
+          fulfillmentType: fulfillment.fulfillmentType,
+          deliveryCityId: fulfillment.deliveryCityId,
+          deliveryCity: fulfillment.deliveryCity,
+          deliveryAddress: fulfillment.deliveryAddress,
+          contactPhone: fulfillment.contactPhone,
+        });
         await tx.cartItem.deleteMany({ where: { userId: session.user.id } });
         const fresh: CheckoutPayload = {
           orders,
@@ -335,6 +396,7 @@ export async function POST(req: Request) {
           count: orders.length,
           checkoutId,
           replayed: false,
+          collectIds,
         };
         await completeIdempotentInTx(tx, {
           userId: session.user.id,
@@ -356,6 +418,7 @@ export async function POST(req: Request) {
     // Réponse rejouée : tout le monde a déjà été prévenu.
     if (payload.replayed) return NextResponse.json(payload, { status: 201 });
 
+    for (const id of payload.collectIds ?? []) scheduleNotice("collect run", () => notifyCollectRun(id));
     const paidIds = payload.orders.map((order) => order.id);
     // Client en train de suivre le live de la boutique : achat annoncé au live.
     void announceLivePurchases(session.user.id, paidIds);
@@ -396,6 +459,9 @@ export async function POST(req: Request) {
         },
         { status: 402 },
       );
+    }
+    if (error instanceof Error && error.message === SHIPPING_CHANGED) {
+      return NextResponse.json({ error: SHIPPING_CHANGED, code: "SHIPPING_CHANGED" }, { status: 400 });
     }
     const message = publicCheckoutError(error);
     return NextResponse.json({ error: message }, { status: 400 });

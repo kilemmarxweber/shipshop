@@ -371,6 +371,12 @@ export default function ShopsPage() {
                 Produits
               </Link>
               <Link
+                href="/shops/admin/users"
+                className="inline-flex h-7 items-center rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-[0.8rem] font-medium whitespace-nowrap text-primary"
+              >
+                Tous les utilisateurs
+              </Link>
+              <Link
                 href="/shops/admin/vendors"
                 className="inline-flex h-7 items-center rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-[0.8rem] font-medium whitespace-nowrap text-primary"
               >

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Send } from "lucide-react";
+import { Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
@@ -10,6 +10,7 @@ import { AuthInline } from "@/components/auth-inline";
 import { useI18n } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import {
   Sheet,
   SheetContent,
@@ -45,6 +46,43 @@ export function ProductCommentsSheet({
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const { confirm, ConfirmDialog } = useConfirmDialog();
+  const [moderator, setModerator] = useState(false);
+  const userId = session?.user?.id;
+
+  // L'auteur retire son commentaire ; la plateforme peut retirer les autres.
+  useEffect(() => {
+    if (!open || !userId) return;
+    let alive = true;
+    void fetchJson<{ isOwner?: boolean }>("/api/kyc").then(({ data }) => {
+      if (alive) setModerator(Boolean(data?.isOwner));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [open, userId]);
+
+  async function remove(commentId: string) {
+    if (!productId) return;
+    const yes = await confirm({
+      title: "Retirer le commentaire ?",
+      confirmLabel: "Retirer",
+    });
+    if (!yes) return;
+    const { res, data } = await fetchJson<{ commentsCount?: number; error?: string }>(
+      `/api/products/${productId}/comments/${commentId}`,
+      { method: "DELETE" },
+    );
+    if (!res.ok) {
+      toast.error(data?.error ?? "Suppression impossible");
+      return;
+    }
+    setComments((prev) => prev.filter((c) => c.id !== commentId));
+    if (typeof data?.commentsCount === "number") {
+      onCountChange?.(productId, data.commentsCount);
+    }
+    toast.success("Commentaire supprimé");
+  }
 
   useEffect(() => {
     if (!open || !productId) {
@@ -151,6 +189,16 @@ export function ProductCommentsSheet({
                       {c.body}
                     </p>
                   </div>
+                  {userId && (c.user.id === userId || moderator) ? (
+                    <button
+                      type="button"
+                      aria-label="Retirer le commentaire"
+                      onClick={() => void remove(c.id)}
+                      className="grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:text-destructive"
+                    >
+                      <Trash2 className="size-4" aria-hidden />
+                    </button>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -188,6 +236,7 @@ export function ProductCommentsSheet({
           </div>
         )}
       </SheetContent>
+      <ConfirmDialog />
     </Sheet>
   );
 }

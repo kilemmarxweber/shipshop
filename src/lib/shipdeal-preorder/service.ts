@@ -28,7 +28,7 @@ import { debitBuyerWallet } from "@/lib/checkout";
 import { recordFunnelEvent } from "@/lib/commerce-funnel";
 import { findBestCourier, formatCourierAssignNote } from "@/lib/courier-match";
 import { buildHandoverQrPayload } from "@/lib/handover";
-import { formatMoney, parseCurrency, shopFxRates, walletCents } from "@/lib/money";
+import { deliveryCents, formatMoney, parseCurrency, shopFxRates, walletCents } from "@/lib/money";
 import { lockWallet } from "@/lib/payments/ledger";
 import { quoteShipping } from "@/lib/shipping";
 import { createShopHandover } from "@/lib/shop-handover";
@@ -1328,11 +1328,16 @@ export async function requestDelivery(
       lat: input.address.lat,
       lng: input.address.lng,
     });
+    const shop = await tx.shop.findUnique({
+      where: { id: deal.shopId },
+      select: { fxCdfPerUsd: true, fxKwPerUsd: true },
+    });
+    const feeCents = deliveryCents(quote.shippingCents, deal.currency, shop);
     await tx.shipDealFulfillment.update({
       where: { id: fulfillment.id },
       data: {
         status: "QUOTED",
-        feeCents: quote.shippingCents,
+        feeCents,
         distanceKm: quote.distanceKm,
         zoneId: quote.zoneId,
         deliveryLat: quote.destLat,
@@ -1343,14 +1348,14 @@ export async function requestDelivery(
     });
     current = await moveStage(tx, current, "DELIVERY_FEE_PENDING", "SYSTEM", {
       event: "DELIVERY_QUOTED",
-      meta: { fulfillmentId: fulfillment.id, feeCents: quote.shippingCents, auto: true },
+      meta: { fulfillmentId: fulfillment.id, feeCents, auto: true },
     });
     notices.push({
       dealId: deal.id,
       kind: "fee",
       to: "buyer",
       keySuffix: fulfillment.id,
-      vars: { money: formatFee(quote.shippingCents, deal.currency) },
+      vars: { money: formatFee(feeCents, deal.currency) },
     });
   } catch (error) {
     // Zone inconnue / hors zone : le vendeur fixera les frais à la main.

@@ -509,7 +509,13 @@ const courierCardSelect = {
   archivedAt: true,
   lastSeenAt: true,
   createdAt: true,
+  accountProvisionedAt: true,
+  accountProvisionedByCompanyId: true,
   zone: { select: { id: true, commune: true } },
+  zones: {
+    select: { zone: { select: { id: true, commune: true } } },
+    orderBy: { createdAt: "asc" },
+  },
   company: {
     select: { id: true, legalName: true, logoUrl: true, isActive: true, endedAt: true },
   },
@@ -528,6 +534,13 @@ export function courierKind(courier: { shopId: string | null; companyId: string 
   return "independent" as const;
 }
 
+function courierZones(courier: CourierCard) {
+  const zones = courier.zones.map((row) => row.zone);
+  // Zone principale en tête ; ancienne donnée sans ligne `courier_zone` : la principale seule.
+  if (courier.zone && !zones.some((zone) => zone.id === courier.zone!.id)) zones.unshift(courier.zone);
+  return zones.sort((a, b) => (a.id === courier.zone?.id ? -1 : b.id === courier.zone?.id ? 1 : 0));
+}
+
 function courierCard(courier: CourierCard, stats?: ActivityStats, forShopId?: string) {
   return {
     id: courier.id,
@@ -541,8 +554,21 @@ function courierCard(courier: CourierCard, stats?: ActivityStats, forShopId?: st
     available: courier.isAvailable && !courier.archivedAt,
     suspended: Boolean(courier.archivedAt),
     hasAccount: Boolean(courier.user),
+    /**
+     * Compte créé par une organisation (mot de passe provisoire) : `partner`
+     * (par son partenaire actuel), `platform`, ou null (compte personnel).
+     */
+    accountCreatedBy: !courier.accountProvisionedAt
+      ? null
+      : courier.accountProvisionedByCompanyId
+        ? courier.accountProvisionedByCompanyId === courier.companyId
+          ? ("partner" as const)
+          : null
+        : ("platform" as const),
     zone: courier.zone?.commune ?? null,
     zoneId: courier.zone?.id ?? null,
+    /** Toutes ses zones (la principale d'abord). */
+    zones: courierZones(courier),
     partner: courier.company
       ? {
           id: courier.company.id,
@@ -676,7 +702,14 @@ export async function courierDetail(courierId: string, opts: { shopId?: string; 
   const courier = await withDbRetry(() =>
     prisma.courier.findFirst({
       where,
-      select: { ...courierCardSelect, address: true, archivedReason: true, postnom: true },
+      select: {
+        ...courierCardSelect,
+        address: true,
+        archivedReason: true,
+        postnom: true,
+        vehicleType: true,
+        maxWeightGrams: true,
+      },
     }),
   );
   if (!courier) return null;
@@ -725,6 +758,8 @@ export async function courierDetail(courierId: string, opts: { shopId?: string; 
     firstName: courier.firstName,
     lastName: courier.lastName,
     postnom: courier.postnom,
+    vehicleType: courier.vehicleType,
+    maxWeightGrams: courier.maxWeightGrams,
     suspendedReason: courier.archivedReason,
     ongoing: ongoing.map(deliveryRow),
     history: history.map(deliveryRow),

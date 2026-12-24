@@ -29,6 +29,8 @@
   --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
+  --color-field: var(--field);
+  --color-field-border: var(--field-border);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
@@ -121,6 +123,12 @@
   --destructive: #c8102e;
   --border: rgba(15, 15, 22, 0.14);
   --input: rgba(15, 15, 22, 0.16);
+  /* Zone de saisie (comme l'app) : bien visible dans les deux thèmes. */
+  --field: #ffffff;
+  --field-border: rgba(20, 20, 24, 0.22);
+  /* Barre d'onglets : mêmes couleurs que l'app, elle suit le thème. */
+  --tabbar: #ffffff;
+  --tabbar-inactive: rgba(15, 15, 22, 0.5);
   --ring: #e64a19;
   --trust: #00855a;
   --trust-foreground: #ffffff;
@@ -164,6 +172,10 @@
   --destructive: #ff3b5c;
   --border: rgba(255, 255, 255, 0.08);
   --input: rgba(255, 255, 255, 0.1);
+  --field: #1c1c1e;
+  --field-border: rgba(255, 255, 255, 0.18);
+  --tabbar: #0e0e0e;
+  --tabbar-inactive: rgba(255, 255, 255, 0.48);
   --ring: #ff5722;
   --trust: #00d68f;
   --trust-foreground: #04150f;
@@ -341,7 +353,7 @@
   left: 0;
   height: 4rem;
   pointer-events: none;
-  background: #121218;
+  background: var(--tabbar);
   border-top-left-radius: 28px;
   border-top-right-radius: 28px;
   -webkit-mask-image: radial-gradient(
@@ -363,7 +375,7 @@
   bottom: 0;
   left: 0;
   pointer-events: none;
-  background: #121218;
+  background: var(--tabbar);
 }
 
 .ai-chat-rail-hit {
@@ -860,6 +872,15 @@
   }
 }
 
+/* Tablette : assistant IA, « Je cherche » et réglages plus larges et plus grands.
+   Même seuil que le cadre `.app-shell` ; le mobile ne change pas. */
+@media (min-width: 768px) and (min-height: 600px) {
+  .tablet-grow {
+    max-width: 48rem;
+    zoom: 1.18;
+  }
+}
+
 /* Scroll horizontal tactile (filtres, chips, catégories, strips Découvrir).
    HScroll (JS) lock l’axe : X = rail, Y = page. CSS garde pan-x pan-y en secours. */
 .h-scroll {
@@ -940,6 +961,41 @@
   }
 }
 
+/* Rail du mur (comme l'app) : icônes nues avec ombre, sans pastille. */
+.feed-rail-icon {
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55));
+  transition: transform 0.15s;
+}
+.feed-rail-icon:active {
+  transform: scale(0.88);
+}
+/* Écran bas : le rail ne doit pas monter sur LIVE ; le favori reste dans la fiche. */
+@media (max-height: 700px) {
+  .feed-actions-rail .feed-rail-favorite {
+    display: none;
+  }
+}
+
+/* « Je cherche » : mêmes teintes que l'app. */
+.wanted-pane {
+  --card: #ffffff;
+  --muted: #ececf2;
+  --border: rgba(0, 0, 0, 0.08);
+  --foreground: #0f0f16;
+  --muted-foreground: #5b6475;
+  --trust: #007a55;
+}
+.dark .wanted-pane {
+  --card: #151a22;
+  --muted: #1a2230;
+  --border: rgba(255, 255, 255, 0.06);
+  --foreground: #f5f7fa;
+  --muted-foreground: #9aa3b5;
+  --trust: #00d6a5;
+}
+
 /* Compteur abonnés sous l’avatar : toujours lisible sur le reel */
 .feed-actions-rail [data-feed-shop-rail] {
   position: relative;
@@ -948,30 +1004,30 @@
 
 /* Prix / Acheter : bas libre si − ; collé à la tabbar si + (sans animer la card) */
 .feed-buy-pad {
-  padding-bottom: 4.75rem;
+  padding-bottom: 0.75rem;
 }
 .feed-actions-rail {
   bottom: 5.35rem;
 }
+.feed-actions-rail.feed-rail-app {
+  bottom: 6.5rem;
+}
+/* Comme l'app : la carte juste au-dessus de la barre, le rail au-dessus de la carte. */
 html[data-tabbar-open] .feed-buy-pad {
-  padding-bottom: calc(4.95rem + env(safe-area-inset-bottom, 0px));
+  /* 1,1 rem de plus que la barre : le bouton central en dépasse de 12 px. */
+  padding-bottom: calc(5.1rem + max(0.5rem, env(safe-area-inset-bottom, 0px)));
+}
+/* Tablette : les cards sont en grille, la barre ne les recouvre pas. */
+@media (min-width: 768px) and (min-height: 600px) {
+  html[data-tabbar-open] .feed-buy-pad {
+    padding-bottom: 0.75rem;
+  }
 }
 html[data-tabbar-open] .feed-actions-rail {
   bottom: calc(5.55rem + env(safe-area-inset-bottom, 0px));
 }
-@media (min-width: 640px) {
-  .feed-buy-pad {
-    padding-bottom: 5rem;
-  }
-  .feed-actions-rail {
-    bottom: 7rem;
-  }
-  html[data-tabbar-open] .feed-buy-pad {
-    padding-bottom: 5.15rem;
-  }
-  html[data-tabbar-open] .feed-actions-rail {
-    bottom: 6.85rem;
-  }
+html[data-tabbar-open] .feed-actions-rail.feed-rail-app {
+  bottom: calc(9.75rem + max(0.5rem, env(safe-area-inset-bottom, 0px)));
 }
 @media (orientation: portrait) and (max-width: 767px) {
   .app-main.app-main-feed .feed-reel-root {
@@ -1084,6 +1140,27 @@ html[data-tabbar-open] .feed-actions-rail {
     .feed-snap-item {
     height: clamp(340px, 48vw, 620px);
     min-height: 0;
+  }
+}
+
+/*
+ * Tablette, mur « Pour toi » : le défilement s'arrête au-dessus de la barre et
+ * une rangée remplit l'écran, pour le même écart sous « Acheter » qu'au téléphone.
+ */
+@media (min-width: 768px) and (min-height: 600px) {
+  html[data-tabbar-open] .app-main.app-main-feed:not(.app-main-shop-feed):has(.feed-product-list) {
+    margin-bottom: calc(4.5rem + max(0.5rem, env(safe-area-inset-bottom, 0px)));
+    container-type: size;
+    scroll-snap-type: y proximity;
+  }
+
+  html[data-tabbar-open] .app-main-feed:not(.app-main-shop-feed) .feed-product-list {
+    padding-bottom: 0;
+  }
+
+  html[data-tabbar-open] .app-main-feed:not(.app-main-shop-feed) .feed-product-list .feed-snap-item {
+    height: calc(100cqh - 1rem);
+    scroll-snap-align: end;
   }
 }
 
@@ -1700,4 +1777,9 @@ html[data-tabbar-open] .feed-actions-rail {
 @media (prefers-reduced-motion: reduce) {
   .ss-burst-badge, .ss-reveal { animation: none; }
   .ss-burst-ring, .ss-burst-piece { animation: none; display: none; }
+}
+
+/* Je cherche (mur) : la liste finit au-dessus de la barre d’onglets. */
+.app-main.app-main-feed .feed-wanted-scroll {
+  padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
 }

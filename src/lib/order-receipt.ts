@@ -8,10 +8,21 @@ export async function confirmReceiptInTx(
   buyerId: string,
 ) {
   const status = order.fulfillmentType === "PICKUP" ? ("PICKED_UP" as const) : ("DELIVERED" as const);
-  await tx.pickupReceipt.update({
-    where: { id: order.pickupReceiptId },
-    data: { redeemedAt: new Date() },
+  // La ligne commande d'abord : même verrou que l'annulation. Une seule
+  // confirmation passe, et jamais sur une commande remboursée entre-temps.
+  const open = await tx.order.updateMany({
+    where: { id: order.id, status: { notIn: ["CANCELLED", "REFUNDED", "FAILED"] } },
+    data: { updatedAt: new Date() },
   });
+  const claimed = open.count
+    ? await tx.pickupReceipt.updateMany({
+        where: { id: order.pickupReceiptId, redeemedAt: null },
+        data: { redeemedAt: new Date() },
+      })
+    : { count: 0 };
+  if (claimed.count !== 1) {
+    throw new Error("Réception déjà confirmée ou commande close");
+  }
   const updated = await tx.order.update({
     where: { id: order.id },
     data: { status },

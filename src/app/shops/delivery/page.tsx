@@ -174,7 +174,19 @@ export default function ShopDeliveryPage() {
       toast.error(data?.error ?? "Échec");
       return;
     }
-    toast.success("Livreur ajouté");
+    const credentials = (data as { credentials?: { login: string; temporaryPassword: string } | null })
+      ?.credentials;
+    if (credentials) {
+      // Montré une seule fois : à transmettre au livreur, qui le changera.
+      const text = `ShipShop — compte livreur\nNuméro : ${credentials.login}\nMot de passe provisoire : ${credentials.temporaryPassword}\nÀ changer à la première connexion.`;
+      toast.success("Livreur ajouté · compte créé", {
+        description: `Numéro : ${credentials.login} · Mot de passe provisoire : ${credentials.temporaryPassword}`,
+        duration: Infinity,
+        action: { label: "Copier", onClick: () => void navigator.clipboard?.writeText(text) },
+      });
+    } else {
+      toast.success("Livreur ajouté");
+    }
     setNewCourier({
       name: "",
       phone: "",
@@ -464,8 +476,9 @@ export default function ShopDeliveryPage() {
       {tab === "rates" && (
         <div className="space-y-3">
           <p className="text-[11px] text-muted-foreground">
-            Overrides boutique. Sans override, le devis utilise les tarifs
-            plateforme de la commune.
+            Ces tarifs servent seulement quand vos propres livreurs font la
+            course : le transport vous revient, moins la commission ShipShop.
+            Sinon le tarif de la société de livraison s&apos;applique.
           </p>
 
           <div className="flex flex-wrap gap-1.5">

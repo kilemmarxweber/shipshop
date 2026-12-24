@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
+import { setDataSaver, useDataSaver } from "@/lib/video-prefs";
 import { toast } from "sonner";
 import { LocalePreferenceButtons } from "@/components/locale-preference-buttons";
 import { useI18n } from "@/components/i18n-provider";
@@ -12,6 +13,7 @@ import { cn } from "@/lib/utils";
 export function AppearanceSettings() {
   const { t } = useI18n();
   const { setTheme, theme, resolvedTheme } = useTheme();
+  const dataSaver = useDataSaver();
   const { data: session } = authClient.useSession();
   const [mounted, setMounted] = useState(false);
   const [selected, setSelected] = useState<"light" | "dark">("dark");
@@ -100,6 +102,34 @@ export function AppearanceSettings() {
             </span>
           </button>
         </div>
+      </div>
+      <div className="flex items-center gap-3">
+        <div className="flex-1">
+          <p className="text-sm font-medium leading-none">Économiseur de données</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Vidéos en 480p, même sur une bonne connexion.
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={dataSaver}
+          aria-label="Économiseur de données"
+          onClick={() => {
+            setDataSaver(!dataSaver);
+            toast.success(
+              dataSaver
+                ? "Économiseur désactivé : meilleure qualité en Wi-Fi."
+                : "Économiseur activé : vidéos en 480p, même en Wi-Fi.",
+            );
+          }}
+          className={cn(
+            "min-h-11 rounded-full px-5 text-sm font-bold",
+            dataSaver ? "bg-trust text-trust-foreground" : "bg-secondary text-secondary-foreground",
+          )}
+        >
+          {dataSaver ? "Oui" : "Non"}
+        </button>
       </div>
     </section>
   );

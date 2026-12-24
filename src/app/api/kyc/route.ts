@@ -37,6 +37,8 @@ export async function GET() {
   return NextResponse.json({
     kyc: kyc ? kycPublic(kyc) : null,
     isOwner: owner.isOwner,
+    /** Propriétaire seul (pas admin) : rapport de la demande. */
+    isPlatformOwner: owner.isPlatformOwner,
   });
 }
 

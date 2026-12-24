@@ -22,6 +22,7 @@ import { STAGE_LABEL_FR, currentStage } from "@/lib/delivery/stages";
 import {
   addShipmentEvent,
   lockShipment,
+  mirrorGroup,
   payTransportToShop,
   refundFinalDelivery,
   refundTransport,
@@ -65,6 +66,32 @@ export class ShipmentError extends Error {
 
 const CLOSED_ORDERS = ["CANCELLED", "REFUNDED"] as const;
 
+const ORDERS = {
+  orderBy: { createdAt: "asc" },
+  select: {
+    id: true,
+    status: true,
+    quantity: true,
+    fulfillmentType: true,
+    contactPhone: true,
+    deliveryAddress: true,
+    deliveryCommune: true,
+    deliveryLat: true,
+    deliveryLng: true,
+    shippingCents: true,
+    deliveryStage: true,
+    courierId: true,
+    courierPickedUpAt: true,
+    courier: { select: { name: true, phone: true } },
+    product: { select: { title: true, images: true, weightGrams: true, currency: true } },
+    pickupReceipt: { select: { id: true, scannedAt: true, redeemedAt: true } },
+    parcelLabel: { select: { depositedAt: true } },
+    collectMissionId: true,
+    // Livraison à domicile versée à la société du livreur (rendue : reversedAt).
+    platformFees: { where: { kind: "SHIPPING" }, select: { reversedAt: true } },
+  },
+} satisfies Prisma.ShopHandover$ordersArgs;
+
 const INCLUDE = {
   fromCity: { select: { id: true, name: true, country: { select: { name: true } } } },
   toCity: { select: { id: true, name: true, lat: true, lng: true, country: { select: { name: true } } } },
@@ -86,39 +113,39 @@ const INCLUDE = {
   buyer: { select: { name: true, phone: true } },
   quotes: { orderBy: { createdAt: "asc" } },
   events: { orderBy: { createdAt: "asc" } },
-  handover: {
-    select: {
-      orders: {
-        orderBy: { createdAt: "asc" },
-        select: {
-          id: true,
-          status: true,
-          quantity: true,
-          fulfillmentType: true,
-          contactPhone: true,
-          deliveryAddress: true,
-          deliveryCommune: true,
-          deliveryLat: true,
-          deliveryLng: true,
-          shippingCents: true,
-          deliveryStage: true,
-          courierId: true,
-          courierPickedUpAt: true,
-          courier: { select: { name: true, phone: true } },
-          product: { select: { title: true, images: true, weightGrams: true, currency: true } },
-          pickupReceipt: { select: { id: true, scannedAt: true, redeemedAt: true } },
-          // Livraison à domicile versée à la société du livreur (rendue : reversedAt).
-          platformFees: { where: { kind: "SHIPPING" }, select: { reversedAt: true } },
-        },
-      },
-    },
+  handover: { select: { checkoutId: true, orders: ORDERS } },
+  // Envoi groupé : les colis des autres boutiques voyagent avec celui-ci.
+  members: {
+    orderBy: { createdAt: "asc" },
+    select: { id: true, shop: { select: { name: true } }, handover: { select: { orders: ORDERS } } },
   },
+  lead: { select: { id: true, shop: { select: { name: true } } } },
 } satisfies Prisma.ShipmentInclude;
 
 export type Full = Prisma.ShipmentGetPayload<{ include: typeof INCLUDE }>;
 
-export const openOrders = (shipment: Full) =>
-  shipment.handover.orders.filter((order) => !(CLOSED_ORDERS as readonly string[]).includes(order.status));
+const isOpen = (order: { status: string }) => !(CLOSED_ORDERS as readonly string[]).includes(order.status);
+const allOrders = (shipment: Full) => [
+  ...shipment.handover.orders,
+  ...shipment.members.flatMap((member) => member.handover.orders),
+];
+export const openOrders = (shipment: Full) => allOrders(shipment).filter(isOpen);
+
+/** Colis d'une autre boutique pas encore arrivés chez celle qui expédie. */
+const awaited = (shipment: Full) =>
+  shipment.members.filter((member) =>
+    member.handover.orders.filter(isOpen).some((order) => order.collectMissionId && !order.parcelLabel?.depositedAt),
+  );
+
+function assertAllArrived(shipment: Full) {
+  const missing = awaited(shipment);
+  if (missing.length) {
+    throw new ShipmentError(
+      409,
+      `Il manque le colis de ${missing.map((member) => member.shop.name).join(", ")} : scannez son étiquette à son arrivée`,
+    );
+  }
+}
 
 /** Le devis à montrer : celui qui attend une réponse, sinon le dernier réglé ou refusé. */
 function currentQuote(shipment: Full) {
@@ -172,7 +199,9 @@ const authorOf = (shipment: Full, event: Full["events"][number]) =>
 
 export function view(shipment: Full, role: ShipmentRole): ShipmentView {
   const orders = openOrders(shipment);
-  const shown = orders.length ? orders : shipment.handover.orders;
+  const shown = orders.length ? orders : allOrders(shipment);
+  const members = shipment.members.filter((member) => member.handover.orders.some(isOpen));
+  const missing = awaited(shipment);
   // Le partenaire reçoit et remet le colis : le prix du transport ne le regarde pas.
   const partnerRole = role === "PARTNER";
   const paid = partnerRole ? 0 : paidCents(shipment.quotes);
@@ -264,9 +293,43 @@ export function view(shipment: Full, role: ShipmentRole): ShipmentView {
         by: authorOf(shipment, event),
         createdAt: event.createdAt.toISOString(),
       })),
-    actions: allowedActions(role, shipment.status, facts(shipment)),
+    // Envoi rattaché : tout se décide sur l'expédition principale.
+    actions: allowedActions(role, shipment.status, facts(shipment)).filter(
+      (action) => !shipment.lead || ON_MEMBER.has(action),
+    ),
+    group:
+      shipment.lead || members.length
+        ? {
+            leadId: shipment.lead?.id ?? null,
+            leadShop: shipment.lead?.shop.name ?? null,
+            members: members.map((member) => ({ shop: member.shop.name, received: !missing.includes(member) })),
+          }
+        : null,
   };
 }
+
+/** Ce qui reste possible sur une expédition rattachée ; le reste se fait sur la principale. */
+const ON_MEMBER: ReadonlySet<ShipmentAction> = new Set(["refund", "problem"]);
+
+/** Autres colis du même achat attendus chez le même partenaire. */
+export function siblingsOf(db: Tx | typeof prisma, shipment: Full) {
+  const { checkoutId } = shipment.handover;
+  if (!checkoutId || !shipment.partnerId) return Promise.resolve([]);
+  return db.shipment.findMany({
+    where: {
+      id: { not: shipment.id },
+      buyerId: shipment.buyerId,
+      partnerId: shipment.partnerId,
+      leadId: null,
+      status: { in: ["IN_TRANSIT", "ARRIVED", "AT_PARTNER"] },
+      handover: { checkoutId },
+    },
+    orderBy: { id: "asc" },
+    select: { id: true, status: true, shop: { select: { name: true } } },
+  });
+}
+
+export const reload = (tx: Tx, id: string) => tx.shipment.findUniqueOrThrow({ where: { id }, include: INCLUDE });
 
 /** Négociation du transport entre la boutique et le client. */
 const MONEY_EVENTS: ReadonlySet<string> = new Set([
@@ -314,8 +377,20 @@ async function load(userId: string, id: string, action?: ShipmentAction) {
 /** Prix de la livraison à domicile, si le client peut la demander maintenant. */
 async function offerFor(shipment: Full, shown: ShipmentView) {
   if (!shown.actions.includes("request_delivery")) return null;
-  const offer = await deliveryOffer(lastMile(shipment));
-  return offer && { cents: offer.cents, currency: offer.currency, commune: offer.commune };
+  const [offer, siblings] = await Promise.all([deliveryOffer(lastMile(shipment)), siblingsOf(prisma, shipment)]);
+  const names = (arrived: boolean) =>
+    siblings.filter((row) => (row.status === "AT_PARTNER") === arrived).map((row) => row.shop.name);
+  return (
+    offer && {
+      cents: offer.cents,
+      currency: offer.currency,
+      commune: offer.commune,
+      /** Colis déjà sur place, livrés en même temps pour ce prix. */
+      covers: names(true),
+      /** Colis encore en route : attendre évite de payer deux livraisons. */
+      later: names(false),
+    }
+  );
 }
 
 /** Détail, avec ce qu'il faut pour l'action attendue : tarifs du jour, livreurs, partenaires. */
@@ -325,7 +400,7 @@ export async function getShipment(userId: string, id: string) {
   const can = (action: ShipmentAction) => shown.actions.includes(action);
   const [trip, offer, couriers, partners] = await Promise.all([
     can("quote")
-      ? estimateTransport({ fromCityId: shipment.fromCityId, toCityId: shipment.toCityId, parcels: null })
+      ? estimateTransport({ fromCityId: shipment.fromCityId, toCityId: shipment.toCityId, parcels: null, onQuote: true })
       : null,
     offerFor(shipment, shown),
     can("assign_courier") ? courierChoices(lastMile(shipment)) : [],
@@ -363,7 +438,7 @@ export async function listPartnerShipments(companyId: string, scope: "open" | "d
   const [rows, depots] = await Promise.all([
     withDbRetry(() =>
       prisma.shipment.findMany({
-        where: { partner: { companyId }, status: { in: PARTNER_SCOPES[scope] } },
+        where: { partner: { companyId }, leadId: null, status: { in: PARTNER_SCOPES[scope] } },
         include: INCLUDE,
         orderBy: scope === "open" ? { handedAt: "asc" } : { updatedAt: "desc" },
         take: 100,
@@ -420,6 +495,9 @@ export async function act(
       // Colis confié à un autre partenaire entre-temps.
       if (role === "PARTNER" && shipment.partnerId !== seen.partnerId) throw NOT_FOUND();
       if (input.replay?.(shipment)) return;
+      if (shipment.lead && !ON_MEMBER.has(action)) {
+        throw new ShipmentError(409, `Envoi groupé : c'est ${shipment.lead.shop.name} qui expédie ce colis`);
+      }
       if (!canAct(action, role, shipment.status)) {
         throw new ShipmentError(
           409,
@@ -431,6 +509,7 @@ export async function act(
       const log: Ctx["log"] = (type, extra) =>
         addShipmentEvent(tx, { shipmentId: id, type, actorUserId: userId, actorRole: role, ...extra });
       await work({ tx, shipment, userId, role, audit, log });
+      await mirrorGroup(tx, id);
     },
     { maxWait: 10_000, timeout: 20_000 },
   );
@@ -489,7 +568,7 @@ export async function proposeQuote(
 ) {
   const { parcels, manualCents, note } = input;
   const { shipment: before } = await load(who.userId, who.id, "quote");
-  const trip = await estimateTransport({ fromCityId: before.fromCityId, toCityId: before.toCityId, parcels });
+  const trip = await estimateTransport({ fromCityId: before.fromCityId, toCityId: before.toCityId, parcels, onQuote: true });
   const option = trip?.options.find((o) => o.rateId === input.rateId);
   if (!option) throw new ShipmentError(409, "Ce tarif n'est plus disponible sur cette route : choisis-en un autre");
   if (option.volumetricDivisor && parcels.some((p) => !p.lengthCm || !p.widthCm || !p.heightCm)) {
@@ -515,6 +594,7 @@ export async function proposeQuote(
   let dueCents = total;
   const result = await act({ ...who, action: "quote" }, async ({ tx, shipment, userId, audit, log }) => {
     if (!shipment.shop.ownerUserId) throw new ShipmentError(409, "Boutique sans propriétaire : envoi impossible");
+    assertAllArrived(shipment);
     const paid = paidCents(shipment.quotes);
     const paidCurrency = shipment.quotes.find((q) => q.status === "ACCEPTED")?.currency;
     if (paid > 0 && paidCurrency !== option.currency) {
@@ -684,6 +764,15 @@ async function assignPartner(tx: Tx, shipment: Full) {
 
 export async function handOver(who: Who, input: { reference: string | null; note: string | null }) {
   const result = await act({ ...who, action: "hand_over" }, async ({ tx, shipment, userId, log }) => {
+    assertAllArrived(shipment);
+    // Étiquette collée avant le départ : le livreur la scanne à l'arrivée.
+    const toDeliver = openOrders(shipment).filter((order) => order.fulfillmentType === "DELIVERY");
+    const labelled = await tx.parcelLabel.count({
+      where: { orderId: { in: toDeliver.map((order) => order.id) }, readyAt: { not: null } },
+    });
+    if (labelled < toDeliver.length) {
+      throw new ShipmentError(409, "Préparez et collez l’étiquette de chaque article avant de remettre le colis");
+    }
     const quote = currentQuote(shipment);
     const carrier = [quote && MODE_LABEL[quote.mode], quote?.providerName].filter(Boolean).join(" · ");
     await tx.shipment.update({

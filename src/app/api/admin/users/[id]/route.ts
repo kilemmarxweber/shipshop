@@ -4,10 +4,10 @@ import {
   AccountDeletionBlockedError,
   deleteAccount,
 } from "@/lib/account-deletion";
+import { disableUserAccount, enableUserAccount } from "@/lib/admin-users";
 import { ageProfile, parseBirthDate, phoneCountryIso } from "@/lib/age";
 import { assertChipShopOwner } from "@/lib/kyc";
 import { sendDirectEmail } from "@/lib/messaging/direct";
-import { reactivateUser } from "@/lib/moderation.server";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import {
   isTemporaryPhone,
@@ -178,23 +178,13 @@ export async function PATCH(
 
     if (body.action === "archive") {
       const reason = body.reason?.trim() || "Archivé par l'admin plateforme";
-      await withDbRetry(() =>
-        prisma.$transaction(async (tx) => {
-          await tx.user.update({
-            where: { id: userId },
-            data: {
-              disabledAt: new Date(),
-              disabledReason: reason,
-            },
-          });
-          await tx.session.deleteMany({ where: { userId } });
-        }),
-      );
+      // Livreur : sa fiche est suspendue aussi, sinon il recevrait des courses.
+      await disableUserAccount(userId, reason);
       return NextResponse.json({ ok: true, archived: true });
     }
 
     if (body.action === "unarchive") {
-      await reactivateUser(userId);
+      await enableUserAccount(userId);
       return NextResponse.json({ ok: true, archived: false });
     }
 

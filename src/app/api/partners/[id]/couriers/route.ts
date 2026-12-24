@@ -16,7 +16,11 @@ export function GET(req: Request, ctx: Ctx) {
   });
 }
 
-/** POST — ajoute un livreur à la flotte du partenaire. */
+/**
+ * POST — ajoute un livreur à la flotte du partenaire, avec une ou plusieurs
+ * zones. Son compte ShipShop est créé s'il n'en a pas : `credentials` (numéro
+ * + mot de passe provisoire) n'est renvoyé qu'une fois, pour être transmis.
+ */
 export function POST(req: Request, ctx: Ctx) {
   return peopleRoute("write", async (userId) => {
     const { id } = await ctx.params;
@@ -24,6 +28,6 @@ export function POST(req: Request, ctx: Ctx) {
     if (!access.ok) return jsonError(access.status, access.error);
     const input = addCourierSchema.parse(await readJson(req));
     const result = await addPartnerCourier(userId, id, input);
-    return NextResponse.json(result, { status: 201 });
+    return NextResponse.json(result, { status: 201, headers: { "Cache-Control": "no-store" } });
   });
 }

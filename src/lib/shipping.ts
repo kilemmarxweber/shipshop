@@ -1,5 +1,6 @@
 import type { DeliveryPricingMode } from "@/generated/prisma/client";
 import { accountCountryIso } from "@/lib/age.server";
+import { proposeCouriers } from "@/lib/courier-match";
 import { resolveCity } from "@/lib/geo/cities";
 import { CITY_MAX_REACH_KM, kmBetween } from "@/lib/geo/match";
 import { geoSlug } from "@/lib/kinshasa-geo";
@@ -14,6 +15,10 @@ export type ShippingQuoteInput = {
   lat?: number | null;
   lng?: number | null;
   busStopName?: string | null;
+  /** Acheteur connu : la société qu'on lui a annoncée reste la sienne. */
+  buyerId?: string | null;
+  /** Affichage d'un prix : retient la société 15 min, le temps de payer. */
+  holdPrice?: boolean;
 };
 
 export type ShippingQuote = {
@@ -28,6 +33,9 @@ export type ShippingQuote = {
   flatCents: number | null;
   shippingCents: number;
   busStopName?: string | null;
+  /** Qui transporte : la boutique elle-même, une société de livraison, ou le tarif de zone ShipShop. */
+  provider?: "SHOP" | "COMPANY" | "PLATFORM";
+  deliveryCompanyId?: string | null;
   shopLat: number;
   shopLng: number;
   destLat: number;
@@ -162,6 +170,8 @@ export type ShippingUnavailableCode =
 
 /** Livraison impossible à cette adresse : `message` est destiné au client. */
 export class ShippingUnavailableError extends Error {
+  /** Même pays sans route : l'acheteur peut demander un transport sur devis. */
+  canRequestQuote?: boolean;
   constructor(
     readonly code: ShippingUnavailableCode,
     message: string,
@@ -246,6 +256,8 @@ export async function quoteFromDepot(input: {
   commune?: string | null;
   lat?: number | null;
   lng?: number | null;
+  /** Société qui fait le dernier trajet : son tarif s'applique. */
+  companyId?: string | null;
 }) {
   const zones = await withDbRetry(() =>
     prisma.deliveryZone.findMany({ where: { isActive: true, cityId: input.city.id } }),
@@ -253,7 +265,13 @@ export async function quoteFromDepot(input: {
   if (zones.length === 0) return null;
   const zone = zoneForCommune(zones, input.city, input.commune);
   const at = positionInCity(input.city, input);
-  return quoteFromZone(input.depot, zone, zone, at?.lat, at?.lng);
+  const companyId = input.companyId;
+  const own = companyId
+    ? await withDbRetry(() =>
+        prisma.companyDeliveryRate.findUnique({ where: { companyId_cityId: { companyId, cityId: input.city.id } } }),
+      )
+    : null;
+  return quoteFromZone(input.depot, zone, own ? companyRateFields(own, zone) : zone, at?.lat, at?.lng);
 }
 
 export async function quoteShipping(
@@ -291,6 +309,25 @@ export async function quoteShipping(
   const at = positionInCity(destCity, input);
   const zone = zoneForCommune(zones, destCity, input.commune);
 
+  // Le tarif de la boutique ne vaut que si ses propres livreurs font la course.
+  if (!(await shopDeliversItself(input.shopId, destCity.id))) {
+    const company = await chooseCompanyRate({
+      cityId: destCity.id,
+      shopId: input.shopId,
+      buyerId: input.buyerId,
+      holdPrice: input.holdPrice,
+      zoneId: zone.id,
+      commune: zone.commune,
+      destLat: at?.lat ?? zone.centerLat,
+      destLng: at?.lng ?? zone.centerLng,
+      remoteZone: zone.kind === "REMOTE",
+    });
+    const quote = await quoteFromZone(shop, zone, company ? companyRateFields(company, zone) : zone, at?.lat, at?.lng, input.busStopName);
+    return company
+      ? { ...quote, provider: "COMPANY", deliveryCompanyId: company.companyId }
+      : { ...quote, provider: "PLATFORM", deliveryCompanyId: null };
+  }
+
   const overrides = await withDbRetry(() =>
     prisma.shopDeliveryRate.findMany({
       where: {
@@ -303,7 +340,135 @@ export async function quoteShipping(
   const shopDefault = overrides.find((r) => r.zoneId == null) ?? null;
   const rate = applyShopOverride(zone, zoneOverride ?? shopDefault);
 
-  return quoteFromZone(shop, zone, rate, at?.lat, at?.lng, input.busStopName);
+  const quote = await quoteFromZone(shop, zone, rate, at?.lat, at?.lng, input.busStopName);
+  return { ...quote, provider: "SHOP", deliveryCompanyId: null };
+}
+
+/** Livreur en service qui couvre la ville (sans zone déclarée : partout). */
+function availableInCity(cityId: string) {
+  return {
+    isAvailable: true,
+    archivedAt: null,
+    OR: [
+      { zoneId: null, zones: { none: {} } },
+      { zone: { cityId } },
+      { zones: { some: { zone: { cityId } } } },
+    ],
+  };
+}
+
+/** La boutique livre elle-même : elle a un livreur à elle, disponible dans la ville. */
+export async function shopDeliversItself(shopId: string, cityId: string) {
+  const count = await withDbRetry(() =>
+    prisma.courier.count({ where: { shopId, companyId: null, ...availableInCity(cityId) } }),
+  );
+  return count > 0;
+}
+
+type CompanyRate = { companyId: string; baseCents: number; ratePerKmCents: number };
+
+/**
+ * ShipShop choisit la société : celle du livreur dont c'est le tour, parmi les
+ * sociétés qui ont un tarif dans la ville. Ex aequo : la moins chère. Son tarif
+ * est celui que le client paie, et la société annoncée ne change pas entre
+ * l'affichage et le paiement.
+ */
+async function chooseCompanyRate(input: {
+  cityId: string;
+  shopId: string;
+  buyerId?: string | null;
+  holdPrice?: boolean;
+  zoneId: string;
+  commune: string;
+  destLat: number;
+  destLng: number;
+  remoteZone: boolean;
+}): Promise<CompanyRate | null> {
+  const rates = await companyRates(input.cityId);
+  if (rates.length === 0) return null;
+  const couriers = await proposeCouriers({
+    destLat: input.destLat,
+    destLng: input.destLng,
+    commune: input.commune,
+    zoneId: input.zoneId,
+    remoteZone: input.remoteZone,
+    shopId: input.shopId,
+    companyIds: rates.map((rate) => rate.companyId),
+    limit: 100,
+  });
+  const best = couriers[0];
+  if (!best) return null;
+  const key = input.buyerId
+    ? { buyerId: input.buyerId, shopId: input.shopId, cityId: input.cityId }
+    : null;
+  if (key) {
+    const held = await withDbRetry(() =>
+      prisma.deliveryQuoteHold.findUnique({ where: { buyerId_shopId_cityId: key } }),
+    );
+    // Encore valable tant que la société a un livreur à proposer.
+    if (held && held.expiresAt > new Date() && couriers.some((row) => row.courier.companyId === held.companyId)) {
+      const rate = rates.find((row) => row.companyId === held.companyId);
+      if (rate) return rate;
+    }
+  }
+  const tied = new Set(couriers.filter((row) => row.sameTurn).map((row) => row.courier.companyId));
+  const price = (rate: CompanyRate) => rate.baseCents + rate.ratePerKmCents * 5;
+  const chosen = rates.filter((rate) => tied.has(rate.companyId)).sort((a, b) => price(a) - price(b))[0] ?? null;
+  if (key && chosen && input.holdPrice) {
+    const data = { companyId: chosen.companyId, expiresAt: new Date(Date.now() + QUOTE_HOLD_MS) };
+    await withDbRetry(() =>
+      prisma.deliveryQuoteHold.upsert({
+        where: { buyerId_shopId_cityId: key },
+        create: { ...key, ...data },
+        update: data,
+      }),
+    );
+  }
+  return chosen;
+}
+
+const QUOTE_HOLD_MS = 15 * 60_000;
+
+/** Grilles des sociétés en activité dans la ville. */
+export function companyRates(cityId: string) {
+  return withDbRetry(() =>
+    prisma.companyDeliveryRate.findMany({
+      where: { cityId, company: { isActive: true, endedAt: null, suspendedAt: null } },
+      select: { companyId: true, baseCents: true, ratePerKmCents: true },
+      orderBy: { companyId: "asc" },
+    }),
+  );
+}
+
+/** Le même trajet au tarif d'une autre société. */
+export function requote(quote: ShippingQuote, rate: CompanyRate): ShippingQuote {
+  const distanceKm = Math.max(0.5, haversineKm(quote.shopLat, quote.shopLng, quote.destLat, quote.destLng));
+  const { shippingCents } = computeShippingCents(
+    companyRateFields(rate, { busStops: null }),
+    distanceKm,
+    quote.destLat,
+    quote.destLng,
+  );
+  return {
+    ...quote,
+    provider: "COMPANY",
+    deliveryCompanyId: rate.companyId,
+    pricingMode: "PER_KM",
+    baseCents: rate.baseCents,
+    ratePerKmCents: rate.ratePerKmCents,
+    flatCents: null,
+    shippingCents,
+  };
+}
+
+function companyRateFields(rate: CompanyRate, zone: { busStops: unknown }): RateFields {
+  return {
+    pricingMode: "PER_KM",
+    baseCents: rate.baseCents,
+    ratePerKmCents: rate.ratePerKmCents,
+    flatCents: null,
+    busStops: zone.busStops,
+  };
 }
 
 async function quoteFromZone(

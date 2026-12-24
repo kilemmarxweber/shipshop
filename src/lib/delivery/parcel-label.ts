@@ -9,9 +9,12 @@
  */
 
 import { Prisma } from "@/generated/prisma/client";
+import { notifyOrderEvent } from "@/lib/messaging/notify";
 import { enqueueNotificationSafe } from "@/lib/notify/engine";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { collectScan } from "@/lib/shipments/collect-run";
 import { normalizeUserLocale } from "@/lib/user-locale";
+import { TRANSFERABLE } from "./mission-actions";
 import { renderDeliveryMessage } from "./messages";
 import {
   newParcelCode,
@@ -52,14 +55,26 @@ const orderForLabel = {
   deliveryStage: true,
   courierId: true,
   shopId: true,
+  handoverId: true,
   courierPickedUpAt: true,
+  returnedAt: true,
   parcelLabel: true,
+  courier: { select: { userId: true } },
+  collectMission: { select: { courierId: true, refundedAt: true } },
+  handover: {
+    select: { shipment: { select: { partner: { select: { companyId: true } } } } },
+  },
 } satisfies Prisma.OrderSelect;
 
 type OrderForLabel = Prisma.OrderGetPayload<{ select: typeof orderForLabel }>;
 
 /** Peut-on (encore) préparer une étiquette pour cette commande ? */
-export function labelBlocker(order: Omit<OrderForLabel, "parcelLabel">) {
+export function labelBlocker(
+  order: Pick<
+    OrderForLabel,
+    "fulfillmentType" | "status" | "deliveryStage" | "courierId" | "courierPickedUpAt" | "handover"
+  >,
+) {
   if (order.fulfillmentType !== "DELIVERY") {
     return { code: "NOT_DELIVERY", message: "Cette commande n'est pas une livraison" };
   }
@@ -67,7 +82,9 @@ export function labelBlocker(order: Omit<OrderForLabel, "parcelLabel">) {
   if (CANCELLED_STATUSES.has(order.status) || stage === "CANCELLED") {
     return { code: "ORDER_CANCELLED", message: "Commande annulée" };
   }
-  if (order.courierPickedUpAt || stageRank(stage) >= stageRank("PICKED_UP")) {
+  // Entre villes, « en route » désigne le transporteur : aucun livreur encore.
+  const carried = order.handover?.shipment && !order.courierId;
+  if (order.courierPickedUpAt || (!carried && stageRank(stage) >= stageRank("PICKED_UP"))) {
     return { code: "ALREADY_PICKED_UP", message: "Le colis a déjà été récupéré" };
   }
   return null;
@@ -132,6 +149,15 @@ export async function prepareParcelLabel(input: {
       }),
     );
     label = { ...label, readyAt: now, readyByUserId: input.userId };
+    if (label.groupId) {
+      const groupId = label.groupId;
+      await withDbRetry(() =>
+        prisma.parcelLabel.updateMany({
+          where: { groupId, readyAt: null, scannedAt: null },
+          data: { readyAt: now, readyByUserId: input.userId },
+        }),
+      );
+    }
     if (marked.count === 1) await notifyCourierParcelReady(order.id);
   }
   return label;
@@ -169,6 +195,151 @@ async function notifyCourierParcelReady(orderId: string) {
   });
 }
 
+// ─── Colis à plusieurs articles ──────────────────────────────────
+
+/** Articles de la même boutique, du même achat et du même livreur, encore sur place. */
+async function parcelCandidates(order: OrderForLabel) {
+  if (!order.handoverId || order.handover?.shipment) return [];
+  return withDbRetry(() =>
+    prisma.order.findMany({
+      where: {
+        handoverId: order.handoverId,
+        shopId: order.shopId,
+        courierId: order.courierId,
+        fulfillmentType: "DELIVERY",
+        courierPickedUpAt: null,
+        status: { notIn: ["CANCELLED", "REFUNDED", "FAILED"] },
+      },
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        quantity: true,
+        optionColor: true,
+        optionSize: true,
+        product: { select: { title: true } },
+        parcelLabel: { select: { groupId: true } },
+      },
+    }),
+  );
+}
+
+/** Contenu possible du colis et historique, pour la boutique. */
+export async function parcelContents(order: OrderForLabel) {
+  const groupId = order.parcelLabel?.groupId ?? null;
+  const [candidates, members] = await Promise.all([
+    parcelCandidates(order),
+    groupId
+      ? withDbRetry(() => prisma.parcelLabel.findMany({ where: { groupId }, select: { orderId: true } }))
+      : Promise.resolve([{ orderId: order.id }]),
+  ]);
+  const inParcel = new Set(members.map((row) => row.orderId));
+  const history = await withDbRetry(() =>
+    prisma.deliveryEvent.findMany({
+      where: { orderId: { in: [...inParcel] }, note: { not: null } },
+      orderBy: { createdAt: "desc" },
+      take: 30,
+      select: { createdAt: true, note: true },
+    }),
+  );
+  return {
+    items: candidates.map((row) => ({
+      orderId: row.id,
+      title: row.product.title,
+      quantity: row.quantity,
+      options: [row.optionColor, row.optionSize].filter(Boolean).join(" · ") || null,
+      inParcel: inParcel.has(row.id),
+    })),
+    history,
+  };
+}
+
+/**
+ * La boutique choisit les articles emballés avec celui-ci. Tout colis dont le
+ * contenu change redevient « à préparer » : la boutique le confirme de nouveau.
+ */
+export async function setParcelContents(input: { order: OrderForLabel; userId: string; orderIds: string[] }) {
+  const { order, userId } = input;
+  const blocker = labelBlocker(order);
+  if (blocker) throw new DeliveryError(blocker.message, 409, blocker.code);
+  const candidates = await parcelCandidates(order);
+  const allowed = new Set(candidates.map((row) => row.id));
+  const wanted = [...new Set([order.id, ...input.orderIds])];
+  if (wanted.some((id) => !allowed.has(id))) {
+    throw new DeliveryError(
+      "Ces articles ne peuvent pas voyager ensemble (autre livreur, autre achat ou déjà partis)",
+      409,
+      "PARCEL_MIX",
+    );
+  }
+  for (const id of wanted) {
+    const row = id === order.id ? order : await loadOrderForLabel(id);
+    if (row && !row.parcelLabel) await prepareParcelLabel({ order: row, userId, ready: false });
+  }
+
+  await prisma.$transaction(async (tx) => {
+    const selected = await tx.parcelLabel.findMany({ where: { orderId: { in: wanted } } });
+    const oldGroups = [...new Set(selected.map((row) => row.groupId).filter((id): id is string => Boolean(id)))];
+    const others = await tx.parcelLabel.findMany({
+      where: { groupId: { in: oldGroups }, orderId: { notIn: wanted } },
+    });
+    const own = selected.find((row) => row.orderId === order.id)?.groupId;
+    const unchanged =
+      wanted.length === 1
+        ? !own
+        : Boolean(own) && selected.every((row) => row.groupId === own) && !others.some((row) => row.groupId === own);
+    if (unchanged) return;
+
+    const groupId = wanted.length > 1 ? newParcelToken() : null;
+    const claimed = await tx.parcelLabel.updateMany({
+      where: { orderId: { in: wanted }, scannedAt: null },
+      data: { groupId, readyAt: null },
+    });
+    if (claimed.count !== wanted.length) {
+      throw new DeliveryError("Un de ces colis a déjà été récupéré", 409, "ALREADY_PICKED_UP");
+    }
+    // Ce qui reste d'un ancien colis : seul, il n'est plus un groupe.
+    for (const old of oldGroups) {
+      const left = others.filter((row) => row.groupId === old);
+      await tx.parcelLabel.updateMany({
+        where: { id: { in: left.map((row) => row.id) }, scannedAt: null },
+        data: { readyAt: null, ...(left.length < 2 || own === old ? { groupId: null } : {}) },
+      });
+    }
+    const touched = [...wanted, ...others.map((row) => row.orderId)];
+    const rows = await tx.order.findMany({ where: { id: { in: touched } }, select: { id: true, status: true } });
+    await tx.deliveryEvent.createMany({
+      data: rows.map((row) => ({
+        orderId: row.id,
+        status: row.status,
+        actorUserId: userId,
+        note:
+          wanted.includes(row.id) && wanted.length > 1
+            ? `Emballé dans un colis de ${wanted.length} articles`
+            : "Contenu du colis modifié : article à part",
+      })),
+    });
+  });
+}
+
+const memberOrder = {
+  id: true,
+  status: true,
+  fulfillmentType: true,
+  deliveryStage: true,
+  courierId: true,
+  missionId: true,
+  shopId: true,
+  quantity: true,
+  courierPickedUpAt: true,
+  returnedAt: true,
+  deliveryCommune: true,
+  deliveryQuartier: true,
+  deliveryCity: true,
+  product: { select: { title: true, images: true } },
+  shop: { select: { name: true } },
+  buyer: { select: { name: true } },
+} satisfies Prisma.OrderSelect;
+
 // ─── Scan livreur ────────────────────────────────────────────────
 
 export type ScanSummary = {
@@ -178,6 +349,8 @@ export type ScanSummary = {
   shopName: string;
   product: { title: string; image: string | null };
   quantity: number;
+  /** Articles du colis (un seul, sauf colis groupé). */
+  items: { title: string; quantity: number }[];
   destination: string | null;
   buyerFirstName: string | null;
 };
@@ -211,67 +384,79 @@ export async function scanParcel(input: {
   const label = await withDbRetry(() =>
     prisma.parcelLabel.findUnique({
       where: parsed.kind === "token" ? { token: parsed.token } : { code: parsed.code },
-      include: {
-        order: {
-          select: {
-            id: true,
-            status: true,
-            fulfillmentType: true,
-            deliveryStage: true,
-            courierId: true,
-            shopId: true,
-            quantity: true,
-            deliveryCommune: true,
-            deliveryQuartier: true,
-            deliveryCity: true,
-            product: { select: { title: true, images: true } },
-            shop: { select: { name: true } },
-            buyer: { select: { name: true } },
-          },
-        },
-      },
+      include: { order: { select: memberOrder } },
     }),
   );
   if (!label) {
     throw new DeliveryError("Colis inconnu", 404, "PARCEL_UNKNOWN");
   }
-  const { order } = label;
   // Rien sur la commande d'un autre livreur : ni produit, ni adresse.
-  if (order.courierId !== courier.id) {
+  if (label.order.courierId !== courier.id) {
+    // Colis d'une collecte entre boutiques, ou transfert confié à ce livreur.
+    const other =
+      (await collectScan({ userId: input.userId, scan: input.scan, confirm: input.confirm })) ??
+      (await takeOver({ courier, label, userId: input.userId, confirm: input.confirm, method: parsed.kind }));
+    if (other) return other;
     throw new DeliveryError(
       "Ce colis n'est pas attribué à votre course",
       403,
       "NOT_YOUR_PARCEL",
     );
   }
-  const stage = currentStage(order);
-  if (CANCELLED_STATUSES.has(order.status) || stage === "CANCELLED") {
+  const groupId = label.groupId;
+  const members = groupId
+    ? await withDbRetry(() =>
+        prisma.parcelLabel.findMany({
+          where: { groupId },
+          orderBy: { createdAt: "asc" },
+          include: { order: { select: memberOrder } },
+        }),
+      )
+    : [label];
+  const active = members.filter(
+    (row) => !CANCELLED_STATUSES.has(row.order.status) && currentStage(row.order) !== "CANCELLED",
+  );
+  if (active.length === 0) {
     throw new DeliveryError("Commande annulée : ne prenez pas ce colis", 409, "ORDER_CANCELLED");
   }
-  if (label.scannedAt || stageRank(stage) >= stageRank("PICKED_UP")) {
+  const pending = active.filter((row) => !row.scannedAt && stageRank(currentStage(row.order)) < stageRank("PICKED_UP"));
+  if (pending.length === 0) {
     throw new DeliveryError("Ce colis a déjà été récupéré", 409, "ALREADY_PICKED_UP", {
-      byYou: label.scannedByCourierId === courier.id || !label.scannedByCourierId,
-      orderId: order.id,
+      byYou: active.every((row) => row.scannedByCourierId === courier.id || !row.scannedByCourierId),
+      orderId: active[0]!.order.id,
     });
   }
-  if (!label.readyAt) {
+  if (pending.some((row) => row.order.courierId !== courier.id)) {
+    throw new DeliveryError(
+      "Ce colis mélange les courses de deux livreurs : la boutique doit le refaire",
+      409,
+      "PARCEL_MIX",
+    );
+  }
+  if (pending.some((row) => !row.readyAt)) {
     throw new DeliveryError(
       "La boutique n'a pas encore indiqué que le colis est prêt",
       409,
       "NOT_READY",
     );
   }
-  if (order.fulfillmentType !== "DELIVERY" || !canTransition(stage, "pickup")) {
+  if (
+    pending.some(
+      (row) => row.order.fulfillmentType !== "DELIVERY" || !canTransition(currentStage(row.order), "pickup"),
+    )
+  ) {
     throw new DeliveryError("Retrait impossible à cette étape", 409, "WRONG_STAGE");
   }
 
+  const order = pending[0]!.order;
   const summary: ScanSummary = {
     orderId: order.id,
     reference: order.id.slice(-8).toUpperCase(),
     parcelCode: label.code,
     shopName: order.shop.name,
     product: { title: order.product.title, image: order.product.images[0] ?? null },
-    quantity: order.quantity,
+    quantity: pending.reduce((sum, row) => sum + row.order.quantity, 0),
+    items: pending.map((row) => ({ title: row.order.product.title, quantity: row.order.quantity })),
     destination:
       [order.deliveryQuartier, order.deliveryCommune, order.deliveryCity]
         .map((part) => part?.trim())
@@ -282,20 +467,24 @@ export async function scanParcel(input: {
   if (!input.confirm) return { step: "verify" as const, parcel: summary };
 
   try {
-    const result = await applyCourierAction({
-      userId: input.userId,
-      orderId: order.id,
-      action: "pickup",
-      note: input.note,
-      proofUrl: input.proofUrl,
-      lat: input.lat,
-      lng: input.lng,
-      pickupScan: {
-        labelId: label.id,
-        method: parsed.kind === "token" ? "QR" : "CODE",
-        parcelCode: label.code,
-      },
-    });
+    // Un retrait par article : interrompu, un nouveau scan finit le colis.
+    let result!: Awaited<ReturnType<typeof applyCourierAction>>;
+    for (const row of pending) {
+      result = await applyCourierAction({
+        userId: input.userId,
+        orderId: row.order.id,
+        action: "pickup",
+        note: input.note,
+        proofUrl: input.proofUrl,
+        lat: input.lat,
+        lng: input.lng,
+        pickupScan: {
+          labelId: row.id,
+          method: parsed.kind === "token" ? "QR" : "CODE",
+          parcelCode: row.code,
+        },
+      });
+    }
     return { step: "confirmed" as const, parcel: summary, ...result };
   } catch (error) {
     // Deux confirmations croisées (double tap, réseau relancé) : la seconde
@@ -303,7 +492,7 @@ export async function scanParcel(input: {
     if (error instanceof DeliveryError && error.status === 409 && !error.code) {
       const fresh = await withDbRetry(() =>
         prisma.parcelLabel.findUnique({
-          where: { id: label.id },
+          where: { id: pending[0]!.id },
           select: { scannedByCourierId: true },
         }),
       );
@@ -316,4 +505,170 @@ export async function scanParcel(input: {
     }
     throw error;
   }
+}
+
+/**
+ * Transfert : le nouveau livreur de la mission reprend un colis déjà en route
+ * en le scannant. Jusque-là, il reste sous la responsabilité du premier. Null :
+ * aucun transfert vers ce livreur.
+ */
+async function takeOver(input: {
+  courier: { id: string; name: string };
+  label: Prisma.ParcelLabelGetPayload<{ include: { order: { select: typeof memberOrder } } }>;
+  userId: string;
+  confirm: boolean;
+  method: "token" | "code";
+}) {
+  const { courier, label, userId } = input;
+  const missionId = label.order.missionId;
+  if (!missionId) return null;
+  const mission = await withDbRetry(() =>
+    prisma.deliveryMission.findUnique({ where: { id: missionId }, select: { courierId: true } }),
+  );
+  if (mission?.courierId !== courier.id) return null;
+  const members = label.groupId
+    ? await withDbRetry(() =>
+        prisma.parcelLabel.findMany({ where: { groupId: label.groupId }, include: { order: { select: memberOrder } } }),
+      )
+    : [label];
+  const moving = members.filter(
+    (row) =>
+      row.order.courierPickedUpAt &&
+      !row.order.returnedAt &&
+      row.order.courierId !== courier.id &&
+      TRANSFERABLE.has(currentStage(row.order)),
+  );
+  if (!moving.length) return null;
+  const order = moving[0]!.order;
+  const summary: ScanSummary = {
+    orderId: order.id,
+    reference: order.id.slice(-8).toUpperCase(),
+    parcelCode: label.code,
+    shopName: order.shop.name,
+    product: { title: order.product.title, image: order.product.images[0] ?? null },
+    quantity: moving.reduce((sum, row) => sum + row.order.quantity, 0),
+    items: moving.map((row) => ({ title: row.order.product.title, quantity: row.order.quantity })),
+    destination:
+      [order.deliveryQuartier, order.deliveryCommune, order.deliveryCity]
+        .map((part) => part?.trim())
+        .filter(Boolean)
+        .join(", ") || null,
+    buyerFirstName: order.buyer.name?.trim().split(/\s+/)[0] ?? null,
+  };
+  if (!input.confirm) return { step: "verify" as const, parcel: summary };
+
+  const now = new Date();
+  await prisma.$transaction(async (tx) => {
+    for (const row of moving) {
+      const previous = row.order.courierId;
+      // Verrou : deux scans, ou un transfert annulé entre-temps, ne passent pas.
+      const taken = await tx.order.updateMany({
+        where: { id: row.order.id, courierId: previous, status: { notIn: ["CANCELLED", "REFUNDED"] } },
+        data: { courierId: courier.id, courierAcceptedAt: now },
+      });
+      if (taken.count !== 1) throw new DeliveryError("La course a changé, réessayez", 409);
+      await tx.parcelLabel.update({
+        where: { id: row.id },
+        data: { scannedByCourierId: courier.id, scannedAt: now, scanMethod: input.method === "token" ? "QR" : "CODE" },
+      });
+      await tx.deliveryEvent.create({
+        data: {
+          orderId: row.order.id,
+          status: row.order.status,
+          note: `Colis repris par ${courier.name} (étiquette scannée)`,
+          actorUserId: userId,
+        },
+      });
+    }
+  });
+  for (const row of moving) void notifyOrderEvent(row.order.id, "COURIER_ASSIGNED").catch(console.error);
+  return { step: "confirmed" as const, parcel: summary };
+}
+
+// ─── Livreur sans l'application ──────────────────────────────────
+
+/**
+ * La boutique (ou le partenaire qui détient le colis) scanne l'étiquette pour
+ * le remettre au livreur (`out`) ou constater son retour (`back`). Le colis
+ * scanné doit être celui de la commande : pas d'échange possible.
+ */
+export async function recordManualHandoff(input: {
+  order: OrderForLabel;
+  userId: string;
+  direction: "out" | "back";
+  scan: string;
+}) {
+  const { order, userId, direction } = input;
+  const courierId = order.courierId;
+  if (!courierId) throw new DeliveryError("Choisissez d'abord un livreur", 409);
+  if (order.courier?.userId) {
+    throw new DeliveryError("Ce livreur scanne lui-même avec son application", 409);
+  }
+  const label = order.parcelLabel;
+  if (!label?.readyAt) {
+    throw new DeliveryError("Marquez d'abord le colis prêt", 409, "NOT_READY");
+  }
+  const parsed = parseParcelScan(input.scan);
+  const groupId = label.groupId;
+  const labels = groupId
+    ? await withDbRetry(() => prisma.parcelLabel.findMany({ where: { groupId } }))
+    : [label];
+  const matches =
+    parsed &&
+    labels.some(
+      (row) =>
+        (parsed.kind === "token" && parsed.token === row.token) ||
+        (parsed.kind === "code" && parsed.code === row.code),
+    );
+  if (!parsed || !matches) {
+    throw new DeliveryError("Ce n'est pas l'étiquette de ce colis", 409, "PARCEL_UNKNOWN");
+  }
+  for (const row of labels) {
+    const member = row.orderId === order.id ? order : await loadOrderForLabel(row.orderId);
+    if (!member || member.courierId !== courierId || CANCELLED_STATUSES.has(member.status)) continue;
+    await handOne({ order: member, label: row, userId, courierId, direction, method: parsed.kind === "token" ? "QR" : "CODE" });
+  }
+}
+
+async function handOne(input: {
+  order: OrderForLabel;
+  label: { id: string; code: string };
+  userId: string;
+  courierId: string;
+  direction: "out" | "back";
+  method: "QR" | "CODE";
+}) {
+  const { order, label, userId, courierId, direction, method } = input;
+  const act = { userId, orderId: order.id, onBehalfOf: courierId };
+  const stage = currentStage(order);
+  if (direction === "out") {
+    if (!order.courierPickedUpAt) {
+      await applyCourierAction({
+        ...act,
+        action: "pickup",
+        note: "Remise au livreur, étiquette scannée",
+        pickupScan: {
+          labelId: label.id,
+          method,
+          parcelCode: label.code,
+        },
+      });
+    } else if (stage !== "PICKED_UP") {
+      throw new DeliveryError("Ce colis est déjà parti", 409, "ALREADY_PICKED_UP");
+    }
+    await applyCourierAction({ ...act, action: "start" });
+    return;
+  }
+  if (!order.courierPickedUpAt || order.returnedAt) {
+    throw new DeliveryError("Aucun retour à enregistrer pour ce colis", 409);
+  }
+  if (stage !== "DELIVERY_FAILED") {
+    await applyCourierAction({
+      ...act,
+      action: "fail",
+      incidentType: "OTHER",
+      note: "Colis rapporté sans remise",
+    });
+  }
+  await applyCourierAction({ ...act, action: "return" });
 }

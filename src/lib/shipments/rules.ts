@@ -89,6 +89,8 @@ export const OPEN_SHIPMENTS: readonly ShipmentStatus[] = [
 
 export const SHIPMENT_EVENTS = {
   CREATED: "Commande confirmée",
+  GROUPED: "Envoi groupé avec une autre boutique",
+  COLLECT_RECEIVED: "Colis d'une autre boutique reçu",
   QUOTED: "Poids et prix du transport confirmés",
   WITHDRAWN: "Prix retiré par la boutique",
   ACCEPTED: "Transport accepté et payé",
@@ -277,7 +279,15 @@ export type FinalDeliveryView = {
 };
 
 /** Livraison à domicile proposée au client ; montant exact. */
-export type DeliveryOfferView = { cents: number; currency: string; commune: string };
+export type DeliveryOfferView = {
+  cents: number;
+  currency: string;
+  commune: string;
+  /** Autres boutiques dont le colis, déjà sur place, est livré pour ce prix. */
+  covers: string[];
+  /** Colis encore en route vers le même point de retrait. */
+  later: string[];
+};
 
 /** Livreur du partenaire, le plus adapté d'abord. */
 export type CourierOption = {
@@ -326,4 +336,12 @@ export type ShipmentView = {
     createdAt: string;
   }[];
   actions: ShipmentAction[];
+  /** Envoi groupé avec d'autres boutiques de la même ville. Null : seul. */
+  group: {
+    /** Renseigné sur un envoi rattaché : c'est l'autre expédition qui porte le colis. */
+    leadId: string | null;
+    leadShop: string | null;
+    /** Sur l'envoi principal : les boutiques dont le colis doit lui arriver. */
+    members: { shop: string; received: boolean }[];
+  } | null;
 };

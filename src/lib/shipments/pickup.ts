@@ -11,6 +11,7 @@ export const PICKUP_HANDOVER = {
     shipment: {
       select: {
         id: true,
+        leadId: true,
         status: true,
         toCity: { select: { lat: true, lng: true } },
         partner: {

@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { buildHandoverQrPayload, parseHandoverQrPayload } from "@/lib/handover";
 import { prisma } from "@/lib/prisma";
@@ -14,7 +15,8 @@ const CLOSED = [
 ] as const;
 
 function pickupCode() {
-  const part = Math.random().toString(36).slice(2, 8).toUpperCase();
+  // Aléa cryptographique : le code vaut preuve de remise, il ne se devine pas.
+  const part = randomInt(36 ** 6).toString(36).padStart(6, "0").toUpperCase();
   return `CS-${part}`;
 }
 

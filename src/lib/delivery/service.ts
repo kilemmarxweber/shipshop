@@ -298,10 +298,19 @@ export type CourierActionInput = {
   lng?: number | null;
   /** Retrait validé par le scan de l'étiquette colis (route pickup-scan). */
   pickupScan?: { labelId: string; method: "QR" | "CODE"; parcelCode: string };
+  /**
+   * Livreur sans l'application : la boutique (ou le partenaire) enregistre
+   * l'étape après avoir scanné l'étiquette. Posé par le serveur uniquement.
+   */
+  onBehalfOf?: string;
 };
 
 export async function applyCourierAction(input: CourierActionInput) {
-  const courier = await courierForUser(input.userId);
+  const courier = input.onBehalfOf
+    ? await withDbRetry(() =>
+        prisma.courier.findUniqueOrThrow({ where: { id: input.onBehalfOf } }),
+      )
+    : await courierForUser(input.userId);
   const order = await loadOrder(input.orderId);
   if (!order || order.courierId !== courier.id) {
     throw new DeliveryError("Course introuvable", 404);
@@ -318,12 +327,13 @@ export async function applyCourierAction(input: CourierActionInput) {
   }
   const to: DeliveryStage = COURIER_RULES[input.action].to;
   const shipment = order.handover?.shipment ?? null;
-  // Étiquette colis préparée par la boutique : le retrait passe par son scan
-  // (pas par le bouton « Colis récupéré », ni par « Démarrer » sans retrait).
-  // Colis chez un partenaire : l'étiquette de la boutique ne sert plus.
+  // Expédition groupée : verrou et historique sont ceux de l'expédition principale.
+  const shipmentId = shipment ? (shipment.leadId ?? shipment.id) : null;
+  // Aucun colis ne quitte la boutique sans scan de son étiquette (ni par le
+  // bouton « Colis récupéré », ni par « Démarrer » sans retrait).
+  // Envoi entre villes compris : le livreur la scanne chez le partenaire.
   if (
     !input.pickupScan &&
-    !shipment &&
     (input.action === "pickup" ||
       (input.action === "start" && !order.courierPickedUpAt))
   ) {
@@ -333,9 +343,11 @@ export async function applyCourierAction(input: CourierActionInput) {
         select: { scannedAt: true },
       }),
     );
-    if (label && !label.scannedAt) {
+    if (!label?.scannedAt) {
       throw new DeliveryError(
-        "Scannez l'étiquette du colis à la boutique pour confirmer le retrait",
+        label
+          ? "Scannez l'étiquette du colis à la boutique pour confirmer le retrait"
+          : "La boutique doit d'abord préparer l'étiquette du colis, puis vous la scannez",
         409,
         "PARCEL_SCAN_REQUIRED",
       );
@@ -442,7 +454,7 @@ export async function applyCourierAction(input: CourierActionInput) {
 
   await withDbRetry(() =>
     prisma.$transaction(async (tx) => {
-      if (shipment) await lockShipment(tx, shipment.id);
+      if (shipmentId) await lockShipment(tx, shipmentId);
       // Verrou optimiste : deux actions simultanées ne peuvent pas passer.
       const updated = await tx.order.updateMany({
         where: { id: order.id, updatedAt: order.updatedAt },
@@ -489,9 +501,9 @@ export async function applyCourierAction(input: CourierActionInput) {
               : { action: input.action },
         },
       });
-      if (shipment) {
+      if (shipmentId) {
         await recordCourierStep(tx, {
-          shipmentId: shipment.id,
+          shipmentId,
           action: input.action,
           actorUserId: input.userId,
           note: input.incidentType ? INCIDENT_LABEL_FR[input.incidentType] : null,
@@ -597,7 +609,14 @@ export async function reportIncident(input: {
 }) {
   const courier = await courierForUser(input.userId);
   const order = await loadOrder(input.orderId);
-  if (!order || order.courierId !== courier.id) {
+  // Sa course, ou un colis de sa mission (collecte entre boutiques, transfert attendu).
+  const missionIds = order ? [order.missionId, order.collectMissionId].filter((id) => id !== null) : [];
+  const onMission =
+    order &&
+    order.courierId !== courier.id &&
+    missionIds.length > 0 &&
+    (await withDbRetry(() => prisma.deliveryMission.count({ where: { id: { in: missionIds }, courierId: courier.id } })));
+  if (!order || (order.courierId !== courier.id && !onMission)) {
     throw new DeliveryError("Course introuvable", 404);
   }
   if (!INCIDENT_LABEL_FR[input.type]) throw new DeliveryError("Motif inconnu", 400);

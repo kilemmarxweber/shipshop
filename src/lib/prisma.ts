@@ -3,7 +3,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 
 /** Bump when schema fields change so HMR doesn't keep a stale PrismaClient. */
-const PRISMA_SCHEMA_REV = 76;
+const PRISMA_SCHEMA_REV = 78;
 const USER_HAS_LIVE_ACCESS =
   Prisma.UserScalarFieldEnum.liveAccessGrantedAt === "liveAccessGrantedAt";
 const CHALLENGE_HAS_PRODUCT =
@@ -162,6 +162,8 @@ function isTransientDbError(error: unknown): boolean {
     message.includes("ECONNREFUSED") ||
     message.includes("Connection terminated") ||
     message.includes("connection timeout") ||
+    // Attente d'une connexion du pool expirée : la requête n'a pas été envoyée.
+    message.includes("timeout exceeded when trying to connect") ||
     message.includes("prepared statement") ||
     message.includes("bind message") ||
     message.includes("Client was closed") ||

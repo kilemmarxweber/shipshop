@@ -21,7 +21,12 @@ export type PhotoFilterId =
   | "velours"
   | "rose"
   | "studio"
-  | "chic";
+  | "chic"
+  | "urbain"
+  | "vivid"
+  | "cinema"
+  | "doux"
+  | "noir";
 
 export type FilterIntensity = "leger" | "normal" | "fort";
 
@@ -131,6 +136,37 @@ export const PHOTO_FILTERS: {
     label: "N&B chic",
     hint: "Noir et blanc élégant",
     recipe: { gray: true, contrast: 1.12, vignette: 0.35, smooth: 0.2 },
+  },
+  // Les « looks » de l'app, rendus ici sur la photo.
+  {
+    id: "urbain",
+    label: "Urbain",
+    hint: "Teinte froide et mauve, style ville",
+    recipe: { warm: -0.8, rose: 0.6, contrast: 1.05, saturation: 0.95, lift: 6 },
+  },
+  {
+    id: "vivid",
+    label: "Vivid",
+    hint: "Couleurs vives et contrastées",
+    recipe: { saturation: 1.3, contrast: 1.1, brightness: 1.02 },
+  },
+  {
+    id: "cinema",
+    label: "Cinéma",
+    hint: "Chaud et profond, bords assombris",
+    recipe: { warm: 0.7, contrast: 1.14, saturation: 0.9, vignette: 0.35 },
+  },
+  {
+    id: "doux",
+    label: "Doux",
+    hint: "Clair et tendre, ombres relevées",
+    recipe: { lift: 14, warm: 0.35, contrast: 0.92, brightness: 1.05, glow: 0.14 },
+  },
+  {
+    id: "noir",
+    label: "Noir",
+    hint: "Noir et blanc sombre et marqué",
+    recipe: { gray: true, contrast: 1.22, brightness: 0.9, vignette: 0.45 },
   },
 ];
 

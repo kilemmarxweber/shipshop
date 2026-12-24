@@ -21,6 +21,9 @@ type LabelResponse = {
   canPrepare: boolean;
   blocker: string | null;
   hasCourier: boolean;
+  courierWithoutApp?: boolean;
+  pickedUp?: boolean;
+  returned?: boolean;
 };
 
 const FAILED = "Étiquette impossible. Réessaie.";
@@ -95,6 +98,7 @@ function LabelBody({ order }: { order: ParcelLabelOrder }) {
   const [data, setData] = useState<LabelResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [scan, setScan] = useState("");
   const url = `/api/orders/${order.id}/parcel-label`;
 
   const load = useCallback(async () => {
@@ -137,6 +141,20 @@ function LabelBody({ order }: { order: ParcelLabelOrder }) {
       label: next.label,
       hasCourier: Boolean(next.hasCourier),
     });
+  }
+
+  /** Livreur sans l'application : la référence lue sur le colis fait foi. */
+  async function handoff(direction: "out" | "back") {
+    setBusy(true);
+    const { res, data: next } = await fetchJson<{ error?: string }>(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ handoff: direction, scan: scan.trim() }),
+    });
+    setBusy(false);
+    if (!res.ok) toast.error(next?.error ?? FAILED);
+    else setScan("");
+    void load();
   }
 
   if (!data) {
@@ -198,6 +216,30 @@ function LabelBody({ order }: { order: ParcelLabelOrder }) {
         <p className="text-center text-[13px] text-muted-foreground">
           Pas encore de livreur : il verra le colis prêt dès son affectation.
         </p>
+      ) : null}
+      {data.courierWithoutApp && label.readyAt && !data.returned ? (
+        <>
+          <p className="text-sm leading-5">
+            {data.pickedUp
+              ? "Le livreur a le colis. S’il le rapporte, saisis la référence collée dessus."
+              : "Livreur sans l’application : quand tu lui donnes le colis, saisis la référence collée dessus."}
+          </p>
+          <input
+            value={scan}
+            onChange={(event) => setScan(event.target.value)}
+            placeholder="SS-XXXX-XXXX"
+            aria-label="Référence de l’étiquette"
+            className="h-11 w-full rounded-xl border border-border bg-background px-3 font-mono uppercase"
+          />
+          <ShipButton
+            label={data.pickedUp ? "Colis rapporté" : "Remettre au livreur"}
+            variant="green"
+            icon={PackageCheck}
+            busy={busy}
+            disabled={!scan.trim()}
+            onClick={() => void handoff(data.pickedUp ? "back" : "out")}
+          />
+        </>
       ) : null}
       <ShipButton
         label="Imprimer l’étiquette"

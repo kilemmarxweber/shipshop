@@ -29,6 +29,17 @@ export const PRESET_SIZES = [
   "Unique",
 ] as const;
 
+/** Lits et draps, en cm. L'unité fait partie de la valeur : le mur l'affiche telle quelle. */
+export const BED_SIZES = [
+  "90×190 cm",
+  "140×190 cm",
+  "160×200 cm",
+  "180×200 cm",
+  "200×200 cm",
+  "220×240 cm",
+  "240×260 cm",
+] as const;
+
 export function colorHex(name: string) {
   return PRESET_COLORS.find((c) => c.name === name)?.hex ?? name;
 }

@@ -12,6 +12,7 @@ import { ChevronDown, Play, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
 import { cn } from "@/lib/utils";
+import { dataSaverOn } from "@/lib/video-prefs";
 
 export type LongVideo = {
   id: string;
@@ -53,7 +54,7 @@ function savedPosition(video: LongVideo) {
 
 function saveData() {
   const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-  return Boolean(conn?.saveData);
+  return Boolean(conn?.saveData) || dataSaverOn();
 }
 
 export function LongVideoPlayer({ video }: { video: LongVideo }) {

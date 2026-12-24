@@ -25,6 +25,11 @@ const FILTERS = [
   { id: "rose", label: "Rosé", hint: "Joues rosées, teint frais" },
   { id: "studio", label: "Studio net", hint: "Produit net et lumineux" },
   { id: "chic", label: "N&B chic", hint: "Noir et blanc élégant" },
+  { id: "urbain", label: "Urbain", hint: "Teinte froide et mauve, style ville" },
+  { id: "vivid", label: "Vivid", hint: "Couleurs vives et contrastées" },
+  { id: "cinema", label: "Cinéma", hint: "Chaud et profond, bords assombris" },
+  { id: "doux", label: "Doux", hint: "Clair et tendre, ombres relevées" },
+  { id: "noir", label: "Noir", hint: "Noir et blanc sombre et marqué" },
 ] as const;
 
 type FilterId = (typeof FILTERS)[number]["id"];

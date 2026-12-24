@@ -1,12 +1,13 @@
 "use client";
 
+import { ChangeCourierDialog } from "@/components/deliveries/change-courier-dialog";
 import { Badge, Card, EmptyState, ErrorState, Loading, Muted } from "@/components/shop-users/ui";
 import { dayFilterText, dayRange, type DayFilter } from "@/lib/day-filter";
 import { fetchJson } from "@/lib/fetch-json";
 import { plural } from "@/lib/shop-users-client";
 import { useResource } from "@/lib/use-resource";
 import { formatMoney } from "@/lib/utils";
-import { Bike, CheckCheck, CircleCheck, Clock, Package } from "lucide-react";
+import { ArrowLeftRight, Bike, CheckCheck, CircleCheck, Clock, Package } from "lucide-react";
 import { useState } from "react";
 
 export type DeliveryState = "ongoing" | "delivered";
@@ -27,6 +28,8 @@ type Delivery = {
   currency?: string;
   /** Vue partenaire. */
   courier?: { id: string; name: string } | null;
+  /** Vue partenaire : colis pas encore récupéré, le livreur peut changer. */
+  canChangeCourier?: boolean;
 };
 
 type DeliveryPage = { items: Delivery[]; page: number; total: number; hasMore: boolean };
@@ -83,6 +86,7 @@ export function DeliveryList({
   );
   const [busy, setBusy] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
+  const [changing, setChanging] = useState<Delivery | null>(null);
   const next = more?.url === url ? more : null;
 
   if (first.loading) return <Loading />;
@@ -129,7 +133,12 @@ export function DeliveryList({
       <ul className="flex flex-col gap-3">
         {items.map((item) => (
           <li key={item.id}>
-            <DeliveryRow item={item} ongoing={ongoing} showCourier={!scope.courierId} />
+            <DeliveryRow
+              item={item}
+              ongoing={ongoing}
+              showCourier={!scope.courierId}
+              onChangeCourier={() => setChanging(item)}
+            />
           </li>
         ))}
       </ul>
@@ -144,6 +153,17 @@ export function DeliveryList({
           {busy ? "…" : `Voir plus (${first.data.total - items.length})`}
         </button>
       ) : null}
+      {changing ? (
+        <ChangeCourierDialog
+          orderId={changing.id}
+          title={changing.title}
+          onClose={() => setChanging(null)}
+          onDone={() => {
+            setMore(null);
+            first.reload();
+          }}
+        />
+      ) : null}
     </>
   );
 }
@@ -152,10 +172,12 @@ function DeliveryRow({
   item,
   ongoing,
   showCourier,
+  onChangeCourier,
 }: {
   item: Delivery;
   ongoing: boolean;
   showCourier: boolean;
+  onChangeCourier: () => void;
 }) {
   return (
     <Card className="flex-row items-start p-3">
@@ -179,9 +201,21 @@ function DeliveryRow({
         </p>
         <Muted>{item.commune ? `${item.shop} → ${item.commune}` : item.shop}</Muted>
         {showCourier && item.courier ? (
-          <p className="text-[13px] leading-[18px] font-bold break-words">
-            Livreur : {item.courier.name}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <p className="text-[13px] leading-[18px] font-bold break-words">
+              Livreur : {item.courier.name}
+            </p>
+            {ongoing && item.canChangeCourier ? (
+              <button
+                type="button"
+                onClick={onChangeCourier}
+                className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-border px-2 text-xs font-bold text-primary hover:bg-muted"
+              >
+                <ArrowLeftRight className="size-3.5" aria-hidden />
+                Changer de livreur
+              </button>
+            ) : null}
+          </div>
         ) : null}
         <Muted>
           {!ongoing && item.deliveredAt

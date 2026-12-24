@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BarChart3, Bike, Globe2, MapPin, Plane, Plus, Save, Trash2 } from "lucide-react";
+import { BarChart3, Bike, Globe2, MapPin, Plane, Plus, Route, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
@@ -12,6 +12,7 @@ import { AdminNewZone } from "@/components/admin-new-zone";
 import { AdminTransportPanel } from "@/components/admin-transport/panel";
 import { ShipmentStatsPanel } from "@/components/admin-transport/shipment-stats";
 import { CitySelect, findCity, useCities } from "@/components/city-select";
+import { MissionsPanel } from "@/components/delivery/missions-panel";
 import { PageLoader } from "@/components/page-loader";
 import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -70,7 +71,7 @@ const MODES: { value: PricingMode; label: string }[] = [
 
 export default function AdminDeliveryPage() {
   const { data: session } = authClient.useSession();
-  const [tab, setTab] = useState<"zones" | "couriers" | "geo" | "transport" | "shipments">("zones");
+  const [tab, setTab] = useState<"zones" | "couriers" | "geo" | "transport" | "shipments" | "missions">("zones");
   const { cities } = useCities();
   const [zoneCityId, setZoneCityId] = useState<string | null>(null);
   const [allowed, setAllowed] = useState<boolean | null>(null);
@@ -197,7 +198,19 @@ export default function AdminDeliveryPage() {
       toast.error(data?.error ?? "Échec");
       return;
     }
-    toast.success("Livreur ajouté");
+    const credentials = (data as { credentials?: { login: string; temporaryPassword: string } | null })
+      ?.credentials;
+    if (credentials) {
+      // Montré une seule fois : à transmettre au livreur, qui le changera.
+      const text = `ShipShop — compte livreur\nNuméro : ${credentials.login}\nMot de passe provisoire : ${credentials.temporaryPassword}\nÀ changer à la première connexion.`;
+      toast.success("Livreur ajouté · compte créé", {
+        description: `Numéro : ${credentials.login} · Mot de passe provisoire : ${credentials.temporaryPassword}`,
+        duration: Infinity,
+        action: { label: "Copier", onClick: () => void navigator.clipboard?.writeText(text) },
+      });
+    } else {
+      toast.success("Livreur ajouté");
+    }
     setNewCourier({
       name: "",
       phone: "",
@@ -350,7 +363,22 @@ export default function AdminDeliveryPage() {
           <BarChart3 className="size-3.5" />
           Expéditions
         </button>
+        <button
+          type="button"
+          onClick={() => setTab("missions")}
+          className={cn(
+            "inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold",
+            tab === "missions"
+              ? "bg-primary text-primary-foreground"
+              : "border border-border",
+          )}
+        >
+          <Route className="size-3.5" />
+          Missions
+        </button>
       </div>
+
+      {tab === "missions" && <MissionsPanel />}
 
       {tab === "transport" && <AdminTransportPanel />}
       {tab === "shipments" && <ShipmentStatsPanel />}

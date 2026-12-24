@@ -3,10 +3,14 @@ import { z } from "zod";
 import {
   labelBlocker,
   loadOrderForLabel,
+  parcelContents,
   prepareParcelLabel,
+  recordManualHandoff,
+  setParcelContents,
   staffLabelView,
 } from "@/lib/delivery/parcel-label";
 import { DeliveryError } from "@/lib/delivery/service";
+import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { canStaffShop } from "@/lib/shop-access";
 
@@ -15,6 +19,11 @@ type Ctx = { params: Promise<{ id: string }> };
 const schema = z.object({
   /** true (défaut) : le colis est prêt à être récupéré. */
   ready: z.boolean().optional().default(true),
+  /** Livreur sans l'application : remise ou retour, étiquette à l'appui. */
+  handoff: z.enum(["out", "back"]).optional(),
+  scan: z.string().max(200).optional(),
+  /** Autres articles emballés dans le même colis. */
+  group: z.array(z.string().min(1)).max(50).optional(),
 });
 
 async function staffOrder(orderId: string) {
@@ -27,7 +36,19 @@ async function staffOrder(orderId: string) {
     return { error: NextResponse.json({ error: "Commande introuvable" }, { status: 404 }) };
   }
   // Étiquette = preuve de retrait : boutique (propriétaire) et équipe ShipShop.
-  if (!(await canStaffShop(session.user.id, order.shopId))) {
+  // Entre villes, le partenaire de destination détient le colis.
+  const companyId = order.handover?.shipment?.partner?.companyId;
+  const holds =
+    (await canStaffShop(session.user.id, order.shopId)) ||
+    (companyId
+      ? Boolean(
+          await prisma.courierCompanyMember.findUnique({
+            where: { companyId_userId: { companyId, userId: session.user.id } },
+            select: { id: true },
+          }),
+        )
+      : false);
+  if (!holds) {
     return { error: NextResponse.json({ error: "Accès refusé" }, { status: 403 }) };
   }
   return { order, userId: session.user.id };
@@ -44,7 +65,12 @@ export async function GET(_req: Request, ctx: Ctx) {
     label: order.parcelLabel ? staffLabelView(order.parcelLabel) : null,
     canPrepare: !blocker,
     blocker: blocker?.code ?? null,
-    hasCourier: Boolean(order.courierId),
+    // Collecte entre boutiques : le livreur est celui de la mission.
+    hasCourier: Boolean(order.courierId || (order.collectMission && !order.collectMission.refundedAt && order.collectMission.courierId)),
+    courierWithoutApp: Boolean(order.courierId && !order.courier?.userId),
+    pickedUp: Boolean(order.courierPickedUpAt),
+    returned: Boolean(order.returnedAt),
+    ...(await parcelContents(order)),
   });
 }
 
@@ -58,6 +84,19 @@ export async function POST(req: Request, ctx: Ctx) {
     return NextResponse.json({ error: "Requête invalide" }, { status: 400 });
   }
   try {
+    if (parsed.data.handoff) {
+      await recordManualHandoff({
+        order: access.order,
+        userId: access.userId,
+        direction: parsed.data.handoff,
+        scan: parsed.data.scan ?? "",
+      });
+      return NextResponse.json({ ok: true });
+    }
+    if (parsed.data.group) {
+      await setParcelContents({ order: access.order, userId: access.userId, orderIds: parsed.data.group });
+      return NextResponse.json({ ok: true });
+    }
     const label = await prepareParcelLabel({
       order: access.order,
       userId: access.userId,

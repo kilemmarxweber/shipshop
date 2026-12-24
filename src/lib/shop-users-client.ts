@@ -3,6 +3,7 @@
  * partenaires) et espace partenaire. Les droits sont vérifiés par le serveur ;
  * le site n'affiche que ce qu'il renvoie.
  */
+import type { VehicleType } from "@/lib/delivery/vehicle";
 import { fetchJson } from "@/lib/fetch-json";
 
 export type PeopleCategory = "sellers" | "customers" | "couriers" | "partners";
@@ -187,6 +188,8 @@ export type CourierInput = {
   email: string | null;
   address: string;
   zoneId: string | null;
+  vehicleType: VehicleType | null;
+  maxWeightGrams: number | null;
 };
 
 /** Refus du serveur : message lisible, code et corps pour les cas à traiter. */

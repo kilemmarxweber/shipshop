@@ -36,8 +36,14 @@ export function PATCH(req: Request, ctx: Ctx) {
 }
 
 /**
- * POST { action } — `remove_from_partner` (le livreur redevient indépendant,
- * compte et historique gardés) ou `release_shop` (rendu à la plateforme).
+ * POST { action, reason? }
+ * - `remove_from_partner` (le livreur redevient indépendant, compte et
+ *   historique gardés) ou `release_shop` (rendu à la plateforme) ;
+ * - `create_account` : compte ShipShop pour un livreur qui n'en a pas ;
+ * - `reset_password` : nouveau mot de passe provisoire (owner, compte créé par
+ *   le partenaire uniquement) ;
+ * - `suspend` / `reactivate` : équipe ShipShop.
+ * Le mot de passe provisoire n'est renvoyé qu'une fois, dans `credentials`.
  */
 export function POST(req: Request, ctx: Ctx) {
   return peopleRoute("write", async (userId) => {
@@ -45,7 +51,7 @@ export function POST(req: Request, ctx: Ctx) {
     const access = await partnerAccess(userId, id);
     if (!access.ok) return jsonError(access.status, access.error);
     const input = courierActionSchema.parse(await readJson(req));
-    const result = await partnerCourierAction(userId, id, courierId, input);
-    return NextResponse.json({ ok: true, ...result });
+    const result = await partnerCourierAction(userId, id, courierId, input, access);
+    return NextResponse.json({ ok: true, ...result }, { headers: { "Cache-Control": "no-store" } });
   });
 }

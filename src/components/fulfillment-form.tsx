@@ -1,9 +1,14 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState } from "react";
-import { Bike, MapPin } from "lucide-react";
+import { Bike, MapPin, MessageCircle, Package } from "lucide-react";
 import { fetchJson } from "@/lib/fetch-json";
 import { composeAddress } from "@/lib/address";
+import type { CartPlanView } from "@/lib/delivery/cart-plan-view";
+import { DeliveryPlanSummary } from "@/components/delivery-plan-summary";
 import { formatMoney, cn } from "@/lib/utils";
 import { tripModes, type Trip } from "@/lib/shipments/estimate";
 import type { TransportMode } from "@/lib/transport/rules";
@@ -40,6 +45,14 @@ export type FulfillmentState = {
   /** Boutiques dans une autre ville : transport payé après la pesée du colis. */
   trips?: Trip[];
   transportMode?: TransportMode | null;
+  /** Change pour redemander le prix après un refus « prix modifié ». */
+  quoteTick?: number;
+  /** Le prix d'une collecte entre boutiques a été affiché : le paiement peut la créer. */
+  groupTransport?: boolean;
+  /** Boutique sans transport vers cette ville (boutons « sur devis » / « écrire »). */
+  blocked?: { shopId: string; productId: string; canQuote: boolean } | null;
+  /** Ville pour laquelle l'acheteur a demandé un transport sur devis. */
+  onQuoteCity?: string | null;
 };
 
 /** Articles d'une boutique, envoyés ensemble. */
@@ -66,6 +79,8 @@ type Props = {
   value: FulfillmentState;
   onChange: (v: FulfillmentState) => void;
   compact?: boolean;
+  /** Panier : les courses et regroupements sont calculés par le serveur. */
+  cartPlan?: boolean;
 };
 
 export function FulfillmentForm({
@@ -76,8 +91,10 @@ export function FulfillmentForm({
   value,
   onChange,
   compact = false,
+  cartPlan = false,
 }: Props) {
   const [quoting, setQuoting] = useState(false);
+  const [plan, setPlan] = useState<CartPlanView | null>(null);
   const [courier, setCourier] = useState<CourierPreview | null>(null);
   const [addresses, setAddresses] = useState<SavedAddress[] | null>(null);
   // Le devis et les adresses arrivent après coup : ils complètent la dernière
@@ -140,6 +157,7 @@ export function FulfillmentForm({
         onChange({ ...value, shippingCents: 0, distanceKm: null, quoteError: null, trips: [], transportMode: null });
       }
       setCourier(null);
+      setPlan(null);
       return;
     }
     let alive = true;
@@ -152,6 +170,7 @@ export function FulfillmentForm({
             courier?: CourierPreview | null;
             transport?: Trip;
             error?: string;
+            canRequestQuote?: boolean;
           }>("/api/shipping/quote", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -159,6 +178,7 @@ export function FulfillmentForm({
               shopId,
               items,
               transport: true,
+              onQuote: value.onQuoteCity === value.deliveryCity,
               cityId: value.deliveryCityId ?? null,
               city: value.deliveryCity,
               commune: value.deliveryCommune || null,
@@ -169,19 +189,52 @@ export function FulfillmentForm({
         ),
       );
       if (!alive) return;
-      setQuoting(false);
       const refused = answers.find(({ res, data }) => !res.ok || (!data?.quote && !data?.transport));
       const found = refused ? [] : answers.flatMap(({ data }) => data?.transport ?? []);
       const only = answers.length === 1 ? answers[0]!.data : null;
+      const local = refused ? [] : answers.flatMap(({ data }) => (data?.quote ? [data.quote.shippingCents] : []));
+      // Garde le choix du client s'il reste possible, sinon le moyen conseillé.
       const kept = latest.current.transportMode;
+      const mode = kept && tripModes(found).includes(kept) ? kept : (found[0]?.options[0]?.mode ?? null);
+      // Courses réelles du panier (regroupements compris). Sans réponse, la somme
+      // des courses séparées : jamais moins que le montant débité.
+      const planned =
+        cartPlan && !refused
+          ? (
+              await fetchJson<CartPlanView>("/api/cart/plan", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  deliveryCityId: value.deliveryCityId ?? null,
+                  deliveryCity: value.deliveryCity,
+                  deliveryCommune: value.deliveryCommune || null,
+                  deliveryLat: value.deliveryLat,
+                  deliveryLng: value.deliveryLng,
+                  transportMode: mode,
+                  transportOnQuote: value.onQuoteCity === value.deliveryCity,
+                }),
+              })
+            ).data
+          : null;
+      if (!alive) return;
+      const ready = planned?.missions ? planned : null;
+      setPlan(ready);
+      setQuoting(false);
       onChange({
         ...latest.current,
-        shippingCents: refused ? 0 : answers.reduce((sum, { data }) => sum + (data?.quote?.shippingCents ?? 0), 0),
+        shippingCents: ready?.shippingCents ?? local.reduce((sum, cents) => sum + cents, 0),
         distanceKm: only?.quote?.distanceKm ?? null,
         quoteError: refused ? (refused.data?.error ?? "Frais de transport indisponibles. Réessayez.") : null,
         trips: found,
-        // Garde le choix du client s'il reste possible, sinon le moyen conseillé.
-        transportMode: kept && tripModes(found).includes(kept) ? kept : (found[0]?.options[0]?.mode ?? null),
+        blocked: refused
+          ? {
+              shopId: list[answers.indexOf(refused)]!.shopId,
+              productId: list[answers.indexOf(refused)]!.items[0]!.productId,
+              canQuote: refused.data?.canRequestQuote === true,
+            }
+          : null,
+        transportMode: mode,
+        groupTransport: Boolean(ready),
       });
       setCourier(
         only?.quote && value.deliveryLat != null && value.deliveryLng != null
@@ -202,10 +255,45 @@ export function FulfillmentForm({
     value.deliveryCommune,
     value.deliveryLat,
     value.deliveryLng,
+    value.quoteTick,
+    value.onQuoteCity,
+    // Le regroupement entre boutiques dépend du moyen de transport choisi.
+    cartPlan ? value.transportMode : null,
     parcelsKey,
   ]);
 
   const total = productCents + value.shippingCents;
+  const router = useRouter();
+  const [contacting, setContacting] = useState(false);
+
+  /** Trajet fermé : conversation avec la boutique, message déjà écrit. */
+  async function writeToShop(blocked: { shopId: string; productId: string }) {
+    setContacting(true);
+    try {
+      const product = await fetchJson<{ product?: { title?: string } }>(
+        `/api/products/${blocked.productId}`,
+      );
+      const { res, data } = await fetchJson<{
+        conversation?: { id: string };
+        error?: string;
+      }>("/api/conversations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shopId: blocked.shopId,
+          productId: blocked.productId,
+          message: `Bonjour, je veux acheter « ${product.data?.product?.title ?? "cet article"} » avec livraison vers ${value.deliveryCity.trim()}. Pouvez-vous me proposer un transport ?`,
+        }),
+      });
+      if (!res.ok || !data?.conversation?.id) {
+        toast.error(data?.error ?? "Impossible d'ouvrir la discussion.");
+        return;
+      }
+      router.push(`/messages/${data.conversation.id}`);
+    } finally {
+      setContacting(false);
+    }
+  }
   const hasPosition = value.deliveryLat != null && value.deliveryLng != null;
 
   const addressValue: AddressState = {
@@ -278,9 +366,33 @@ export function FulfillmentForm({
             onChange={(addr) => applyAddress(addr)}
           />
           {value.quoteError ? (
-            <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-500">
-              {value.quoteError}
-            </p>
+            <div className="space-y-2">
+              <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-500">
+                {value.quoteError}
+              </p>
+              {cartPlan && value.blocked?.canQuote ? (
+                <Button
+                  type="button"
+                  className="h-11 w-full gap-1.5 bg-trust font-bold text-trust-foreground hover:bg-trust/90"
+                  onClick={() => onChange({ ...value, onQuoteCity: value.deliveryCity })}
+                >
+                  <Package className="size-4" />
+                  Commander avec transport sur devis
+                </Button>
+              ) : null}
+              {value.blocked ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 w-full gap-1.5 font-bold"
+                  disabled={contacting}
+                  onClick={() => void writeToShop(value.blocked!)}
+                >
+                  <MessageCircle className="size-4" />
+                  Écrire à la boutique
+                </Button>
+              ) : null}
+            </div>
           ) : trips.length > 0 ? (
             <TransportChoice
               trips={trips}
@@ -298,6 +410,7 @@ export function FulfillmentForm({
                   }`}
             </p>
           )}
+          {plan && !quoting && !value.quoteError ? <DeliveryPlanSummary plan={plan} /> : null}
         </>
       )}
 

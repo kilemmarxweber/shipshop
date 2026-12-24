@@ -5,6 +5,7 @@ import { BuyProductSheet } from "@/components/buy-product-sheet";
 import { FeedBuyCard } from "@/components/feed-buy-card";
 import { matchOpenLive } from "@/components/feed-live-badge";
 import { FeedSoundtrackPlayer } from "@/components/feed-soundtrack-player";
+import { soundOf } from "@/lib/video-mix/client";
 import { FollowShopButton } from "@/components/follow-shop-button";
 import { useI18n, type MessagePath } from "@/components/i18n-provider";
 import { PageLoader } from "@/components/page-loader";
@@ -117,6 +118,10 @@ type Product = {
   category: string;
   images: string[];
   imageMotions?: string[];
+
+  /** Vidéo produit faite à partir des photos (recette jouée en direct). */
+
+  montage?: unknown;
   colors: string[];
   sizes: string[];
   location: string | null;
@@ -830,16 +835,20 @@ function ShopInner() {
                   className="absolute inset-0"
                   muted={mediaSound(p.id).muted}
                   volume={mediaSound(p.id).volume}
-                  hasSoundtrack={Boolean(p.soundtrack?.audioUrl)}
-                  clipMs={p.soundtrack?.audioUrl ? appConfig.clipMs : undefined}
+                  hasSoundtrack={Boolean(soundOf(p))}
+                  clipMs={soundOf(p) ? appConfig.clipMs : undefined}
                   motions={p.imageMotions}
+
+                  montage={p.montage}
+
+                  montageLogoUrl={shop?.logoUrl ?? null}
                   audioKey={
-                    productHasVideo(p.images) || p.soundtrack?.audioUrl
+                    productHasVideo(p.images) || soundOf(p)
                       ? p.id
                       : undefined
                   }
                   onActivateSound={
-                    productHasVideo(p.images) || p.soundtrack?.audioUrl
+                    productHasVideo(p.images) || soundOf(p)
                       ? () => activateSound(p.id)
                       : undefined
                   }
@@ -848,9 +857,9 @@ function ShopInner() {
                     void toggleLike(p);
                   }}
                 />
-                {p.soundtrack?.audioUrl ? (
+                {soundOf(p) ? (
                   <FeedSoundtrackPlayer
-                    audioUrl={p.soundtrack.audioUrl}
+                    audioUrl={soundOf(p)!}
                     startMs={p.soundtrackStartMs}
                     sound={mediaSound(p.id)}
                     active={audioFocusId === p.id}
@@ -990,7 +999,7 @@ function ShopInner() {
                   </ShareMenu>
                   <VideoSoundButton
                     images={p.images}
-                    hasSoundtrack={Boolean(p.soundtrack?.audioUrl)}
+                    hasSoundtrack={Boolean(soundOf(p))}
                     sound={soundFor(p.id)}
                     onChange={(next) => {
                       if (next.muted) {

@@ -4,6 +4,7 @@
  * le prix de l'article, ni les coordonnées du client.
  */
 import { Prisma } from "@/generated/prisma/client";
+import { canChangeCourier } from "@/lib/delivery/reassign";
 import { STAGE_LABEL_FR, currentStage } from "@/lib/delivery/stages";
 import { isVideoUrl, videoPosterUrl } from "@/lib/media";
 import { parseCurrency } from "@/lib/money";
@@ -124,7 +125,13 @@ function deliveryRow(order: Row, feeBps: number | null, withCourier: boolean) {
     etaAt: order.etaAt,
     deliveredAt: order.deliveredAt,
     ...(gain ? { gainCents: gain.gainCents, currency: gain.currency } : {}),
-    ...(withCourier ? { courier: order.courier } : {}),
+    ...(withCourier
+      ? {
+          courier: order.courier,
+          /** Colis pas encore récupéré : le partenaire peut changer de livreur. */
+          canChangeCourier: Boolean(order.courierId) && canChangeCourier(order),
+        }
+      : {}),
   };
 }
 

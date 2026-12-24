@@ -6,12 +6,22 @@ import {
   proposeCouriers,
 } from "@/lib/courier-match";
 import { releaseShippingToCourier } from "@/lib/checkout";
+import { followCourierChange } from "@/lib/delivery/mission";
+import {
+  assignActor,
+  canChangeCourier,
+  companyCourierIds,
+  COURIER_COMPANY_ERROR,
+  courierAllowed,
+  COURIER_LOCKED_ERROR,
+  SHARED_MISSION_ERROR,
+  sharedMissionBlocked,
+} from "@/lib/delivery/reassign";
 import { notifyCourierJob, notifyOrderEvent } from "@/lib/messaging/notify";
 import { notifyCourierRemoved, scheduleNotice } from "@/lib/notify/order-notices";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { hasShipment, SHIPMENT_ORDER_ERROR } from "@/lib/shipments/plan";
-import { canStaffShop } from "@/lib/shop-access";
 
 const schema = z.object({
   courierId: z.string().min(1).optional(),
@@ -32,15 +42,21 @@ export async function GET(
   const order = await withDbRetry(() =>
     prisma.order.findUnique({
       where: { id },
-      include: { shop: true, zone: true },
+      include: {
+        shop: true,
+        zone: true,
+        courier: { select: { id: true, name: true, companyId: true } },
+      },
     }),
   );
   if (!order || order.fulfillmentType !== "DELIVERY") {
     return NextResponse.json({ error: "Commande livraison introuvable" }, { status: 404 });
   }
   // Propositions = noms, téléphones et positions des livreurs : boutique
-  // (propriétaire) et équipe ShipShop seulement.
-  if (!(await canStaffShop(session.user.id, order.shopId))) {
+  // (propriétaire), équipe ShipShop, ou partenaire du livreur actuel (ses
+  // livreurs seulement).
+  const actor = await assignActor(session.user.id, order);
+  if (!actor) {
     return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
   }
   if (await hasShipment(order.handoverId)) {
@@ -50,17 +66,27 @@ export async function GET(
     return NextResponse.json({ error: "Coordonnées livraison manquantes" }, { status: 400 });
   }
 
-  const proposals = await proposeCouriers({
+  const all = await proposeCouriers({
     destLat: order.deliveryLat,
     destLng: order.deliveryLng,
     commune: order.deliveryCommune,
     remoteZone: order.zone?.kind === "REMOTE",
     shopId: order.shopId,
     zoneId: order.zoneId,
-    limit: 5,
+    limit: actor.kind === "partner" ? 100 : 6,
   });
+  const own = actor.kind === "partner" ? await companyCourierIds(actor.companyId) : null;
+  const proposals = all
+    .filter((row) => row.courier.id !== order.courierId && (!own || own.has(row.courier.id)))
+    .filter((row) => courierAllowed(order, row.courier))
+    .slice(0, 5);
 
-  return NextResponse.json({ proposals });
+  return NextResponse.json({
+    proposals,
+    current: order.courier ? { id: order.courier.id, name: order.courier.name } : null,
+    canChange: canChangeCourier(order),
+    scope: actor.kind,
+  });
 }
 
 export async function POST(
@@ -79,7 +105,11 @@ export async function POST(
     const order = await withDbRetry(() =>
       prisma.order.findUnique({
         where: { id },
-        include: { shop: true, zone: true },
+        include: {
+          shop: true,
+          zone: true,
+          courier: { select: { id: true, name: true, companyId: true } },
+        },
       }),
     );
     if (!order) {
@@ -97,11 +127,16 @@ export async function POST(
 
     // Pas « membre de l'organisation » : toutes les boutiques de l'app
     // partagent l'organisation système, dont chaque compte est membre.
-    if (!(await canStaffShop(session.user.id, order.shopId))) {
+    // Partenaire : seulement pour une course de l'un de ses livreurs.
+    const actor = await assignActor(session.user.id, order);
+    if (!actor) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
     if (await hasShipment(order.handoverId)) {
       return NextResponse.json({ error: SHIPMENT_ORDER_ERROR }, { status: 409 });
+    }
+    if (!canChangeCourier(order)) {
+      return NextResponse.json({ error: COURIER_LOCKED_ERROR }, { status: 409 });
     }
 
     if (order.deliveryLat == null || order.deliveryLng == null) {
@@ -122,7 +157,43 @@ export async function POST(
       | null;
     let assignNote = "";
 
-    if (body.auto || !courierId) {
+    if (actor.kind === "partner") {
+      // Le partenaire choisit parmi ses livreurs (auto : le mieux placé d'entre eux).
+      const own = await companyCourierIds(actor.companyId);
+      if (body.auto || !courierId) {
+        const best = (
+          await proposeCouriers({
+            destLat: order.deliveryLat,
+            destLng: order.deliveryLng,
+            commune: order.deliveryCommune,
+            remoteZone: order.zone?.kind === "REMOTE",
+            shopId: order.shopId,
+            zoneId: order.zoneId,
+            limit: 100,
+          })
+        ).find((row) => own.has(row.courier.id) && row.courier.id !== order.courierId);
+        if (!best) {
+          return NextResponse.json(
+            { error: "Aucun autre de vos livreurs n'est disponible près de cette course" },
+            { status: 400 },
+          );
+        }
+        courierId = best.courier.id;
+      } else if (!own.has(courierId)) {
+        return NextResponse.json(
+          { error: "Ce livreur ne fait pas partie de votre société" },
+          { status: 403 },
+        );
+      }
+    }
+    if (courierId && courierId === order.courierId) {
+      return NextResponse.json(
+        { error: "Ce livreur a déjà cette course" },
+        { status: 409 },
+      );
+    }
+
+    if (!courierId || (actor.kind === "staff" && body.auto)) {
       const best = await findBestCourier({
         destLat: order.deliveryLat,
         destLng: order.deliveryLng,
@@ -130,6 +201,7 @@ export async function POST(
         remoteZone: order.zone?.kind === "REMOTE",
         shopId: order.shopId,
         zoneId: order.zoneId,
+        companyId: order.deliveryCompanyId,
       });
       if (!best) {
         return NextResponse.json(
@@ -142,10 +214,18 @@ export async function POST(
       assignNote = formatCourierAssignNote(best.courier, best.eta, best.reason);
     } else {
       const courier = await withDbRetry(() =>
-        prisma.courier.findUnique({ where: { id: courierId! } }),
+        prisma.courier.findUnique({
+          where: { id: courierId! },
+          include: { company: { select: { isActive: true, endedAt: true } } },
+        }),
       );
-      if (!courier || !courier.isAvailable || courier.archivedAt) {
+      // Partenariat suspendu ou terminé : comme pour les propositions.
+      const companyOff = courier?.company && (!courier.company.isActive || courier.company.endedAt);
+      if (!courier || !courier.isAvailable || courier.archivedAt || companyOff) {
         return NextResponse.json({ error: "Livreur indisponible" }, { status: 400 });
+      }
+      if (!courierAllowed(order, courier)) {
+        return NextResponse.json({ error: COURIER_COMPANY_ERROR }, { status: 409 });
       }
       const { estimateViaShop } = await import("@/lib/delivery-eta");
       // Trajet complet : livreur → boutique (récupération) → client.
@@ -161,13 +241,27 @@ export async function POST(
       );
     }
 
+    if (actor.kind === "staff") {
+      const chosen = await withDbRetry(() =>
+        prisma.courier.findUniqueOrThrow({ where: { id: courierId! }, select: { shopId: true, companyId: true } }),
+      );
+      if (await sharedMissionBlocked(session.user.id, order, chosen)) {
+        return NextResponse.json({ error: SHARED_MISSION_ERROR }, { status: 409 });
+      }
+    }
+
+    let moved: string[] = [];
     const updated = await withDbRetry(() =>
       prisma.$transaction(async (tx) => {
         const next = await tx.order.update({
           where: { id },
           data: {
             courierId,
-            status: "ASSIGNED",
+            // En préparation : la boutique continue ; sinon « livreur assigné ».
+            status: order.status === "FULFILLING" ? "FULFILLING" : "ASSIGNED",
+            // Nouveau livreur : il repart de l'affectation (pas « en route vers la boutique »).
+            deliveryStage: "ASSIGNED",
+            deliveryStageAt: new Date(),
             courierDistanceKm: eta!.distanceKm,
             etaMinutes: eta!.etaMinutes,
             etaAt: eta!.etaAt,
@@ -178,10 +272,25 @@ export async function POST(
           data: {
             orderId: id,
             status: "ASSIGNED",
-            note: assignNote || `Livreur ${next.courier?.name}`,
+            note:
+              order.courier && order.courier.id !== next.courierId
+                ? `Changement de livreur : ${order.courier.name} → ${next.courier?.name}${
+                    actor.kind === "partner" ? " (partenaire)" : ""
+                  }. ${assignNote}`.trim()
+                : assignNote || `Livreur ${next.courier?.name}`,
             actorUserId: session.user.id,
           },
         });
+        // Mission : les autres articles gardent le même livreur.
+        moved = next.courier
+          ? await followCourierChange(
+              tx,
+              order,
+              next.courier,
+              { courierDistanceKm: eta!.distanceKm, etaMinutes: eta!.etaMinutes, etaAt: eta!.etaAt },
+              session.user.id,
+            )
+          : [];
         if (next.escrowReleasedAt) {
           await releaseShippingToCourier(tx, id);
         }
@@ -192,13 +301,16 @@ export async function POST(
     // L'ancien livreur ne doit plus se déplacer pour ce colis.
     const previous = order.courierId;
     if (previous && previous !== updated.courierId) {
-      scheduleNotice("courier reassigned", () =>
-        notifyCourierRemoved(id, previous, "reassigned"),
-      );
+      for (const orderId of [id, ...moved]) {
+        scheduleNotice("courier reassigned", () =>
+          notifyCourierRemoved(orderId, previous, "reassigned"),
+        );
+      }
     }
     void Promise.allSettled([
       notifyOrderEvent(id, "COURIER_ASSIGNED"),
       notifyCourierJob(id),
+      ...moved.map((orderId) => notifyCourierJob(orderId)),
     ]);
 
     return NextResponse.json({ order: updated, eta });

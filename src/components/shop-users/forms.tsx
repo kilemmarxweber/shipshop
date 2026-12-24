@@ -1,6 +1,7 @@
 "use client";
 
 /** Formulaires et confirmations de l'espace partenaire. */
+import { MAX_WEIGHT_GRAMS, VEHICLE_LABEL, VEHICLE_TYPES, type VehicleType } from "@/lib/delivery/vehicle";
 import { PhoneField } from "@/components/phone-field";
 import { Chips } from "@/components/shop-users/ui";
 import { Button } from "@/components/ui/button";
@@ -173,7 +174,10 @@ export function CourierForm({
     email: initial?.email ?? "",
     address: initial?.address ?? "",
     zoneId: initial?.zoneId ?? "",
+    vehicleType: initial?.vehicleType ?? "",
+    maxWeightKg: initial?.maxWeightGrams ? String(Number(initial.maxWeightGrams) / 1000) : "",
   }));
+  const maxWeightGrams = Math.round(Number(draft.maxWeightKg.replace(",", ".")) * 1000) || null;
   const id = useId();
   const set = (key: keyof typeof draft) => (value: string) =>
     setDraft((prev) => ({ ...prev, [key]: value }));
@@ -182,7 +186,8 @@ export function CourierForm({
     draft.lastName.trim().length > 0 &&
     draft.phone.length > 0 &&
     phoneOk(draft.phone, initial?.phone) &&
-    draft.address.trim().length >= 3;
+    draft.address.trim().length >= 3 &&
+    (!draft.maxWeightKg || (maxWeightGrams !== null && maxWeightGrams >= 100 && maxWeightGrams <= MAX_WEIGHT_GRAMS));
 
   return (
     <FormSheet
@@ -201,6 +206,8 @@ export function CourierForm({
           email: orNull(draft.email),
           address: draft.address.trim(),
           zoneId: draft.zoneId || null,
+          vehicleType: (draft.vehicleType || null) as VehicleType | null,
+          maxWeightGrams,
         })
       }
     >
@@ -225,6 +232,20 @@ export function CourierForm({
         placeholder="Quartier, avenue"
         maxLength={240}
       />
+      <div className="flex flex-col gap-1.5">
+        <p className="text-sm font-medium">Véhicule</p>
+        <Chips
+          wrap
+          label="Véhicule"
+          options={[
+            { key: "", label: "Non précisé" },
+            ...VEHICLE_TYPES.map((type) => ({ key: type, label: VEHICLE_LABEL[type] })),
+          ]}
+          value={draft.vehicleType}
+          onChange={set("vehicleType")}
+        />
+      </div>
+      <Field label="Charge maximale (kg)" value={draft.maxWeightKg} onChange={set("maxWeightKg")} maxLength={8} />
       {zones.length > 0 ? (
         <div className="flex flex-col gap-1.5">
           <p className="text-sm font-medium">Zone de livraison</p>

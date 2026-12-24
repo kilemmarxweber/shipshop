@@ -19,6 +19,7 @@ import {
     FeedLoadTrigger,
 } from "@/components/feed-load-trigger";
 import { FeedSoundtrackPlayer } from "@/components/feed-soundtrack-player";
+import { soundOf } from "@/lib/video-mix/client";
 import { FollowShopButton } from "@/components/follow-shop-button";
 import { ChallengesBoardCard } from "@/components/growth/challenges-board-card";
 import { GrowthFeedFormats } from "@/components/growth/feed-formats";
@@ -47,7 +48,8 @@ import {
     productHasVideo,
     type VideoSoundState,
 } from "@/components/video-sound-button";
-import { WantedCard, type WantedListItem } from "@/components/wanted-card";
+import type { WantedListItem } from "@/components/wanted-card";
+import { WantedHomePane } from "@/components/wanted-home-pane";
 import { useFeedOrientation } from "@/hooks/use-feed-orientation";
 import { useFeedPageSnap } from "@/hooks/use-feed-page-snap";
 import {
@@ -93,8 +95,10 @@ import { AnimatedCounter } from "@/components/motion/animated-counter";
 import { useStoryShops } from "@/lib/shop-stories";
 import { cn, formatMoney } from "@/lib/utils";
 import { peekWantedNavigation } from "@/lib/wanted-list-events";
-import { MessageCircle, Share2, Sparkles } from "lucide-react";
+import { Forward, MessageCircle, Sparkles } from "lucide-react";
 import Link from "next/link";
+import { launchHearts } from "@/lib/like-hearts";
+import { useTopBar } from "@/components/layout/app-shell";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -116,6 +120,10 @@ type Product = {
   category: string;
   images: string[];
   imageMotions?: string[];
+
+  /** Vidéo produit faite à partir des photos (recette jouée en direct). */
+
+  montage?: unknown;
   colors: string[];
   sizes: string[];
   location: string | null;
@@ -521,7 +529,7 @@ export default function FeedPage() {
     }
     const p = row.item;
     const hasAudio =
-      productHasVideo(p.images) || Boolean(p.soundtrack?.audioUrl);
+      productHasVideo(p.images) || Boolean(soundOf(p));
     setFeedSnapAudioFocus(hasAudio ? p.id : null);
   }, [activeSnapIndex, feedRows, tab]);
 
@@ -692,8 +700,6 @@ export default function FeedPage() {
     const { res, data } = await fetchJson<{
       liked?: boolean;
       likesCount?: number;
-      notified?: boolean;
-      messageRemoved?: boolean;
       error?: string;
     }>(`/api/products/${product.id}/like`, { method });
 
@@ -724,13 +730,9 @@ export default function FeedPage() {
           : p,
       ),
     );
-
-    if (data?.liked && data.notified) {
-      toast.success(t("feed.likeSent"));
-    } else if (data && !data.liked && data.messageRemoved) {
-      toast.success(t("feed.likeRemoved"));
-    }
   }
+
+  const topBar = useTopBar();
 
   function tabClass(id: FeedTab, overlay: boolean) {
     const on = tab === id;
@@ -753,12 +755,14 @@ export default function FeedPage() {
       <div
         data-feed-tabs
         className={cn(
-          "flex shrink-0 justify-center gap-6 px-4 py-2.5 text-sm font-semibold",
+          "flex shrink-0 items-center justify-between gap-2 px-3 pb-2.5 pt-[max(0.65rem,env(safe-area-inset-top))] text-[13px] font-semibold sm:text-sm",
           overlay
             ? "border-0 bg-gradient-to-b from-black/55 via-black/20 to-transparent"
             : "border-0 bg-transparent",
         )}
       >
+        {topBar?.brand}
+        <div className="flex min-w-0 justify-center gap-3.5 sm:gap-6">
         <button
           type="button"
           data-feed-sound="1"
@@ -782,6 +786,16 @@ export default function FeedPage() {
         >
           {t("feed.tabWanted")}
         </button>
+        </div>
+        <div
+          className={cn(
+            "flex shrink-0 items-center gap-1.5",
+            overlay &&
+              "[&>a]:border-white/20 [&>a]:bg-black/35 [&>a]:text-white [&>button]:border-white/20 [&>button]:bg-black/35 [&>button]:text-white",
+          )}
+        >
+          {topBar?.actions}
+        </div>
       </div>
     </>
   );
@@ -825,28 +839,14 @@ export default function FeedPage() {
           className="feed-wanted-scroll flex-1 overflow-y-auto px-4 py-3"
           onScroll={wantedFeed.noteUserScroll}
         >
-          {wanted.length === 0 ? (
-            <p className="py-16 text-center text-sm text-muted-foreground">
-              {t("wanted.empty")}
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {wanted.map((item) => (
-                <WantedCard
-                  key={item.id}
-                  item={item}
-                  highlighted={item.id === wantedFlashId}
-                />
-              ))}
-              {wantedFeed.hasMore ? (
-                <FeedLoadSentinel
-                  onVisible={loadMoreWanted}
-                  rootSelector=".feed-wanted-scroll"
-                  resumeKey={`${wanted.length}:${wantedFeed.loadingMore ? 1 : 0}`}
-                />
-              ) : null}
-            </div>
-          )}
+          <WantedHomePane items={wanted} highlightedId={wantedFlashId} />
+          {wantedFeed.hasMore ? (
+            <FeedLoadSentinel
+              onVisible={loadMoreWanted}
+              rootSelector=".feed-wanted-scroll"
+              resumeKey={`${wanted.length}:${wantedFeed.loadingMore ? 1 : 0}`}
+            />
+          ) : null}
         </div>
       </div>
     );
@@ -978,25 +978,37 @@ export default function FeedPage() {
                 className="absolute inset-0"
                 muted={mediaSound(p.id).muted}
                 volume={mediaSound(p.id).volume}
-                hasSoundtrack={Boolean(p.soundtrack?.audioUrl)}
-                clipMs={p.soundtrack?.audioUrl ? appConfig.clipMs : undefined}
+                hasSoundtrack={Boolean(soundOf(p))}
+                clipMs={soundOf(p) ? appConfig.clipMs : undefined}
                 motions={p.imageMotions}
+
+                montage={p.montage}
+
+                montageLogoUrl={p.shop.logoUrl ?? null}
                 feedWarm={isFeedIndexWarm(index, activeSnapIndex)}
                 audioKey={
-                  productHasVideo(p.images) || p.soundtrack?.audioUrl
+                  productHasVideo(p.images) || soundOf(p)
                     ? p.id
                     : undefined
                 }
                 onActivateSound={
-                  productHasVideo(p.images) || p.soundtrack?.audioUrl
+                  productHasVideo(p.images) || soundOf(p)
                     ? () => activateSound(p.id)
                     : undefined
                 }
-                onDoubleLike={() => void toggleLike(p, { forceLike: true })}
+                onDoubleLike={(point) => {
+                  launchHearts(
+                    point.x,
+                    point.y,
+                    document.querySelector(`[data-like="${p.id}"]`),
+                  );
+                  void toggleLike(p, { forceLike: true });
+                  return true;
+                }}
               />
-              {p.soundtrack?.audioUrl ? (
+              {soundOf(p) ? (
                 <FeedSoundtrackPlayer
-                  audioUrl={p.soundtrack.audioUrl}
+                  audioUrl={soundOf(p)!}
                   startMs={p.soundtrackStartMs}
                   sound={mediaSound(p.id)}
                   active={audioFocusId === p.id}
@@ -1030,7 +1042,7 @@ export default function FeedPage() {
                 />
               ) : null}
 
-              <div className="feed-actions-rail absolute right-2.5 z-20 flex flex-col items-center gap-3.5 sm:right-3 sm:gap-4">
+              <div className="feed-actions-rail feed-rail-app absolute right-1 z-20 flex w-[52px] flex-col items-center gap-2 sm:right-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -1038,13 +1050,15 @@ export default function FeedPage() {
                       setAuthOpen(true);
                       return;
                     }
-                    router.push("/ai-chat");
+                    router.push(
+                      `/ai-chat?product=${encodeURIComponent(p.id)}&shop=${encodeURIComponent(p.shop.slug)}`,
+                    );
                   }}
                   className="ai-chat-rail-hit grid cursor-pointer place-items-center"
                   aria-label="IA Chat"
                 >
-                  <span className="ai-chat-rail-btn grid size-10 place-items-center rounded-full border-2 border-white bg-primary text-white sm:size-12">
-                    <Sparkles className="size-5" />
+                  <span className="ai-chat-rail-btn grid size-11 place-items-center rounded-full border-2 border-white bg-primary text-white">
+                    <Sparkles className="size-[18px]" />
                   </span>
                 </button>
                 <FollowShopButton
@@ -1103,19 +1117,18 @@ export default function FeedPage() {
                   }
                 >
                   <span
+                    data-like={p.id}
                     className={cn(
-                      "grid size-10 place-items-center rounded-full border backdrop-blur-md transition hover:scale-105 active:scale-95 sm:size-12",
-                      p.likedByMe
-                        ? "border-white/80 bg-white text-[#ff3863]"
-                        : "border-white/45 bg-white/20 text-white",
+                      "feed-rail-icon size-10",
+                      p.likedByMe ? "text-[#ff3863]" : "text-white",
                     )}
                   >
-                    <FavoriteHeart liked={p.likedByMe} className="size-5" />
+                    <FavoriteHeart liked={p.likedByMe} className="size-7" />
                   </span>
                   <AnimatedCounter
                     value={p.likesCount || 0}
                     format={(n) => compactCount(n, locale)}
-                    className="mt-0.5 text-[10px] font-bold text-white drop-shadow"
+                    className="text-xs font-extrabold leading-none text-white drop-shadow"
                   />
                 </button>
                 <button
@@ -1124,10 +1137,10 @@ export default function FeedPage() {
                   className="grid cursor-pointer place-items-center"
                   aria-label={t("feed.comments")}
                 >
-                  <span className="grid size-10 place-items-center rounded-full border border-white/45 bg-white/20 text-white backdrop-blur-md transition hover:scale-105 active:scale-95 sm:size-12">
-                    <MessageCircle className="size-5" />
+                  <span className="feed-rail-icon size-9 text-white">
+                    <MessageCircle className="size-7" />
                   </span>
-                  <span className="mt-0.5 text-[10px] font-bold text-white drop-shadow">
+                  <span className="text-xs font-extrabold leading-none text-white drop-shadow">
                     {compactCount(p.commentsCount || 0, locale)}
                   </span>
                 </button>
@@ -1140,22 +1153,20 @@ export default function FeedPage() {
                 >
                   <span
                     className={cn(
-                      "grid size-10 place-items-center rounded-full border backdrop-blur-md transition hover:scale-105 active:scale-95 sm:size-12",
-                      p.favoritedByMe
-                        ? "border-[#FFD600]/70 bg-black/45 text-[#FFD600]"
-                        : "border-white/45 bg-white/20 text-white",
+                      "feed-rail-icon size-[34px]",
+                      p.favoritedByMe ? "text-[#FFD600]" : "text-white",
                     )}
                   >
                     <FavoriteHeart
                       kind="favorite"
                       liked={Boolean(p.favoritedByMe)}
-                      className="size-5"
+                      className="size-[26px]"
                     />
                   </span>
                   <AnimatedCounter
                     value={p.favoritesCount || 0}
                     format={(n) => compactCount(n, locale)}
-                    className="mt-0.5 text-[10px] font-bold text-white drop-shadow"
+                    className="text-xs font-extrabold leading-none text-white drop-shadow"
                   />
                 </button>
                 <ShareMenu
@@ -1168,61 +1179,63 @@ export default function FeedPage() {
                   triggerClassName="grid cursor-pointer place-items-center border-0 bg-transparent p-0"
                 >
                   <span
-                    className="grid size-10 place-items-center rounded-full border border-white/45 bg-white/20 text-white backdrop-blur-md transition hover:scale-105 active:scale-95 sm:size-12"
+                    className="feed-rail-icon size-9 text-white"
                     aria-label={t("feed.share")}
                   >
-                    <Share2 className="size-5" />
+                    <Forward className="size-7" />
                   </span>
                 </ShareMenu>
               </div>
 
-              <div className="feed-buy-pad relative z-10 mt-auto px-3 pt-3 pr-14 text-white sm:px-4 sm:pr-16">
-                {p.sponsored ? (
-                  <SponsoredMark productId={p.id} boost={p.boost} className="mb-2" />
-                ) : null}
-                <div className="mb-2 flex items-center gap-2">
-                  <div className="min-w-0 flex-1">
-                    <ShopBrand
-                      name={p.shop.name}
-                      slug={p.shop.slug}
-                      logoUrl={p.shop.logoUrl}
-                      liveId={liveId}
-                      showAt={false}
-                      className="min-w-0"
-                      nameClassName="text-sm text-white underline-offset-2 hover:underline"
-                      onClick={(e) => e.stopPropagation()}
-                    />
-                    <p className="pl-10 text-[11px] text-white/70">
-                      {compactCount(p.viewsCount || p.likesCount || 0, locale)}{" "}
-                      {t("discover.views")}
-                    </p>
-                  </div>
-                </div>
-                {(p.colors.length > 0 || p.sizes.length > 0) && (
-                  <div className="mb-2 flex flex-wrap items-center gap-2">
-                    {p.colors.slice(0, 5).map((c) => (
-                      <span
-                        key={c}
-                        title={c}
-                        className="size-4 rounded-full border border-white/30"
-                        style={{ backgroundColor: colorHex(c) }}
+              <div className="feed-buy-pad relative z-10 mt-auto px-3 pt-3 text-white sm:px-4">
+                <div className="pr-12">
+                  {p.sponsored ? (
+                    <SponsoredMark productId={p.id} boost={p.boost} className="mb-2" />
+                  ) : null}
+                  <div className="mb-2 flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <ShopBrand
+                        name={p.shop.name}
+                        slug={p.shop.slug}
+                        logoUrl={p.shop.logoUrl}
+                        liveId={liveId}
+                        showAt={false}
+                        className="min-w-0"
+                        nameClassName="text-sm text-white underline-offset-2 hover:underline"
+                        onClick={(e) => e.stopPropagation()}
                       />
-                    ))}
-                    {p.sizes.slice(0, 4).map((s) => (
-                      <span
-                        key={s}
-                        className="rounded bg-black/40 px-1.5 py-0.5 text-[9px] font-semibold backdrop-blur"
-                      >
-                        {s}
-                      </span>
-                    ))}
+                      <p className="pl-10 text-[11px] text-white/70">
+                        {compactCount(p.viewsCount || p.likesCount || 0, locale)}{" "}
+                        {t("discover.views")}
+                      </p>
+                    </div>
                   </div>
-                )}
-                {p.description && (
-                  <p className="mb-2.5 line-clamp-2 text-xs text-white/85 sm:mb-3">
-                    {p.description}
-                  </p>
-                )}
+                  {(p.colors.length > 0 || p.sizes.length > 0) && (
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                      {p.colors.slice(0, 5).map((c) => (
+                        <span
+                          key={c}
+                          title={c}
+                          className="size-4 rounded-full border border-white/30"
+                          style={{ backgroundColor: colorHex(c) }}
+                        />
+                      ))}
+                      {p.sizes.slice(0, 4).map((s) => (
+                        <span
+                          key={s}
+                          className="rounded bg-black/40 px-1.5 py-0.5 text-[9px] font-semibold backdrop-blur"
+                        >
+                          {s}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {p.description && (
+                    <p className="mb-2 line-clamp-2 text-xs text-white/85">
+                      {p.description}
+                    </p>
+                  )}
+                </div>
                 <FeedBuyCard
                   product={p}
                   onBuy={() => setBuyProduct(p)}

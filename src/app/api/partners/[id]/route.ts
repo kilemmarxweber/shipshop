@@ -20,7 +20,10 @@ export function GET(_req: Request, ctx: Ctx) {
       ),
     ]);
     if (!partner) return jsonError(404, "Partenaire introuvable", "NOT_FOUND");
-    return NextResponse.json({ partner, zones, role: access.role });
+    // `memberRole` : owner ou manager (null pour l'équipe ShipShop) — l'app
+    // n'affiche les actions d'owner qu'à qui peut les faire ; le serveur
+    // les vérifie de toute façon.
+    return NextResponse.json({ partner, zones, role: access.role, memberRole: access.memberRole });
   });
 }
 

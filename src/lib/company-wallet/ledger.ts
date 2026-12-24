@@ -30,7 +30,8 @@ export async function creditCompanyDelivery(
   tx: Tx,
   input: {
     companyId: string;
-    orderId: string;
+    /** Null : course sans commande unique (collecte entre boutiques). */
+    orderId: string | null;
     courierId: string;
     cents: number;
     currency: AppCurrency;

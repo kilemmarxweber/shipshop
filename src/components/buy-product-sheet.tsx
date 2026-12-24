@@ -1,28 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, MessageCircle, ShoppingBag, CalendarCheck } from "lucide-react";
+import { Eye, MessageCircle, ShoppingBag, CalendarCheck, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
-import {
-  clearPaymentIdempotencyKey,
-  fetchPaymentJson,
-  paymentIdempotencyKey,
-} from "@/lib/payments/idempotency-client";
-import { composePhone, isValidContactPhone, splitPhone } from "@/lib/phone";
 import { colorHex } from "@/lib/product-options";
-import { formatMoney, cn } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { ProductPriceTag } from "@/components/product-price-tag";
 import { CART_UPDATED_EVENT, notifyCartUpdated } from "@/lib/cart-events";
-import { notifyWalletUpdated } from "@/lib/wallet-events";
-import { qrImageUrl } from "@/lib/handover";
 import { AuthInline } from "@/components/auth-inline";
-import { FulfillmentForm, type FulfillmentState } from "@/components/fulfillment-form";
-import { WalletInlineTopUp } from "@/components/wallet-inline-topup";
-import { FoxDispatchOverlay } from "@/components/fox-dispatch-overlay";
 import { useI18n } from "@/components/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { AddToCartButton } from "@/components/motion/add-to-cart-button";
@@ -74,22 +63,6 @@ type Props = {
 
 const NO_FAVORITE: FavoriteState = { favoritedByMe: false, favoritesCount: 0 };
 
-const emptyFulfillment = (): FulfillmentState => ({
-  fulfillmentType: "PICKUP",
-  deliveryCityId: null,
-  deliveryCity: "",
-  deliveryAddress: "",
-  deliveryCommune: "",
-  deliveryQuartier: "",
-  deliveryAvenue: "",
-  deliveryParcelle: "",
-  deliveryLat: null,
-  deliveryLng: null,
-  contactPhone: "",
-  shippingCents: 0,
-  distanceKm: null,
-});
-
 /** Partenaire de livraison : la fiche s'ouvre en lecture, sans achat. */
 export function BuyProductSheet(props: Props) {
   const partner = usePartnerAccount();
@@ -117,31 +90,14 @@ function BuyProductSheetBody({
   const router = useRouter();
   const { data: session } = authClient.useSession();
   const [chatBusy, setChatBusy] = useState(false);
-  const [fulfillment, setFulfillment] = useState(emptyFulfillment);
   const [color, setColor] = useState<string | null>(null);
   const [size, setSize] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [needFunds, setNeedFunds] = useState<{
-    needed: number;
-    balance: number;
-  } | null>(null);
-  const [paid, setPaid] = useState<{
-    orderId: string;
-    qrPayload?: string;
-    handoverId?: string;
-  } | null>(null);
-  const [foxOpen, setFoxOpen] = useState(false);
-  const paidAfterFox = useRef<{
-    orderId: string;
-    qrPayload?: string;
-    handoverId?: string;
-  } | null>(null);
   const [inCart, setInCart] = useState(false);
-  const [cartHasItems, setCartHasItems] = useState(false);
-  const [afterCart, setAfterCart] = useState(false);
   const [cartQty, setCartQty] = useState(1);
   const [soldCount, setSoldCount] = useState(0);
   const [remaining, setRemaining] = useState(0);
+  const [buying, setBuying] = useState(false);
+  const [reserving, setReserving] = useState(false);
   const [shopHours, setShopHours] = useState<ShopHoursFields | null>(null);
   const [favorite, setFavorite] = useState<FavoriteState>(NO_FAVORITE);
 
@@ -153,12 +109,8 @@ function BuyProductSheetBody({
 
   useEffect(() => {
     if (!open || !product) return;
-    setFulfillment(emptyFulfillment());
     setColor(product.colors[0] ?? null);
     setSize(product.sizes[0] ?? null);
-    setNeedFunds(null);
-    setPaid(null);
-    setAfterCart(false);
     setSoldCount(product.soldCount ?? 0);
     setRemaining(product.quantity ?? 0);
     setShopHours(product.shop);
@@ -196,157 +148,27 @@ function BuyProductSheetBody({
   useEffect(() => {
     if (!open || !session || !product) {
       setInCart(false);
-      setCartHasItems(false);
       return;
     }
     const productId = product.id;
-    function applyCart(
-      items: { productId?: string; quantity?: number }[],
-      count?: number,
-    ) {
+    function applyCart(items: { productId?: string; quantity?: number }[]) {
       const list = items ?? [];
-      setCartHasItems((count ?? list.length) > 0);
       const line = list.find((item) => item.productId === productId);
       setInCart(Boolean(line));
       setCartQty(Math.max(1, line?.quantity ?? 1));
     }
     fetchJson<{
       items?: { productId?: string; quantity?: number }[];
-      count?: number;
     }>("/api/cart")
-      .then(({ data }) => applyCart(data?.items ?? [], data?.count))
+      .then(({ data }) => applyCart(data?.items ?? []))
       .catch(() => undefined);
     const onCart = (event: Event) => {
       const count = (event as CustomEvent<{ count?: number }>).detail?.count;
-      if (typeof count === "number") {
-        setCartHasItems(count > 0);
-        if (count === 0) setInCart(false);
-      }
+      if (count === 0) setInCart(false);
     };
     window.addEventListener(CART_UPDATED_EVENT, onCart);
     return () => window.removeEventListener(CART_UPDATED_EVENT, onCart);
   }, [open, session, product]);
-
-  useEffect(() => {
-    if (!open || !session) return;
-    fetchJson<{ user?: { phone?: string | null } }>("/api/profile")
-      .then(({ data }) => {
-        const phone = data?.user?.phone ?? "";
-        if (phone) {
-          setFulfillment((f) => ({ ...f, contactPhone: f.contactPhone || phone }));
-        }
-      })
-      .catch(() => undefined);
-  }, [open, session]);
-
-  async function pay() {
-    if (!product) return;
-    if (!session) return;
-    if (product.colors.length && !color) {
-      toast.error(t("product.color"));
-      return;
-    }
-    if (product.sizes.length && !size) {
-      toast.error(t("product.size"));
-      return;
-    }
-    const contactPhone = (() => {
-      const parts = splitPhone(fulfillment.contactPhone);
-      return composePhone(parts.dial, parts.national);
-    })();
-    if (!isValidContactPhone(contactPhone)) {
-      toast.error(t("buy.phoneRequired"));
-      return;
-    }
-    if (
-      fulfillment.fulfillmentType === "DELIVERY" &&
-      fulfillment.deliveryLat == null &&
-      // Autre ville : le colis va chez le transporteur, l'adresse GPS est inutile.
-      !fulfillment.trips?.length
-    ) {
-      toast.error(t("buy.gpsRequired"));
-      return;
-    }
-    if (fulfillment.fulfillmentType === "DELIVERY" && fulfillment.quoteError) {
-      toast.error(fulfillment.quoteError);
-      return;
-    }
-    setLoading(true);
-    const intent = `order:${product.id}`;
-    const idempotencyKey = paymentIdempotencyKey(intent);
-    let res: Response;
-    let data: {
-      error?: string;
-      needed?: number;
-      balance?: number;
-      order?: {
-        id: string;
-        handoverId?: string | null;
-        pickupReceipt?: { qrPayload?: string } | null;
-        handover?: { id: string; qrPayload: string } | null;
-      };
-    };
-    try {
-      const paid = await fetchPaymentJson<typeof data>("/api/orders", {
-        method: "POST",
-        idempotencyKey,
-        replayScope: "ORDER",
-        body: JSON.stringify({
-          productId: product.id,
-          fulfillmentType: fulfillment.fulfillmentType,
-          deliveryCityId: fulfillment.deliveryCityId || null,
-          deliveryCity: fulfillment.deliveryCity || null,
-          deliveryAddress: fulfillment.deliveryAddress || null,
-          deliveryCommune: fulfillment.deliveryCommune || null,
-          deliveryQuartier: fulfillment.deliveryQuartier || null,
-          deliveryAvenue: fulfillment.deliveryAvenue || null,
-          deliveryParcelle: fulfillment.deliveryParcelle || null,
-          deliveryLat: fulfillment.deliveryLat,
-          deliveryLng: fulfillment.deliveryLng,
-          transportMode: fulfillment.transportMode ?? null,
-          contactPhone,
-          optionColor: color,
-          optionSize: size,
-          idempotencyKey,
-        }),
-      });
-      res = paid.res;
-      data = paid.data;
-    } catch (error) {
-      setLoading(false);
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : t("buy.payFailed"),
-      );
-      return;
-    }
-    setLoading(false);
-    if (res.status === 402) {
-      toast.error(data?.error ?? t("product.insufficientTitle"));
-      setNeedFunds({
-        needed: data?.needed ?? product.priceCents + fulfillment.shippingCents,
-        balance: data?.balance ?? 0,
-      });
-      return;
-    }
-    if (!res.ok) {
-      toast.error(data?.error ?? t("buy.payFailed"));
-      return;
-    }
-    clearPaymentIdempotencyKey(intent);
-    notifyWalletUpdated();
-    const order = data?.order;
-    paidAfterFox.current = order?.id
-      ? {
-          orderId: order.id,
-          qrPayload:
-            order.handover?.qrPayload ?? order.pickupReceipt?.qrPayload,
-          handoverId: order.handover?.id ?? order.handoverId ?? undefined,
-        }
-      : null;
-    setFoxOpen(true);
-  }
 
   async function onFavorite() {
     if (!product) return;
@@ -362,6 +184,26 @@ function BuyProductSheetBody({
     if (!ok) toast.error(t("feed.favFailed"));
   }
 
+  /** Ouvre la discussion avec la boutique, à propos de cet article. */
+  async function openShopChat(message: string): Promise<string> {
+    const { res, data } = await fetchJson<{
+      conversation?: { id: string };
+      error?: string;
+    }>("/api/conversations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        shopId: product?.shop.id,
+        productId: product?.id,
+        message,
+      }),
+    });
+    if (!res.ok || !data?.conversation?.id) {
+      throw new Error(data?.error ?? t("feed.conversationFailed"));
+    }
+    return data.conversation.id;
+  }
+
   async function startChat() {
     if (!product || chatBusy) return;
     if (!session) {
@@ -370,23 +212,9 @@ function BuyProductSheetBody({
     }
     setChatBusy(true);
     try {
-      const { res, data } = await fetchJson<{
-        conversation?: { id: string };
-        error?: string;
-      }>("/api/conversations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          shopId: product.shop.id,
-          productId: product.id,
-          message: `${t("shop.interestedIn")} ${product.title}.`,
-        }),
-      });
-      if (!res.ok || !data?.conversation?.id) {
-        throw new Error(data?.error ?? t("feed.conversationFailed"));
-      }
+      const id = await openShopChat(`${t("shop.interestedIn")} ${product.title}.`);
       onOpenChange(false);
-      router.push(`/messages/${data.conversation.id}`);
+      router.push(`/messages/${id}`);
     } catch (cause) {
       toast.error(
         cause instanceof Error ? cause.message : t("feed.conversationFailed"),
@@ -406,7 +234,11 @@ function BuyProductSheetBody({
     }>("/api/cart", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ productId: product.id }),
+      body: JSON.stringify({
+        productId: product.id,
+        quantity: 1,
+        increment: true,
+      }),
     });
     if (!res.ok) {
       toast.error(data?.error ?? t("buy.payFailed"));
@@ -416,11 +248,47 @@ function BuyProductSheetBody({
       data?.items?.find((item) => item.productId === product.id)?.quantity ?? 1;
     notifyCartUpdated(data?.count);
     setInCart(true);
-    setCartHasItems(true);
     setCartQty(qty);
-    // L'écran « ajouté » s'affiche après la coche (onSettled du bouton).
     return true;
   }
+
+  /** « Acheter » : au sac, puis le panier valide un ou plusieurs achats. */
+  async function buyNow() {
+    setBuying(true);
+    try {
+      if (!(await addToCart())) return;
+      onOpenChange(false);
+      router.push("/cart");
+    } finally {
+      setBuying(false);
+    }
+  }
+
+  /** « Réserver » : au sac, et le vendeur est prévenu par message. */
+  async function reserve() {
+    if (!product) return;
+    setReserving(true);
+    try {
+      if (!(await addToCart())) return;
+      const details = [
+        size ? `${t("product.size")} ${size}` : "",
+        color ? `${t("product.color")} ${color}` : "",
+      ]
+        .filter(Boolean)
+        .join(", ");
+      const id = await openShopChat(
+        `${t("buy.reserveMessage")} « ${product.title} »${details ? ` (${details})` : ""}.`,
+      ).catch(() => null);
+      toast.success(t(id ? "buy.reserved" : "buy.addedCart"));
+      onOpenChange(false);
+      if (id) router.push(`/messages/${id}`);
+    } finally {
+      setReserving(false);
+    }
+  }
+
+  const soldOut = product?.quantity != null && remaining <= 0;
+  const busy = buying || reserving || chatBusy;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -430,9 +298,7 @@ function BuyProductSheetBody({
           "app-sheet-width gap-0 overflow-hidden border-border bg-background p-0 shadow-[0_0_80px_rgba(255,87,34,0.12)]",
           "data-[side=bottom]:inset-x-0 data-[side=bottom]:top-auto data-[side=bottom]:bottom-0",
           "data-[side=bottom]:h-auto data-[side=bottom]:rounded-t-3xl data-[side=bottom]:border-t",
-          needFunds
-            ? "data-[side=bottom]:max-h-[min(68dvh,26rem)]"
-            : "data-[side=bottom]:max-h-[min(82dvh,36rem)]",
+          "data-[side=bottom]:max-h-[min(82dvh,36rem)]",
         )}
       >
         {product ? (
@@ -494,7 +360,6 @@ function BuyProductSheetBody({
                     />
                   ) : null}
                   <ShopHoursNotice hours={shopHours ?? product.shop} className="mt-1" />
-                  {!paid ? (
                     <div className="mt-2 flex flex-wrap gap-2 *:flex-auto">
                       <Link
                         href={`/product/${product.id}`}
@@ -507,74 +372,14 @@ function BuyProductSheetBody({
                         <Eye className="size-3.5" />
                         {t("buy.viewProduct")}
                       </Link>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={chatBusy}
-                        onClick={() => void startChat()}
-                        className="h-9 gap-1.5 text-xs font-semibold"
-                      >
-                        <MessageCircle className="size-3.5" />
-                        {t("buy.chat")}
-                      </Button>
                     </div>
-                  ) : null}
                 </SheetHeader>
                 <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 pb-3">
-                {paid ? (
-                  <div className="space-y-3 text-center">
-                    <p className="text-sm font-semibold text-trust">
-                      {t("buy.buyOk")}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">
-                      {t("buy.shopQr")} — {t("buy.qrUntilLast")}
-                    </p>
-                    {paid.qrPayload ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={qrImageUrl(paid.qrPayload, 180)}
-                        alt=""
-                        width={180}
-                        height={180}
-                        className="mx-auto rounded-2xl bg-white p-2"
-                      />
-                    ) : null}
-                    <Link
-                      href={
-                        paid.handoverId
-                          ? `/orders/ticket/${paid.handoverId}`
-                          : `/orders/${paid.orderId}`
-                      }
-                      className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-bold text-white"
-                    >
-                      {t("buy.shopQr")}
-                    </Link>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="w-full"
-                      onClick={() => onOpenChange(false)}
-                    >
-                      {t("buy.keepScrolling")}
-                    </Button>
-                  </div>
-                ) : !session ? (
+                {!session ? (
                   <AuthInline holdMedia={!keepPageAudio} />
                 ) : (
                   <div className="space-y-4">
-                    {needFunds ? (
-                      <WalletInlineTopUp
-                        neededCents={needFunds.needed}
-                        balanceCents={needFunds.balance}
-                        currency={product.currency}
-                        onFunded={() => {
-                          setNeedFunds(null);
-                          void pay();
-                        }}
-                      />
-                    ) : null}
-                    {!needFunds && product.colors.length > 0 ? (
+                    {product.colors.length > 0 ? (
                       <div>
                         <p className="mb-2 text-xs font-semibold">
                           {t("product.color")}
@@ -598,7 +403,7 @@ function BuyProductSheetBody({
                         </div>
                       </div>
                     ) : null}
-                    {!needFunds && product.sizes.length > 0 ? (
+                    {product.sizes.length > 0 ? (
                       <div>
                         <p className="mb-2 text-xs font-semibold">
                           {t("product.size")}
@@ -623,111 +428,68 @@ function BuyProductSheetBody({
                       </div>
                     ) : null}
 
-                    {!needFunds ? (
-                      <FulfillmentForm
-                        compact
-                        parcels={[{ shopId: product.shop.id, items: [{ productId: product.id, quantity: 1 }] }]}
-                        productCents={product.priceCents}
-                        currency={product.currency}
-                        value={fulfillment}
-                        onChange={setFulfillment}
-                      />
-                    ) : null}
                   </div>
                 )}
                 </div>
               </div>
             </div>
-            {session && !needFunds && !paid ? (
+            {session ? (
               <SheetFooter className="flex shrink-0 flex-col gap-2 border-t border-border bg-background/92 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:flex-col">
-                {afterCart ? (
-                  <>
-                    <p className="text-center text-sm font-semibold">
-                      {cartQty > 1
-                        ? `${t("buy.alreadyInCart")} · ×${cartQty}`
-                        : t("buy.addedCart")}
-                    </p>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="h-11 w-full font-semibold"
-                      onClick={() => onOpenChange(false)}
-                    >
-                      {t("buy.keepScrolling")}
-                    </Button>
-                    <Link
-                      href="/cart"
-                      className={cn(
-                        buttonVariants({ variant: "default" }),
-                        "h-12 w-full text-base font-bold",
-                      )}
-                    >
-                      {t("buy.goCart")}
-                    </Link>
-                  </>
-                ) : (
-                  <>
-                    <div className="grid w-full grid-cols-2 gap-2">
-                      <AddToCartButton
-                        onAdd={addToCart}
-                        onSettled={() => setAfterCart(true)}
-                        holdMs={900}
-                        className="h-12 gap-1.5 font-semibold"
-                        icon={<CalendarCheck className="size-4" />}
-                        label={inCart ? `${t("buy.reserve")} +1` : t("buy.reserve")}
-                        busyLabel={t("product.adding")}
-                        addedLabel={t("product.added")}
-                      />
-                      <Button
-                        type="button"
-                        disabled={loading || cartHasItems}
-                        onClick={() => void pay()}
-                        className="h-12 gap-1.5 text-base font-bold"
-                      >
-                        <ShoppingBag className="size-4" />
-                        {loading ? t("product.processing") : t("buy.cta")}
-                      </Button>
-                    </div>
-                    {cartHasItems ? (
-                      <>
-                        <p className="text-center text-[11px] text-muted-foreground">
-                          {t("buy.payUseCart")}
-                        </p>
-                        <div className="grid grid-cols-2 gap-2">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            className="h-10"
-                            onClick={() => onOpenChange(false)}
-                          >
-                            {t("buy.keepScrolling")}
-                          </Button>
-                          <Link
-                            href="/cart"
-                            className={cn(
-                              buttonVariants({ variant: "outline" }),
-                              "h-10",
-                            )}
-                          >
-                            {t("buy.goCart")}
-                          </Link>
-                        </div>
-                      </>
-                    ) : null}
-                  </>
-                )}
+                <div className="grid w-full grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void startChat()}
+                    className="h-11 gap-1.5 font-semibold"
+                  >
+                    <MessageCircle className="size-4" />
+                    {t("buy.chat")}
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={busy || soldOut}
+                    onClick={() => void reserve()}
+                    className="h-11 gap-1.5 bg-trust font-semibold text-trust-foreground hover:bg-trust/90"
+                  >
+                    <CalendarCheck className="size-4" />
+                    {reserving ? t("product.adding") : t("buy.reserve")}
+                  </Button>
+                </div>
+                <Button
+                  type="button"
+                  disabled={busy || soldOut}
+                  onClick={() => void buyNow()}
+                  className="h-12 w-full gap-1.5 text-base font-bold"
+                >
+                  <Zap className="size-4" />
+                  {soldOut
+                    ? t("buy.soldOut")
+                    : buying
+                      ? t("product.adding")
+                      : t("buy.cta")}
+                </Button>
+                <AddToCartButton
+                  onAdd={addToCart}
+                  onSettled={() => onOpenChange(false)}
+                  holdMs={700}
+                  variant="outline"
+                  disabled={busy || soldOut}
+                  className="h-11 w-full font-semibold"
+                  icon={<ShoppingBag className="size-4" />}
+                  label={
+                    inCart
+                      ? `${t("buy.bagOnly")} · ×${cartQty}`
+                      : t("buy.bagOnly")
+                  }
+                  busyLabel={t("product.adding")}
+                  addedLabel={t("product.added")}
+                />
               </SheetFooter>
             ) : null}
           </>
         ) : null}
       </SheetContent>
-      <FoxDispatchOverlay
-        open={foxOpen}
-        onFinished={() => {
-          setFoxOpen(false);
-          setPaid(paidAfterFox.current);
-        }}
-      />
     </Sheet>
   );
 }

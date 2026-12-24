@@ -6,6 +6,7 @@ import type { DeliveryChatThread } from "@/lib/delivery-chat-client";
 import { cn } from "@/lib/utils";
 import { Bike } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 
 function timeText(iso: string | undefined) {
   if (!iso) return "";
@@ -21,12 +22,17 @@ export function DeliveryChatThreads({
   threads,
   onOpen,
   className,
+  limit,
 }: {
   threads: DeliveryChatThread[];
   /** Ex. fermer le panneau des notifications. */
   onOpen?: () => void;
   className?: string;
+  /** Nombre montré avant « Voir les N discussions » (tout par défaut). */
+  limit?: number;
 }) {
+  const [all, setAll] = useState(false);
+  const shown = limit && !all ? threads.slice(0, limit) : threads;
   if (!threads.length) return null;
   return (
     <section className={className} aria-labelledby="delivery-chats-title">
@@ -37,7 +43,7 @@ export function DeliveryChatThreads({
         Livraisons
       </h2>
       <ul>
-        {threads.map((row) => {
+        {shown.map((row) => {
           const unread = row.unread > 0;
           const mine =
             row.last && row.role !== "company" && (row.role === "buyer") === (row.last.from === "buyer");
@@ -88,6 +94,15 @@ export function DeliveryChatThreads({
           );
         })}
       </ul>
+      {limit && threads.length > limit ? (
+        <button
+          type="button"
+          onClick={() => setAll((value) => !value)}
+          className="min-h-9 cursor-pointer px-4 text-[13px] font-extrabold text-trust"
+        >
+          {all ? "Voir moins" : `Voir les ${threads.length} discussions`}
+        </button>
+      ) : null}
     </section>
   );
 }

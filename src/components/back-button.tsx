@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useBackNav } from "@/components/back-nav-context";
@@ -57,13 +57,14 @@ export function BackButton({
         className,
       )}
     >
+      {/* Chevron seul, comme `IconBackButton` dans l'app (cible 44 px). */}
       <button
         type="button"
         onClick={goBack}
         aria-label={t("common.back")}
-        className="group grid size-8 cursor-pointer place-items-center rounded-full border border-border bg-muted/40 transition-all duration-200 ease-out hover:-translate-x-1.5 hover:border-white/20 hover:bg-muted active:-translate-x-2.5 active:scale-95"
+        className="-ml-2.5 grid size-11 cursor-pointer place-items-center text-foreground transition active:scale-90"
       >
-        <ArrowLeft className="size-3.5 transition-transform duration-200 ease-out group-hover:-translate-x-0.5 group-active:-translate-x-1" />
+        <ChevronLeft className="size-[26px] drop-shadow-sm" />
       </button>
     </div>
   );

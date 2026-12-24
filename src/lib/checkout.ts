@@ -1,14 +1,18 @@
 import type { FulfillmentType, Prisma, TransportMode } from "@/generated/prisma/client";
+import { randomUUID } from "node:crypto";
 import { composeAddress } from "@/lib/address";
 import { creditCompanyDelivery } from "@/lib/company-wallet/ledger";
 import { recordFunnelEvent } from "@/lib/commerce-funnel";
 import { findBestCourier, formatCourierAssignNote } from "@/lib/courier-match";
+import { attachOrderToMission, type MissionStop } from "@/lib/delivery/mission";
+import type { MissionOption } from "@/lib/delivery/mission-plan";
 import { buildHandoverQrPayload } from "@/lib/handover";
 import {
     APP_CURRENCIES,
     fromUsdCents,
     parseCurrency,
     shopFxRates,
+    deliveryCents,
     toUsdCents,
     usdCentsNeeded,
     walletCents,
@@ -93,11 +97,15 @@ export type PurchaseFulfillment = {
   optionSize?: string | null;
   /** Envoi vers une autre ville : moyen choisi. Le transport se paie après la pesée. */
   transportMode?: TransportMode | null;
+  /** Aucune route ouverte : l'acheteur accepte un prix proposé par la boutique. */
+  transportOnQuote?: boolean;
 };
 
 export type PurchaseOpts = {
   handoverId?: string;
   skipShippingQuote?: boolean;
+  /** Mission calculée pour tout le panier : prix, société et livreur déjà fixés. */
+  mission?: MissionOption;
   shippingCents?: number;
   attributedCreatorId?: string | null;
   checkoutId?: string;
@@ -357,6 +365,17 @@ export async function purchaseProduct(
   let deliveryLat = fulfillment.deliveryLat ?? null;
   let deliveryLng = fulfillment.deliveryLng ?? null;
   let courierId: string | null = null;
+  let deliveryCompanyId: string | null = null;
+  /** Article suivant du même colis : la mission du premier. */
+  let missionId: string | null = null;
+  /** Mission à créer avec cette commande (ou à compléter, si le panier l'a prévue). */
+  let mission: {
+    id: string;
+    cityId: string | null;
+    stops: MissionStop[];
+    distanceKm: number | null;
+    etaMinutes: number | null;
+  } | null = null;
   let courierDistanceKm: number | null = null;
   let etaMinutes: number | null = null;
   let etaAt: Date | null = null;
@@ -388,14 +407,17 @@ export async function purchaseProduct(
     });
     const plan = opts?.skipShippingQuote
       ? null
-      : await planDelivery({
+      : opts?.mission
+        ? { local: opts.mission.quote, trip: null }
+        : await planDelivery({
           shopId: product.shopId,
+          buyerId,
           cityId: fulfillment.deliveryCityId,
           city: deliveryCity,
           commune: deliveryCommune,
           lat: fulfillment.deliveryLat,
           lng: fulfillment.deliveryLng,
-        });
+        }, null, fulfillment.transportOnQuote);
     if (plan?.trip) {
       // Autre ville : ni zone ni livreur local. La boutique pèse le colis, puis
       // le client accepte et paie le transport (lib/shipments).
@@ -407,7 +429,11 @@ export async function purchaseProduct(
       distanceKm = plan.trip.distanceKm;
     } else if (plan?.local) {
       const quote = plan.local;
-      shippingCents = quote.shippingCents;
+      shippingCents = deliveryCents(
+        opts?.mission ? opts.mission.shippingUsdCents : quote.shippingCents,
+        product.currency,
+        product.shop,
+      );
       distanceKm = quote.distanceKm;
       zoneId = quote.zoneId;
       deliveryCityId = quote.cityId;
@@ -417,14 +443,18 @@ export async function purchaseProduct(
         deliveryCommune = quote.commune;
       }
 
-      // Auto-livreur : plus proche + disponible (boutique / plateforme)
-      const proposal = await findBestCourier({
+      deliveryCompanyId = opts?.mission ? opts.mission.companyId : (quote.deliveryCompanyId ?? null);
+
+      // Auto-livreur : plus proche + disponible, chez celui dont le tarif est facturé
+      const proposal = opts?.mission ? opts.mission.courier : await findBestCourier({
         destLat: deliveryLat,
         destLng: deliveryLng,
         commune: deliveryCommune,
         remoteZone: quote.kind === "REMOTE",
         shopId: product.shopId,
         zoneId: quote.zoneId,
+        companyId: deliveryCompanyId,
+        shopOnly: quote.provider === "SHOP",
       });
       if (proposal) {
         courierId = proposal.courier.id;
@@ -438,9 +468,46 @@ export async function purchaseProduct(
           proposal.reason,
         );
       }
+      mission = opts?.mission
+        ? opts.mission
+        : {
+            id: randomUUID(),
+            cityId: quote.cityId,
+            stops: [{ shopId: product.shopId, name: product.shop.name, lat: quote.shopLat, lng: quote.shopLng }],
+            distanceKm: quote.distanceKm,
+            etaMinutes,
+          };
     } else {
-      const city = await resolveCity({ cityId: fulfillment.deliveryCityId, name: deliveryCity });
-      deliveryCityId = city?.id ?? null;
+      // Article suivant du même colis : même zone, même livreur et même délai
+      // que le premier. Le transport reste facturé une seule fois.
+      // (Colis pour une autre ville : le premier n'a ni zone ni livreur.)
+      const sibling = opts?.handoverId
+        ? await tx.order.findFirst({
+            where: { handoverId: opts.handoverId, buyerId, fulfillmentType: "DELIVERY", zoneId: { not: null } },
+            orderBy: { createdAt: "asc" },
+          })
+        : null;
+      if (sibling) {
+        zoneId = sibling.zoneId;
+        deliveryCityId = sibling.deliveryCityId;
+        deliveryCommune = sibling.deliveryCommune;
+        deliveryLat = sibling.deliveryLat;
+        deliveryLng = sibling.deliveryLng;
+        distanceKm = sibling.distanceKm;
+        courierId = sibling.courierId;
+        deliveryCompanyId = sibling.deliveryCompanyId;
+        missionId = sibling.missionId;
+        courierDistanceKm = sibling.courierDistanceKm;
+        etaMinutes = sibling.etaMinutes;
+        etaAt = sibling.etaAt;
+        if (courierId) {
+          initialStatus = "ASSIGNED";
+          autoCourierNote = "Même colis : même livreur que le premier article";
+        }
+      } else {
+        const city = await resolveCity({ cityId: fulfillment.deliveryCityId, name: deliveryCity });
+        deliveryCityId = city?.id ?? null;
+      }
     }
   } else {
     initialStatus = "READY_FOR_PICKUP";
@@ -513,6 +580,8 @@ export async function purchaseProduct(
       handoverId: handover.id,
       zoneId,
       courierId,
+      deliveryCompanyId,
+      missionId,
       distanceKm,
       courierDistanceKm,
       etaMinutes,
@@ -561,6 +630,19 @@ export async function purchaseProduct(
     },
   });
 
+  if (mission) {
+    await attachOrderToMission(tx, {
+      orderId: order.id,
+      mission,
+      buyerId,
+      courier: order.courier ? { id: order.courier.id, name: order.courier.name } : null,
+      feeCents: shippingCents,
+      currency,
+    });
+    order.missionId = mission.id;
+    // Achat fait : la prochaine commande reprend le tour de rôle.
+    await tx.deliveryQuoteHold.deleteMany({ where: { buyerId, shopId: product.shopId } });
+  }
   if (trip) {
     await openShipment(tx, {
       handoverId: handover.id,
@@ -691,6 +773,28 @@ async function refundOrderInternal(
   }
   if (order.status === "CANCELLED" || order.status === "REFUNDED") {
     throw new Error("Commande déjà remboursée");
+  }
+  // Colis chez le livreur : la boutique ne l'annule plus, il faut d'abord
+  // qu'il revienne (« retour » du livreur, ou scan de retour en boutique).
+  if (
+    opts.actorUserId !== order.buyerId &&
+    order.courierPickedUpAt &&
+    !order.returnedAt
+  ) {
+    throw new Error(
+      "Le livreur a le colis : annulation possible seulement après son retour",
+    );
+  }
+  // Colis parti : l'acheteur n'annule plus seul (il garderait l'argent et le
+  // colis arriverait quand même). Échec de livraison : permis.
+  if (
+    opts.actorUserId === order.buyerId &&
+    (order.status === "OUT_FOR_DELIVERY" ||
+      (order.courierPickedUpAt && order.status !== "FAILED"))
+  ) {
+    throw new Error(
+      "Le colis est en route : attendez la remise ou utilisez « Signaler un souci »",
+    );
   }
   const cancellable = isOrderCancellable(
     order.status,
@@ -958,8 +1062,8 @@ export async function releaseShippingToCourier(tx: Tx, orderId: string) {
     where: { id: orderId },
     include: {
       product: { select: { currency: true } },
-      shop: { select: { fxCdfPerUsd: true, fxKwPerUsd: true } },
-      courier: { select: { id: true, userId: true, companyId: true } },
+      shop: { select: { ownerUserId: true, fxCdfPerUsd: true, fxKwPerUsd: true } },
+      courier: { select: { id: true, userId: true, companyId: true, shopId: true } },
     },
   });
   if (!order || order.shippingCents <= 0) return null;
@@ -996,6 +1100,12 @@ export async function releaseShippingToCourier(tx: Tx, orderId: string) {
     feeSettings.shippingFeeBps,
   );
 
+  // Livreur de la boutique : elle livre elle-même, le transport lui revient.
+  const shopDelivers = Boolean(order.courier && !order.courier.companyId && order.courier.shopId === order.shopId);
+  const payeeUserId = order.courier?.companyId
+    ? null
+    : (shopDelivers && order.shop.ownerUserId) || order.courier?.userId || null;
+
   if (order.courier?.companyId) {
     await creditCompanyDelivery(tx, {
       companyId: order.courier.companyId,
@@ -1004,10 +1114,10 @@ export async function releaseShippingToCourier(tx: Tx, orderId: string) {
       cents: net,
       currency,
     });
-  } else if (order.courier?.userId) {
+  } else if (payeeUserId) {
     const wallet = await tx.wallet.upsert({
-      where: { userId: order.courier.userId },
-      create: { userId: order.courier.userId, balanceCents: 0, currency: "USD" },
+      where: { userId: payeeUserId },
+      create: { userId: payeeUserId, balanceCents: 0, currency: "USD" },
       update: {},
     });
     await lockWallet(tx, wallet.id);
@@ -1035,6 +1145,7 @@ export async function releaseShippingToCourier(tx: Tx, orderId: string) {
             gross: order.shippingCents,
             fee,
             net,
+            ...(shopDelivers ? { shopDelivery: true } : {}),
           },
         },
       });

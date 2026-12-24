@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft,
   ExternalLink,
   ImagePlus,
   Link2,
@@ -332,12 +331,6 @@ export default function CampaignsAdminPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-5 px-4 py-5 pb-10 sm:px-6">
       <div>
-        <Link
-          href="/shops"
-          className="mb-2 inline-flex items-center gap-1 text-xs text-primary"
-        >
-          <ArrowLeft className="size-3" /> Boutiques
-        </Link>
         <h1 className="font-heading text-xl font-bold text-balance sm:text-2xl">
           Stories partenaires
         </h1>

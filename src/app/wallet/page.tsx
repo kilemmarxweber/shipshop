@@ -566,8 +566,7 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
       row.type === "TRANSFER_OUT" ||
       row.type === "WITHDRAWAL" ||
       row.type === "PLATFORM_FEE" ||
-      row.type === "SHIPCASH_CLAWBACK" ||
-      row.type === "COURIER_PAYOUT"
+      row.type === "SHIPCASH_CLAWBACK"
     );
   }
 

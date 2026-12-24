@@ -13,7 +13,15 @@ import { normalizeMotions, SOUNDTRACK_START_MAX_MS } from "@/lib/montage";
 import { SOLD_ORDER_STATUS_FILTER } from "@/lib/sold-orders";
 import { SHOP_HOURS_SELECT } from "@/lib/shop-hours";
 import { isAllowedProductMediaUrl } from "@/lib/upload-file.server";
+import { syncProductVideoMix, type VideoMixView } from "@/lib/video-mix/jobs.server";
+import { videoMixInputSchema } from "@/lib/video-mix/schema";
 import { endProductPromo } from "@/lib/shiprewards/grant";
+import {
+  applyProductMontage,
+  clearProductMontage,
+  montageInputSchema,
+  storedMontageInput,
+} from "@/lib/product-video/product.server";
 
 const updateSchema = z.object({
   title: z.string().min(2).max(120).optional(),
@@ -30,6 +38,10 @@ const updateSchema = z.object({
   soundtrackId: z.string().min(1).optional().nullable(),
   soundtrackStartMs: z.number().int().min(0).max(SOUNDTRACK_START_MAX_MS).optional(),
   imageMotions: z.array(z.string().max(24)).max(12).optional(),
+  /** Vidéo produit : nouveau modèle ou durée ; null = vidéo retirée. */
+  montage: montageInputSchema.optional().nullable(),
+  /** Musique mixée dans la vidéo ; null = retour à la vidéo d'origine. */
+  videoMix: videoMixInputSchema.optional().nullable(),
   status: z.enum(["DRAFT", "ACTIVE", "SOLD", "HIDDEN"]).optional(),
   creatorCommissionBps: z.number().int().min(0).max(5000).optional(),
 });
@@ -274,6 +286,63 @@ export async function PATCH(
         return updated;
       }),
     );
+    // Vidéo produit : refaite si le modèle, les photos, le son ou les textes
+    // (titre, prix) changent. L'ancien rendu en cours est annulé.
+    let montageJob = null;
+    let montageFields: Record<string, unknown> = {};
+    if (body.montage === null) {
+      await clearProductMontage(id).catch(() => undefined);
+      montageFields = { montage: null, montageStatus: null, montageVideoUrl: null };
+    } else {
+      const input = body.montage ?? storedMontageInput(existing.montage);
+      const touched =
+        body.montage !== undefined ||
+        (body.title !== undefined && body.title !== existing.title) ||
+        priceChanged ||
+        (body.currency !== undefined && body.currency !== existing.currency) ||
+        nextImages !== undefined ||
+        body.soundtrackId !== undefined ||
+        body.soundtrackStartMs !== undefined;
+      if (input && touched) {
+        const video = await applyProductMontage({
+          userId: session.user.id,
+          product,
+          shopName: product.shop.name,
+          montage: input,
+        });
+        if (video) {
+          montageJob = video.montageJob;
+          const ready = video.montageJob.status === "DONE" && video.montageJob.outputUrl;
+          montageFields = {
+            montage: video.montage,
+            montageStatus: ready ? "READY" : "QUEUED",
+            ...(ready ? { montageVideoUrl: video.montageJob.outputUrl } : {}),
+          };
+        }
+      }
+    }
+    // Musique mixée dans la vidéo : refaite si le son, le passage, les
+    // médias ou les réglages changent (sinon rien ne bouge).
+    let videoMixes: VideoMixView[] | undefined;
+    let mixedImages: string[] | undefined;
+    if (
+      body.videoMix !== undefined ||
+      body.soundtrackId !== undefined ||
+      body.soundtrackStartMs !== undefined ||
+      nextImages !== undefined
+    ) {
+      try {
+        videoMixes = await syncProductVideoMix({
+          userId: session.user.id,
+          productId: id,
+          settings: body.videoMix,
+        });
+        const fresh = await prisma.product.findUnique({ where: { id }, select: { images: true } });
+        if (fresh && fresh.images.some((url, i) => url !== product.images[i])) mixedImages = fresh.images;
+      } catch (error) {
+        console.error("[products] mixage non lancé", error);
+      }
+    }
     const { _count, ...rest } = product;
     revalidatePath(`/product/${id}`);
     revalidatePath("/");
@@ -281,9 +350,13 @@ export async function PATCH(
     return NextResponse.json({
       product: {
         ...rest,
+        ...montageFields,
+        ...(mixedImages ? { images: mixedImages } : {}),
         ordersCount: _count.orders,
         canDelete: _count.orders === 0,
       },
+      montageJob,
+      ...(videoMixes ? { videoMixes } : {}),
     });
   } catch (error) {
     const message =

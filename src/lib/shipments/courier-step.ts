@@ -1,6 +1,6 @@
 /** Ce que fait le livreur d'un partenaire, reporté dans l'historique du colis. */
 import { releaseShippingToCourier } from "@/lib/checkout";
-import { addShipmentEvent, type Tx } from "@/lib/shipments/money";
+import { addShipmentEvent, inGroup, mirrorGroup, type Tx } from "@/lib/shipments/money";
 import { courierFacts, type ShipmentEventType } from "@/lib/shipments/rules";
 
 const COURIER_EVENT = {
@@ -36,14 +36,15 @@ export async function recordCourierStep(
   if (action === "start" && !seen("COURIER_PICKED_UP")) await add("COURIER_PICKED_UP");
   if (!seen(type)) await add(type, input.note);
   if (action === "pickup" || action === "start") await payDelivery(tx, shipmentId);
-  if (action !== "return") return;
+  if (action !== "return") return mirrorGroup(tx, shipmentId);
   const orders = await tx.order.findMany({
-    where: { handover: { shipment: { id: shipmentId } }, status: { notIn: ["CANCELLED", "REFUNDED"] } },
+    where: { handover: { shipment: inGroup(shipmentId) }, status: { notIn: ["CANCELLED", "REFUNDED"] } },
     select: { courierId: true, courierPickedUpAt: true, deliveryStage: true, pickupReceipt: { select: { scannedAt: true } } },
   });
   if (!courierFacts(orders).parcelOut) {
     await tx.shipment.update({ where: { id: shipmentId }, data: { status: "TO_DELIVER" } });
   }
+  await mirrorGroup(tx, shipmentId);
 }
 
 /**
@@ -54,7 +55,7 @@ export async function recordCourierStep(
 async function payDelivery(tx: Tx, shipmentId: string) {
   const orders = await tx.order.findMany({
     where: {
-      handover: { shipment: { id: shipmentId } },
+      handover: { shipment: inGroup(shipmentId) },
       status: { notIn: ["CANCELLED", "REFUNDED"] },
       shippingCents: { gt: 0 },
     },
