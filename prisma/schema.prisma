@@ -1027,8 +1027,12 @@ model CartItem {
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   quantity  Int      @default(1)
   createdAt DateTime @default(now())
+  /// Variante choisie ; une ligne par produit et par variante.
+  optionColor String?
+  optionSize  String?
+  variantKey  String  @default("")
 
-  @@unique([userId, productId])
+  @@unique([userId, productId, variantKey])
   @@index([userId])
   @@map("cart_item")
 }

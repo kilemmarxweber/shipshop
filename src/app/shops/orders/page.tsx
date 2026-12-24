@@ -1,4 +1,5 @@
 "use client";
+import { variantLabel } from "@/lib/cart-variant";
 import { SettlementLines } from "@/components/settlement-lines";
 import type { Settlement } from "@/lib/settlement";
 
@@ -56,6 +57,8 @@ type Order = {
   deliveryCommune: string | null;
   deliveryAddress: string | null;
   contactPhone: string | null;
+  optionColor?: string | null;
+  optionSize?: string | null;
   product: { title: string; images: string[] };
   buyer: { name: string; phone: string | null };
   courier: {
@@ -350,6 +353,9 @@ function VendorOrders({ scan }: { scan: boolean }) {
                 {orderStatusLabel(t, o.status)}
               </span>
             </div>
+            {variantLabel(o) ? (
+              <p className="text-xs font-bold text-foreground">{variantLabel(o)}</p>
+            ) : null}
             <p className="break-words">
               {o.buyer.name} ·{" "}
               <span className="whitespace-nowrap">{o.contactPhone || o.buyer.phone || "—"}</span>

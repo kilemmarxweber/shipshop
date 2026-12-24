@@ -1,5 +1,6 @@
 "use client";
 
+import { variantLabel as orderVariant } from "@/lib/cart-variant";
 import { usePageBack } from "@/components/back-nav-context";
 import { useI18n } from "@/components/i18n-provider";
 import { ListSkeleton } from "@/components/motion/skeleton";
@@ -24,6 +25,8 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 type Order = {
+  optionColor?: string | null;
+  optionSize?: string | null;
   id: string;
   amountCents: number;
   totalCents?: number;
@@ -364,6 +367,9 @@ export default function OrdersPage() {
                     <p className="truncate text-sm font-semibold">
                       {o.product.title}
                     </p>
+                    {orderVariant(o) ? (
+                      <p className="text-[11px] text-muted-foreground">{orderVariant(o)}</p>
+                    ) : null}
                     <p className="text-[11px] text-muted-foreground">
                       {o.shop.name} · {formatMoney(total, o.currency)}
                       {o.fulfillmentType === "DELIVERY"

@@ -1,5 +1,6 @@
 "use client";
 
+import { variantLabel } from "@/lib/cart-variant";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -29,6 +30,9 @@ type CartItem = {
   id: string;
   productId: string;
   quantity: number;
+  optionColor?: string | null;
+  optionSize?: string | null;
+  variantKey?: string;
   product: {
     id: string;
     title: string;
@@ -121,10 +125,10 @@ export default function CartPage() {
       .catch(() => undefined);
   }, [session, isPending]);
 
-  async function removeItem(productId: string) {
+  async function removeItem(item: CartItem) {
     setBusy(true);
     const { res, data } = await fetchJson<CartPayload>(
-      `/api/cart?productId=${encodeURIComponent(productId)}`,
+      `/api/cart?productId=${encodeURIComponent(item.productId)}&variant=${encodeURIComponent(item.variantKey ?? "")}`,
       { method: "DELETE" },
     );
     setBusy(false);
@@ -138,17 +142,22 @@ export default function CartPage() {
     toast.success("Retiré du panier");
   }
 
-  async function setQuantity(productId: string, quantity: number) {
+  async function setQuantity(item: CartItem, quantity: number) {
     const next = Number.isFinite(quantity) ? Math.trunc(quantity) : 1;
     if (next < 1) {
-      await removeItem(productId);
+      await removeItem(item);
       return;
     }
     setBusy(true);
     const { res, data } = await fetchJson<CartPayload>("/api/cart", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ productId, quantity: next }),
+      body: JSON.stringify({
+        productId: item.productId,
+        quantity: next,
+        optionColor: item.optionColor,
+        optionSize: item.optionSize,
+      }),
     });
     setBusy(false);
     if (!res.ok) {
@@ -377,6 +386,9 @@ export default function CartPage() {
                       <p className="truncate text-sm font-semibold">
                         {item.product.title}
                       </p>
+                      {variantLabel(item) ? (
+                        <p className="text-xs text-muted-foreground">{variantLabel(item)}</p>
+                      ) : null}
                       <ProductPriceTag
                         priceCents={
                           item.product.priceCents *
@@ -410,7 +422,7 @@ export default function CartPage() {
                         disabled={busy}
                         onClick={() =>
                           void setQuantity(
-                            item.productId,
+                            item,
                             (item.quantity ?? 1) - 1,
                           )
                         }
@@ -431,7 +443,7 @@ export default function CartPage() {
                         }
                         onClick={() =>
                           void setQuantity(
-                            item.productId,
+                            item,
                             (item.quantity ?? 1) + 1,
                           )
                         }
@@ -444,7 +456,7 @@ export default function CartPage() {
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => removeItem(item.productId)}
+                      onClick={() => removeItem(item)}
                       className="grid size-9 place-items-center rounded-full border border-border text-muted-foreground hover:text-destructive"
                       aria-label={t("cart.removeAria")}
                     >

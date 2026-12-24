@@ -408,7 +408,11 @@ function ProductInner() {
     }>("/api/cart", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ productId: id }),
+      body: JSON.stringify({
+        productId: id,
+        optionColor: selectedColor,
+        optionSize: selectedSize,
+      }),
     });
     if (!res.ok) {
       toast.error(json?.error ?? "Impossible d'ajouter au panier");

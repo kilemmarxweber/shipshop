@@ -238,14 +238,19 @@ function BuyProductSheetBody({
         productId: product.id,
         quantity: 1,
         increment: true,
+        optionColor: color,
+        optionSize: size,
       }),
     });
     if (!res.ok) {
       toast.error(data?.error ?? t("buy.payFailed"));
       return false;
     }
+    // Toutes les variantes de l'article.
     const qty =
-      data?.items?.find((item) => item.productId === product.id)?.quantity ?? 1;
+      data?.items
+        ?.filter((item) => item.productId === product.id)
+        .reduce((sum, item) => sum + (item.quantity ?? 1), 0) || 1;
     notifyCartUpdated(data?.count);
     setInCart(true);
     setCartQty(qty);

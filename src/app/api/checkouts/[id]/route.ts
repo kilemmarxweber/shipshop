@@ -1,3 +1,4 @@
+import { variantLabel } from "@/lib/cart-variant";
 import { NextResponse } from "next/server";
 import { cartCode, cartOrderIds, cartQrPayload } from "@/lib/cart-handover";
 import { checkoutProgress, checkoutReference } from "@/lib/checkout-record";
@@ -30,6 +31,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         productCents: true,
         shippingCents: true,
         totalCents: true,
+        optionColor: true,
+        optionSize: true,
         product: { select: { title: true, images: true, currency: true } },
         shop: { select: { id: true, name: true, city: { select: { name: true } } } },
         pickupReceipt: { select: { scannedAt: true, redeemedAt: true } },
@@ -81,7 +84,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         code: list[0].handover?.code ?? "",
         orders: list.map((o) => ({
           id: o.id,
-          title: o.product.title,
+          title: [o.product.title, variantLabel(o)].filter(Boolean).join(" · "),
           image: o.product.images[0] ?? null,
           currency: o.product.currency,
           fulfillmentType: o.fulfillmentType,

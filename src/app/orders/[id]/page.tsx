@@ -1,5 +1,6 @@
 "use client";
 
+import { variantLabel } from "@/lib/cart-variant";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
@@ -75,6 +76,8 @@ type OrderDetail = {
   proximityNotifiedAt: string | null;
   deliveryLat: number | null;
   deliveryLng: number | null;
+  optionColor?: string | null;
+  optionSize?: string | null;
   product: { title: string; images: string[] };
   shop: {
     id: string;
@@ -107,6 +110,8 @@ type OrderDetail = {
     orders: {
       id: string;
       status: string;
+      optionColor?: string | null;
+      optionSize?: string | null;
       product: { title: string; images: string[] };
       pickupReceipt: { scannedAt: string | null; redeemedAt: string | null } | null;
     }[];
@@ -429,6 +434,9 @@ function OrderInner() {
           />
           <div className="min-w-0 flex-1">
             <p className="font-semibold">{order.product.title}</p>
+            {variantLabel(order) ? (
+              <p className="text-xs font-semibold">{variantLabel(order)}</p>
+            ) : null}
             <p className="text-xs text-muted-foreground">@{order.shop.name}</p>
             <ShopHoursNotice hours={order.shop} className="mt-1" />
             <p className="mt-1 font-heading font-bold text-trust">
@@ -633,6 +641,9 @@ function OrderInner() {
                     <p className="min-w-0 flex-1 truncate text-xs font-semibold">
                       {item.product.title}
                     </p>
+                    {variantLabel(item) ? (
+                      <span className="shrink-0 text-[10px] text-muted-foreground">{variantLabel(item)}</span>
+                    ) : null}
                     <span className="text-[10px] text-muted-foreground">
                       {state === "done" ? "OK" : state === "scanned" ? "À confirmer" : "À remettre"}
                     </span>

@@ -6,14 +6,18 @@ type Tx = Prisma.TransactionClient;
 
 export function cartCheckoutFingerprint(
   userId: string,
-  items: { productId: string; quantity: number }[],
+  items: { productId: string; quantity: number; variantKey?: string }[],
 ) {
   const cart = [...items]
     .map((item) => ({
       productId: item.productId,
       quantity: Math.max(1, item.quantity),
+      // Sans variante, l'empreinte reste celle d'avant.
+      ...(item.variantKey ? { variantKey: item.variantKey } : {}),
     }))
-    .sort((a, b) => a.productId.localeCompare(b.productId));
+    .sort((a, b) =>
+      `${a.productId}${a.variantKey ?? ""}`.localeCompare(`${b.productId}${b.variantKey ?? ""}`),
+    );
   return fingerprintPayload({ userId, cart });
 }
 

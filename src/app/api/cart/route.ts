@@ -1,3 +1,4 @@
+import { cartVariant, cartVariantKey } from "@/lib/cart-variant";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { productStock } from "@/lib/product-stock";
 import { getSession } from "@/lib/session";
@@ -13,6 +14,8 @@ const addSchema = z.object({
     z.number().int().min(1).max(100_000).optional(),
   ),
   increment: z.boolean().optional(),
+  optionColor: z.string().max(40).optional().nullable(),
+  optionSize: z.string().max(20).optional().nullable(),
 });
 
 function publicCartItems(items: Awaited<ReturnType<typeof loadCart>>) {
@@ -74,25 +77,27 @@ async function loadCart(userId: string) {
 
 async function syncCartToStock(userId: string) {
   const items = await loadCart(userId);
-  const removeIds = items
-    .filter((item) => productStock(item.product) <= 0)
-    .map((item) => item.id);
-  const clamps = items.filter((item) => {
-    const stock = productStock(item.product);
-    return stock > 0 && item.quantity > stock;
-  });
+  const left = new Map<string, number>();
+  const removeIds: string[] = [];
+  const clamps: { id: string; quantity: number }[] = [];
+  // Les lignes les plus anciennes gardent leur quantité en premier.
+  for (const item of [...items].reverse()) {
+    const stock = left.get(item.productId) ?? productStock(item.product);
+    if (stock <= 0) {
+      removeIds.push(item.id);
+      continue;
+    }
+    if (item.quantity > stock) clamps.push({ id: item.id, quantity: stock });
+    left.set(item.productId, stock - Math.min(stock, item.quantity));
+  }
   if (removeIds.length) {
     await withDbRetry(() =>
       prisma.cartItem.deleteMany({ where: { id: { in: removeIds } } }),
     );
   }
-  for (const item of clamps) {
-    const stock = productStock(item.product);
+  for (const { id, quantity } of clamps) {
     await withDbRetry(() =>
-      prisma.cartItem.update({
-        where: { id: item.id },
-        data: { quantity: stock },
-      }),
+      prisma.cartItem.update({ where: { id }, data: { quantity } }),
     );
   }
   if (removeIds.length || clamps.length) return loadCart(userId);
@@ -132,6 +137,8 @@ export async function POST(req: Request) {
       productId,
       quantity: nextQty,
       increment,
+      optionColor,
+      optionSize,
     } = addSchema.parse(await req.json());
 
     const product = await withDbRetry(() =>
@@ -151,13 +158,21 @@ export async function POST(req: Request) {
       );
     }
 
-    const existing = await withDbRetry(() =>
-      prisma.cartItem.findUnique({
-        where: {
-          userId_productId: { userId: session.user.id, productId },
-        },
+    const variant = cartVariant(product, optionColor, optionSize);
+    const lines = await withDbRetry(() =>
+      prisma.cartItem.findMany({
+        where: { userId: session.user.id, productId },
+        orderBy: { createdAt: "asc" },
       }),
     );
+    const variantKey = cartVariantKey(variant);
+    // Sans variante envoyée : la ligne sans variante, sinon la première.
+    const existing =
+      lines.find((line) => line.variantKey === variantKey) ??
+      (variant ? undefined : lines[0]);
+    const otherLines = lines
+      .filter((line) => line.id !== existing?.id)
+      .reduce((sum, line) => sum + line.quantity, 0);
 
     const addQty = typeof nextQty === "number" ? nextQty : 1;
     const quantity = increment
@@ -166,7 +181,7 @@ export async function POST(req: Request) {
         ? nextQty
         : (existing?.quantity ?? 0) + 1;
 
-    if (quantity > stock) {
+    if (quantity + otherLines > stock) {
       return NextResponse.json(
         { error: `Stock max : ${stock}` },
         { status: 400 },
@@ -176,15 +191,18 @@ export async function POST(req: Request) {
     await withDbRetry(() =>
       prisma.cartItem.upsert({
         where: {
-          userId_productId: {
+          userId_productId_variantKey: {
             userId: session.user.id,
             productId,
+            variantKey: existing?.variantKey ?? variantKey,
           },
         },
         create: {
           userId: session.user.id,
           productId,
           quantity,
+          variantKey,
+          ...variant,
         },
         update: { quantity },
       }),
@@ -219,9 +237,15 @@ export async function DELETE(req: Request) {
         prisma.cartItem.deleteMany({ where: { userId: session.user.id } }),
       );
     } else if (productId) {
+      // `variant` absent : toutes les lignes du produit (ancienne application).
+      const variantKey = searchParams.get("variant");
       await withDbRetry(() =>
         prisma.cartItem.deleteMany({
-          where: { userId: session.user.id, productId },
+          where: {
+            userId: session.user.id,
+            productId,
+            ...(variantKey === null ? {} : { variantKey }),
+          },
         }),
       );
     } else {

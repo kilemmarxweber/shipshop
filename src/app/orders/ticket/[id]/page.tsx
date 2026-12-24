@@ -1,5 +1,6 @@
 "use client";
 
+import { variantLabel } from "@/lib/cart-variant";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -25,6 +26,8 @@ type Ticket = {
     status: string;
     productCents?: number;
     shippingCents?: number;
+    optionColor?: string | null;
+    optionSize?: string | null;
     product: { title: string; images: string[]; priceCents: number };
     pickupReceipt: {
       scannedAt: string | null;
@@ -138,6 +141,9 @@ export default function ShopTicketPage() {
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold">
                     {item.product.title}
                   </span>
+                  {variantLabel(item) ? (
+                    <span className="shrink-0 text-[10px] text-muted-foreground">{variantLabel(item)}</span>
+                  ) : null}
                   <span className="text-[10px] text-muted-foreground">
                     {done
                       ? "Payé"

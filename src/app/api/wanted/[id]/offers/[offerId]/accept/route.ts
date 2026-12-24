@@ -29,19 +29,15 @@ export async function POST(
           paymentRail: "SHIPSHOP",
           fulfillmentIntent: "PICKUP",
         });
-        await tx.cartItem.upsert({
-          where: {
-            userId_productId: {
-              userId: session.user.id,
-              productId: matched.productId,
-            },
-          },
-          create: {
-            userId: session.user.id,
-            productId: matched.productId,
-          },
-          update: {},
+        const inCart = await tx.cartItem.findFirst({
+          where: { userId: session.user.id, productId: matched.productId },
+          select: { id: true },
         });
+        if (!inCart) {
+          await tx.cartItem.create({
+            data: { userId: session.user.id, productId: matched.productId },
+          });
+        }
         return matched;
       }),
     );
