@@ -1,5 +1,6 @@
 /** Retrait du portefeuille d'un partenaire vers Mobile Money. */
 import { balanceIn, lockCompany } from "@/lib/company-wallet/ledger";
+import { lossReserved } from "@/lib/delivery/loss";
 import type { AppCurrency } from "@/lib/money";
 import { isCinetPayConfigured } from "@/lib/payments/cinetpay";
 import { sendCinetPayPayout } from "@/lib/payments/cinetpay-transfer";
@@ -68,11 +69,7 @@ export async function withdrawFromCompany(input: CompanyWithdrawInput) {
       if (began.replayed) return { replay: began.replay };
       await lockCompany(tx, companyId);
       // L'argent dû sur un colis perdu ne peut pas être retiré avant le débit.
-      const due = await tx.lossClaim.aggregate({
-        where: { companyId, currency, status: { in: ["NOTIFIED", "INVOICED"] } },
-        _sum: { amountCents: true },
-      });
-      if ((await balanceIn(tx, companyId, currency)) - (due._sum.amountCents ?? 0) < amountCents) {
+      if ((await balanceIn(tx, companyId, currency)) - (await lossReserved(tx, companyId, currency)) < amountCents) {
         throw new PeopleError("Solde de la société insuffisant", 400, "INSUFFICIENT");
       }
       const withdrawal = await tx.withdrawal.create({

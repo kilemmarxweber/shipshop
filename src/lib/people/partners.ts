@@ -272,6 +272,13 @@ export async function setPartnerStatus(
     if (!canTransition(from, input.action)) {
       throw new PeopleError("Action impossible pour ce statut", 409, "BAD_TRANSITION", { status: from });
     }
+    if (
+      input.action !== "suspend" &&
+      input.action !== "end" &&
+      (await tx.lossClaim.count({ where: { companyId, paidBy: "PLATFORM", repaidAt: null } }))
+    ) {
+      throw new PeopleError("Cette société doit d'abord rembourser ShipShop (colis perdu, amende comprise)", 409, "LOSS_DEBT");
+    }
     const data =
       input.action === "suspend"
         ? { isActive: false, suspendedAt: now, statusReason: input.reason }

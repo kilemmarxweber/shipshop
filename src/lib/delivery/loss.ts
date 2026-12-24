@@ -8,7 +8,9 @@
  * - la société garde les frais de livraison et livre elle-même le
  *   remplacement, ou les laisse à la société à qui elle cède la course ;
  * - article introuvable : l'acheteur est remboursé de tout, la société paie,
- *   part ShipShop sur la course comprise.
+ *   part ShipShop sur la course comprise ;
+ * - facture impayée après quelques jours : ShipShop peut la payer et suspend
+ *   la société, qui revient en remboursant le tout avec 50 % d'amende.
  */
 import { randomUUID } from "node:crypto";
 import type { LossClaim, Prisma } from "@/generated/prisma/client";
@@ -22,7 +24,7 @@ import { formatMoney, parseCurrency, shopFxRates, walletCents } from "@/lib/mone
 import { enqueueNotificationSafe } from "@/lib/notify/engine";
 import { lockWallet } from "@/lib/payments/ledger";
 import { getPlatformFeeSettings, shippingFeeCents } from "@/lib/platform-fees";
-import { creditTreasury } from "@/lib/platform-ledger";
+import { creditTreasury, debitTreasury, ensureTreasury } from "@/lib/platform-ledger";
 import { PeopleError } from "@/lib/people/partners";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { createShopHandover, maybeCompleteShopHandover } from "@/lib/shop-handover";
@@ -42,6 +44,19 @@ export function lossDelayMs() {
   const hours = Number(process.env.DELIVERY_LOSS_DELAY_HOURS);
   return (Number.isFinite(hours) && hours >= 0 ? hours : 24) * 3_600_000;
 }
+
+/** Délai laissé à la société avant que ShipShop puisse payer à sa place. */
+export function lossInvoiceDelayMs() {
+  const days = Number(process.env.DELIVERY_LOSS_INVOICE_DAYS);
+  return (Number.isFinite(days) && days >= 0 ? days : 7) * 86_400_000;
+}
+
+export const LOSS_PENALTY_PERCENT = 50;
+export const LOSS_SUSPENSION_REASON = "Facture de colis perdu impayée";
+const penaltyOf = (cents: number) => Math.round((cents * LOSS_PENALTY_PERCENT) / 100);
+
+/** Factures avancées par ShipShop et pas encore remboursées. */
+const unpaidAdvance = { paidBy: "PLATFORM", repaidAt: null } as const;
 
 export const LOSS_TYPES = ["LOST", "DAMAGED"] as const;
 const OPEN = ["NOTIFIED", "INVOICED"];
@@ -282,6 +297,7 @@ async function createReplacementOrder(
   claim: LossClaim,
   product: Replacement,
   courier: Awaited<ReturnType<typeof findBestCourier>> | null,
+  deliveryCompanyId: string | null,
 ) {
   const quantity = Math.max(1, order.quantity);
   const productCents = product.priceCents * quantity;
@@ -321,7 +337,8 @@ async function createReplacementOrder(
       handoverId: handover.id,
       zoneId: order.zoneId,
       courierId: courier?.courier.id ?? null,
-      deliveryCompanyId: claim.companyId,
+      // Payé par ShipShop : la société est suspendue, une autre livrera.
+      deliveryCompanyId: deliveryCompanyId,
       distanceKm: sameShop ? order.distanceKm : null,
       courierDistanceKm: courier?.eta.distanceKm ?? null,
       etaMinutes: courier?.eta.etaMinutes ?? null,
@@ -363,12 +380,15 @@ export type SettleResult = "REPLACED" | "REFUNDED" | "INVOICED" | "SKIPPED";
 
 /**
  * Règle un dossier : débit du portefeuille (ou facture), puis remplacement ou
- * remboursement. `invoicePayment` : ShipShop confirme que la facture est payée.
+ * remboursement. `payment` : ShipShop confirme que la facture est payée, ou la
+ * paie lui-même et suspend la société.
  */
 export async function settleLoss(
   claimId: string,
-  invoicePayment?: { reference: string },
+  payment?: { reference: string } | { platform: true },
 ): Promise<SettleResult> {
+  const invoicePayment = payment && "reference" in payment ? payment : null;
+  const advance = Boolean(payment && "platform" in payment);
   const found = await withDbRetry(() =>
     prisma.lossClaim.findUnique({
       where: { id: claimId },
@@ -376,6 +396,12 @@ export async function settleLoss(
     }),
   );
   if (!found || !OPEN.includes(found.status)) return "SKIPPED";
+  if (
+    advance &&
+    (found.status !== "INVOICED" || !found.invoicedAt || found.invoicedAt.getTime() + lossInvoiceDelayMs() > Date.now())
+  ) {
+    throw new LossError("ShipShop ne peut payer qu'une facture restée impayée après le délai");
+  }
 
   // Le livreur est cherché hors transaction.
   const preview = found.buyerRefundedAt ? null : await withDbRetry(() => findReplacement(prisma, found.order));
@@ -387,7 +413,7 @@ export async function settleLoss(
           commune: found.order.deliveryCommune,
           shopId: preview.shopId,
           zoneId: found.order.zoneId,
-          companyId: found.companyId,
+          companyId: advance ? null : found.companyId,
         })
       : null;
   const fee = await runFee(found.order);
@@ -416,7 +442,8 @@ export async function settleLoss(
       // Facture payée hors application : son montant doit couvrir le coût actuel.
       const invoiceCovers = Boolean(invoicePayment) && claim.status === "INVOICED" && cost <= claim.amountCents;
       const fromWallet = !invoiceCovers && (await balanceIn(tx, claim.companyId, currency)) >= cost;
-      if (!invoiceCovers && !fromWallet) {
+      const byPlatform = advance && !fromWallet;
+      if (!invoiceCovers && !fromWallet && !byPlatform) {
         const newInvoice = claim.status !== "INVOICED" || claim.amountCents !== cost;
         await tx.lossClaim.update({
           where: { id: claim.id },
@@ -442,6 +469,19 @@ export async function settleLoss(
         });
       }
 
+      if (byPlatform) {
+        await debitTreasury(tx, {
+          amountCents: cost,
+          currency,
+          action: "LOSS_ADVANCE",
+          detail: { claimId: claim.id, companyId: claim.companyId },
+        });
+        await tx.courierCompany.updateMany({
+          where: { id: claim.companyId, suspendedAt: null },
+          data: { isActive: false, suspendedAt: new Date(), statusReason: LOSS_SUSPENSION_REASON },
+        });
+      }
+
       // La boutique est payée pour le colis perdu, commission ShipShop prise.
       await releaseEscrowToSeller(tx, order.id);
       let replacementOrderId: string | null = null;
@@ -452,6 +492,7 @@ export async function settleLoss(
           claim,
           replacement,
           preview?.id === replacement.id ? courier : null,
+          byPlatform ? null : claim.companyId,
         );
         replacementOrderId = created.id;
       } else if (fee > 0) {
@@ -476,15 +517,24 @@ export async function settleLoss(
           amountCents: cost,
           buyerRefundedAt,
           replacementOrderId,
-          paidBy: fromWallet ? "WALLET" : "INVOICE",
+          paidBy: fromWallet ? "WALLET" : byPlatform ? "PLATFORM" : "INVOICE",
           paymentReference: invoiceCovers ? invoicePayment!.reference : null,
           settledAt: new Date(),
         },
       });
-      return { result, cost, newInvoice: false, order, claim };
+      return { result, cost, newInvoice: false, byPlatform, order, claim };
     }),
   );
   if (!outcome) return "SKIPPED";
+  if ("byPlatform" in outcome && outcome.byPlatform) {
+    await notify(
+      await companyUserIds(outcome.claim.companyId),
+      `loss-suspended:${claimId}`,
+      "Société suspendue",
+      `ShipShop a payé votre facture de ${formatMoney(outcome.cost, outcome.claim.currency)}. Pour reprendre : ${formatMoney(outcome.cost + penaltyOf(outcome.cost), outcome.claim.currency)}, amende de ${LOSS_PENALTY_PERCENT} % comprise.`,
+      "/partner",
+    );
+  }
 
   const amount = formatMoney(outcome.cost, outcome.claim.currency);
   const company = await companyUserIds(outcome.claim.companyId);
@@ -644,6 +694,8 @@ const CLAIM_SELECT = {
   buyerRefundedAt: true,
   cededToCompanyId: true,
   settledAt: true,
+  repaidAt: true,
+  penaltyCents: true,
   createdAt: true,
   company: { select: { legalName: true } },
   order: { select: { quantity: true, product: { select: { title: true } }, shop: { select: { name: true } } } },
@@ -654,13 +706,112 @@ const CLAIM_SELECT = {
 
 /** Dossiers d'une société, ou tous pour ShipShop (`companyId` null). */
 export async function listLossClaims(companyId: string | null) {
-  return withDbRetry(() =>
+  const claims = await withDbRetry(() =>
     prisma.lossClaim.findMany({
       where: companyId ? { companyId } : {},
       orderBy: { createdAt: "desc" },
       take: 100,
       select: CLAIM_SELECT,
     }),
+  );
+  const limit = Date.now() - lossInvoiceDelayMs();
+  return claims.map((claim) => ({
+    ...claim,
+    /** Facture que ShipShop peut désormais payer. */
+    overdue: claim.status === "INVOICED" && Boolean(claim.invoicedAt && claim.invoicedAt.getTime() <= limit),
+  }));
+}
+
+/** Ce que chaque société doit à ShipShop pour reprendre, par monnaie. */
+export async function lossDebts(companyId: string | null) {
+  const rows = await withDbRetry(() =>
+    prisma.lossClaim.findMany({
+      where: { ...unpaidAdvance, ...(companyId ? { companyId } : {}) },
+      select: { companyId: true, currency: true, amountCents: true, company: { select: { legalName: true } } },
+    }),
+  );
+  const debts = new Map<string, { companyId: string; company: string; currency: string; principalCents: number; penaltyCents: number }>();
+  for (const row of rows) {
+    const key = `${row.companyId}:${row.currency}`;
+    const debt = debts.get(key) ?? {
+      companyId: row.companyId,
+      company: row.company.legalName,
+      currency: row.currency,
+      principalCents: 0,
+      penaltyCents: 0,
+    };
+    debt.principalCents += row.amountCents;
+    debt.penaltyCents += penaltyOf(row.amountCents);
+    debts.set(key, debt);
+  }
+  return [...debts.values()].map((debt) => ({ ...debt, totalCents: debt.principalCents + debt.penaltyCents }));
+}
+
+/** Argent de la société qu'elle ne peut pas retirer : pertes ouvertes et dettes. */
+export async function lossReserved(tx: Tx, companyId: string, currency: string) {
+  const rows = await tx.lossClaim.findMany({
+    where: { companyId, currency, OR: [{ status: { in: OPEN } }, unpaidAdvance] },
+    select: { amountCents: true, paidBy: true },
+  });
+  return rows.reduce((sum, row) => sum + row.amountCents + (row.paidBy === "PLATFORM" ? penaltyOf(row.amountCents) : 0), 0);
+}
+
+/**
+ * La société revient : tout ce que ShipShop a avancé, plus 50 % d'amende, payé
+ * hors application (`reference`) ou pris sur son portefeuille.
+ */
+export async function reinstateCompany(companyId: string, reference: string | null, actorUserId: string) {
+  await withDbRetry(() =>
+    prisma.$transaction(async (tx) => {
+      await lockCompany(tx, companyId);
+      if (await tx.lossClaim.count({ where: { companyId, status: "INVOICED" } })) {
+        throw new LossError("Des factures sont encore ouvertes : réglez-les d'abord");
+      }
+      const claims = await tx.lossClaim.findMany({ where: { companyId, ...unpaidAdvance } });
+      if (claims.length === 0) throw new LossError("Cette société ne doit rien à ShipShop");
+      for (const claim of claims) {
+        const currency = parseCurrency(claim.currency);
+        const penalty = penaltyOf(claim.amountCents);
+        const total = claim.amountCents + penalty;
+        if (!reference) {
+          if ((await balanceIn(tx, companyId, currency)) < total) {
+            throw new LossError("Le portefeuille de la société ne couvre pas la somme due");
+          }
+          await tx.courierCompanyEntry.create({
+            data: { companyId, kind: "LOSS_CHARGE", amountCents: -total, currency, orderId: claim.orderId },
+          });
+        }
+        // L'avance revient en trésorerie ; l'amende est un revenu de ShipShop.
+        await ensureTreasury(tx);
+        const key = currency === "CDF" ? "cdfCents" : currency === "KW" ? "kwCents" : "usdCents";
+        await tx.platformTreasury.update({ where: { id: "chipshop" }, data: { [key]: { increment: claim.amountCents } } });
+        await tx.paymentAudit.create({
+          data: {
+            actorUserId,
+            actorType: "SYSTEM",
+            action: "LOSS_ADVANCE_REPAID",
+            detail: { claimId: claim.id, companyId, amountCents: claim.amountCents, currency, reference },
+          },
+        });
+        await creditTreasury(tx, { amountCents: penalty, currency, kind: "LOSS_PENALTY", orderId: claim.orderId, actorUserId });
+        await tx.lossClaim.update({
+          where: { id: claim.id },
+          data: { repaidAt: new Date(), penaltyCents: penalty, repaymentReference: reference },
+        });
+      }
+      // Suspendue pour un autre motif : la réactivation reste une décision à part.
+      await tx.courierCompany.updateMany({
+        where: { id: companyId, statusReason: LOSS_SUSPENSION_REASON, endedAt: null },
+        data: { isActive: true, suspendedAt: null, statusReason: null },
+      });
+    }),
+  );
+  await notify(
+    await companyUserIds(companyId),
+    `loss-reinstated:${companyId}:${Date.now()}`,
+    "Paiement reçu",
+    "La somme due à ShipShop est réglée.",
+    "/partner",
   );
 }
 

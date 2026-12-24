@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { declareLoss, listLossClaims, lossEligibleOrders, LOSS_TYPES } from "@/lib/delivery/loss";
+import { declareLoss, listLossClaims, lossDebts, lossEligibleOrders, LOSS_TYPES } from "@/lib/delivery/loss";
 import { partnerAccess } from "@/lib/people/access";
 import { jsonError, peopleRoute, readJson } from "@/lib/people/http";
 import { prisma, withDbRetry } from "@/lib/prisma";
@@ -20,8 +20,9 @@ export function GET(_req: Request, ctx: Ctx) {
     const access = await partnerAccess(userId, id);
     if (!access.ok) return jsonError(access.status, access.error);
     const canDeclare = Boolean(access.memberRole);
-    const [claims, orders, companies] = await Promise.all([
+    const [claims, debts, orders, companies] = await Promise.all([
       listLossClaims(id),
+      lossDebts(id),
       canDeclare ? lossEligibleOrders(id) : [],
       withDbRetry(() =>
         prisma.courierCompany.findMany({
@@ -31,7 +32,7 @@ export function GET(_req: Request, ctx: Ctx) {
         }),
       ),
     ]);
-    return NextResponse.json({ claims, orders, canDeclare, companies });
+    return NextResponse.json({ claims, debts, orders, canDeclare, companies });
   });
 }
 

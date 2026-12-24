@@ -55,7 +55,7 @@ export async function runCourierRetryJob(opts: { limit?: number; now?: Date } = 
         shopId: true,
         zoneId: true,
         deliveryCompanyId: true,
-        replacesClaim: { select: { id: true } },
+        replacesClaim: { select: { company: { select: { suspendedAt: true } } } },
         missionId: true,
         status: true,
         deliveryLat: true,
@@ -90,7 +90,7 @@ export async function runCourierRetryJob(opts: { limit?: number; now?: Date } = 
       // sans changer le prix déjà payé.
       let companyId = order.deliveryCompanyId;
       // Remplacement d'un colis perdu : la même société le livre elle-même.
-      if (!best && companyId && order.deliveryCityId && !order.replacesClaim) {
+      if (!best && companyId && order.deliveryCityId && (!order.replacesClaim || order.replacesClaim.company.suspendedAt)) {
         const rates = await companyRates(order.deliveryCityId);
         best = await findBestCourier({ ...request, companyIds: rates.map((rate) => rate.companyId), excludeIds });
         companyId = best?.courier.companyId ?? companyId;

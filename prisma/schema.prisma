@@ -3064,6 +3064,8 @@ enum PlatformFeeKind {
   DEPOSIT
   TRANSFER_EXTERNAL
   TRANSFER_INTERNAL
+  /// Amende d'une société qui reprend après une facture de perte avancée
+  LOSS_PENALTY
 }
 
 enum WalletBucket {
@@ -4543,6 +4545,10 @@ model LossClaim {
   buyerRefundedAt    DateTime?
   cededToCompanyId   String?
   settledAt          DateTime?
+  /// Facture avancée par ShipShop (paidBy PLATFORM) puis remboursée avec 50 % d'amende
+  repaidAt           DateTime?
+  penaltyCents       Int            @default(0)
+  repaymentReference String?
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
 

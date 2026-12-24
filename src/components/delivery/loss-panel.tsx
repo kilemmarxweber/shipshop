@@ -18,7 +18,9 @@ type Claim = {
   currency: string;
   amountCents: number;
   invoiceNumber: string | null;
-  paidBy: "WALLET" | "INVOICE" | null;
+  paidBy: "WALLET" | "INVOICE" | "PLATFORM" | null;
+  overdue: boolean;
+  repaidAt: string | null;
   paymentReference: string | null;
   buyerRefundedAt: string | null;
   cededToCompanyId: string | null;
@@ -35,6 +37,7 @@ type Claim = {
 
 type Listing = {
   claims: Claim[];
+  debts: { companyId: string; company: string; currency: string; principalCents: number; penaltyCents: number; totalCents: number }[];
   orders?: { id: string; title: string; courier: string | null; commune: string | null }[];
   canDeclare?: boolean;
   companies?: { id: string; legalName: string }[];
@@ -103,6 +106,25 @@ export function LossPanel({ companyId }: { companyId?: string }) {
       {companyId && data.canDeclare ? (
         <DeclareForm orders={data.orders ?? []} busy={busy} onSend={(body) => send(url, body, "Perte déclarée")} />
       ) : null}
+      {data.debts.map((debt) => (
+        <div key={`${debt.companyId}:${debt.currency}`} className="space-y-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm">
+          <p className="font-semibold">
+            {companyId ? "Société suspendue : " : `${debt.company} doit `}
+            {formatMoney(debt.totalCents, debt.currency)}
+            {companyId ? " à payer à ShipShop pour reprendre" : ""}
+          </p>
+          <p className="text-xs">
+            {formatMoney(debt.principalCents, debt.currency)} avancés par ShipShop + amende de{" "}
+            {formatMoney(debt.penaltyCents, debt.currency)} (50 %).
+          </p>
+          {companyId ? null : (
+            <ReinstateForm
+              busy={busy}
+              onSend={(body) => send(`/api/admin/losses/companies/${debt.companyId}`, body, "Société réactivée")}
+            />
+          )}
+        </div>
+      ))}
       {data.claims.length === 0 ? <p className="text-sm text-muted-foreground">Aucun colis perdu ou abîmé.</p> : null}
       <ul className="space-y-3">
         {data.claims.map((claim) => (
@@ -122,7 +144,11 @@ export function LossPanel({ companyId }: { companyId?: string }) {
             <p className="text-xs font-medium">{statusText(claim)}</p>
             {claim.paidBy ? (
               <p className="text-xs text-muted-foreground">
-                Payé par {claim.paidBy === "WALLET" ? "le portefeuille" : `facture (${claim.paymentReference})`}
+                {claim.paidBy === "WALLET"
+                  ? "Payé par le portefeuille"
+                  : claim.paidBy === "PLATFORM"
+                    ? `Avancé par ShipShop${claim.repaidAt ? ", remboursé avec l'amende" : ""}`
+                    : `Payé par facture (${claim.paymentReference})`}
               </p>
             ) : null}
             {claim.status === "INVOICED" && claim.buyerRefundedAt ? (
@@ -139,10 +165,27 @@ export function LossPanel({ companyId }: { companyId?: string }) {
                 }
               />
             ) : claim.status === "INVOICED" ? (
-              <PaidForm
-                busy={busy}
-                onSend={(reference) => send(`${url}/${claim.id}`, { reference }, "Facture réglée")}
-              />
+              <>
+                <PaidForm
+                  busy={busy}
+                  onSend={(reference) => send(`${url}/${claim.id}`, { reference }, "Facture réglée")}
+                />
+                {claim.overdue ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    disabled={busy}
+                    onClick={() => {
+                      if (window.confirm(`ShipShop paie cette facture et suspend ${claim.company.legalName} ?`)) {
+                        void send(`${url}/${claim.id}`, { action: "advance" }, "Facture payée, société suspendue");
+                      }
+                    }}
+                  >
+                    Payer à sa place et suspendre
+                  </Button>
+                ) : null}
+              </>
             ) : null}
           </li>
         ))}
@@ -260,6 +303,27 @@ function PaidForm({ busy, onSend }: { busy: boolean; onSend: (reference: string)
       />
       <Button type="button" size="sm" disabled={busy || reference.trim().length < 3} onClick={() => onSend(reference)}>
         Facture payée
+      </Button>
+    </div>
+  );
+}
+
+function ReinstateForm({ busy, onSend }: { busy: boolean; onSend: (body: { reference?: string }) => void }) {
+  const [reference, setReference] = useState("");
+  return (
+    <div className="flex flex-wrap gap-2">
+      <input
+        className={`${FIELD} flex-1`}
+        value={reference}
+        onChange={(e) => setReference(e.target.value)}
+        placeholder="Référence du paiement reçu"
+        aria-label="Référence du paiement reçu"
+      />
+      <Button type="button" size="sm" disabled={busy || reference.trim().length < 3} onClick={() => onSend({ reference })}>
+        Paiement reçu
+      </Button>
+      <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => onSend({})}>
+        Prélever sur son portefeuille
       </Button>
     </div>
   );

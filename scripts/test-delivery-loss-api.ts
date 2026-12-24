@@ -279,6 +279,52 @@ async function main() {
     assert.equal(await wallet(buyer.id), buyerBefore + 1500);
   });
 
+  await step("facture impayée après le délai : ShipShop paie et suspend ; retour avec 50 % d'amende", async () => {
+    const gone = await mkProduct(first.shop.id, `${tag} dernier`, 1000, 0);
+    const run = await newRun(gone.id);
+    assert.equal((await declare(run.id)).status, 200);
+    await runLossJob(later());
+    let claim = await claimOf(run.id);
+    assert.equal(claim.status, "INVOICED");
+    const early = await admin.raw("POST", `/api/admin/losses/${claim.id}`, { action: "advance" });
+    assert.equal(early.status, 409, "payé avant le délai");
+    await prisma.lossClaim.update({ where: { id: claim.id }, data: { invoicedAt: new Date(Date.now() - 8 * 86_400_000) } });
+    assert.equal((await boss.raw("POST", `/api/admin/losses/${claim.id}`, { action: "advance" })).status, 403);
+    const treasury = async () => (await prisma.platformTreasury.findUnique({ where: { id: "chipshop" } }))?.usdCents ?? 0;
+    const before = await treasury();
+    const sellerBefore = await wallet(first.owner.id);
+    const paid = await admin.raw("POST", `/api/admin/losses/${claim.id}`, { action: "advance" });
+    assert.equal(paid.status, 200, JSON.stringify(paid.data));
+    claim = await claimOf(run.id);
+    assert.equal(claim.paidBy, "PLATFORM");
+    const share = await feeOf(run.id, "SHIPPING");
+    const sale = await feeOf(run.id, "SALE");
+    assert.equal(await treasury(), before - claim.amountCents + share + sale);
+    assert.equal(await wallet(first.owner.id), sellerBefore + 1000 - sale);
+    const company = async () => prisma.courierCompany.findUniqueOrThrow({ where: { id: companyA.id } });
+    assert.ok((await company()).suspendedAt, "société non suspendue");
+    const due = claim.amountCents + Math.round(claim.amountCents / 2);
+    const view = await boss.raw("GET", losses);
+    assert.equal(view.data.debts[0].totalCents, due);
+    const activate = await admin.raw("POST", `/api/partners/${companyA.id}`, { action: "reactivate" });
+    assert.equal(activate.status, 409, `réactivée sans payer : ${activate.status} ${activate.data.error}`);
+    assert.match(String(activate.data.error), /rembourser/);
+    assert.equal((await admin.raw("POST", `/api/admin/losses/companies/${companyA.id}`, {})).status, 409, "portefeuille vide accepté");
+    await fund(due);
+    const out = await boss.raw("POST", `/api/partners/${companyA.id}/withdraw`, {
+      amountCents: 500, currency: "USD", provider: "MPESA", phone: "+243999999999", idempotencyKey: `${tag}-withdraw-2`,
+    });
+    assert.ok(out.status >= 400, "argent dû retiré");
+    const mid = await treasury();
+    const back = await admin.raw("POST", `/api/admin/losses/companies/${companyA.id}`, {});
+    assert.equal(back.status, 200, JSON.stringify(back.data));
+    assert.equal(await balance(companyA.id), 0);
+    assert.equal(await treasury(), mid + due);
+    assert.equal((await company()).suspendedAt, null);
+    assert.equal((await company()).isActive, true);
+    assert.equal((await admin.raw("POST", `/api/admin/losses/companies/${companyA.id}`, {})).status, 409, "payé deux fois");
+  });
+
   // Les données de test ne doivent pas gêner les autres scénarios.
   await prisma.courier.updateMany({ where: { id: { in: [courierA!.id, courierB!.id] } }, data: { isAvailable: false } });
   await prisma.product.updateMany({ where: { shopId: { in: [first.shop.id, second.shop.id] } }, data: { status: "HIDDEN" } });
