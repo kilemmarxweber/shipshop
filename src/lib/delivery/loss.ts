@@ -237,7 +237,7 @@ export async function declareLoss(input: {
     `loss-admin:${claim.id}`,
     "Perte déclarée",
     `Une société déclare un colis ${claim.type === "LOST" ? "perdu" : "abîmé"} (${amount}).`,
-    "/admin/losses",
+    "/shops/admin/losses",
   );
   return claim;
 }
