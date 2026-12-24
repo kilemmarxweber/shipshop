@@ -88,7 +88,7 @@ export function PhoneField({
       </Label>
       <div
         ref={boxRef}
-        className="relative flex h-11 overflow-visible rounded-lg border border-border bg-surface-2 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50"
+        className="relative flex h-11 overflow-visible rounded-lg border border-field-border bg-field focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50"
       >
         {showDialSelector ? (
           <>

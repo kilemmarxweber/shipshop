@@ -15,6 +15,10 @@ export type ShippingQuoteInput = {
   lat?: number | null;
   lng?: number | null;
   busStopName?: string | null;
+  /** Acheteur connu : la société qu'on lui a annoncée reste la sienne. */
+  buyerId?: string | null;
+  /** Affichage d'un prix : retient la société 15 min, le temps de payer. */
+  holdPrice?: boolean;
 };
 
 export type ShippingQuote = {
@@ -310,6 +314,8 @@ export async function quoteShipping(
     const company = await chooseCompanyRate({
       cityId: destCity.id,
       shopId: input.shopId,
+      buyerId: input.buyerId,
+      holdPrice: input.holdPrice,
       zoneId: zone.id,
       commune: zone.commune,
       destLat: at?.lat ?? zone.centerLat,
@@ -362,13 +368,16 @@ export async function shopDeliversItself(shopId: string, cityId: string) {
 type CompanyRate = { companyId: string; baseCents: number; ratePerKmCents: number };
 
 /**
- * ShipShop choisit la société : celle du livreur le mieux placé (libre, proche,
- * dans la zone) parmi les sociétés qui ont un tarif dans la ville. À égalité,
- * la moins chère. Son tarif est celui que le client paie.
+ * ShipShop choisit la société : celle du livreur dont c'est le tour, parmi les
+ * sociétés qui ont un tarif dans la ville. Ex aequo : la moins chère. Son tarif
+ * est celui que le client paie, et la société annoncée ne change pas entre
+ * l'affichage et le paiement.
  */
 async function chooseCompanyRate(input: {
   cityId: string;
   shopId: string;
+  buyerId?: string | null;
+  holdPrice?: boolean;
   zoneId: string;
   commune: string;
   destLat: number;
@@ -389,10 +398,36 @@ async function chooseCompanyRate(input: {
   });
   const best = couriers[0];
   if (!best) return null;
-  const tied = new Set(couriers.filter((row) => row.score === best.score).map((row) => row.courier.companyId));
+  const key = input.buyerId
+    ? { buyerId: input.buyerId, shopId: input.shopId, cityId: input.cityId }
+    : null;
+  if (key) {
+    const held = await withDbRetry(() =>
+      prisma.deliveryQuoteHold.findUnique({ where: { buyerId_shopId_cityId: key } }),
+    );
+    // Encore valable tant que la société a un livreur à proposer.
+    if (held && held.expiresAt > new Date() && couriers.some((row) => row.courier.companyId === held.companyId)) {
+      const rate = rates.find((row) => row.companyId === held.companyId);
+      if (rate) return rate;
+    }
+  }
+  const tied = new Set(couriers.filter((row) => row.sameTurn).map((row) => row.courier.companyId));
   const price = (rate: CompanyRate) => rate.baseCents + rate.ratePerKmCents * 5;
-  return rates.filter((rate) => tied.has(rate.companyId)).sort((a, b) => price(a) - price(b))[0] ?? null;
+  const chosen = rates.filter((rate) => tied.has(rate.companyId)).sort((a, b) => price(a) - price(b))[0] ?? null;
+  if (key && chosen && input.holdPrice) {
+    const data = { companyId: chosen.companyId, expiresAt: new Date(Date.now() + QUOTE_HOLD_MS) };
+    await withDbRetry(() =>
+      prisma.deliveryQuoteHold.upsert({
+        where: { buyerId_shopId_cityId: key },
+        create: { ...key, ...data },
+        update: data,
+      }),
+    );
+  }
+  return chosen;
 }
+
+const QUOTE_HOLD_MS = 15 * 60_000;
 
 /** Grilles des sociétés en activité dans la ville. */
 export function companyRates(cityId: string) {
@@ -403,6 +438,27 @@ export function companyRates(cityId: string) {
       orderBy: { companyId: "asc" },
     }),
   );
+}
+
+/** Le même trajet au tarif d'une autre société. */
+export function requote(quote: ShippingQuote, rate: CompanyRate): ShippingQuote {
+  const distanceKm = Math.max(0.5, haversineKm(quote.shopLat, quote.shopLng, quote.destLat, quote.destLng));
+  const { shippingCents } = computeShippingCents(
+    companyRateFields(rate, { busStops: null }),
+    distanceKm,
+    quote.destLat,
+    quote.destLng,
+  );
+  return {
+    ...quote,
+    provider: "COMPANY",
+    deliveryCompanyId: rate.companyId,
+    pricingMode: "PER_KM",
+    baseCents: rate.baseCents,
+    ratePerKmCents: rate.ratePerKmCents,
+    flatCents: null,
+    shippingCents,
+  };
 }
 
 function companyRateFields(rate: CompanyRate, zone: { busStops: unknown }): RateFields {

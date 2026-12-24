@@ -19,11 +19,12 @@
  * checkout.ts (qui appelle ce fichier à l'annulation d'une commande).
  */
 import type { Prisma, ShipmentQuote } from "@/generated/prisma/client";
-import { balanceIn, companyPaidFor, reclaimCompanyDelivery } from "@/lib/company-wallet/ledger";
-import { parseCurrency, walletCents } from "@/lib/money";
+import { balanceIn, companyPaidFor, creditCompanyDelivery, reclaimCompanyDelivery } from "@/lib/company-wallet/ledger";
+import { parseCurrency, shopFxRates, walletCents } from "@/lib/money";
 import { scheduleNotice } from "@/lib/notify/order-notices";
 import { lockWallet, writeAudit, type AuditCtx } from "@/lib/payments/ledger";
-import { absorbInTreasury, reverseShippingFee } from "@/lib/platform-ledger";
+import { courierNetCents, getPlatformFeeSettings, shippingFeeCents } from "@/lib/platform-fees";
+import { absorbInTreasury, creditTreasury, reverseShippingFee } from "@/lib/platform-ledger";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import {
   courierFacts,
@@ -57,6 +58,9 @@ export async function addShipmentEvent(
   await tx.shipmentEvent.create({ data: { shipmentId, type, actorUserId, actorRole, note, reference } });
 }
 
+/** L'expédition et celles qui voyagent avec elle. */
+export const inGroup = (shipmentId: string) => ({ OR: [{ id: shipmentId }, { leadId: shipmentId }] });
+
 /** Verrou : une seule action à la fois sur une expédition. */
 export async function lockShipment(tx: Tx, id: string) {
   await tx.shipment.update({ where: { id }, data: { updatedAt: new Date() }, select: { id: true } });
@@ -70,9 +74,10 @@ export async function lockShipment(tx: Tx, id: string) {
 export async function lockForCancel(tx: Tx, orderId: string) {
   const order = await tx.order.findUnique({
     where: { id: orderId },
-    select: { handover: { select: { shipment: { select: { id: true } } } } },
+    select: { handover: { select: { shipment: { select: { id: true, leadId: true } } } } },
   });
-  const shipmentId = order?.handover?.shipment?.id;
+  const shipment = order?.handover?.shipment;
+  const shipmentId = shipment && (shipment.leadId ?? shipment.id);
   if (shipmentId) {
     await lockShipment(tx, shipmentId);
     await releaseDeliveryOf(tx, shipmentId, orderId);
@@ -82,7 +87,7 @@ export async function lockForCancel(tx: Tx, orderId: string) {
 
 const deliveryOrders = (tx: Tx, shipmentId: string) =>
   tx.order.findMany({
-    where: { handover: { shipment: { id: shipmentId } }, status: { notIn: ["CANCELLED", "REFUNDED"] } },
+    where: { handover: { shipment: inGroup(shipmentId) }, status: { notIn: ["CANCELLED", "REFUNDED"] } },
     orderBy: { createdAt: "asc" },
     select: {
       id: true,
@@ -365,40 +370,222 @@ export async function onOrderCancelled(
   order: { id: string; handoverId: string | null },
   actorUserId: string,
 ) {
+  await onCollectOrderCancelled(tx, order.id, actorUserId);
   if (!order.handoverId) return;
   const shipment = await tx.shipment.findUnique({ where: { handoverId: order.handoverId } });
   if (!shipment || shipment.status === "CANCELLED") return;
-  const shipped = SHIPPED.has(shipment.status);
+  // Expédition groupée : le transport payé et le voyage sont ceux de la principale.
+  const root = shipment.leadId
+    ? await tx.shipment.findUniqueOrThrow({ where: { id: shipment.leadId } })
+    : shipment;
+  const shipped = SHIPPED.has(root.status);
   if (shipped && actorUserId === shipment.buyerId) {
     throw new Error(
       "Colis déjà remis au transporteur : la commande ne peut plus être annulée. Écris à la boutique en cas de problème.",
     );
   }
-  const left = await tx.order.count({
-    where: {
-      handoverId: order.handoverId,
-      id: { not: order.id },
-      status: { notIn: ["CANCELLED", "REFUNDED"] },
-    },
-  });
+  const openIn = (where: Prisma.OrderWhereInput) =>
+    tx.order.count({ where: { ...where, id: { not: order.id }, status: { notIn: ["CANCELLED", "REFUNDED"] } } });
+  const left = await openIn({ handover: { shipment: inGroup(root.id) } });
+  const ownLeft = await openIn({ handoverId: order.handoverId });
+  const member = shipment.id !== root.id;
   if (shipped) {
-    if (left === 0 && shipment.status !== "RECEIVED") await closeShipment(tx, shipment.id, actorUserId);
+    if (ownLeft === 0 && member && shipment.status !== "RECEIVED") await closeShipment(tx, shipment.id, actorUserId);
+    if (left === 0 && root.status !== "RECEIVED") await closeShipment(tx, root.id, actorUserId);
     return;
   }
   await tx.shipmentQuote.updateMany({
-    where: { shipmentId: shipment.id, status: "PROPOSED" },
+    where: { shipmentId: root.id, status: "PROPOSED" },
     data: { status: "REPLACED", decidedAt: new Date() },
   });
   await refundTransport(tx, {
-    shipment,
+    shipment: root,
     audit: { actorUserId, actorType: "USER" },
   });
-  if (left === 0) {
-    await closeShipment(tx, shipment.id, actorUserId);
-  } else if (shipment.status !== "TO_WEIGH") {
-    await tx.shipment.update({ where: { id: shipment.id }, data: { status: "TO_WEIGH" } });
-    await addShipmentEvent(tx, { shipmentId: shipment.id, type: "CONTENT_CHANGED", actorUserId });
+  if (ownLeft === 0 && member) await closeShipment(tx, shipment.id, actorUserId);
+  // La boutique principale n'a plus rien et n'a rien reçu : chacune envoie de son côté.
+  const dissolved = ownLeft === 0 && !member && left > 0 && (await dissolveGroup(tx, root.id, actorUserId));
+  if (left === 0 || dissolved) {
+    await closeShipment(tx, root.id, actorUserId);
+  } else if (root.status !== "TO_WEIGH") {
+    await tx.shipment.updateMany({
+      where: { ...inGroup(root.id), status: { not: "CANCELLED" } },
+      data: { status: "TO_WEIGH" },
+    });
+    await addShipmentEvent(tx, { shipmentId: root.id, type: "CONTENT_CHANGED", actorUserId });
   }
+}
+
+/** Défait un envoi groupé, tant qu'aucun colis n'a quitté sa boutique. */
+async function dissolveGroup(tx: Tx, rootId: string, actorUserId: string) {
+  const open = { status: { notIn: ["CANCELLED" as const, "REFUNDED" as const] } };
+  const members = await tx.order.findMany({
+    where: { handover: { shipment: { leadId: rootId } }, ...open },
+    select: { id: true, collectMissionId: true, parcelLabel: { select: { collectedAt: true } } },
+  });
+  if (members.some((row) => row.parcelLabel?.collectedAt)) return false;
+  for (const missionId of new Set(members.flatMap((row) => row.collectMissionId ?? []))) {
+    await refundCollectRun(tx, missionId, actorUserId);
+  }
+  await tx.order.updateMany({
+    where: { handover: { shipment: { leadId: rootId } } },
+    data: { collectMissionId: null },
+  });
+  await tx.shipment.updateMany({
+    where: { leadId: rootId, status: { not: "CANCELLED" } },
+    data: { status: "TO_WEIGH" },
+  });
+  await tx.shipment.updateMany({ where: { leadId: rootId }, data: { leadId: null } });
+  return true;
+}
+
+/** Annule une collecte pas encore commencée : chaque boutique expédie de son côté. */
+export async function dissolveCollect(tx: Tx, missionId: string, actorUserId: string) {
+  const member = await tx.order.findFirst({
+    where: { collectMissionId: missionId },
+    select: { handover: { select: { shipment: { select: { leadId: true } } } } },
+  });
+  const rootId = member?.handover?.shipment?.leadId;
+  if (!rootId) return false;
+  await lockShipment(tx, rootId);
+  if (!(await dissolveGroup(tx, rootId, actorUserId))) return false;
+  await addShipmentEvent(tx, { shipmentId: rootId, type: "CONTENT_CHANGED", actorUserId });
+  return true;
+}
+
+// ─── Collecte entre boutiques ────────────────────────────────────
+
+/** Rend les frais d'une collecte qui n'aura pas lieu. Sans effet s'ils sont déjà versés. */
+export async function refundCollectRun(tx: Tx, missionId: string, actorUserId: string | null) {
+  const claimed = await tx.deliveryMission.updateMany({
+    where: { id: missionId, kind: "COLLECT", releasedAt: null, refundedAt: null },
+    data: { refundedAt: new Date() },
+  });
+  if (claimed.count !== 1) return 0;
+  const mission = await tx.deliveryMission.findUniqueOrThrow({ where: { id: missionId } });
+  if (mission.feeCents <= 0) return 0;
+  await credit(
+    tx,
+    {
+      userId: mission.buyerId,
+      cents: mission.feeCents,
+      currency: mission.currency,
+      type: "REFUND",
+      reference: `COL-REF-${mission.id}`,
+      metadata: { transport: "COLLECT_REFUNDED", missionId: mission.id },
+    },
+    "BUYER",
+  );
+  await writeAudit(tx, {
+    actorUserId: actorUserId ?? undefined,
+    actorType: actorUserId ? "USER" : "SYSTEM",
+    action: "COLLECT_REFUNDED",
+    detail: { missionId: mission.id, cents: mission.feeCents, currency: mission.currency },
+  });
+  return mission.feeCents;
+}
+
+/**
+ * La boutique qui expédie a tout reçu : les frais de collecte sont versés au
+ * livreur, ou à sa société, moins la part ShipShop. Une seule fois.
+ */
+export async function releaseCollectRun(tx: Tx, missionId: string, ignoreOrderId?: string) {
+  const mission = await tx.deliveryMission.findUnique({
+    where: { id: missionId },
+    include: {
+      courier: { select: { id: true, userId: true, companyId: true } },
+      collectOrders: {
+        where: { status: { notIn: ["CANCELLED", "REFUNDED"] }, ...(ignoreOrderId ? { id: { not: ignoreOrderId } } : {}) },
+        select: { id: true, parcelLabel: { select: { depositedAt: true } } },
+      },
+    },
+  });
+  if (!mission || mission.kind !== "COLLECT" || mission.releasedAt || mission.refundedAt) return false;
+  const { courier, collectOrders } = mission;
+  if (!collectOrders.length || collectOrders.some((row) => !row.parcelLabel?.depositedAt)) return false;
+  if (!courier || (!courier.companyId && !courier.userId)) return false;
+  const claimed = await tx.deliveryMission.updateMany({
+    where: { id: mission.id, releasedAt: null, refundedAt: null },
+    data: { releasedAt: new Date() },
+  });
+  if (claimed.count !== 1) return false;
+
+  const currency = parseCurrency(mission.currency);
+  const fx = shopFxRates();
+  const settings = await getPlatformFeeSettings();
+  const fee = shippingFeeCents(mission.feeCents, currency, fx, settings.shippingFeeBps);
+  const net = courierNetCents(mission.feeCents, currency, fx, settings.shippingFeeBps);
+  if (courier.companyId) {
+    await creditCompanyDelivery(tx, {
+      companyId: courier.companyId,
+      orderId: null,
+      courierId: courier.id,
+      cents: net,
+      currency,
+    });
+  } else if (net > 0) {
+    const wallet = await lockedWallet(tx, courier.userId!);
+    await tx.wallet.update({ where: { id: wallet.id }, data: applyBucketDelta(wallet, currency, net, "COURIER") });
+    await tx.walletTransaction.create({
+      data: {
+        walletId: wallet.id,
+        type: "COURIER_PAYOUT",
+        amountCents: net,
+        currency,
+        balanceAfterCents: walletCents(wallet, currency) + net,
+        provider: "INTERNAL",
+        status: "SUCCESS",
+        reference: `COL-${mission.id.slice(0, 8)}`,
+        metadata: { missionId: mission.id, gross: mission.feeCents, fee, net },
+      },
+    });
+  }
+  await creditTreasury(tx, {
+    amountCents: fee,
+    currency,
+    kind: "SHIPPING",
+    courierId: courier.id,
+    fx,
+    grossFeeCents: fee,
+    providerCostCents: 0,
+    partnerShareCents: net,
+    feeBpsSnapshot: settings.shippingFeeBps,
+    providerBpsSnapshot: 0,
+  });
+  return true;
+}
+
+/** Colis annulé avant son dépôt : la collecte se poursuit pour les autres, ou est rendue. */
+async function onCollectOrderCancelled(tx: Tx, orderId: string, actorUserId: string) {
+  const order = await tx.order.findUnique({ where: { id: orderId }, select: { collectMissionId: true } });
+  if (!order?.collectMissionId) return;
+  const left = await tx.order.count({
+    where: {
+      collectMissionId: order.collectMissionId,
+      id: { not: orderId },
+      status: { notIn: ["CANCELLED", "REFUNDED"] },
+    },
+  });
+  if (left === 0) await refundCollectRun(tx, order.collectMissionId, actorUserId);
+  else await releaseCollectRun(tx, order.collectMissionId, orderId);
+}
+
+/** Les expéditions rattachées suivent celle qui porte le colis. */
+export async function mirrorGroup(tx: Tx, leadId: string) {
+  if (!(await tx.shipment.count({ where: { leadId, status: { not: "CANCELLED" } } }))) return;
+  const lead = await tx.shipment.findUniqueOrThrow({
+    where: { id: leadId },
+    select: {
+      status: true,
+      partnerId: true,
+      handedAt: true,
+      arrivedAt: true,
+      partnerReceivedAt: true,
+      receivedAt: true,
+      carrierReference: true,
+    },
+  });
+  await tx.shipment.updateMany({ where: { leadId, status: { not: "CANCELLED" } }, data: lead });
 }
 
 async function closeShipment(tx: Tx, id: string, actorUserId: string) {

@@ -8,7 +8,6 @@ import { orderStatusLabel } from "@/lib/order-status-label";
 import { cn, formatMoney } from "@/lib/utils";
 import {
     AlertTriangle,
-    ArrowLeft,
     BarChart3,
     Package,
     TrendingUp,
@@ -282,12 +281,6 @@ export default function ReportsPage() {
     <div className="px-4 py-6 md:px-8">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Link
-            href="/shops"
-            className="mb-2 inline-flex items-center gap-1 text-xs text-primary"
-          >
-            <ArrowLeft className="size-3" /> Boutiques
-          </Link>
           <h1 className="font-heading text-xl font-bold">
             {isOwner ? "Pilot plateforme" : "Mon rapport vendeur"}
           </h1>

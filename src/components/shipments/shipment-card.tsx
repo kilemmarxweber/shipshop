@@ -14,9 +14,11 @@ import {
   ShipmentHistory,
   ShipmentSteps,
 } from "@/components/shipments/parts";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { shipmentAction, type OrderShipment } from "@/lib/shipments/client";
 import { OPEN_SHIPMENTS, SHIPMENT_BUYER_LABEL, SHIPMENT_STATUS_LABEL, type ShipmentView } from "@/lib/shipments/rules";
+import { fetchJson } from "@/lib/fetch-json";
 import { formatMoney } from "@/lib/utils";
 
 type Step = "main" | "decline" | "receive" | "delivery" | "cancel";
@@ -95,6 +97,17 @@ export function ShipmentCard({ shipment, onChanged }: { shipment: OrderShipment;
 
       <ShipmentSteps status={status} />
       <RefundNotice shipment={shipment} />
+
+      {shipment.group ? (
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          {shipment.group.leadShop
+            ? `Envoi groupé : ce colis voyage avec celui de ${shipment.group.leadShop}, qui gère le transport.${buyer ? "" : " Préparez son étiquette depuis vos commandes : le livreur la scanne en venant le chercher."}`
+            : `Envoi groupé avec ${shipment.group.members
+                .map((member) => (member.received ? member.shop : `${member.shop} (colis attendu)`))
+                .join(", ")}.`}
+        </p>
+      ) : null}
+      {!buyer && shipment.group?.members.some((member) => !member.received) ? <ParcelArrival onDone={onChanged} /> : null}
 
       {status === "TO_WEIGH" && buyer ? (
         <p className="text-sm leading-relaxed text-muted-foreground">
@@ -229,6 +242,10 @@ export function ShipmentCard({ shipment, onChanged }: { shipment: OrderShipment;
           </p>
           <p className="text-xs leading-relaxed text-muted-foreground">
             Tarif {offer.commune}. La somme est gardée par ShipShop et versée au livreur quand vous avez le colis.
+            {offer.covers.length ? ` Ce prix couvre aussi le colis de ${offer.covers.join(", ")}.` : ""}
+            {offer.later.length
+              ? ` Le colis de ${offer.later.join(", ")} arrive encore : attendez-le pour ne payer qu'une livraison.`
+              : ""}
           </p>
           <ShipButton
             label={`Payer ${formatMoney(offer.cents, offer.currency)}`}
@@ -294,5 +311,44 @@ export function ShipmentCard({ shipment, onChanged }: { shipment: OrderShipment;
         }}
       />
     </section>
+  );
+}
+
+/** Le livreur apporte le colis d'une autre boutique : on le retrouve par le code de son étiquette. */
+function ParcelArrival({ onDone }: { onDone: () => void }) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function send() {
+    setBusy(true);
+    const { res, data } = await fetchJson<{ received?: { from: string }; error?: string }>("/api/shops/collect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ label: code }),
+    });
+    setBusy(false);
+    if (!res.ok || !data?.received) return void toast.error(data?.error ?? "Enregistrement impossible");
+    toast.success(`Colis de ${data.received.from} reçu`);
+    setCode("");
+    onDone();
+  }
+
+  return (
+    <form
+      className="flex gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void send();
+      }}
+    >
+      <Input
+        value={code}
+        onChange={(event) => setCode(event.target.value)}
+        placeholder="SS-XXXX-XXXX"
+        aria-label="Code de l’étiquette du colis reçu"
+        autoCapitalize="characters"
+      />
+      <ShipButton type="submit" label="Colis reçu" busy={busy} disabled={!code.trim()} className="w-auto shrink-0" />
+    </form>
   );
 }

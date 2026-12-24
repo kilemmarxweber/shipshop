@@ -34,7 +34,14 @@ import {
     Star,
     X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type Ref,
+} from "react";
 import { toast } from "sonner";
 
 const ACCEPT = "image/*,video/*";
@@ -50,7 +57,15 @@ function normalizeCameraFile(file: File, kind: "image" | "video") {
   });
 }
 
+/** Ouvre la galerie ou la caméra depuis le studio de publication. */
+export type MediaUploaderHandle = {
+  pick: () => void;
+  photo: () => void;
+  video: () => void;
+};
+
 type Props = {
+  ref?: Ref<MediaUploaderHandle>;
   urls: string[];
   onChange: (urls: string[]) => void;
   max?: number;
@@ -60,6 +75,7 @@ type Props = {
 };
 
 export function MediaUploader({
+  ref,
   urls,
   onChange,
   max,
@@ -219,6 +235,12 @@ export function MediaUploader({
     cameraVideoRef.current?.click();
     setMenuOpen(false);
   }
+
+  useImperativeHandle(ref, () => ({
+    pick: openImport,
+    photo: openCameraPhoto,
+    video: openCameraVideo,
+  }));
 
   const activeProbe = active ? probes[active] : null;
 

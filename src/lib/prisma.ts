@@ -162,6 +162,8 @@ function isTransientDbError(error: unknown): boolean {
     message.includes("ECONNREFUSED") ||
     message.includes("Connection terminated") ||
     message.includes("connection timeout") ||
+    // Attente d'une connexion du pool expirée : la requête n'a pas été envoyée.
+    message.includes("timeout exceeded when trying to connect") ||
     message.includes("prepared statement") ||
     message.includes("bind message") ||
     message.includes("Client was closed") ||

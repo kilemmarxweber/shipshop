@@ -1,9 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2 } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronLeft,
+  ImagePlus,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Store,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { CATEGORIES } from "@/lib/categories";
@@ -11,26 +23,26 @@ import { fetchJson } from "@/lib/fetch-json";
 import { WANTED_BATCH_MAX } from "@/lib/wanted";
 import { useI18n } from "@/components/i18n-provider";
 import { usePageBack } from "@/components/back-nav-context";
-import { MediaUploader } from "@/components/media-uploader";
+import {
+  MediaUploader,
+  type MediaUploaderHandle,
+} from "@/components/media-uploader";
+import { MediaThumb } from "@/components/media-thumb";
 import {
   EMPTY_ADDRESS,
   KinshasaAddressForm,
   type AddressState,
 } from "@/components/kinshasa-address-form";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 type Condition = "NEW_SHOP" | "USED" | "";
+
+/** Mêmes 3 étapes que « Je cherche » dans l'app (`WantedFlow`). */
+const STEPS = ["Besoin", "Budget", "Lieu"];
+const CARD = "flex flex-col gap-2.5 rounded-[20px] border border-border bg-card p-3.5";
+const LABEL = "text-xs font-bold text-muted-foreground";
+const FIELD =
+  "w-full rounded-[14px] border border-border bg-background px-3.5 py-3 text-base outline-none placeholder:text-muted-foreground focus:border-primary";
 
 type ProductDraft = {
   key: string;
@@ -61,6 +73,11 @@ export default function NewWantedPage() {
   const [products, setProducts] = useState<ProductDraft[]>([emptyDraft()]);
   const [address, setAddress] = useState<AddressState>(EMPTY_ADDRESS);
   const [loading, setLoading] = useState(false);
+  const [step, setStep] = useState(0);
+  /** Produit en cours de saisie (plusieurs demandes possibles). */
+  const [current, setCurrent] = useState(0);
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const uploader = useRef<MediaUploaderHandle>(null);
 
   usePageBack({ fallbackHref: "/publish" });
 
@@ -98,7 +115,7 @@ export default function NewWantedPage() {
     for (let i = 0; i < products.length; i++) {
       const p = products[i]!;
       const budgetCents = Math.round(parseFloat(p.budget || "0") * 100);
-      if (!p.title.trim()) {
+      if (p.title.trim().length < 2) {
         toast.error(`${t("wanted.productN")} ${i + 1} : indiquez un titre`);
         return;
       }
@@ -153,155 +170,268 @@ export default function NewWantedPage() {
         ? `${n} demandes visibles pour tout le monde`
         : "Demande visible pour tout le monde",
     );
-    setProducts([emptyDraft()]);
-    setAddress(EMPTY_ADDRESS);
-    router.refresh();
+    router.push(`/wanted/${data.request.id}`);
+  }
+
+  const item = products[current] ?? products[0]!;
+
+  function nextStep() {
+    if (step === 0 && item.title.trim().length < 2) {
+      toast.error("Indique ce que tu recherches");
+      return;
+    }
+    if (step === 1) {
+      if (!item.condition) {
+        toast.error("Choisis l’état souhaité");
+        return;
+      }
+      if (!(Math.round(parseFloat(item.budget || "0") * 100) >= 100)) {
+        toast.error("Indique un budget minimum de 1 $");
+        return;
+      }
+    }
+    setStep((value) => Math.min(2, value + 1));
+    window.scrollTo({ top: 0 });
+  }
+
+  function addProduct() {
+    setCurrent(products.length);
+    setProducts((prev) => [...prev, emptyDraft()]);
+    setStep(0);
+  }
+
+  function removeProduct(key: string) {
+    setProducts((prev) => prev.filter((x) => x.key !== key));
+    setCurrent(0);
   }
 
   return (
-    <div className="mx-auto max-w-lg space-y-4 px-4 pb-8 pt-2">
-      <h1 className="font-heading text-xl font-bold">{t("wanted.title")}</h1>
-      <p className="text-sm text-muted-foreground">
-        Un ou plusieurs produits, chacun avec son budget et son état (neuf
-        magasin ou occasion).
-      </p>
+    <div className="tablet-grow mx-auto flex w-full max-w-lg flex-col gap-3 px-5 pb-8">
+      <h1 className="text-[26px] leading-8 font-extrabold">{t("wanted.title")}</h1>
 
-      {products.map((p, index) => (
-        <div
-          key={p.key}
-          className="space-y-3 rounded-2xl border border-border bg-surface-2 p-4"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <p className="font-heading text-sm font-bold">
-              {t("wanted.productN")} {index + 1}
-            </p>
-            {products.length > 1 && (
-              <button
-                type="button"
-                className="inline-flex items-center gap-1 text-xs text-muted-foreground"
-                onClick={() =>
-                  setProducts((prev) => prev.filter((x) => x.key !== p.key))
-                }
-              >
-                <Trash2 className="size-3.5" />
-                {t("wanted.removeProduct")}
-              </button>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label>Photos (optionnel)</Label>
-            <MediaUploader
-              urls={p.images}
-              onChange={(images) => patch(p.key, { images })}
-              max={8}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label>Titre</Label>
-            <Input
-              value={p.title}
-              onChange={(e) => patch(p.key, { title: e.target.value })}
-              placeholder="Ex. iPhone 13 128 Go"
-              className="bg-background"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label>Catégorie</Label>
-            <Select
-              value={p.category}
-              onValueChange={(v) => v && patch(p.key, { category: v })}
+      <ol className="mb-1 flex">
+        {STEPS.map((label, index) => (
+          <li key={label} aria-current={index === step ? "step" : undefined} className="flex flex-1 flex-col items-center gap-[5px]">
+            <span
+              className={cn(
+                "grid size-[30px] place-items-center rounded-full border text-xs font-extrabold",
+                index <= step ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground",
+              )}
             >
-              <SelectTrigger className="bg-background">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CATEGORIES.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+              {index + 1}
+            </span>
+            <span className={cn("text-[11px] font-bold", index > step && "text-muted-foreground")}>{label}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="-mt-1 h-1 overflow-hidden rounded-full bg-muted">
+        <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${((step + 1) / 3) * 100}%` }} />
+      </div>
 
-          <div className="space-y-2">
-            <Label>État souhaité</Label>
-            <div className="grid grid-cols-2 gap-2">
+      {step === 0 ? (
+        <section className={CARD}>
+          <h2 className="font-extrabold">Que recherches-tu ?</h2>
+          <p className="text-sm leading-5 text-muted-foreground">
+            Un titre précis et une photo aident les vendeurs à répondre vite.
+          </p>
+          <input
+            value={item.title}
+            onChange={(e) => patch(item.key, { title: e.target.value })}
+            placeholder="Ex. Robe wax taille M, iPhone 13…"
+            aria-label="Titre"
+            className={FIELD}
+          />
+          <p className={LABEL}>Photos (optionnel)</p>
+          <div className="flex gap-2.5 overflow-x-auto py-1">
+            <button
+              type="button"
+              disabled={mediaBusy || item.images.length >= 8}
+              onClick={() => uploader.current?.pick()}
+              className="flex h-28 w-[124px] shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border px-2 text-xs font-bold disabled:opacity-60"
+            >
+              {mediaBusy ? <Loader2 className="size-6 animate-spin text-primary" /> : <ImagePlus className="size-6" />}
+              {mediaBusy ? "Chargement…" : "Ajouter"}
+              <span className="text-[10px] font-semibold text-muted-foreground">{item.images.length}/8</span>
+            </button>
+            {item.images.map((src, index) => (
+              <div key={`${src}-${index}`} className="relative h-28 w-[92px] shrink-0 overflow-hidden rounded-2xl bg-muted">
+                <MediaThumb src={src} className="size-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => patch(item.key, { images: item.images.filter((_, i) => i !== index) })}
+                  aria-label={`Retirer la photo ${index + 1}`}
+                  className="absolute top-1.5 right-1.5 grid size-6 cursor-pointer place-items-center rounded-full bg-black/65 text-white"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+          <div className="hidden">
+            <MediaUploader
+              key={item.key}
+              ref={uploader}
+              urls={item.images}
+              onChange={(images) => patch(item.key, { images })}
+              max={8}
+              onBusyChange={setMediaBusy}
+            />
+          </div>
+          <p className={LABEL}>Détails (optionnel)</p>
+          <textarea
+            value={item.description}
+            onChange={(e) => patch(item.key, { description: e.target.value })}
+            placeholder="Modèle, couleur, taille ou détails utiles…"
+            aria-label="Détails"
+            rows={3}
+            className={FIELD}
+          />
+        </section>
+      ) : null}
+
+      {step === 1 ? (
+        <section className={CARD}>
+          <h2 className="font-extrabold">Budget et préférences</h2>
+          <p className={LABEL}>Catégorie</p>
+          <div className="flex flex-wrap gap-2">
+            {CATEGORIES.map((c) => (
               <button
+                key={c.id}
                 type="button"
-                onClick={() => patch(p.key, { condition: "NEW_SHOP" })}
+                aria-pressed={item.category === c.id}
+                onClick={() => patch(item.key, { category: c.id })}
                 className={cn(
-                  "rounded-xl border px-3 py-3 text-left text-sm font-semibold",
-                  p.condition === "NEW_SHOP"
-                    ? "border-primary bg-primary/10"
-                    : "border-border bg-background",
+                  "cursor-pointer rounded-full border px-3 py-2 text-xs font-extrabold",
+                  item.category === c.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background",
                 )}
               >
-                {t("wanted.newShop")}
+                {c.label}
               </button>
+            ))}
+          </div>
+          <p className={LABEL}>État souhaité</p>
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                { value: "NEW_SHOP", label: t("wanted.newShop"), Icon: Store },
+                { value: "USED", label: t("wanted.used"), Icon: RefreshCw },
+              ] as const
+            ).map(({ value, label, Icon }) => (
               <button
+                key={value}
                 type="button"
-                onClick={() => patch(p.key, { condition: "USED" })}
+                aria-pressed={item.condition === value}
+                onClick={() => patch(item.key, { condition: value })}
                 className={cn(
-                  "rounded-xl border px-3 py-3 text-left text-sm font-semibold",
-                  p.condition === "USED"
-                    ? "border-primary bg-primary/10"
-                    : "border-border bg-background",
+                  "flex cursor-pointer flex-col items-start gap-1.5 rounded-2xl border p-3 text-left text-[13px] font-extrabold",
+                  item.condition === value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background",
                 )}
               >
-                {t("wanted.used")}
+                <Icon className="size-[18px]" />
+                {label}
               </button>
+            ))}
+          </div>
+          <p className={LABEL}>Ton budget maximum</p>
+          <input
+            inputMode="decimal"
+            value={item.budget}
+            onChange={(e) =>
+              patch(item.key, { budget: e.target.value.replace(",", ".").replace(/[^0-9.]/g, "") })
+            }
+            placeholder="Budget max (USD)"
+            aria-label="Budget maximum en USD"
+            className={FIELD}
+          />
+          <p className="flex gap-2 rounded-xl bg-muted p-2.5 text-xs leading-[17px] text-muted-foreground">
+            <ShieldCheck className="size-4 shrink-0 text-primary" />
+            Les vendeurs voient ton besoin et ton budget. Ton numéro n’est partagé qu’avec le vendeur dont tu acceptes l’offre, pour la livraison.
+          </p>
+        </section>
+      ) : null}
+
+      {step === 2 ? (
+        <section className={CARD}>
+          <h2 className="font-extrabold">Où recevoir les offres ?</h2>
+          <p className="text-sm leading-5 text-muted-foreground">
+            La ville et la commune suffisent. Le GPS reste facultatif.
+          </p>
+          <KinshasaAddressForm value={address} onChange={setAddress} enableMap />
+          {products.map((p, index) => (
+            <div key={p.key} className="flex items-center gap-2.5 rounded-2xl border border-border bg-background p-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+                <Search className="size-5" />
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrent(index);
+                  setStep(0);
+                }}
+                className="min-w-0 flex-1 cursor-pointer text-left"
+              >
+                <span className="block truncate text-sm font-extrabold">{p.title || "Sans titre"}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {p.condition === "USED" ? t("wanted.used") : t("wanted.newShop")} · max {p.budget || "—"} USD
+                </span>
+              </button>
+              {products.length > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => removeProduct(p.key)}
+                  aria-label={t("wanted.removeProduct")}
+                  className="grid size-9 shrink-0 cursor-pointer place-items-center text-muted-foreground"
+                >
+                  <Trash2 className="size-4" />
+                </button>
+              ) : null}
             </div>
-          </div>
+          ))}
+          {products.length < WANTED_BATCH_MAX ? (
+            <button
+              type="button"
+              onClick={addProduct}
+              className="flex min-h-12 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-primary/35 text-sm font-bold text-primary"
+            >
+              <Plus className="size-4" />
+              {t("wanted.addProduct")}
+            </button>
+          ) : null}
+        </section>
+      ) : null}
 
-          <div className="space-y-2">
-            <Label>{t("wanted.budget")} (USD)</Label>
-            <Input
-              inputMode="decimal"
-              value={p.budget}
-              onChange={(e) => patch(p.key, { budget: e.target.value })}
-              placeholder="50"
-              className="bg-background"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label>Détails</Label>
-            <Textarea
-              value={p.description}
-              onChange={(e) => patch(p.key, { description: e.target.value })}
-              rows={3}
-              className="bg-background"
-              placeholder="Couleur, taille, modèle…"
-            />
-          </div>
-        </div>
-      ))}
-
-      {products.length < WANTED_BATCH_MAX && (
-        <Button
+      <div className="flex items-center gap-2.5">
+        {step > 0 ? (
+          <button
+            type="button"
+            onClick={() => setStep(step - 1)}
+            aria-label="Étape précédente"
+            className="grid h-[50px] w-11 shrink-0 cursor-pointer place-items-center rounded-2xl border border-border"
+          >
+            <ChevronLeft className="size-[22px]" />
+          </button>
+        ) : null}
+        <button
           type="button"
-          variant="outline"
-          className="w-full"
-          onClick={() => setProducts((prev) => [...prev, emptyDraft()])}
+          onClick={step < 2 ? nextStep : submit}
+          disabled={loading || mediaBusy}
+          className="flex min-h-[50px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-primary font-extrabold text-primary-foreground disabled:opacity-70"
         >
-          <Plus className="size-4" />
-          {t("wanted.addProduct")}
-        </Button>
-      )}
-
-      <KinshasaAddressForm value={address} onChange={setAddress} />
-
-      <Button className="h-12 w-full font-bold" disabled={loading} onClick={submit}>
-        {loading
-          ? "…"
-          : products.length > 1
-            ? t("wanted.publishMany")
-            : "Publier la demande"}
-      </Button>
+          {loading ? <Loader2 className="size-4 animate-spin" /> : null}
+          {step < 2 ? (
+            <>
+              Continuer
+              <ArrowRight className="size-[17px]" />
+            </>
+          ) : loading ? (
+            "Publication…"
+          ) : products.length > 1 ? (
+            t("wanted.publishMany")
+          ) : (
+            "Publier la demande"
+          )}
+        </button>
+      </div>
     </div>
   );
 }

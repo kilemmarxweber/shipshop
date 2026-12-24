@@ -1,6 +1,6 @@
 # Plusieurs livreurs pour une commande : audit et plan
 
-Rien n'est codé. Constats tirés de la lecture du code, le 2026-12-24.
+Audit fait le 2026-12-24 ; étapes 0 à 4 codées le même jour (section 12). Les sections 1 à 3 décrivent l'état **avant** ce travail.
 
 ## 1. Ce qui existe et sera réutilisé
 
@@ -106,4 +106,24 @@ Chaque étape : migration additive, anciennes routes conservées, tests sur base
 - Courses en cours à la mise en ligne : parcours actuel.
 - Le prix affiché peut changer si les disponibilités changent ; le paiement est alors refusé et recalculé.
 - Poids des produits souvent absent : capacité peu fiable.
-- Tout le travail précédent est non commité et non testé sur téléphone.
+- Rien n'a été essayé sur un téléphone ni parcouru à la main dans un navigateur.
+
+## 12. Ce qui a été fait
+
+| Étape | Contenu |
+|---|---|
+| 0 | Frais de livraison convertis dans la devise de l'article ; un article `FAILED` n'est plus « terminé » |
+| 1 | `DeliveryMission` + `MissionAssignment`, véhicule et charge maximale, missions et refus dans l'espace livreur |
+| 2 | Découpage (`mission-plan`, `mission-partition`), détail au panier, affectation, séparation, fusion |
+| 3 | Suivi (`/orders/checkout/[id]`, web et application), colis manquant, transfert par scan |
+| 4 | Collecte entre boutiques d'une même ville, une seule expédition, une seule livraison d'arrivée |
+
+Décisions retenues : découpage le moins cher sauf retard trop long (`DELIVERY_MAX_DETOUR_MIN`, 30 min) ; si la société la mieux placée n'a plus de livreur libre, une autre prend la course à son tarif ; l'argent du transport entre villes reste versé à la boutique.
+
+`Order.roundId` n'est plus écrit (colonne conservée). `lib/delivery/round.ts` et `/api/shipping/round` sont supprimés.
+
+À prévoir avant la production : un serveur OSRM à soi (`OSRM_URL`), la migration `20261224130000_delivery_missions` (ajouts seulement).
+
+**Tour de rôle entre sociétés** (`lib/delivery/fair-turn.ts`) : un livreur libre passe avant un occupé, puis celui dont la zone couvre le client ; parmi ceux à moins de `DELIVERY_FAIR_RADIUS_KM` (3 km) du plus proche, celui qui a eu le moins de courses sur 24 h, puis attendu le plus. Une société reçoit donc des courses à la hauteur de ses livreurs présents. La société annoncée à un client est retenue 15 min (`DeliveryQuoteHold`). Migration `20261224150000_delivery_fair_turn` (ajouts seulement).
+
+Tests : `scripts/test-logistics.ts` (29 à 40 pour les missions et le tour de rôle), `mission-partition.test.ts`, `fair-turn.test.ts`.

@@ -16,6 +16,7 @@ import { PageLoader } from "@/components/page-loader";
 import { ProductCommentsSheet } from "@/components/product-comments-sheet";
 import { ProductCommerceTools } from "@/components/product-commerce-tools";
 import { ProductImageCarousel } from "@/components/product-image-carousel";
+import { LongVideoCard } from "@/components/video/long-video-card";
 import { ProductLongVideoSection } from "@/components/video/long-video-player";
 import { ProductImageZoom, zoomablePhotoUrls } from "@/components/product-image-zoom";
 import { ProductPriceTag } from "@/components/product-price-tag";
@@ -257,8 +258,6 @@ function ProductInner() {
     const { res, data } = await fetchJson<{
       liked?: boolean;
       likesCount?: number;
-      notified?: boolean;
-      messageRemoved?: boolean;
       error?: string;
     }>(`/api/products/${product.id}/like`, { method });
 
@@ -277,12 +276,6 @@ function ProductInner() {
           }
         : prev,
     );
-
-    if (data?.liked && data.notified) {
-      toast.success("Like envoyé au vendeur");
-    } else if (data && !data.liked && data.messageRemoved) {
-      toast.success("Like retiré — message vendeur annulé");
-    }
   }
 
   const isOwner = Boolean(product?.canManage);
@@ -854,6 +847,7 @@ function ProductInner() {
 
         {/* Vidéo longue de l'article (prête et servie) */}
         <ProductLongVideoSection productId={product.id} />
+        {isOwner ? <LongVideoCard productId={product.id} /> : null}
 
         {product.description ? (
           <section className="rounded-2xl border border-border bg-surface p-4">

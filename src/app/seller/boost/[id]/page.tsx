@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Printer } from "lucide-react";
+import { Printer } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { formatMoney } from "@/lib/utils";
@@ -111,10 +111,7 @@ export default function BoostReportPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 px-4 py-5 print:max-w-none print:px-0">
-      <div className="flex items-center justify-between print:hidden">
-        <Link href="/shops" className="inline-flex items-center gap-1 text-xs text-primary">
-          <ArrowLeft className="size-3" /> Boutiques
-        </Link>
+      <div className="flex items-center justify-end print:hidden">
         <button
           type="button"
           onClick={() => window.print()}

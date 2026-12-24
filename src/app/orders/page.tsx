@@ -34,6 +34,7 @@ type Order = {
   product: { title: string; images: string[] };
   shop: { name: string };
   handover?: { shipment?: { id: string; status: ShipmentStatus } | null } | null;
+  checkoutId?: string | null;
 };
 
 type Period = "7d" | "30d" | "90d" | "all";
@@ -376,6 +377,11 @@ export default function OrdersPage() {
                   </div>
                 </Link>
                 <div className="flex flex-col items-end gap-1.5">
+                  {o.checkoutId ? (
+                    <Link href={`/orders/checkout/${o.checkoutId}`} className="text-[10px] font-semibold text-primary">
+                      Suivi complet
+                    </Link>
+                  ) : null}
                   <Link
                     href={`/orders/${o.id}`}
                     className={cn(

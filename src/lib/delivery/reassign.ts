@@ -5,7 +5,7 @@
  */
 import { currentStage, type DeliveryStage } from "@/lib/delivery/stages";
 import { prisma, withDbRetry } from "@/lib/prisma";
-import { canStaffShop } from "@/lib/shop-access";
+import { assertCanManageShop, canStaffShop } from "@/lib/shop-access";
 
 /** Le colis est entre les mains du livreur (ou la course est finie). */
 const LOCKED_STAGES: ReadonlySet<DeliveryStage> = new Set([
@@ -45,6 +45,30 @@ export function courierAllowed(
     courier.companyId === order.deliveryCompanyId ||
     (!courier.companyId && courier.shopId === order.shopId)
   );
+}
+
+export const SHARED_MISSION_ERROR =
+  "Course partagée avec d'autres boutiques : ShipShop ou la société de livraison change le livreur.";
+
+/**
+ * Une boutique ne change pas le livreur d'une course partagée, sauf pour la
+ * faire elle-même (ses articles sortent alors de la mission).
+ */
+export async function sharedMissionBlocked(
+  userId: string,
+  order: { shopId: string; missionId: string | null },
+  courier: { shopId: string | null; companyId: string | null },
+) {
+  if (!order.missionId) return false;
+  if (courier.shopId === order.shopId && !courier.companyId) return false;
+  const others = await withDbRetry(() =>
+    prisma.order.count({
+      where: { missionId: order.missionId, shopId: { not: order.shopId }, status: { notIn: ["CANCELLED", "REFUNDED"] } },
+    }),
+  );
+  if (others === 0) return false;
+  const access = await assertCanManageShop(userId, order.shopId);
+  return !(access.ok && access.isPlatform);
 }
 
 export type AssignActor =

@@ -147,7 +147,7 @@ async function scanOrder(input: {
         shop: { select: { id: true, name: true } },
         buyer: { select: { id: true, name: true } },
         courier: { select: { userId: true } },
-        handover: { include: { shipment: { select: { id: true, status: true } } } },
+        handover: { include: { shipment: { select: { id: true, leadId: true, status: true } } } },
       },
     }),
   );
@@ -222,7 +222,7 @@ async function scanOrder(input: {
   const updated = await withDbRetry(() =>
     prisma.$transaction(async (tx) => {
       if (shipment) {
-        await lockShipment(tx, shipment.id);
+        await lockShipment(tx, shipment.leadId ?? shipment.id);
         const now = await tx.shipment.findUniqueOrThrow({ where: { id: shipment.id }, select: { status: true } });
         if (now.status !== "DELIVERING") throw new Error(SHIPMENT_ORDER_ERROR);
       }
@@ -272,7 +272,11 @@ async function scanOrder(input: {
 
       await maybeCompleteShopHandover(tx, order.handoverId);
       if (shipment) {
-        await recordCourierStep(tx, { shipmentId: shipment.id, action: "scan", actorUserId: input.userId });
+        await recordCourierStep(tx, {
+          shipmentId: shipment.leadId ?? shipment.id,
+          action: "scan",
+          actorUserId: input.userId,
+        });
       }
 
       return next;
@@ -405,8 +409,12 @@ export async function POST(req: Request) {
         ? null
         : await withDbRetry(() =>
             prisma.order.findMany({
-              where: { handoverId: handover.id, courier: { userId: session.user.id } },
-              select: { id: true },
+              where: {
+                courier: { userId: session.user.id },
+                // Envoi groupé : le même livreur porte aussi les colis rattachés.
+                handover: { OR: [{ id: handover.id }, { shipment: { lead: { handoverId: handover.id } } }] },
+              },
+              include: { product: { select: { title: true, images: true } }, pickupReceipt: true },
             }),
           );
       if (carried && carried.length === 0) {
@@ -415,16 +423,13 @@ export async function POST(req: Request) {
           { status: 403 },
         );
       }
-      if (handover.completedAt) {
+      const pending = pendingItems(carried ?? handover.orders);
+      if (handover.completedAt && pending.length === 0) {
         return NextResponse.json({
           handoverCompleted: true,
           message: "QR boutique déjà terminé — tous les articles sont remis ou annulés",
         });
       }
-
-      const pending = pendingItems(handover.orders).filter(
-        (o) => !carried || carried.some((c) => c.id === o.id),
-      );
       if (pending.length === 0) {
         return NextResponse.json({
           handoverCompleted: true,

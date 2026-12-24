@@ -6,7 +6,7 @@ import {
   proposeCouriers,
 } from "@/lib/courier-match";
 import { releaseShippingToCourier } from "@/lib/checkout";
-import { moveRound } from "@/lib/delivery/round";
+import { followCourierChange } from "@/lib/delivery/mission";
 import {
   assignActor,
   canChangeCourier,
@@ -14,6 +14,8 @@ import {
   COURIER_COMPANY_ERROR,
   courierAllowed,
   COURIER_LOCKED_ERROR,
+  SHARED_MISSION_ERROR,
+  sharedMissionBlocked,
 } from "@/lib/delivery/reassign";
 import { notifyCourierJob, notifyOrderEvent } from "@/lib/messaging/notify";
 import { notifyCourierRemoved, scheduleNotice } from "@/lib/notify/order-notices";
@@ -239,6 +241,15 @@ export async function POST(
       );
     }
 
+    if (actor.kind === "staff") {
+      const chosen = await withDbRetry(() =>
+        prisma.courier.findUniqueOrThrow({ where: { id: courierId! }, select: { shopId: true, companyId: true } }),
+      );
+      if (await sharedMissionBlocked(session.user.id, order, chosen)) {
+        return NextResponse.json({ error: SHARED_MISSION_ERROR }, { status: 409 });
+      }
+    }
+
     let moved: string[] = [];
     const updated = await withDbRetry(() =>
       prisma.$transaction(async (tx) => {
@@ -270,9 +281,9 @@ export async function POST(
             actorUserId: session.user.id,
           },
         });
-        // Tournée : les autres boutiques gardent le même livreur.
+        // Mission : les autres articles gardent le même livreur.
         moved = next.courier
-          ? await moveRound(
+          ? await followCourierChange(
               tx,
               order,
               next.courier,

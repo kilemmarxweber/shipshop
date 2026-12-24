@@ -33,6 +33,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  CollectCard,
+  MissionCard,
+  TransferCard,
+  type CourierCollect,
+  type CourierMission,
+  type CourierTransfer,
+} from "@/components/courier/missions";
 import { ParcelScan } from "@/components/courier/parcel-scan";
 import { DateFilter } from "@/components/deliveries/date-filter";
 import {
@@ -115,6 +123,7 @@ const INCIDENTS: { key: string; label: string }[] = [
   { key: "WRONG_ADDRESS", label: "Adresse introuvable" },
   { key: "REFUSED", label: "Colis refusé" },
   { key: "PACKAGE_DAMAGED", label: "Colis endommagé" },
+  { key: "MISSING_PARCEL", label: "Colis manquant" },
   { key: "VEHICLE", label: "Panne de la moto" },
   { key: "SAFETY", label: "Problème de sécurité" },
   { key: "OTHER", label: "Autre" },
@@ -202,6 +211,11 @@ export function CourierSpace() {
     paidToCompany?: boolean;
   } | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [assigned, setAssigned] = useState<{
+    missions: CourierMission[];
+    collects: CourierCollect[];
+    transfers: CourierTransfer[];
+  }>({ missions: [], collects: [], transfers: [] });
   const [wallet, setWallet] = useState<{ currency: string; courierCents: number } | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -216,6 +230,9 @@ export function CourierSpace() {
     const { res, data } = await fetchJson<{
       courier?: typeof courier;
       jobs?: Job[];
+      missions?: CourierMission[];
+      collects?: CourierCollect[];
+      transfers?: CourierTransfer[];
       wallet?: { currency: string; courierCents: number };
     }>("/api/courier/me", { cache: "no-store" });
     if (!res.ok) {
@@ -227,6 +244,7 @@ export function CourierSpace() {
     setError(null);
     setCourier(data?.courier ?? null);
     setJobs(data?.jobs ?? []);
+    setAssigned({ missions: data?.missions ?? [], collects: data?.collects ?? [], transfers: data?.transfers ?? [] });
     setWallet(data?.wallet ?? null);
   }, []);
 
@@ -392,6 +410,25 @@ export function CourierSpace() {
         <ScanLine aria-hidden className="size-5" />
         Scanner un colis
       </button>
+
+      {assigned.transfers.map((transfer) => (
+        <TransferCard key={transfer.orderId} transfer={transfer} onScan={() => setScanOpen(true)} />
+      ))}
+      {assigned.collects.map((collect) => (
+        <CollectCard
+          key={collect.id}
+          collect={collect}
+          paidToCompany={Boolean(courier.paidToCompany)}
+          onScan={() => setScanOpen(true)}
+          onDone={() => void load()}
+        />
+      ))}
+      {/* Une course seule et déjà acceptée n'a rien à ajouter à sa carte. */}
+      {assigned.missions
+        .filter((mission) => mission.canAccept || mission.jobIds.length > 1)
+        .map((mission) => (
+          <MissionCard key={mission.id} mission={mission} onDone={() => void load()} />
+        ))}
 
       <WorkTabs
         label="Mes courses"

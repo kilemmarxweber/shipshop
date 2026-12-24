@@ -12,7 +12,7 @@ export function SettingsPage({
   children: ReactNode;
 }) {
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-[18px] px-4 pt-3.5 pb-8">
+    <div className="tablet-grow mx-auto flex w-full max-w-2xl flex-col gap-[18px] px-4 pt-3.5 pb-8">
       <h1 className="px-3 pb-1 font-heading text-[28px] leading-[34px] font-extrabold tracking-tight text-balance">
         {title}
       </h1>

@@ -226,8 +226,6 @@ export type Messages = {
     favAdd: string;
     favRemove: string;
     favFailed: string;
-    likeSent: string;
-    likeRemoved: string;
     conversationFailed: string;
     newListing: string;
     reviews: string;
@@ -262,12 +260,14 @@ export type Messages = {
     storySoundOn: string;
     storySoundOff: string;
     storyOpen: string;
+    storyBadge: string;
     challengeJoin: string;
     challengeJoinPlus: string;
     challengeJoined: string;
     participants: string;
     participantsOther: string;
     seeAll: string;
+    featured: string;
     videoOfMoment: string;
     views: string;
     popularHeading: string;
@@ -411,6 +411,10 @@ export type Messages = {
     viewProduct: string;
     chat: string;
     reserve: string;
+    bagOnly: string;
+    soldOut: string;
+    reserved: string;
+    reserveMessage: string;
     addedCart: string;
     keepScrolling: string;
     shopQr: string;
@@ -452,6 +456,8 @@ export type Messages = {
   categories: {
     Tech: string;
     Mode: string;
+    Aliment: string;
+    Coiffure: string;
     Maison: string;
     Gaming: string;
     Beauté: string;
@@ -682,6 +688,7 @@ export type Messages = {
     sizesHint: string;
     sizesClothing: string;
     sizesShoes: string;
+    sizesBed: string;
     optionsSelected: string;
   };
   orderStatus: {
@@ -1065,8 +1072,6 @@ const fr: Messages = {
     favAdd: "Ajouter aux favoris",
     favRemove: "Retirer des favoris",
     favFailed: "Favori non enregistré. Réessaie.",
-    likeSent: "Like envoyé au vendeur",
-    likeRemoved: "Like retiré — message vendeur annulé",
     conversationFailed: "Impossible d'ouvrir la conversation",
     newListing: "Nouveau",
     reviews: "avis",
@@ -1101,12 +1106,14 @@ const fr: Messages = {
     storySoundOn: "Activer le son",
     storySoundOff: "Couper le son",
     storyOpen: "Voir la story",
+    storyBadge: "Sponsorisé",
     challengeJoin: "Je relève",
     challengeJoinPlus: "+1 Je relève",
     challengeJoined: "Relevé",
     participants: "participant",
     participantsOther: "participants",
     seeAll: "Voir tout",
+    featured: "À la une",
     videoOfMoment: "Vidéo du moment",
     views: "vues",
     popularHeading: "Catégories populaires",
@@ -1250,6 +1257,10 @@ const fr: Messages = {
     viewProduct: "Voir le produit",
     chat: "Discuter",
     reserve: "Réserver",
+    bagOnly: "Ajouter au sac seulement",
+    soldOut: "Rupture de stock",
+    reserved: "Réservation demandée : le vendeur confirmera",
+    reserveMessage: "Bonjour, je souhaite réserver",
     addedCart: "Dans le panier — tu paies en 1 clic",
     keepScrolling: "Continuer à scroller",
     shopQr: "QR de cette boutique",
@@ -1262,7 +1273,7 @@ const fr: Messages = {
   },
   cart: {
     title: "Panier",
-    guestHint: "Connectez-vous pour voir votre panier",
+    guestHint: "Connecte-toi pour voir ton sac.",
     itemOne: "article",
     itemOther: "articles",
     empty: "Votre panier est vide",
@@ -1293,6 +1304,8 @@ const fr: Messages = {
   categories: {
     Tech: "Tech",
     Mode: "Mode",
+    Aliment: "Aliment",
+    Coiffure: "Coiffure",
     Maison: "Maison",
     Gaming: "Gaming",
     Beauté: "Beauté",
@@ -1308,7 +1321,7 @@ const fr: Messages = {
     urgent: "Urgent",
     writePlaceholder: "Écrire un message…",
     ackPlaceholder: "Répondre pour acquitter l'urgence…",
-    guestHint: "Connectez-vous pour voir vos messages",
+    guestHint: "Connecte-toi pour voir tes messages.",
   },
   notifications: {
     title: "Notifications",
@@ -1534,6 +1547,7 @@ const fr: Messages = {
     sizesHint: "Vêtements ou pointures — cochez ce que vous avez en stock.",
     sizesClothing: "Vêtements",
     sizesShoes: "Pointures",
+    sizesBed: "Lit et draps (cm)",
     optionsSelected: "sélectionné(s)",
   },
   orderStatus: {
@@ -1913,8 +1927,6 @@ const en: Messages = {
     favAdd: "Add to favourites",
     favRemove: "Remove from favourites",
     favFailed: "Favourite not saved. Try again.",
-    likeSent: "Like sent to seller",
-    likeRemoved: "Like removed — seller message cancelled",
     conversationFailed: "Could not open conversation",
     newListing: "New",
     reviews: "reviews",
@@ -1949,12 +1961,14 @@ const en: Messages = {
     storySoundOn: "Turn sound on",
     storySoundOff: "Mute",
     storyOpen: "View story",
+    storyBadge: "Sponsored",
     challengeJoin: "I take it on",
     challengeJoinPlus: "+1 I take it on",
     challengeJoined: "Joined",
     participants: "participant",
     participantsOther: "participants",
     seeAll: "See all",
+    featured: "Featured",
     videoOfMoment: "Video of the moment",
     views: "views",
     popularHeading: "Popular categories",
@@ -2098,6 +2112,10 @@ const en: Messages = {
     viewProduct: "View product",
     chat: "Chat",
     reserve: "Reserve",
+    bagOnly: "Add to bag only",
+    soldOut: "Out of stock",
+    reserved: "Reservation requested: the seller will confirm",
+    reserveMessage: "Hello, I would like to reserve",
     addedCart: "In your cart — pay in 1 tap",
     keepScrolling: "Keep scrolling",
     shopQr: "This shop’s QR",
@@ -2141,6 +2159,8 @@ const en: Messages = {
   categories: {
     Tech: "Tech",
     Mode: "Fashion",
+    Aliment: "Food",
+    Coiffure: "Hair",
     Maison: "Home",
     Gaming: "Gaming",
     Beauté: "Beauty",
@@ -2379,6 +2399,7 @@ const en: Messages = {
     sizesHint: "Clothing or shoe sizes — tick what you have in stock.",
     sizesClothing: "Clothing",
     sizesShoes: "Shoes",
+    sizesBed: "Bed and linen (cm)",
     optionsSelected: "selected",
   },
   orderStatus: {
@@ -2759,8 +2780,6 @@ const pt: Messages = {
     favAdd: "Adicionar aos favoritos",
     favRemove: "Remover dos favoritos",
     favFailed: "Favorito não guardado. Tenta de novo.",
-    likeSent: "Gosto enviado ao vendedor",
-    likeRemoved: "Gosto removido — mensagem ao vendedor cancelada",
     conversationFailed: "Não foi possível abrir a conversa",
     newListing: "Novo",
     reviews: "avaliações",
@@ -2795,12 +2814,14 @@ const pt: Messages = {
     storySoundOn: "Ativar som",
     storySoundOff: "Silenciar",
     storyOpen: "Ver story",
+    storyBadge: "Patrocinado",
     challengeJoin: "Eu topo",
     challengeJoinPlus: "+1 Eu topo",
     challengeJoined: "Feito",
     participants: "participante",
     participantsOther: "participantes",
     seeAll: "Ver tudo",
+    featured: "Em destaque",
     videoOfMoment: "Vídeo do momento",
     views: "visualizações",
     popularHeading: "Categorias populares",
@@ -2944,6 +2965,10 @@ const pt: Messages = {
     viewProduct: "Ver produto",
     chat: "Conversar",
     reserve: "Reservar",
+    bagOnly: "Só adicionar ao saco",
+    soldOut: "Esgotado",
+    reserved: "Reserva pedida: o vendedor vai confirmar",
+    reserveMessage: "Olá, gostaria de reservar",
     addedCart: "No carrinho — pagas num toque",
     keepScrolling: "Continuar a ver",
     shopQr: "QR desta loja",
@@ -2986,6 +3011,8 @@ const pt: Messages = {
   categories: {
     Tech: "Tech",
     Mode: "Moda",
+    Aliment: "Alimentação",
+    Coiffure: "Cabelo",
     Maison: "Casa",
     Gaming: "Gaming",
     Beauté: "Beleza",
@@ -3225,6 +3252,7 @@ const pt: Messages = {
     sizesHint: "Roupa ou calçado — marque o que tem em stock.",
     sizesClothing: "Roupa",
     sizesShoes: "Calçado",
+    sizesBed: "Cama e lençóis (cm)",
     optionsSelected: "selecionado(s)",
   },
   orderStatus: {

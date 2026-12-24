@@ -702,7 +702,14 @@ export async function courierDetail(courierId: string, opts: { shopId?: string; 
   const courier = await withDbRetry(() =>
     prisma.courier.findFirst({
       where,
-      select: { ...courierCardSelect, address: true, archivedReason: true, postnom: true },
+      select: {
+        ...courierCardSelect,
+        address: true,
+        archivedReason: true,
+        postnom: true,
+        vehicleType: true,
+        maxWeightGrams: true,
+      },
     }),
   );
   if (!courier) return null;
@@ -751,6 +758,8 @@ export async function courierDetail(courierId: string, opts: { shopId?: string; 
     firstName: courier.firstName,
     lastName: courier.lastName,
     postnom: courier.postnom,
+    vehicleType: courier.vehicleType,
+    maxWeightGrams: courier.maxWeightGrams,
     suspendedReason: courier.archivedReason,
     ongoing: ongoing.map(deliveryRow),
     history: history.map(deliveryRow),

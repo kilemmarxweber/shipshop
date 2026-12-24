@@ -9,9 +9,12 @@
  */
 
 import { Prisma } from "@/generated/prisma/client";
+import { notifyOrderEvent } from "@/lib/messaging/notify";
 import { enqueueNotificationSafe } from "@/lib/notify/engine";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { collectScan } from "@/lib/shipments/collect-run";
 import { normalizeUserLocale } from "@/lib/user-locale";
+import { TRANSFERABLE } from "./mission-actions";
 import { renderDeliveryMessage } from "./messages";
 import {
   newParcelCode,
@@ -57,6 +60,7 @@ const orderForLabel = {
   returnedAt: true,
   parcelLabel: true,
   courier: { select: { userId: true } },
+  collectMission: { select: { courierId: true, refundedAt: true } },
   handover: {
     select: { shipment: { select: { partner: { select: { companyId: true } } } } },
   },
@@ -323,9 +327,11 @@ const memberOrder = {
   fulfillmentType: true,
   deliveryStage: true,
   courierId: true,
+  missionId: true,
   shopId: true,
   quantity: true,
   courierPickedUpAt: true,
+  returnedAt: true,
   deliveryCommune: true,
   deliveryQuartier: true,
   deliveryCity: true,
@@ -386,6 +392,11 @@ export async function scanParcel(input: {
   }
   // Rien sur la commande d'un autre livreur : ni produit, ni adresse.
   if (label.order.courierId !== courier.id) {
+    // Colis d'une collecte entre boutiques, ou transfert confié à ce livreur.
+    const other =
+      (await collectScan({ userId: input.userId, scan: input.scan, confirm: input.confirm })) ??
+      (await takeOver({ courier, label, userId: input.userId, confirm: input.confirm, method: parsed.kind }));
+    if (other) return other;
     throw new DeliveryError(
       "Ce colis n'est pas attribué à votre course",
       403,
@@ -494,6 +505,84 @@ export async function scanParcel(input: {
     }
     throw error;
   }
+}
+
+/**
+ * Transfert : le nouveau livreur de la mission reprend un colis déjà en route
+ * en le scannant. Jusque-là, il reste sous la responsabilité du premier. Null :
+ * aucun transfert vers ce livreur.
+ */
+async function takeOver(input: {
+  courier: { id: string; name: string };
+  label: Prisma.ParcelLabelGetPayload<{ include: { order: { select: typeof memberOrder } } }>;
+  userId: string;
+  confirm: boolean;
+  method: "token" | "code";
+}) {
+  const { courier, label, userId } = input;
+  const missionId = label.order.missionId;
+  if (!missionId) return null;
+  const mission = await withDbRetry(() =>
+    prisma.deliveryMission.findUnique({ where: { id: missionId }, select: { courierId: true } }),
+  );
+  if (mission?.courierId !== courier.id) return null;
+  const members = label.groupId
+    ? await withDbRetry(() =>
+        prisma.parcelLabel.findMany({ where: { groupId: label.groupId }, include: { order: { select: memberOrder } } }),
+      )
+    : [label];
+  const moving = members.filter(
+    (row) =>
+      row.order.courierPickedUpAt &&
+      !row.order.returnedAt &&
+      row.order.courierId !== courier.id &&
+      TRANSFERABLE.has(currentStage(row.order)),
+  );
+  if (!moving.length) return null;
+  const order = moving[0]!.order;
+  const summary: ScanSummary = {
+    orderId: order.id,
+    reference: order.id.slice(-8).toUpperCase(),
+    parcelCode: label.code,
+    shopName: order.shop.name,
+    product: { title: order.product.title, image: order.product.images[0] ?? null },
+    quantity: moving.reduce((sum, row) => sum + row.order.quantity, 0),
+    items: moving.map((row) => ({ title: row.order.product.title, quantity: row.order.quantity })),
+    destination:
+      [order.deliveryQuartier, order.deliveryCommune, order.deliveryCity]
+        .map((part) => part?.trim())
+        .filter(Boolean)
+        .join(", ") || null,
+    buyerFirstName: order.buyer.name?.trim().split(/\s+/)[0] ?? null,
+  };
+  if (!input.confirm) return { step: "verify" as const, parcel: summary };
+
+  const now = new Date();
+  await prisma.$transaction(async (tx) => {
+    for (const row of moving) {
+      const previous = row.order.courierId;
+      // Verrou : deux scans, ou un transfert annulé entre-temps, ne passent pas.
+      const taken = await tx.order.updateMany({
+        where: { id: row.order.id, courierId: previous, status: { notIn: ["CANCELLED", "REFUNDED"] } },
+        data: { courierId: courier.id, courierAcceptedAt: now },
+      });
+      if (taken.count !== 1) throw new DeliveryError("La course a changé, réessayez", 409);
+      await tx.parcelLabel.update({
+        where: { id: row.id },
+        data: { scannedByCourierId: courier.id, scannedAt: now, scanMethod: input.method === "token" ? "QR" : "CODE" },
+      });
+      await tx.deliveryEvent.create({
+        data: {
+          orderId: row.order.id,
+          status: row.order.status,
+          note: `Colis repris par ${courier.name} (étiquette scannée)`,
+          actorUserId: userId,
+        },
+      });
+    }
+  });
+  for (const row of moving) void notifyOrderEvent(row.order.id, "COURIER_ASSIGNED").catch(console.error);
+  return { step: "confirmed" as const, parcel: summary };
 }
 
 // ─── Livreur sans l'application ──────────────────────────────────

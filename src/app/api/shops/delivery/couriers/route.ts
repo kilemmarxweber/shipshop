@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { MAX_WEIGHT_GRAMS, VEHICLE_TYPES } from "@/lib/delivery/vehicle";
 import {
   canManageShopDelivery,
   listManagedShops,
@@ -37,6 +38,8 @@ const createSchema = z.object({
   companyId: z.string().optional().nullable(),
   userId: z.string().optional().nullable(),
   passportPhotoUrl: z.string().max(500).optional().nullable(),
+  vehicleType: z.enum(VEHICLE_TYPES).optional().nullable(),
+  maxWeightGrams: z.number().int().min(100).max(MAX_WEIGHT_GRAMS).optional().nullable(),
   idFrontUrl: z.string().max(500).optional().nullable(),
   idBackUrl: z.string().max(500).optional().nullable(),
 });
@@ -172,6 +175,8 @@ export async function POST(req: Request) {
           idFrontUrl: body.idFrontUrl ?? null,
           idBackUrl: body.idBackUrl ?? null,
           isAvailable: body.isAvailable ?? true,
+          vehicleType: body.vehicleType ?? null,
+          maxWeightGrams: body.maxWeightGrams ?? null,
         },
         select: { id: true, name: true },
       });

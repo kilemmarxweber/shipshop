@@ -26,10 +26,17 @@ if (!/test|_check$/i.test(dbName)) {
 }
 
 async function main() {
+  process.env.ROUTING_OFFLINE = "1";
   const { prisma } = await import("../src/lib/prisma");
   const { loadOrderForLabel, parcelContents, prepareParcelLabel, scanParcel, setParcelContents } = await import("../src/lib/delivery/parcel-label");
   const { parcelQrPayload } = await import("../src/lib/delivery/parcel");
-  const { moveRound, planRound, roundOption } = await import("../src/lib/delivery/round");
+  const { missionOption, planMissions } = await import("../src/lib/delivery/mission-plan");
+  const { acceptMission, refuseMission, transferMission } = await import("../src/lib/delivery/mission-actions");
+  const { checkoutTracking } = await import("../src/lib/delivery/checkout-tracking");
+  const { planCart } = await import("../src/lib/delivery/cart-plan");
+  const { createCollectRun, receiveCollected } = await import("../src/lib/shipments/collect-run");
+  const { deliveryCents } = await import("../src/lib/money");
+  const { quoteShipping } = await import("../src/lib/shipping");
   const { runCourierRetryJob } = await import("../src/lib/delivery/courier-retry-job");
   const { collectionsOf, collectPayload, parseCollectPayload } = await import("../src/lib/collect");
   const { checkoutProgress, recordCheckout } = await import("../src/lib/checkout-record");
@@ -634,94 +641,278 @@ async function main() {
     );
   });
 
-  // ─── Tournée ───────────────────────────────────────────────────────
-  /** Achat de deux boutiques comme le fait le panier. */
-  const buyRound = async () => {
-    const round = await planRound({ shopIds: [shop.id, otherShop.id], cityId: KIN.id, city: "Kinshasa", commune: "Gombe" });
-    assert.ok(round, "deux boutiques de la ville : une tournée");
-    const checkoutId = `c_tour_${Math.random().toString(36).slice(2)}`;
-    const orders = await tx(async (t) => {
-      const a = await purchaseProduct(t, buyer.id, heavy.id, delivery, {
-        round: roundOption(round, shop.id, checkoutId),
-      });
-      const b = await purchaseProduct(t, buyer.id, otherArticle.id, delivery, {
-        round: roundOption(round, otherShop.id, checkoutId),
-      });
-      return [a.order, b.order] as const;
-    });
-    return { round, checkoutId, a: orders[0], b: orders[1] };
+  // ─── Missions ──────────────────────────────────────────────────────
+  const accounts = new Map<string, string>(); // livreur → compte
+  let seats = 0;
+  const withAccount = async (name: string, lat: number) => {
+    const c = await carrier(name, 100, 10, lat);
+    seats += 1;
+    const user = await mkUser(`carrier${seats}`);
+    await prisma.courier.update({ where: { id: c.courierId }, data: { userId: user.id } });
+    accounts.set(c.courierId, user.id);
+    return c;
   };
   let atA!: { id: string; courierId: string };
   let atB!: { id: string; courierId: string };
+  const kinCart = { shopIds: [shop.id, otherShop.id], cityId: KIN.id, city: "Kinshasa", commune: "Gombe" };
+  const reload = (id: string) => prisma.order.findUniqueOrThrow({ where: { id } });
+  /** Achat de deux boutiques d'une même ville, comme le fait le panier. */
+  const buyCart = async () => {
+    const missions = await planMissions(kinCart);
+    const checkoutId = `c_mis_${Math.random().toString(36).slice(2, 10)}`;
+    const ids = await tx(async (t) => {
+      const first = await purchaseProduct(t, buyer.id, heavy.id, delivery, { checkoutId, mission: missionOption(missions, shop.id) });
+      const second = await purchaseProduct(t, buyer.id, otherArticle.id, delivery, { checkoutId, mission: missionOption(missions, otherShop.id) });
+      const list = [first.order.id, second.order.id];
+      await recordCheckout(t, { checkoutId, buyerId: buyer.id, orderIds: list, fulfillmentType: "DELIVERY" });
+      return list;
+    });
+    return { missions, checkoutId, a: await reload(ids[0]!), b: await reload(ids[1]!) };
+  };
+  const labelOf = async (orderId: string) =>
+    prepareParcelLabel({ order: (await loadOrderForLabel(orderId))!, userId: seller.id, ready: true });
 
-  await step("29. Tournée : une société près de chaque boutique, mais un seul livreur et un seul frais", async () => {
+  await step("29. Deux boutiques de la ville : une mission, un livreur, un seul frais partagé", async () => {
     await prisma.courier.updateMany({ data: { isAvailable: false } });
-    atA = await carrier("cote-A", 100, 10, KIN.lat);
-    atB = await carrier("cote-B", 100, 10, KIN.lat + 0.03);
+    atA = await withAccount("cote-A", KIN.lat);
+    atB = await withAccount("cote-B", KIN.lat + 0.03);
     const separate = await Promise.all(
       [shop.id, otherShop.id].map((shopId) => planDelivery({ shopId, ...delivery, city: "Kinshasa" })),
     );
     const apart = separate.reduce((sum, plan) => sum + plan.local!.shippingCents, 0);
-    const { round, a, b } = await buyRound();
-    assert.ok(a.courierId, "un livreur est affecté");
-    assert.equal(a.courierId, b.courierId, "même livreur");
-    assert.equal(a.deliveryCompanyId, b.deliveryCompanyId);
-    assert.equal(a.roundId, b.roundId);
-    assert.equal(a.shippingCents + b.shippingCents, round.totalCents, "le frais unique est partagé");
-    assert.ok(Math.abs(a.shippingCents - b.shippingCents) <= 1, "parts égales");
-    assert.ok(round.totalCents <= apart, `tournée ${round.totalCents} <= séparé ${apart}`);
-    assert.ok(round.totalCents < apart, "et moins chère ici");
+    const { missions, checkoutId, a, b } = await buyCart();
+    assert.equal(missions.length, 1, "une seule mission");
+    assert.ok(a.missionId && a.missionId === b.missionId);
+    assert.ok(a.courierId && a.courierId === b.courierId, "même livreur");
+    const mission = await prisma.deliveryMission.findUniqueOrThrow({
+      where: { id: a.missionId! },
+      include: { assignments: true },
+    });
+    assert.equal(mission.checkoutId, checkoutId, "rattachée à la commande");
+    assert.equal(mission.feeCents, a.shippingCents + b.shippingCents, "le frais unique est partagé");
+    assert.equal(mission.assignments.length, 1);
+    assert.ok(mission.feeCents < apart, `groupé ${mission.feeCents} < séparé ${apart}`);
   });
 
-  await step("30. Tournée : le changement de livreur vaut pour toutes les boutiques pas encore retirées", async () => {
-    const { a, b } = await buyRound();
-    const next = a.courierId === atA.courierId ? atB : atA;
-    const spare = await prisma.courier.create({
-      data: { name: `${tag} relais`, phone: "+243970000005", companyId: a.deliveryCompanyId!, lat: KIN.lat, lng: KIN.lng },
-    });
-    assert.ok(next && spare);
-    const courier = await prisma.courier.findUniqueOrThrow({ where: { id: spare.id } });
-    const moved = await tx(async (t) => {
-      await t.order.update({ where: { id: a.id }, data: { courierId: courier.id } });
-      return moveRound(t, a, courier, {}, seller.id);
-    });
-    assert.deepEqual(moved, [b.id]);
-    assert.equal((await prisma.order.findUniqueOrThrow({ where: { id: b.id } })).courierId, courier.id);
-    // Un livreur de la boutique ne prend que sa boutique, qui sort de la tournée.
-    const own = await prisma.courier.create({
-      data: { name: `${tag} maison`, phone: "+243970000006", shopId: shop.id, lat: KIN.lat, lng: KIN.lng },
-    });
-    const current = await prisma.order.findUniqueOrThrow({ where: { id: a.id } });
-    const alone = await tx(async (t) => {
-      await t.order.update({ where: { id: a.id }, data: { courierId: own.id } });
-      return moveRound(t, current, own, {}, seller.id);
-    });
-    assert.deepEqual(alone, []);
-    assert.equal((await prisma.order.findUniqueOrThrow({ where: { id: a.id } })).roundId, null);
-    assert.equal((await prisma.order.findUniqueOrThrow({ where: { id: b.id } })).courierId, courier.id);
-    await prisma.courier.updateMany({ where: { id: { in: [spare.id, own.id] } }, data: { isAvailable: false } });
+  await step("30. Retard trop long pour le client : deux missions, deux livreurs", async () => {
+    process.env.DELIVERY_MAX_DETOUR_MIN = "0";
+    try {
+      const { missions, a, b } = await buyCart();
+      assert.equal(missions.length, 2);
+      assert.notEqual(a.missionId, b.missionId);
+      assert.notEqual(a.courierId, b.courierId);
+    } finally {
+      delete process.env.DELIVERY_MAX_DETOUR_MIN;
+    }
   });
 
-  await step("31. Tournée : une boutique annule, sa part du frais est rendue, l'autre reste", async () => {
-    const { a, b } = await buyRound();
+  await step("31. Colis trop lourd pour le véhicule : ce livreur n'est pas proposé", async () => {
+    await prisma.courier.update({ where: { id: atA.courierId }, data: { maxWeightGrams: 500, vehicleType: "VELO" } });
+    try {
+      const [mission] = await planMissions({ ...kinCart, shopIds: [shop.id], weights: { [shop.id]: 2000 } });
+      assert.ok(mission);
+      assert.notEqual(mission.courier?.courier.id, atA.courierId);
+    } finally {
+      await prisma.courier.update({ where: { id: atA.courierId }, data: { maxWeightGrams: null } });
+    }
+  });
+
+  await step("32. Refus : un autre livreur reprend la mission, l'historique le garde", async () => {
+    const { a, b } = await buyCart();
+    const missionId = a.missionId!;
+    const first = a.courierId!;
+    const result = await refuseMission(accounts.get(first)!, missionId);
+    assert.ok(result.reassigned);
+    const [newA, newB] = [await reload(a.id), await reload(b.id)];
+    const second = newA.courierId!;
+    assert.notEqual(second, first);
+    assert.equal(newB.courierId, second, "les deux boutiques suivent");
+    const turns = await prisma.missionAssignment.findMany({ where: { missionId }, orderBy: { startedAt: "asc" } });
+    assert.deepEqual(turns.map((turn) => [turn.courierId, turn.endReason]), [[first, "REFUSED"], [second, null]]);
+    await assert.rejects(() => refuseMission(accounts.get(first)!, missionId), /introuvable/);
+    await acceptMission(accounts.get(second)!, missionId);
+    assert.ok((await prisma.deliveryMission.findUniqueOrThrow({ where: { id: missionId } })).acceptedAt);
+  });
+
+  await step("33. Transfert après retrait : le colis change de mains au scan du second livreur", async () => {
+    const { a, b, checkoutId } = await buyCart();
+    const missionId = a.missionId!;
+    const first = a.courierId!;
+    const other = first === atA.courierId ? atB : atA;
+    const labelA = await labelOf(a.id);
+    const labelB = await labelOf(b.id);
+    const scanA = parcelQrPayload(labelA.token);
+    await scanParcel({ userId: accounts.get(first)!, scan: scanA, confirm: true });
+    await transferMission({ missionId, courierId: other.courierId, actorUserId: seller.id });
+    assert.equal((await reload(a.id)).courierId, first, "le colis parti reste au premier");
+    assert.equal((await reload(b.id)).courierId, other.courierId, "le colis en boutique change tout de suite");
+    await assert.rejects(
+      () => scanParcel({ userId: accounts.get(first)!, scan: parcelQrPayload(labelB.token), confirm: true }),
+      /pas attribué/,
+    );
+    const view = await checkoutTracking(buyer.id, checkoutId);
+    assert.equal(view.missions.length, 1);
+    assert.equal(view.missions[0]!.parcels, 2);
+    assert.equal(view.missions[0]!.collected, 1);
+    assert.ok(view.missions[0]!.transferPending);
+    assert.equal(view.missions[0]!.history.length, 2);
+    assert.equal((await checkoutTracking(seller.id, checkoutId)).missions.length, 0, "à l'acheteur seul");
+    await scanParcel({ userId: accounts.get(other.courierId)!, scan: scanA, confirm: true });
+    assert.equal((await reload(a.id)).courierId, other.courierId);
+    assert.ok(!(await checkoutTracking(buyer.id, checkoutId)).missions[0]!.transferPending);
+  });
+
+  await step("34. Une boutique annule : sa part du frais est rendue, l'autre reste", async () => {
+    const { a, b } = await buyCart();
     const before = await usd(buyer.id);
     await tx((t) => cancelOrderByVendor(t, seller.id, a.id, "OUT_OF_STOCK"));
     // Le motif « rupture » retire l'article de la vente : remis pour la suite.
     await prisma.product.update({ where: { id: a.productId }, data: { quantity: 100, status: "ACTIVE" } });
     assert.equal((await usd(buyer.id)) - before, a.totalCents, "article et sa part de transport");
-    const other = await prisma.order.findUniqueOrThrow({ where: { id: b.id } });
+    const other = await reload(b.id);
     assert.equal(other.shippingCents, b.shippingCents);
     assert.equal(other.courierId, b.courierId);
   });
 
-  await step("32. Tournée : la relance rend la seconde boutique au même livreur", async () => {
-    const { a, b } = await buyRound();
+  await step("35. La relance rend la commande sans livreur à celui de sa mission", async () => {
+    const { a, b } = await buyCart();
     await prisma.order.update({
       where: { id: b.id },
       data: { courierId: null, status: "PAID", deliveryLat: KIN.lat, deliveryLng: KIN.lng },
     });
     await runCourierRetryJob({ now: new Date(Date.now() + 10 * 60_000), limit: 200 });
-    assert.equal((await prisma.order.findUniqueOrThrow({ where: { id: b.id } })).courierId, a.courierId);
+    assert.equal((await reload(b.id)).courierId, a.courierId);
+  });
+
+  await step("36. Devise : le frais est converti ; un article en échec n'est pas « terminé »", async () => {
+    assert.equal(deliveryCents(200, "USD"), 200);
+    assert.equal(deliveryCents(200, "CDF", { fxCdfPerUsd: 2800 }), 560_000);
+    assert.equal(checkoutProgress([{ status: "DELIVERED" }, { status: "FAILED" }]).status, "PARTIAL");
+  });
+
+  // ─── Collecte entre boutiques, envoi vers une autre ville ──────────
+  await prisma.transportRate.updateMany({
+    where: { mode: "BUS", route: { fromCityId: KIN.id, toCityId: LUB.id } },
+    data: { minCents: 2000 },
+  });
+  const toLub = {
+    fulfillmentType: "DELIVERY" as const,
+    deliveryCityId: LUB.id,
+    deliveryCity: "Lubumbashi",
+    deliveryAddress: "Lubumbashi, adresse de test",
+    contactPhone: "+243970000001",
+    transportMode: "BUS" as const,
+  };
+  const lubCart = (groupTransport: boolean) =>
+    planCart({
+      items: [
+        { quantity: 1, product: { shopId: shop.id, weightGrams: 2000 } },
+        { quantity: 1, product: { shopId: otherShop.id, weightGrams: null } },
+      ],
+      to: { cityId: LUB.id, city: "Lubumbashi" },
+      transportMode: "BUS",
+      strict: true,
+      groupTransport,
+    });
+  const buyGrouped = async () => {
+    const plan = (await lubCart(true)).collects[0]!;
+    assert.ok(plan, "collecte proposée");
+    const checkoutId = `c_col_${Math.random().toString(36).slice(2, 10)}`;
+    const before = await usd(buyer.id);
+    const done = await tx(async (t) => {
+      const first = await purchaseProduct(t, buyer.id, heavy.id, toLub, { checkoutId });
+      const second = await purchaseProduct(t, buyer.id, otherArticle.id, toLub, { checkoutId });
+      const orderIds = [first.order.id, second.order.id];
+      const lead = await t.shop.findUniqueOrThrow({ where: { id: plan.lead.shopId } });
+      const fee = await createCollectRun(t, plan, { buyerId: buyer.id, currency: "USD", shop: lead, orderIds });
+      await recordCheckout(t, { checkoutId, buyerId: buyer.id, orderIds, fulfillmentType: "DELIVERY" });
+      return { orderIds, fee };
+    });
+    const orders = await prisma.order.findMany({
+      where: { id: { in: done.orderIds } },
+      include: { handover: { include: { shipment: true } } },
+    });
+    const member = orders.find((row) => row.shopId !== plan.lead.shopId)!;
+    const lead = orders.find((row) => row.shopId === plan.lead.shopId)!;
+    return { plan, checkoutId, before, fee: done.fee, orders, member, lead };
+  };
+
+  await step("37. Deux boutiques vers une autre ville : une collecte, payée une fois, versée quand tout est reçu", async () => {
+    await prisma.courier.updateMany({ where: { id: { in: [atA.courierId, atB.courierId] } }, data: { isAvailable: true } });
+    assert.equal((await lubCart(false)).collects.length, 0, "ancien client : rien de nouveau débité");
+    const { plan, checkoutId, before, fee, orders, member, lead } = await buyGrouped();
+    assert.ok(fee > 0);
+    const spent = orders.reduce((sum, row) => sum + row.totalCents, 0) + fee;
+    assert.equal(before - (await usd(buyer.id)), spent);
+    assert.equal(member.handover!.shipment!.leadId, lead.handover!.shipment!.id);
+    const mission = await prisma.deliveryMission.findUniqueOrThrow({ where: { id: plan.id } });
+    assert.equal(mission.kind, "COLLECT");
+    assert.equal(mission.checkoutId, checkoutId);
+    const label = await labelOf(member.id);
+    const scan = parcelQrPayload(label.token);
+    await assert.rejects(() => receiveCollected({ userId: seller.id, scan }), /pas encore scanné/);
+    await scanParcel({ userId: accounts.get(mission.courierId!)!, scan, confirm: true });
+    const received = await receiveCollected({ userId: seller.id, scan });
+    assert.ok(received.complete, "collecte versée");
+    assert.ok((await prisma.deliveryMission.findUniqueOrThrow({ where: { id: plan.id } })).releasedAt);
+    await assert.rejects(() => receiveCollected({ userId: seller.id, scan }), /déjà enregistré/);
+    const view = await checkoutTracking(buyer.id, checkoutId);
+    assert.equal(view.missions[0]!.kind, "COLLECT");
+    assert.equal(view.missions[0]!.status, "COMPLETED");
+    assert.equal(view.shipments.length, 2);
+  });
+
+  await step("38. Collecte annulée avant le retrait : ses frais sont rendus avec l'article", async () => {
+    const { plan, fee, member } = await buyGrouped();
+    const before = await usd(buyer.id);
+    await tx((t) => cancelOrderByVendor(t, seller.id, member.id, "OUT_OF_STOCK"));
+    await prisma.product.update({ where: { id: member.productId }, data: { quantity: 100, status: "ACTIVE" } });
+    assert.ok((await prisma.deliveryMission.findUniqueOrThrow({ where: { id: plan.id } })).refundedAt);
+    assert.equal((await usd(buyer.id)) - before, member.totalCents + fee);
+  });
+
+  // ─── Plusieurs sociétés : tour de rôle selon la zone ───────────────
+  const gombeZone = await prisma.deliveryZone.findUniqueOrThrow({
+    where: { cityId_commune: { cityId: KIN.id, commune: "Gombe" } },
+  });
+  const rivals: { id: string; courierId: string }[] = [];
+  const inZone = async (courierId: string) =>
+    prisma.courierZone.create({ data: { courierId, zoneId: gombeZone.id } });
+  const takenBy = async (buyerId: string) =>
+    (await tx((t) => purchaseProduct(t, buyerId, heavy.id, delivery))).order;
+
+  await step("39. Trois sociétés dans la zone : les courses tournent ; hors zone et trop loin attendent", async () => {
+    await prisma.courier.updateMany({ data: { isAvailable: false } });
+    for (const [i, name] of ["tour-1", "tour-2", "tour-3"].entries()) {
+      const c = await withAccount(name, KIN.lat + 0.001 * i);
+      await inZone(c.courierId);
+      rivals.push(c);
+    }
+    const outside = await withAccount("hors-zone", KIN.lat);
+    const remote = await withAccount("tres-loin", KIN.lat + 0.2);
+    await inZone(remote.courierId);
+    const got: (string | null)[] = [];
+    for (let i = 0; i < 6; i += 1) got.push((await takenBy(buyer.id)).courierId);
+    assert.deepEqual(
+      rivals.map((c) => got.filter((id) => id === c.courierId).length),
+      [2, 2, 2],
+    );
+    assert.ok(!got.includes(outside.courierId) && !got.includes(remote.courierId));
+  });
+
+  await step("40. La société annoncée reste la même jusqu'au paiement, puis le tour reprend", async () => {
+    const quoted = await quoteShipping({
+      shopId: shop.id,
+      cityId: KIN.id,
+      city: "Kinshasa",
+      commune: "Gombe",
+      buyerId: buyer.id,
+      holdPrice: true,
+    });
+    const other = await mkUser("client2", 100_000);
+    assert.equal((await takenBy(other.id)).deliveryCompanyId, quoted.deliveryCompanyId, "c'était son tour");
+    assert.equal((await takenBy(buyer.id)).deliveryCompanyId, quoted.deliveryCompanyId, "prix annoncé gardé");
+    assert.equal(await prisma.deliveryQuoteHold.count({ where: { buyerId: buyer.id, shopId: shop.id } }), 0);
   });
 
   const failed = results.filter((r) => !r.ok);

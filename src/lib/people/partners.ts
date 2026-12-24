@@ -6,6 +6,7 @@
  * Rien n'est supprimé : retirer un livreur ne touche ni son compte ni ses
  * courses ; terminer un partenariat garde livreurs et historique.
  */
+import { MAX_WEIGHT_GRAMS, VEHICLE_TYPES } from "@/lib/delivery/vehicle";
 import { z } from "zod";
 import {
   afterAccountCreated,
@@ -127,6 +128,9 @@ export const addCourierSchema = z
     zoneId: z.string().trim().max(40).nullish(),
     /** Une ou plusieurs zones ; la première est la zone principale. */
     zoneIds: zoneIdsSchema.optional(),
+    vehicleType: z.enum(VEHICLE_TYPES).nullish(),
+    /** Charge maximale ; vide : sans limite connue. */
+    maxWeightGrams: z.number().int().min(100).max(MAX_WEIGHT_GRAMS).nullish(),
     /** Rattacher un livreur indépendant déjà inscrit avec ce numéro. */
     attachExisting: z.boolean().optional(),
   })
@@ -143,6 +147,9 @@ export const updateCourierSchema = z
     zoneId: z.string().trim().max(40).nullable(),
     zoneIds: zoneIdsSchema,
     isAvailable: z.boolean(),
+    vehicleType: z.enum(VEHICLE_TYPES).nullish(),
+    /** Charge maximale ; vide : sans limite connue. */
+    maxWeightGrams: z.number().int().min(100).max(MAX_WEIGHT_GRAMS).nullish(),
   })
   .strict()
   .partial();
@@ -493,6 +500,8 @@ export async function addPartnerCourier(
         zoneId: zone?.id ?? null,
         lat: zone?.centerLat ?? DEFAULT_POSITION.lat,
         lng: zone?.centerLng ?? DEFAULT_POSITION.lng,
+        vehicleType: input.vehicleType ?? null,
+        maxWeightGrams: input.maxWeightGrams ?? null,
         companyId,
         isAvailable: true,
       },

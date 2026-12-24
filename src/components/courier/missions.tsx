@@ -1,0 +1,178 @@
+"use client";
+
+/** Missions, collectes entre boutiques et colis à reprendre : au-dessus des courses. */
+import { useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { fetchJson } from "@/lib/fetch-json";
+import { qrSvgMarkup } from "@/lib/qr-svg";
+import { cn, formatMoney } from "@/lib/utils";
+
+export type CourierMission = {
+  id: string;
+  reference: string;
+  statusLabel: string;
+  jobIds: string[];
+  shops: string[];
+  canAccept: boolean;
+  canRefuse: boolean;
+};
+
+export type CourierCollect = {
+  id: string;
+  reference: string;
+  statusLabel: string;
+  gainCents: number;
+  currency: string;
+  qrPayload: string | null;
+  stops: { shopId: string; name: string; lat: number; lng: number; deposit: boolean; parcels: number; ready: number; collected: number }[];
+  canAccept: boolean;
+  canRefuse: boolean;
+};
+
+export type CourierTransfer = {
+  orderId: string;
+  title: string;
+  shop: string;
+  from: string;
+  phone: string | null;
+  lat: number | null;
+  lng: number | null;
+};
+
+const CARD = "space-y-2 rounded-2xl border border-[rgba(127,127,140,0.22)] bg-card p-4 text-sm";
+const mapUrl = (lat: number, lng: number) =>
+  `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
+
+/** Accepter ou refuser, pour toute la mission. */
+function Decision({ id, canAccept, canRefuse, onDone }: { id: string; canAccept: boolean; canRefuse: boolean; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  async function send(action: "accept" | "refuse") {
+    if (action === "refuse" && !window.confirm("Refuser cette mission ? Elle sera confiée à un autre livreur.")) return;
+    setBusy(true);
+    const { res, data } = await fetchJson<{ error?: string }>(`/api/courier/missions/${id}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    setBusy(false);
+    if (!res.ok) return void toast.error(data?.error ?? "Action impossible");
+    toast.success(action === "accept" ? "Mission acceptée" : "Mission refusée");
+    onDone();
+  }
+  if (!canAccept && !canRefuse) return null;
+  return (
+    <div className="flex gap-2">
+      {canAccept ? (
+        <Button className="min-h-11 flex-1" disabled={busy} onClick={() => void send("accept")}>
+          Accepter
+        </Button>
+      ) : null}
+      {canRefuse ? (
+        <Button variant="outline" className="min-h-11 flex-1" disabled={busy} onClick={() => void send("refuse")}>
+          Refuser
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+export function MissionCard({ mission, onDone }: { mission: CourierMission; onDone: () => void }) {
+  return (
+    <div className={CARD}>
+      <p className="font-heading text-base font-extrabold">Mission {mission.reference}</p>
+      <p className="text-muted-foreground">
+        {mission.statusLabel} · {mission.shops.join(" → ")} → client
+      </p>
+      <Decision id={mission.id} canAccept={mission.canAccept} canRefuse={mission.canRefuse} onDone={onDone} />
+    </div>
+  );
+}
+
+export function CollectCard({
+  collect,
+  paidToCompany,
+  onScan,
+  onDone,
+}: {
+  collect: CourierCollect;
+  paidToCompany: boolean;
+  onScan: () => void;
+  onDone: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const next =
+    collect.stops.find((stop) => !stop.deposit && stop.collected < stop.parcels) ?? collect.stops.find((stop) => stop.deposit);
+  return (
+    <div className={CARD}>
+      <p className="font-heading text-base font-extrabold">Collecte {collect.reference}</p>
+      <p className="text-muted-foreground">
+        {collect.statusLabel}
+        {paidToCompany ? "" : ` · Gain ${formatMoney(collect.gainCents, collect.currency)}`}
+      </p>
+      <ul className="space-y-1">
+        {collect.stops.map((stop) => (
+          <li
+            key={stop.shopId}
+            className={cn(!stop.deposit && stop.collected === stop.parcels ? "text-trust" : "text-muted-foreground")}
+          >
+            {stop.deposit
+              ? `Puis tout déposer chez ${stop.name}`
+              : `${stop.name} · ${stop.collected}/${stop.parcels} colis pris${stop.ready < stop.parcels ? " · pas encore prêt" : ""}`}
+          </li>
+        ))}
+      </ul>
+      <Decision id={collect.id} canAccept={collect.canAccept} canRefuse={collect.canRefuse} onDone={onDone} />
+      <div className="flex flex-wrap gap-2">
+        <Button className="min-h-11 flex-1" onClick={onScan}>
+          Scanner un colis
+        </Button>
+        {next ? (
+          <a className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-border font-medium" href={mapUrl(next.lat, next.lng)} target="_blank" rel="noreferrer">
+            Itinéraire
+          </a>
+        ) : null}
+        {collect.qrPayload ? (
+          <Button variant="outline" className="min-h-11 flex-1" onClick={() => setOpen((on) => !on)}>
+            {open ? "Masquer mon QR" : "Mon QR (boutique)"}
+          </Button>
+        ) : null}
+      </div>
+      {open && collect.qrPayload ? (
+        <div
+          role="img"
+          aria-label="QR de collecte"
+          className="mx-auto w-fit overflow-hidden rounded-xl"
+          dangerouslySetInnerHTML={{ __html: qrSvgMarkup(collect.qrPayload, "220px") }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export function TransferCard({ transfer, onScan }: { transfer: CourierTransfer; onScan: () => void }) {
+  return (
+    <div className={CARD}>
+      <p className="font-heading text-base font-extrabold">Colis à reprendre</p>
+      <p className="text-muted-foreground">
+        {transfer.title} ({transfer.shop}) est chez {transfer.from}. Retrouvez-le et scannez l’étiquette : le colis passe
+        alors sous votre responsabilité.
+      </p>
+      <div className="flex gap-2">
+        <Button className="min-h-11 flex-1" onClick={onScan}>
+          Scanner
+        </Button>
+        {transfer.phone ? (
+          <a className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-border font-medium" href={`tel:${transfer.phone}`}>
+            Appeler
+          </a>
+        ) : null}
+        {transfer.lat != null && transfer.lng != null ? (
+          <a className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-border font-medium" href={mapUrl(transfer.lat, transfer.lng)} target="_blank" rel="noreferrer">
+            Itinéraire
+          </a>
+        ) : null}
+      </div>
+    </div>
+  );
+}

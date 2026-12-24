@@ -76,13 +76,13 @@ Au scan d'une collecte, en une transaction, le serveur vérifie : la signature d
 
 ShipShop prélève le même pourcentage dans tous les cas (`shippingFeeBps`). La grille se saisit dans l'espace de la société, onglet « Tarifs ». Les précommandes ShipDeal gardent le prix figé à la création de l'offre et n'imposent pas la société.
 
-**Tournée (décidée et faite).** Dès deux boutiques d'une même ville dans un panier (hors boutiques qui livrent elles-mêmes) : un seul livreur et un seul frais, calculé sur le trajet boutique 1 → boutique 2 → client (`lib/delivery/round.ts`, `Order.roundId`).
+**Tournée (remplacée par les missions, voir `multi-livreurs-plan.md`).** Dès deux boutiques d'une même ville dans un panier (hors boutiques qui livrent elles-mêmes) : un seul livreur et un seul frais, calculé sur le trajet boutique 1 → boutique 2 → client (`lib/delivery/round.ts`, `Order.roundId`).
 - Frais partagé à parts égales ; une boutique qui annule fait rembourser sa part, le livreur touche les parts restantes.
 - Jamais plus cher que la somme des livraisons séparées.
 - Si le prix monte entre l'affichage et le paiement, rien n'est débité (`expectedShippingCents`).
 - Changer le livreur d'une commande change toute la tournée ; un livreur de boutique ne prend que la sienne.
 
-**Défaut existant, non corrigé :** les tarifs sont en centimes USD mais sont ajoutés tels quels au prix des articles en CDF ou KW : la livraison y est très sous-facturée.
+**Devise (corrigé).** Les tarifs en centimes USD sont convertis dans la devise de l'article.
 
 **Commande principale (faite).** `Checkout` porte la référence `CMD-XXXX-XXXX` ; son identifiant est le numéro de paiement. Créée par le paiement panier ; les achats directs (hors panier) n'en ont pas. Reprise des anciens achats : `scripts/backfill-checkouts.ts` (à blanc sans `--apply`).
 

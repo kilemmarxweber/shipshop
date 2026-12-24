@@ -65,7 +65,8 @@ export async function GET(_req: Request, ctx: Ctx) {
     label: order.parcelLabel ? staffLabelView(order.parcelLabel) : null,
     canPrepare: !blocker,
     blocker: blocker?.code ?? null,
-    hasCourier: Boolean(order.courierId),
+    // Collecte entre boutiques : le livreur est celui de la mission.
+    hasCourier: Boolean(order.courierId || (order.collectMission && !order.collectMission.refundedAt && order.collectMission.courierId)),
     courierWithoutApp: Boolean(order.courierId && !order.courier?.userId),
     pickedUp: Boolean(order.courierPickedUpAt),
     returned: Boolean(order.returnedAt),

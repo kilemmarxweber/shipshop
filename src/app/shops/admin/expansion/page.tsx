@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Globe } from "lucide-react";
+import { Globe } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { PageLoader } from "@/components/page-loader";
@@ -56,12 +55,6 @@ export default function ExpansionPlaybookPage() {
   return (
     <div className="mx-auto max-w-lg space-y-4 px-4 py-5">
       <div>
-        <Link
-          href="/shops"
-          className="mb-2 inline-flex items-center gap-1 text-xs text-primary"
-        >
-          <ArrowLeft className="size-3" /> Boutiques
-        </Link>
         <h1 className="flex items-center gap-2 font-heading text-xl font-bold">
           <Globe className="size-5 text-primary" /> Expansion
         </h1>

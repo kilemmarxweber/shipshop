@@ -38,6 +38,11 @@ export async function recordCheckout(
   });
   const where = { id: { in: orderIds }, buyerId: input.buyerId };
   await tx.order.updateMany({ where, data: { checkoutId: id } });
+  // Les missions de livraison et de collecte de ce paiement.
+  await tx.deliveryMission.updateMany({
+    where: { buyerId: input.buyerId, OR: [{ orders: { some: where } }, { collectOrders: { some: where } }] },
+    data: { checkoutId: id },
+  });
   await tx.shopHandover.updateMany({
     where: { buyerId: input.buyerId, orders: { some: where } },
     data: { checkoutId: id },
@@ -45,7 +50,8 @@ export async function recordCheckout(
 }
 
 const DONE = new Set(["PICKED_UP", "DELIVERED"]);
-const DROPPED = new Set(["CANCELLED", "REFUNDED", "FAILED"]);
+// Un article en échec (FAILED) n'est ni reçu ni remboursé : il reste attendu.
+const DROPPED = new Set(["CANCELLED", "REFUNDED"]);
 
 /** Avancement global, calculé sur les articles encore attendus. */
 export function checkoutProgress(orders: { status: string }[]) {

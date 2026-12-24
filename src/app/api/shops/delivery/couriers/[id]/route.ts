@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { MAX_WEIGHT_GRAMS, VEHICLE_TYPES } from "@/lib/delivery/vehicle";
 import {
   canManageShopDelivery,
   courierManageAccess,
@@ -34,6 +35,8 @@ const patchSchema = z.object({
   firstName: z.string().max(80).optional(),
   lastName: z.string().max(80).optional(),
   postnom: z.string().max(80).optional(),
+  vehicleType: z.enum(VEHICLE_TYPES).optional().nullable(),
+  maxWeightGrams: z.number().int().min(100).max(MAX_WEIGHT_GRAMS).optional().nullable(),
   passportPhotoUrl: z.string().max(500).optional().nullable(),
   idFrontUrl: z.string().max(500).optional().nullable(),
   idBackUrl: z.string().max(500).optional().nullable(),
@@ -53,6 +56,8 @@ const PARTNER_FIELDS = new Set([
   "firstName",
   "lastName",
   "postnom",
+  "vehicleType",
+  "maxWeightGrams",
 ]);
 
 export async function PATCH(
@@ -136,6 +141,8 @@ export async function PATCH(
           ...(body.archivedReason !== undefined
             ? { archivedReason: body.archivedReason }
             : {}),
+          ...(body.vehicleType !== undefined ? { vehicleType: body.vehicleType } : {}),
+          ...(body.maxWeightGrams !== undefined ? { maxWeightGrams: body.maxWeightGrams } : {}),
           ...(body.companyId !== undefined ? { companyId: body.companyId } : {}),
           ...(body.userId !== undefined ? { userId: body.userId } : {}),
           ...(body.email !== undefined ? { email: body.email } : {}),

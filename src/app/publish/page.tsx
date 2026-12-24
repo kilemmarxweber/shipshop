@@ -1,9 +1,11 @@
 "use client";
 
+import { BackButton } from "@/components/back-button";
 import { usePageBack } from "@/components/back-nav-context";
 import { useI18n, type MessagePath } from "@/components/i18n-provider";
 import { EMPTY_ADDRESS, type AddressState } from "@/components/kinshasa-address-form";
-import { MediaUploader } from "@/components/media-uploader";
+import { MediaUploader, type MediaUploaderHandle } from "@/components/media-uploader";
+import { PublishStudio } from "@/components/publish-studio";
 import { ProductMeasuresFields } from "@/components/product-measures-fields";
 import { MyStorySheet } from "@/components/my-story-sheet";
 import { PageLoader } from "@/components/page-loader";
@@ -11,14 +13,7 @@ import {
     PublishMontage,
     type LocalMontageClip,
 } from "@/components/publish-montage";
-import { ShopPicker } from "@/components/shop-picker";
 import { Button } from "@/components/ui/button";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -43,11 +38,10 @@ import {
 import { APP_CURRENCIES, parseCurrency, type AppCurrency } from "@/lib/money";
 import {
     LOCAL_SOUNDTRACK_ID,
-    looksUnspecifiedMotions,
     normalizeMotions,
 } from "@/lib/montage";
 import { notifyNewListing } from "@/lib/new-listing-events";
-import { PRESET_COLORS, PRESET_SIZES, colorHex } from "@/lib/product-options";
+import { BED_SIZES, PRESET_COLORS, PRESET_SIZES, colorHex } from "@/lib/product-options";
 import { isPublicUploadPath } from "@/lib/upload-url";
 import { useAppConfig } from "@/lib/use-app-config";
 import { useRequireSession } from "@/lib/use-require-session";
@@ -59,20 +53,19 @@ import {
     Car,
     Check,
     ChevronDown,
-    ChevronRight,
     Clapperboard,
     Cpu,
     Dumbbell,
     Footprints,
+    BedDouble,
     Gamepad2,
     Home,
-    Music2,
-    PackagePlus,
+    ShoppingBag,
+    ArrowRight,
     Palette,
     Search,
     Shirt,
     Sparkles,
-  CircleDashed,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -118,6 +111,11 @@ type Shop = {
   owner?: { name: string } | null;
 };
 
+/* Mêmes surtitre et bouton principal que l'app. */
+const KICKER = "text-xs font-extrabold tracking-[1.2px] text-primary uppercase";
+const CTA =
+  "h-12 w-full rounded-full bg-gradient-to-r from-[#FF6600] to-[#FF7A00] font-extrabold text-black hover:brightness-110";
+
 function PublishInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -151,6 +149,7 @@ function PublishInner() {
   const [soundtrackId, setSoundtrackId] = useState<string | null>(null);
   const [soundtrackStartMs, setSoundtrackStartMs] = useState(0);
   const [localClip, setLocalClip] = useState<LocalMontageClip | null>(null);
+  const uploaderRef = useRef<MediaUploaderHandle>(null);
   const [montageOpen, setMontageOpen] = useState(false);
   const [storyOpen, setStoryOpen] = useState(false);
   const [imageMotions, setImageMotions] = useState<string[]>([]);
@@ -234,52 +233,33 @@ function PublishInner() {
 
   if (mode !== "sell") {
     return (
-      <div className="mx-auto max-w-lg px-4 pb-8 pt-4">
-        <h1 className="font-heading text-xl font-bold">
-          {t("wanted.publishChooser")}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {noShop
-            ? "Demandez ce que vous cherchez : les vendeurs vous répondent."
-            : "Vendez un article, ou demandez ce que vous cherchez — tout le monde voit les demandes."}
-        </p>
-        <div className="mt-6 grid gap-3">
-          {noShop ? null : (
-            <Link
-              href="/publish?mode=sell"
-              className="flex items-start gap-3 rounded-2xl border border-border bg-surface-2 p-4 transition hover:border-primary"
-            >
-              <span className="grid size-11 place-items-center rounded-xl bg-primary/15 text-primary">
-                <PackagePlus className="size-5" />
-              </span>
-              <span>
-                <span className="block font-heading font-bold">
-                  {t("wanted.publishSell")}
-                </span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">
-                  Vendre en vidéo — 3 gestes : vidéo, prix, poster
-                </span>
-              </span>
-            </Link>
-          )}
-          <Link
-            href="/wanted/new"
-            className="flex items-start gap-3 rounded-2xl border border-border bg-surface-2 p-4 transition hover:border-primary"
-          >
-            <span className="grid size-11 place-items-center rounded-xl bg-trust/15 text-trust">
-              <Search className="size-5" />
-            </span>
-            <span>
-              <span className="block font-heading font-bold">
-                {t("wanted.publishWanted")}
-              </span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">
-                Budget, neuf ou occasion — les vendeurs et clients vous
-                répondent
-              </span>
-            </span>
-          </Link>
+      <div className="tablet-grow mx-auto flex w-full max-w-lg flex-col gap-3.5 px-5 pt-6 pb-8">
+        <div className="mb-1 flex flex-col gap-2">
+          <p className={KICKER}>Publication</p>
+          <h1 className="text-[26px] leading-8 font-extrabold">
+            Que veux-tu publier ?
+          </h1>
+          <p className="text-sm leading-[22px] text-muted-foreground">
+            {noShop
+              ? "Demande ce que tu cherches : les vendeurs te répondent."
+              : "Publie un article, ou demande ce que tu cherches — tout le monde voit les demandes."}
+          </p>
         </div>
+        {noShop ? null : (
+          <ChoiceCard
+            href="/publish?mode=sell"
+            Icon={ShoppingBag}
+            title={t("wanted.publishSell")}
+            subtitle="Photos ou vidéos, son, prix — puis tu publies"
+          />
+        )}
+        <ChoiceCard
+          href="/wanted/new"
+          Icon={Search}
+          trust
+          title={t("wanted.publishWanted")}
+          subtitle="Budget, neuf ou occasion — les Business te répondent"
+        />
       </div>
     );
   }
@@ -478,19 +458,26 @@ function PublishInner() {
     }
   }
 
+  function changeImages(urls: string[]) {
+    setImages(urls);
+    setImageMotions(normalizeMotions(urls.length, imageMotions, appConfig.maxImages));
+  }
+
   const hasMontageSound = Boolean(soundtrackId || localClip);
-  const hasMontageMotion = !looksUnspecifiedMotions(imageMotions);
-  const montageReady = hasMontageSound || hasMontageMotion;
-  const canOpenMontage = images.length > 0 && !mediaBusy;
 
   return (
-    <div className="mx-auto max-w-lg px-4 pb-6 pt-0">
-      <div className="mb-6 flex gap-1.5">
+    <div className="tablet-grow mx-auto w-full max-w-lg px-5 pt-2 pb-6">
+      <BackButton
+        inline
+        fixed={false}
+        onBack={() => (step > 1 ? setStep(step - 1) : router.push("/publish"))}
+      />
+      <div className="mt-1 mb-4 flex gap-1.5">
         {[1, 2, 3].map((s) => (
           <div
             key={s}
             className={cn(
-              "h-1 flex-1 rounded-full",
+              "h-1.5 flex-1 rounded-full",
               s < step && "bg-trust",
               s === step && "bg-primary",
               s > step && "bg-surface-2",
@@ -500,105 +487,48 @@ function PublishInner() {
       </div>
 
       {step === 1 && (
-        <div className="space-y-4">
-          <p className="text-[10px] font-semibold tracking-widest text-muted-foreground uppercase">
-            Vidéo · 1/3
-          </p>
-          <h1 className="font-heading text-xl font-bold">Contenu d'article</h1>
-          <div className="space-y-2">
-            <Label>{t("publish.shop")}</Label>
-            <ShopPicker
-              shops={shops}
-              value={shopId}
-              hideWhenSingle={false}
-              onChange={(id) => {
-                setShopId(id);
-                const shop = shops.find((s) => s.id === id);
-                if (shop?.currency) setCurrency(parseCurrency(shop.currency));
-                if (shop) void applyShopLocation(shop);
-              }}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label>{t("publish.media")}</Label>
-            <MediaUploader
-              urls={images}
-              category={category}
-              onChange={(urls) => {
-                setImages(urls);
-                setImageMotions(
-                  normalizeMotions(
-                    urls.length,
-                    imageMotions,
-                    appConfig.maxImages,
-                  ),
-                );
-              }}
-              max={appConfig.maxImages}
-              onBusyChange={setMediaBusy}
-            />
-          </div>
-
-          <button
-            type="button"
-            disabled={!canOpenMontage}
-            onClick={() => {
-              if (!canOpenMontage) {
+        <>
+          <PublishStudio
+            shops={shops}
+            shopId={shopId}
+            onShopId={(id) => {
+              setShopId(id);
+              const shop = shops.find((s) => s.id === id);
+              if (shop?.currency) setCurrency(parseCurrency(shop.currency));
+              if (shop) void applyShopLocation(shop);
+            }}
+            images={images}
+            onImages={changeImages}
+            max={appConfig.maxImages}
+            busy={mediaBusy}
+            hasSound={hasMontageSound}
+            uploader={uploaderRef}
+            onBack={() => router.push("/publish")}
+            onMontage={() => {
+              if (images.length === 0 || mediaBusy) {
                 toast.message(t("montage.needMedia"));
                 return;
               }
               setMontageOpen(true);
             }}
-            className={cn(
-              "flex w-full items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition",
-              canOpenMontage
-                ? "border-border bg-surface hover:border-primary/40 hover:bg-surface-2 active:scale-[0.99]"
-                : "cursor-not-allowed border-border/60 bg-surface-2/50 opacity-70",
-              montageReady && "border-trust/35 bg-trust/5",
-            )}
+            onStory={() => {
+              if (!shopId) {
+                toast.message("Choisis d’abord une boutique");
+                return;
+              }
+              setStoryOpen(true);
+            }}
+            onNext={() => setStep(2)}
           >
-            <span
-              className={cn(
-                "grid size-11 shrink-0 place-items-center rounded-xl",
-                montageReady
-                  ? "bg-trust/15 text-trust"
-                  : "bg-primary/12 text-primary",
-              )}
-            >
-              <Clapperboard className="size-5" strokeWidth={1.75} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="text-sm font-semibold text-foreground">
-                {t("montage.title")}
-              </span>
-              <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">
-                {canOpenMontage
-                  ? t("montage.openHint")
-                  : t("montage.needMedia")}
-              </span>
-              {montageReady ? (
-                <span className="mt-1.5 flex flex-wrap gap-1.5">
-                  {hasMontageSound ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-trust/15 px-2 py-0.5 text-[10px] font-semibold text-trust">
-                      <Music2 className="size-3" />
-                      {t("montage.activeSound")}
-                    </span>
-                  ) : null}
-                  {hasMontageMotion ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                      <Sparkles className="size-3" />
-                      {t("montage.activeMotion")}
-                    </span>
-                  ) : null}
-                </span>
-              ) : null}
-            </span>
-            <ChevronRight
-              className="size-5 shrink-0 text-muted-foreground"
-              aria-hidden
+            <MediaUploader
+              ref={uploaderRef}
+              urls={images}
+              category={category}
+              onChange={changeImages}
+              max={appConfig.maxImages}
+              onBusyChange={setMediaBusy}
             />
-          </button>
+          </PublishStudio>
 
           <Sheet open={montageOpen} onOpenChange={setMontageOpen}>
             <SheetContent
@@ -653,28 +583,6 @@ function PublishInner() {
             </SheetContent>
           </Sheet>
 
-          <button
-            type="button"
-            onClick={() => {
-              if (!shopId) {
-                toast.message("Choisis d’abord une boutique");
-                return;
-              }
-              setStoryOpen(true);
-            }}
-            className="flex w-full items-center gap-3 rounded-2xl border border-border bg-surface px-3.5 py-3 text-left transition hover:border-primary/40 hover:bg-surface-2 active:scale-[0.99]"
-          >
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#FF7A1A]/15 text-[#FF7A1A]">
-              <CircleDashed className="size-5" strokeWidth={1.75} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="text-sm font-semibold text-foreground">Ma story</span>
-              <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">
-                Publier ces médias en story (72 h) ou voir la story active
-              </span>
-            </span>
-            <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-          </button>
           {activeShop ? (
             <MyStorySheet
               open={storyOpen}
@@ -686,138 +594,143 @@ function PublishInner() {
               mediaBusy={mediaBusy}
             />
           ) : null}
-
-          <Button
-            className="h-12 w-full font-bold"
-            disabled={!shopId || images.length === 0 || mediaBusy}
-            onClick={() => setStep(2)}
-          >
-            {mediaBusy ? "Upload en cours…" : "Suivant"}
-          </Button>
-        </div>
+        </>
       )}
 
       {step === 2 && (
         <div className="space-y-4">
-          <p className="text-[10px] font-semibold tracking-widest text-muted-foreground uppercase">
-            Prix · 2/3
-          </p>
+          <div>
+            <p className={KICKER}>Prix · 2/3</p>
+            <h1 className="mt-1 text-[26px] leading-8 font-extrabold">Prix &amp; détails</h1>
+          </div>
           <div className="space-y-2">
             <Label>{t("publish.titleProduct")}</Label>
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Nom d'article ou produit"
-              className="bg-surface-2"
+              className="h-12 rounded-2xl bg-surface-2"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label>Prix</Label>
-              <div className="flex h-11 items-center rounded-xl border border-border bg-surface-2 px-3">
-                <Input
-                  type="text"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  pattern="[0-9]*[.]?[0-9]{0,2}"
-                  value={price}
-                  onChange={(e) => setPrice(sanitizePriceInput(e.target.value))}
-                  onPaste={(e) => {
-                    e.preventDefault();
-                    const text = e.clipboardData.getData("text");
-                    setPrice(sanitizePriceInput(text));
-                  }}
-                  className="h-full border-0 bg-transparent px-0 font-heading text-lg font-bold shadow-none focus-visible:ring-0"
-                />
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    type="button"
-                    className="inline-flex shrink-0 items-center gap-0.5 rounded-lg px-1.5 py-1 text-sm font-bold text-primary transition hover:bg-primary/10"
-                    aria-label="Changer la devise"
-                  >
-                    {currency}
-                    <ChevronDown className="size-3.5 opacity-70" aria-hidden />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="min-w-28">
-                    {APP_CURRENCIES.map((code) => (
-                      <DropdownMenuItem
-                        key={code}
-                        onClick={() => {
-                          if (code === currency) return;
-                          setCurrency(code);
-                          setPrice("");
-                        }}
-                        className={cn(
-                          "justify-between font-bold",
-                          code === currency && "text-primary",
-                        )}
-                      >
-                        {code}
-                        {code === currency ? (
-                          <Check className="size-3.5" strokeWidth={2.5} />
-                        ) : null}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label>Qté</Label>
-              <Input
-                type="number"
-                min="1"
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                className="h-11 bg-surface-2 font-heading text-lg font-bold"
-              />
-            </div>
+          {/* Comme l'app : prix, devises et quantité sur la même ligne. */}
+          <div className="flex items-center gap-1.5">
+            <Input
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              pattern="[0-9]*[.]?[0-9]{0,2}"
+              value={price}
+              onChange={(e) => setPrice(sanitizePriceInput(e.target.value))}
+              onPaste={(e) => {
+                e.preventDefault();
+                const text = e.clipboardData.getData("text");
+                setPrice(sanitizePriceInput(text));
+              }}
+              placeholder="Prix"
+              aria-label="Prix"
+              className="h-12 min-w-0 flex-[1.2] rounded-2xl bg-surface-2 font-heading text-lg font-bold"
+            />
+            {APP_CURRENCIES.map((code) => (
+              <button
+                key={code}
+                type="button"
+                aria-pressed={code === currency}
+                onClick={() => {
+                  if (code === currency) return;
+                  setCurrency(code);
+                  setPrice("");
+                }}
+                className={cn(
+                  "h-12 shrink-0 rounded-xl border px-2.5 text-sm font-bold transition",
+                  code === currency
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-surface-2 text-muted-foreground hover:border-primary/40",
+                )}
+              >
+                {code}
+              </button>
+            ))}
+            <Input
+              type="number"
+              min="1"
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value)}
+              placeholder="Qté"
+              aria-label="Quantité"
+              className="h-12 min-w-20 flex-1 rounded-2xl bg-surface-2 text-center font-heading text-lg font-bold"
+            />
           </div>
 
-          <section className="space-y-2.5">
-            <div>
-              <Label className="text-sm font-semibold">
-                {t("publish.category")}
-              </Label>
-              <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground">
-                {t("publish.categoryHint")}
-              </p>
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {CATEGORIES.map((c) => {
+          {/* Même tiroir que les couleurs et tailles : la carte montre le choix. */}
+          <details className="group overflow-hidden rounded-2xl border border-border bg-surface transition hover:border-primary/30">
+            <summary className="flex cursor-pointer list-none items-center gap-3 px-3.5 py-3.5 marker:content-none [&::-webkit-details-marker]:hidden">
+              {CATEGORIES.filter((c) => c.id === category).map((c) => {
                 const Icon = CATEGORY_ICON[c.id] ?? Sparkles;
-                const selected = category === c.id;
                 return (
-                  <button
+                  <span
                     key={c.id}
-                    type="button"
-                    onClick={() => setCategory(c.id)}
-                    className={cn(
-                      "group relative flex flex-col items-start gap-2 overflow-hidden rounded-2xl border p-3 text-left transition active:scale-[0.98]",
-                      selected
-                        ? "border-primary/50 bg-primary/10 ring-2 ring-primary/35"
-                        : "border-border bg-surface hover:border-primary/35 hover:bg-surface-2",
-                    )}
+                    className={cn("grid size-11 shrink-0 place-items-center rounded-xl text-white", c.fill)}
                   >
-                    <span
-                      className={cn(
-                        "grid size-10 place-items-center rounded-xl text-white",
-                        c.fill,
-                      )}
-                    >
-                      <Icon className="size-5" strokeWidth={1.75} />
-                    </span>
-                    <span className="text-[13px] font-semibold tracking-tight text-foreground">
-                      {t(`categories.${c.id}` as MessagePath)}
-                    </span>
-                    {selected ? (
-                      <span className="absolute top-2.5 right-2.5 size-2 rounded-full bg-primary" />
-                    ) : null}
-                  </button>
+                    <Icon className="size-5" strokeWidth={1.75} />
+                  </span>
                 );
               })}
+              <span className="min-w-0 flex-1 text-left">
+                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  {t("publish.category")}
+                  <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">
+                    {t(`categories.${category}` as MessagePath)}
+                  </span>
+                </span>
+                <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">
+                  {t("publish.categoryHint")}
+                </span>
+              </span>
+              <ChevronDown
+                className="size-5 shrink-0 text-muted-foreground transition group-open:rotate-180"
+                aria-hidden
+              />
+            </summary>
+            <div className="border-t border-border/70 px-3.5 py-4">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {CATEGORIES.map((c) => {
+                  const Icon = CATEGORY_ICON[c.id] ?? Sparkles;
+                  const selected = category === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={(e) => {
+                        setCategory(c.id);
+                        e.currentTarget.closest("details")?.removeAttribute("open");
+                      }}
+                      className={cn(
+                        "group relative flex flex-col items-start gap-2 overflow-hidden rounded-2xl border p-3 text-left transition active:scale-[0.98]",
+                        selected
+                          ? "border-primary/50 bg-primary/10 ring-2 ring-primary/35"
+                          : "border-border bg-surface hover:border-primary/35 hover:bg-surface-2",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "grid size-10 place-items-center rounded-xl text-white",
+                          c.fill,
+                        )}
+                      >
+                        <Icon className="size-5" strokeWidth={1.75} />
+                      </span>
+                      <span className="text-[13px] font-semibold tracking-tight text-foreground">
+                        {t(`categories.${c.id}` as MessagePath)}
+                      </span>
+                      {selected ? (
+                        <span className="absolute top-2.5 right-2.5 size-2 rounded-full bg-primary" />
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </section>
+          </details>
 
           <div className="rounded-2xl border border-border bg-surface p-3.5">
             <ProductMeasuresFields
@@ -1009,6 +922,34 @@ function PublishInner() {
                     })}
                   </div>
                 </div>
+
+                <div className="space-y-2">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                    <BedDouble className="size-3.5" strokeWidth={2} />
+                    {t("publish.sizesBed")}
+                  </p>
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                    {BED_SIZES.map((s) => {
+                      const selected = sizes.includes(s);
+                      return (
+                        <button
+                          key={s}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => toggleSize(s)}
+                          className={cn(
+                            "flex h-10 items-center justify-center rounded-xl border text-[12px] font-bold transition active:scale-[0.97]",
+                            selected
+                              ? "border-primary bg-primary text-white shadow-sm"
+                              : "border-border bg-surface-2 text-foreground hover:border-primary/40 hover:bg-surface",
+                          )}
+                        >
+                          {s.replace(" cm", "")}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </section>
 
               <div className="space-y-2">
@@ -1027,16 +968,9 @@ function PublishInner() {
               </div>
             </div>
           </details>
-          <div className="flex gap-2">
+          <div>
             <Button
-              variant="secondary"
-              className="flex-1"
-              onClick={() => setStep(1)}
-            >
-              Retour
-            </Button>
-            <Button
-              className="flex-[2] font-bold"
+              className={CTA}
               disabled={!price || !title.trim()}
               onClick={() => {
                 const invalid = measuresError(measures);
@@ -1052,14 +986,14 @@ function PublishInner() {
 
       {step === 3 && (
         <div className="space-y-4">
-          <p className="text-[10px] font-semibold tracking-widest text-muted-foreground uppercase">
-            Poster · 3/3
-          </p>
-          <h1 className="font-heading text-xl font-bold">Poster</h1>
+          <div>
+            <p className={KICKER}>Poster · 3/3</p>
+            <h1 className="mt-1 text-[26px] leading-8 font-extrabold">Poster</h1>
+          </div>
           <div className="rounded-2xl border border-border bg-surface p-4">
             <p className="font-semibold">{title}</p>
             <p className="mt-1 font-heading text-2xl font-bold text-trust">
-              {price}$ · stock {quantity}
+              {price} {currency} · stock {quantity}
             </p>
             <p className="mt-2 text-sm text-muted-foreground">
               {category} · {composeAddress(address)} · {images.length || 0}{" "}
@@ -1088,7 +1022,7 @@ function PublishInner() {
               </p>
             )}
             {description && (
-              <p className="mt-3 text-sm text-white/80">{description}</p>
+              <p className="mt-3 text-sm text-muted-foreground">{description}</p>
             )}
           </div>
           <div className="rounded-xl border border-trust/30 bg-trust/10 p-3 text-xs text-trust">
@@ -1114,7 +1048,7 @@ function PublishInner() {
               </Button>
             </div>
             <Button
-              className="h-12 w-full bg-gradient-to-r from-trust to-[#00b377] font-bold"
+              className={CTA}
               disabled={loading || mediaBusy}
               onClick={() => saveProduct("ACTIVE")}
             >
@@ -1124,6 +1058,41 @@ function PublishInner() {
         </div>
       )}
     </div>
+  );
+}
+
+function ChoiceCard({
+  href,
+  Icon,
+  title,
+  subtitle,
+  trust = false,
+}: {
+  href: string;
+  Icon: LucideIcon;
+  title: string;
+  subtitle: string;
+  trust?: boolean;
+}) {
+  const tint = trust ? "bg-trust/15 text-trust" : "bg-primary/15 text-primary";
+  return (
+    <Link
+      href={href}
+      className="flex min-h-[76px] items-center gap-3.5 rounded-[20px] border border-border bg-card p-4 no-underline transition active:scale-[0.98]"
+    >
+      <span className={cn("grid size-[52px] shrink-0 place-items-center rounded-2xl", tint)}>
+        <Icon aria-hidden className="size-6" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-lg font-extrabold text-foreground">{title}</span>
+        <span className="mt-1 block text-[13px] leading-[18px] text-muted-foreground">
+          {subtitle}
+        </span>
+      </span>
+      <span className={cn("grid size-8 shrink-0 place-items-center rounded-full", tint)}>
+        <ArrowRight aria-hidden className="size-4" />
+      </span>
+    </Link>
   );
 }
 

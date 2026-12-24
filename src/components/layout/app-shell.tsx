@@ -19,7 +19,7 @@ import { loginHref } from "@/lib/safe-next";
 import { usePartnerAccount } from "@/lib/use-work-account";
 import { armFeedSoundUnlock, enableFeedSound } from "@/lib/try-play-media";
 import { cn } from "@/lib/utils";
-import {
+import { House,
     AlertTriangle,
     Bell,
     Building2,
@@ -33,7 +33,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { compactCount } from "@/lib/growth/challenge-look";
 
 const NAV = [
@@ -74,6 +74,18 @@ function PublishFab() {
       </span>
     </span>
   );
+}
+
+const TAB_ROOTS = new Set(["/", "/discover", "/publish", "/messages", "/cart"]);
+
+const TopBarContext = createContext<{
+  brand: React.ReactNode;
+  actions: React.ReactNode;
+} | null>(null);
+
+/** Logo et actions (cloche, profil) : l'Accueil les pose sur la vidéo. */
+export function useTopBar() {
+  return useContext(TopBarContext);
 }
 
 function BrandLabel({ name }: { name: string }) {
@@ -153,6 +165,7 @@ export function AppShell({
     "/publish",
     "/messages",
     "/cart",
+    "/ai-chat",
     ...(partner ? ["/profile", "/wallet"] : []),
   ]);
   const showBack = !hideChrome && !hideBackOn.has(pathname);
@@ -191,7 +204,7 @@ export function AppShell({
     ) {
       return;
     }
-    const unlockSound = href === "/";
+    const unlockSound = href === "/" || href === "/discover";
     if (unlockSound) enableFeedSound();
     if (pathname === href) {
       event.preventDefault();
@@ -204,33 +217,29 @@ export function AppShell({
     }
   }
 
-  return (
-    <BackNavProvider>
-      <div className="app-viewport">
-        <div className={cn("app-shell", liveRoom && "app-shell-live")}>
-          <PullToRefresh>
-            {!hideChrome && (
-              <header className="z-40 shrink-0 border-b border-border bg-background px-3 pb-1.5 pt-[max(0.65rem,env(safe-area-inset-top))] sm:px-4">
-                <div className="flex items-center justify-between gap-1.5">
-                  <Link
-                    href={homeHref}
-                    aria-label={appName}
-                    onClick={(event) => onChromeNav(event, homeHref)}
-                    className="flex min-w-0 items-center gap-1.5 md:gap-2"
-                  >
-                    <div className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-transparent">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src="/shipshop-fox.png"
-                        alt=""
-                        className="size-8 object-contain"
-                      />
-                    </div>
-                    <span className="font-heading truncate text-lg font-bold tracking-tight whitespace-nowrap">
-                      <BrandLabel name={appName} />
-                    </span>
-                  </Link>
-                  <div className="flex items-center justify-end gap-2">
+  /* Onglets principaux, profil et réglages : pas de barre du haut, comme dans l'app. */
+  const noTopBar =
+    TAB_ROOTS.has(pathname) || pathname.startsWith("/profile") || pathname === "/wanted/new";
+  const brand = (iconOnly: boolean) => (
+    <Link
+      href={homeHref}
+      aria-label={appName}
+      onClick={(event) => onChromeNav(event, homeHref)}
+      className="flex min-w-0 items-center gap-1.5 md:gap-2"
+    >
+      <div className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-transparent">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/shipshop-fox.png" alt="" className="size-8 object-contain" />
+      </div>
+      {iconOnly ? null : (
+        <span className="font-heading truncate text-lg font-bold tracking-tight whitespace-nowrap">
+          <BrandLabel name={appName} />
+        </span>
+      )}
+    </Link>
+  );
+  const actions = (
+    <>
                     {session ? (
                       <NotificationsBell
                         userId={userId}
@@ -272,6 +281,21 @@ export function AppShell({
                         <User className="size-4" />
                       )}
                     </Link>
+    </>
+  );
+
+  return (
+    <TopBarContext.Provider value={{ brand: brand(true), actions }}>
+    <BackNavProvider>
+      <div className="app-viewport">
+        <div className={cn("app-shell", liveRoom && "app-shell-live")}>
+          <PullToRefresh>
+            {!hideChrome && !noTopBar && (
+              <header className="z-40 shrink-0 border-b border-border bg-background px-3 pb-1.5 pt-[max(0.65rem,env(safe-area-inset-top))] sm:px-4">
+                <div className="flex items-center justify-between gap-1.5">
+                  {brand(false)}
+                  <div className="flex items-center justify-end gap-2">
+                    {actions}
                   </div>
                 </div>
               </header>
@@ -284,19 +308,28 @@ export function AppShell({
                 "app-main",
                 feedLayout && "app-main-feed",
                 pathname.startsWith("/shop/") && "app-main-shop-feed",
-                // Assistant : comme une discussion, la saisie reste visible en bas.
-                (pathname.startsWith("/messages/") || pathname === "/ai-chat") && "app-main-chat",
+                pathname.startsWith("/messages/") && "app-main-chat",
                 pathname.startsWith("/discover") && "app-main-discover",
                 liveRoom && "app-main-live",
                 !hideChrome &&
                   !feedLayout &&
                   "pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))]",
                 feedLayout && "pb-0",
+                noTopBar && !feedLayout && "pt-[env(safe-area-inset-top)]",
               )}
             >
               {showBack && (
-                <div className="sticky top-2 z-40 mt-2 shrink-0 px-4 pt-1">
+                <div className="sticky top-2 z-40 mt-2 flex shrink-0 items-center justify-between gap-3 px-4 pt-1">
                   <BackButton inline fixed={false} />
+                  {/* Suivi de commande : retour direct à l'accueil. */}
+                  {pathname.startsWith("/orders/") && !pathname.endsWith("/chat") ? (
+                    <Link
+                      href={homeHref}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-bold"
+                    >
+                      <House className="size-3.5" /> {t("nav.home")}
+                    </Link>
+                  ) : null}
                 </div>
               )}
               <div
@@ -353,8 +386,8 @@ export function AppShell({
                           "flex flex-col items-center overflow-visible pt-2.5 text-[11px] font-bold tabular-nums transition-colors duration-150",
                           isPublish && "justify-start pt-0",
                           active
-                            ? "text-white"
-                            : "text-white/50 hover:text-white/80",
+                            ? "text-primary"
+                            : "text-(--tabbar-inactive) hover:text-foreground",
                         )}
                       >
                         {isPublish ? (
@@ -416,5 +449,6 @@ export function AppShell({
         </div>
       </div>
     </BackNavProvider>
+    </TopBarContext.Provider>
   );
 }

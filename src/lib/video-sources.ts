@@ -7,6 +7,7 @@
  * Les vidéos affichées en même temps sont demandées en une seule requête.
  */
 import { useEffect, useState } from "react";
+import { dataSaverOn } from "@/lib/video-prefs";
 
 export type VideoSourceSet = {
   durationMs: number | null;
@@ -78,6 +79,7 @@ export function prefetchVideoSources(urls: (string | null | undefined)[]) {
 
 function wantsHigh() {
   if (typeof navigator === "undefined") return true;
+  if (dataSaverOn()) return false;
   const conn = (navigator as Navigator & {
     connection?: { effectiveType?: string; saveData?: boolean };
   }).connection;

@@ -1,15 +1,18 @@
 import type { FulfillmentType, Prisma, TransportMode } from "@/generated/prisma/client";
+import { randomUUID } from "node:crypto";
 import { composeAddress } from "@/lib/address";
 import { creditCompanyDelivery } from "@/lib/company-wallet/ledger";
 import { recordFunnelEvent } from "@/lib/commerce-funnel";
 import { findBestCourier, formatCourierAssignNote } from "@/lib/courier-match";
-import type { RoundOption } from "@/lib/delivery/round";
+import { attachOrderToMission, type MissionStop } from "@/lib/delivery/mission";
+import type { MissionOption } from "@/lib/delivery/mission-plan";
 import { buildHandoverQrPayload } from "@/lib/handover";
 import {
     APP_CURRENCIES,
     fromUsdCents,
     parseCurrency,
     shopFxRates,
+    deliveryCents,
     toUsdCents,
     usdCentsNeeded,
     walletCents,
@@ -101,8 +104,8 @@ export type PurchaseFulfillment = {
 export type PurchaseOpts = {
   handoverId?: string;
   skipShippingQuote?: boolean;
-  /** Boutique d'une tournée : prix, société et livreur déjà fixés pour tout le panier. */
-  round?: RoundOption;
+  /** Mission calculée pour tout le panier : prix, société et livreur déjà fixés. */
+  mission?: MissionOption;
   shippingCents?: number;
   attributedCreatorId?: string | null;
   checkoutId?: string;
@@ -363,7 +366,16 @@ export async function purchaseProduct(
   let deliveryLng = fulfillment.deliveryLng ?? null;
   let courierId: string | null = null;
   let deliveryCompanyId: string | null = null;
-  let roundId: string | null = null;
+  /** Article suivant du même colis : la mission du premier. */
+  let missionId: string | null = null;
+  /** Mission à créer avec cette commande (ou à compléter, si le panier l'a prévue). */
+  let mission: {
+    id: string;
+    cityId: string | null;
+    stops: MissionStop[];
+    distanceKm: number | null;
+    etaMinutes: number | null;
+  } | null = null;
   let courierDistanceKm: number | null = null;
   let etaMinutes: number | null = null;
   let etaAt: Date | null = null;
@@ -395,10 +407,11 @@ export async function purchaseProduct(
     });
     const plan = opts?.skipShippingQuote
       ? null
-      : opts?.round
-        ? { local: opts.round.quote, trip: null }
+      : opts?.mission
+        ? { local: opts.mission.quote, trip: null }
         : await planDelivery({
           shopId: product.shopId,
+          buyerId,
           cityId: fulfillment.deliveryCityId,
           city: deliveryCity,
           commune: deliveryCommune,
@@ -416,8 +429,11 @@ export async function purchaseProduct(
       distanceKm = plan.trip.distanceKm;
     } else if (plan?.local) {
       const quote = plan.local;
-      shippingCents = opts?.round ? opts.round.shippingCents : quote.shippingCents;
-      roundId = opts?.round?.id ?? null;
+      shippingCents = deliveryCents(
+        opts?.mission ? opts.mission.shippingUsdCents : quote.shippingCents,
+        product.currency,
+        product.shop,
+      );
       distanceKm = quote.distanceKm;
       zoneId = quote.zoneId;
       deliveryCityId = quote.cityId;
@@ -427,10 +443,10 @@ export async function purchaseProduct(
         deliveryCommune = quote.commune;
       }
 
-      deliveryCompanyId = opts?.round ? opts.round.companyId : (quote.deliveryCompanyId ?? null);
+      deliveryCompanyId = opts?.mission ? opts.mission.companyId : (quote.deliveryCompanyId ?? null);
 
       // Auto-livreur : plus proche + disponible, chez celui dont le tarif est facturé
-      const proposal = opts?.round ? opts.round.courier : await findBestCourier({
+      const proposal = opts?.mission ? opts.mission.courier : await findBestCourier({
         destLat: deliveryLat,
         destLng: deliveryLng,
         commune: deliveryCommune,
@@ -452,6 +468,15 @@ export async function purchaseProduct(
           proposal.reason,
         );
       }
+      mission = opts?.mission
+        ? opts.mission
+        : {
+            id: randomUUID(),
+            cityId: quote.cityId,
+            stops: [{ shopId: product.shopId, name: product.shop.name, lat: quote.shopLat, lng: quote.shopLng }],
+            distanceKm: quote.distanceKm,
+            etaMinutes,
+          };
     } else {
       // Article suivant du même colis : même zone, même livreur et même délai
       // que le premier. Le transport reste facturé une seule fois.
@@ -471,7 +496,7 @@ export async function purchaseProduct(
         distanceKm = sibling.distanceKm;
         courierId = sibling.courierId;
         deliveryCompanyId = sibling.deliveryCompanyId;
-        roundId = sibling.roundId;
+        missionId = sibling.missionId;
         courierDistanceKm = sibling.courierDistanceKm;
         etaMinutes = sibling.etaMinutes;
         etaAt = sibling.etaAt;
@@ -556,7 +581,7 @@ export async function purchaseProduct(
       zoneId,
       courierId,
       deliveryCompanyId,
-      roundId,
+      missionId,
       distanceKm,
       courierDistanceKm,
       etaMinutes,
@@ -605,6 +630,19 @@ export async function purchaseProduct(
     },
   });
 
+  if (mission) {
+    await attachOrderToMission(tx, {
+      orderId: order.id,
+      mission,
+      buyerId,
+      courier: order.courier ? { id: order.courier.id, name: order.courier.name } : null,
+      feeCents: shippingCents,
+      currency,
+    });
+    order.missionId = mission.id;
+    // Achat fait : la prochaine commande reprend le tour de rôle.
+    await tx.deliveryQuoteHold.deleteMany({ where: { buyerId, shopId: product.shopId } });
+  }
   if (trip) {
     await openShipment(tx, {
       handoverId: handover.id,

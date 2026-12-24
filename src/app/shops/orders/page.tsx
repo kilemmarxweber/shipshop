@@ -48,6 +48,8 @@ type Order = {
   saleFeeBps?: number;
   fulfillmentType: string;
   courierPickedUpAt?: string | null;
+  /** Collecte entre boutiques : un livreur porte ce colis à la boutique qui expédie. */
+  collectMissionId?: string | null;
   returnedAt?: string | null;
   deliveryCommune: string | null;
   deliveryAddress: string | null;
@@ -425,6 +427,21 @@ function VendorOrders({ scan }: { scan: boolean }) {
             >
               <QrCode className="size-3.5" />
               Remettre
+            </button>
+          ) : null}
+          {shipment && !closed && o.collectMissionId ? (
+            <button
+              type="button"
+              onClick={() =>
+                setLabelOrder({
+                  id: o.id,
+                  productTitle: o.product.title,
+                  shopName: shops?.find((shop) => shop.id === o.shopId)?.name,
+                })
+              }
+              className={cn(CHIP, "border-transparent bg-trust text-trust-foreground")}
+            >
+              Étiquette colis (collecte)
             </button>
           ) : null}
           {delivering ? (

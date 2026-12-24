@@ -256,10 +256,11 @@ function AiChat() {
 
   const topics = fromProduct || fromShop ? PRODUCT_TOPICS : QUICK_TOPICS;
 
+  // Toute la page défile (molette et doigt partout) ; seule la saisie reste en bas.
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-lg flex-1 flex-col px-3 pt-2 pb-3">
+    <div className="tablet-grow mx-auto flex w-full max-w-lg flex-1 flex-col px-3 pt-2">
       <header className="mb-2 flex items-center gap-2">
-        <BackButton fallbackHref="/" />
+        <BackButton inline fixed={false} fallbackHref="/" />
         {/* eslint-disable-next-line @next/next/no-img-element -- petite image locale */}
         <img src="/ai/robot.webp" alt="" className="size-10 shrink-0 rounded-full bg-card object-contain p-0.5" />
         <div className="min-w-0 flex-1">
@@ -281,7 +282,7 @@ function AiChat() {
         ) : null}
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-0.5" aria-live="polite">
+      <div className="flex-1" aria-live="polite">
         {empty ? (
           <div className="flex flex-col items-center px-1 pb-3 text-center">
             {/* eslint-disable-next-line @next/next/no-img-element -- petite image locale */}
@@ -436,11 +437,11 @@ function AiChat() {
             {busy ? <TypingDots /> : null}
           </div>
         )}
-        <div ref={bottomRef} />
       </div>
 
+      <div className="sticky bottom-0 z-20 bg-background pt-2 pb-3">
       <form
-        className="mt-2 flex items-center gap-2 rounded-full border border-border bg-card py-1.5 pr-1.5 pl-4"
+        className="flex items-center gap-2 rounded-full border border-border bg-card py-1.5 pr-1.5 pl-4"
         onSubmit={(e) => {
           e.preventDefault();
           void send(input);
@@ -465,6 +466,8 @@ function AiChat() {
           <Send className="size-4" />
         </button>
       </form>
+      </div>
+      <div ref={bottomRef} />
     </div>
   );
 }

@@ -64,6 +64,7 @@ import {
   Shield,
   Pencil,
   type LucideIcon,
+  ChartColumn,
 } from "lucide-react";
 import { notFound, useParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -355,6 +356,9 @@ export default function SettingsSectionPage() {
         return (
           <>
             <SettingsSection title="Admin plateforme">
+              {summary.isPlatformOwner ? (
+                <SettingsRow icon={ChartColumn} label="Rapport de la demande" href="/shops/admin/demand" />
+              ) : null}
               {ADMIN_LINKS.map(([href, label, icon]) => (
                 <SettingsRow key={href} icon={icon} label={label} href={href} />
               ))}

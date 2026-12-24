@@ -35,6 +35,8 @@ export type AccountSummary = {
   balance: string;
   kycStatus: KycStatus;
   isOwner: boolean;
+  /** Propriétaire seul (pas admin) : rapport de la demande. */
+  isPlatformOwner: boolean;
   isSeller: boolean;
   /** Livreur ou partenaire de livraison ; null : rôle inconnu. */
   work: WorkAccount | null;
@@ -57,7 +59,7 @@ async function readSummary(): Promise<AccountSummary> {
     fetchJson<{ wallet?: WalletBalances; displayCurrency?: string }>(
       "/api/wallet",
     ),
-    fetchJson<{ kyc?: { status?: KycStatus } | null; isOwner?: boolean }>(
+    fetchJson<{ kyc?: { status?: KycStatus } | null; isOwner?: boolean; isPlatformOwner?: boolean }>(
       "/api/kyc",
     ),
     fetchJson<{ badges?: BadgeRow[] }>("/api/growth/me"),
@@ -80,6 +82,7 @@ async function readSummary(): Promise<AccountSummary> {
     balance: formatMoney(cents, currency),
     kycStatus,
     isOwner,
+    isPlatformOwner: Boolean(kyc.data?.isPlatformOwner),
     isSeller: hasShop || kycStatus === "APPROVED" || isOwner,
     work,
     workOnly: Boolean(work?.role) && !hasShop,

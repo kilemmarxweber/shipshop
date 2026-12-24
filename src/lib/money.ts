@@ -138,6 +138,18 @@ export function fromUsdCents(
   return Math.max(0, usdCents) * rate;
 }
 
+/**
+ * Les grilles de livraison sont en centimes USD ; la commande est payée dans la
+ * monnaie de l'article, au taux de la boutique.
+ */
+export function deliveryCents(
+  usdCents: number,
+  currency: string | null | undefined,
+  shop?: { fxCdfPerUsd?: number | null; fxKwPerUsd?: number | null } | null,
+) {
+  return Math.round(fromUsdCents(usdCents, currency, shopFxRates(shop)));
+}
+
 export function convertCents(
   amountCents: number,
   from: string | null | undefined,

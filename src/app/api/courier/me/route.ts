@@ -12,6 +12,7 @@ import { getOrCreateWallet, getSession } from "@/lib/session";
 import { getBucketCents } from "@/lib/wallet-buckets";
 import { parseCurrency } from "@/lib/money";
 import { collectionsOf } from "@/lib/collect";
+import { courierMissions } from "@/lib/delivery/courier-missions";
 
 /**
  * Espace livreur : sa fiche, ses gains et ses courses en cours. Uniquement ce
@@ -44,9 +45,10 @@ export async function GET() {
     return NextResponse.json({ error: "Compte livreur introuvable" }, { status: 404 });
   }
 
-  const [wallet, feeBps, orders] = await Promise.all([
+  const [wallet, feeBps, assigned, orders] = await Promise.all([
     getOrCreateWallet(session.user.id),
     shippingFeeRate(),
+    courierMissions({ id: courier.id, companyId: courier.company?.id ?? null }),
     withDbRetry(() =>
       prisma.order.findMany({
         where: { courierId: courier.id, status: { in: [...ONGOING_STATUSES] } },
@@ -160,6 +162,9 @@ export async function GET() {
     },
     jobs,
     collections: collectionsOf(courier.id, orders),
+    missions: assigned.missions,
+    collects: assigned.collects,
+    transfers: assigned.transfers,
     wallet: { currency, courierCents: getBucketCents(wallet, "COURIER", currency) },
   });
 }

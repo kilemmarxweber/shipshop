@@ -49,6 +49,8 @@ type OrderIssue = {
 };
 
 type OrderDetail = {
+  /** Commande d'un panier à plusieurs boutiques : lien vers son suivi complet. */
+  checkoutId?: string | null;
   id: string;
   status: string;
   escrowReleasedAt?: string | null;
@@ -507,6 +509,14 @@ function OrderInner() {
         <OrderReceiptButton order={order} className="mt-4" />
       )}
 
+      {isBuyer && order.checkoutId ? (
+        <Link
+          href={`/orders/checkout/${order.checkoutId}`}
+          className="mb-4 block rounded-2xl border border-border bg-surface p-3 text-center text-xs font-semibold text-primary"
+        >
+          Suivi complet de la commande
+        </Link>
+      ) : null}
       {shipment ? <ShipmentCard shipment={shipment} onChanged={reloadOrder} /> : null}
 
       {/* Colis d'une autre ville : carte du livreur une fois le partenaire en route vers le client. */}

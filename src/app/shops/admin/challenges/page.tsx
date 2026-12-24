@@ -22,7 +22,6 @@ import {
 import { refreshGrowthSurface } from "@/lib/growth/use-growth-surface";
 import { cn, formatMoney } from "@/lib/utils";
 import {
-    ArrowLeft,
     ExternalLink,
     Package,
     Search,
@@ -776,12 +775,6 @@ export default function ChallengesAdminPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-5 px-4 py-5 pb-10 sm:px-6">
       <div>
-        <Link
-          href="/shops"
-          className="mb-2 inline-flex items-center gap-1 text-xs text-primary"
-        >
-          <ArrowLeft className="size-3" /> Boutiques
-        </Link>
         <h1 className="font-heading text-xl font-bold text-balance sm:text-2xl">
           Challenges
         </h1>

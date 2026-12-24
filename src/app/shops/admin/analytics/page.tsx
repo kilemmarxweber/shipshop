@@ -4,8 +4,7 @@ import { usePageBack } from "@/components/back-nav-context";
 import { PageLoader } from "@/components/page-loader";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
-import { ArrowLeft, FlaskConical, Trash2 } from "lucide-react";
-import Link from "next/link";
+import { FlaskConical, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 type Experiment = {
@@ -95,12 +94,6 @@ export default function AnalyticsAdminPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-6">
       <div className="flex items-center gap-3">
-        <Link
-          href="/shops"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
         <div>
           <h1 className="text-lg font-semibold">Analytics & Performance</h1>
           <p className="text-sm text-muted-foreground">

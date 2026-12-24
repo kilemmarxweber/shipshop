@@ -16,7 +16,9 @@ import { releaseShippingToCourier } from "@/lib/checkout";
 import { findBestCourier, formatCourierAssignNote } from "@/lib/courier-match";
 import { notifyCourierJob, notifyOrderEvent } from "@/lib/messaging/notify";
 import { companyRates } from "@/lib/shipping";
-import { roundCourier } from "@/lib/delivery/round";
+import { notifyCollectRun } from "@/lib/shipments/collect-run";
+import { followCourierChange, setMissionCourier } from "@/lib/delivery/mission";
+import { findMissionCourier, missionCourier, refusedBy } from "@/lib/delivery/mission-actions";
 import { prisma, withDbRetry } from "@/lib/prisma";
 
 /** Laisse le vendeur attribuer lui-même juste après le paiement. */
@@ -32,7 +34,8 @@ export async function runCourierRetryJob(opts: { limit?: number; now?: Date } = 
     prisma.order.findMany({
       where: {
         fulfillmentType: "DELIVERY",
-        status: "PAID",
+        // En préparation sans livreur : un refus peut arriver pendant que la boutique emballe.
+        status: { in: ["PAID", "FULFILLING"] },
         courierId: null,
         // Colis pour une autre ville : remis à un transporteur, pas à un livreur.
         NOT: { handover: { shipment: { isNot: null } } },
@@ -52,7 +55,8 @@ export async function runCourierRetryJob(opts: { limit?: number; now?: Date } = 
         shopId: true,
         zoneId: true,
         deliveryCompanyId: true,
-        roundId: true,
+        missionId: true,
+        status: true,
         deliveryLat: true,
         deliveryLng: true,
         deliveryCommune: true,
@@ -75,17 +79,18 @@ export async function runCourierRetryJob(opts: { limit?: number; now?: Date } = 
         shopId: order.shopId,
         zoneId: order.zoneId,
       };
-      // Tournée : d'abord le livreur qui a déjà les autres boutiques.
-      let best = order.roundId
-        ? await roundCourier({ ...request, id: order.id, roundId: order.roundId })
-        : null;
-      best ??= await findBestCourier({ ...request, companyId: order.deliveryCompanyId });
+      // Mission : d'abord le livreur qui a déjà les autres articles, jamais un qui l'a refusée.
+      const held = order.missionId ? await missionCourier(order.missionId, request) : null;
+      const excludeIds = held?.excludeIds;
+      let best =
+        held?.proposal ??
+        (await findBestCourier({ ...request, companyId: order.deliveryCompanyId, excludeIds }));
       // La société facturée n'a plus personne : ShipShop en prend une autre,
       // sans changer le prix déjà payé.
       let companyId = order.deliveryCompanyId;
       if (!best && companyId && order.deliveryCityId) {
         const rates = await companyRates(order.deliveryCityId);
-        best = await findBestCourier({ ...request, companyIds: rates.map((rate) => rate.companyId) });
+        best = await findBestCourier({ ...request, companyIds: rates.map((rate) => rate.companyId), excludeIds });
         companyId = best?.courier.companyId ?? companyId;
       }
       if (!best) {
@@ -95,11 +100,15 @@ export async function runCourierRetryJob(opts: { limit?: number; now?: Date } = 
       const note = `${formatCourierAssignNote(best.courier, best.eta, best.reason)} · nouvelle recherche automatique`;
       const done = await withDbRetry(() =>
         prisma.$transaction(async (tx) => {
+          const status = order.status === "FULFILLING" ? ("FULFILLING" as const) : ("ASSIGNED" as const);
           const claimed = await tx.order.updateMany({
-            where: { id: order.id, status: "PAID", courierId: null },
-            data: { deliveryCompanyId: companyId,
+            where: { id: order.id, status: order.status, courierId: null },
+            data: {
+              deliveryCompanyId: companyId,
               courierId: best.courier.id,
-              status: "ASSIGNED",
+              status,
+              deliveryStage: "ASSIGNED",
+              deliveryStageAt: new Date(),
               courierDistanceKm: best.eta.distanceKm,
               etaMinutes: best.eta.etaMinutes,
               etaAt: best.eta.etaAt,
@@ -107,8 +116,15 @@ export async function runCourierRetryJob(opts: { limit?: number; now?: Date } = 
           });
           if (claimed.count === 0) return false;
           await tx.deliveryEvent.create({
-            data: { orderId: order.id, status: "ASSIGNED", note, actorUserId: null },
+            data: { orderId: order.id, status, note, actorUserId: null },
           });
+          await followCourierChange(
+            tx,
+            { ...order, courierId: null },
+            best.courier,
+            { courierDistanceKm: best.eta.distanceKm, etaMinutes: best.eta.etaMinutes, etaAt: best.eta.etaAt },
+            null,
+          );
           const fresh = await tx.order.findUnique({
             where: { id: order.id },
             select: { escrowReleasedAt: true },
@@ -127,9 +143,63 @@ export async function runCourierRetryJob(opts: { limit?: number; now?: Date } = 
     }
   }
 
+  await retryCollectRuns(now);
+
   // Comme l'attribution manuelle : le client est prévenu, le livreur reçoit la course.
   await Promise.allSettled(
     assigned.flatMap((id) => [notifyOrderEvent(id, "COURIER_ASSIGNED"), notifyCourierJob(id)]),
   );
   return summary;
+}
+
+/** Collectes entre boutiques restées sans livreur (refus, personne de libre). */
+async function retryCollectRuns(now: Date) {
+  const waiting = await withDbRetry(() =>
+    prisma.deliveryMission.findMany({
+      where: {
+        kind: "COLLECT",
+        courierId: null,
+        releasedAt: null,
+        refundedAt: null,
+        createdAt: { gte: new Date(now.getTime() - COURIER_RETRY_MAX_AGE_MS) },
+      },
+      include: {
+        orders: true,
+        collectOrders: {
+          select: {
+            id: true,
+            shopId: true,
+            status: true,
+            courierId: true,
+            courierPickedUpAt: true,
+            returnedAt: true,
+            deliveryStage: true,
+            deliveryCompanyId: true,
+            deliveryCityId: true,
+            deliveryCommune: true,
+            deliveryLat: true,
+            deliveryLng: true,
+            zoneId: true,
+            zone: { select: { kind: true } },
+            parcelLabel: { select: { collectedAt: true } },
+          },
+        },
+        assignments: true,
+        courier: { select: { id: true, name: true, companyId: true } },
+      },
+      take: 10,
+    }),
+  );
+  for (const mission of waiting) {
+    try {
+      const { proposal } = await findMissionCourier({ ...mission, orders: [] }, refusedBy(mission.assignments));
+      if (!proposal) continue;
+      await prisma.$transaction((tx) =>
+        setMissionCourier(tx, mission.id, proposal.courier, "REASSIGNED", null),
+      );
+      await notifyCollectRun(mission.id);
+    } catch (error) {
+      console.error("[collect-retry]", mission.id, error);
+    }
+  }
 }

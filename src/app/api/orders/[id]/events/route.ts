@@ -9,10 +9,11 @@ import {
 import { notifyOrderEvent } from "@/lib/messaging/notify";
 import type { DeliveryEventKey } from "@/lib/messaging/templates";
 import { prisma, withDbRetry } from "@/lib/prisma";
-import { moveRound, roundCourier } from "@/lib/delivery/round";
+import { followCourierChange } from "@/lib/delivery/mission";
+import { missionCourier } from "@/lib/delivery/mission-actions";
 import { getSession } from "@/lib/session";
 import { hasShipment, SHIPMENT_ORDER_ERROR } from "@/lib/shipments/plan";
-import { canChangeCourier, COURIER_COMPANY_ERROR, courierAllowed, COURIER_LOCKED_ERROR } from "@/lib/delivery/reassign";
+import { canChangeCourier, COURIER_COMPANY_ERROR, SHARED_MISSION_ERROR, sharedMissionBlocked, courierAllowed, COURIER_LOCKED_ERROR } from "@/lib/delivery/reassign";
 import { canStaffShop } from "@/lib/shop-access";
 import { hideHandoverSecrets } from "@/lib/handover";
 
@@ -121,6 +122,7 @@ export async function POST(
         return refuse("Livreur indisponible");
       }
       if (!courierAllowed(order, courier)) return refuse(COURIER_COMPANY_ERROR);
+      if (await sharedMissionBlocked(session.user.id, order, courier)) return refuse(SHARED_MISSION_ERROR);
     }
 
     const needsCourier =
@@ -145,10 +147,10 @@ export async function POST(
         shopId: order.shopId,
         zoneId: order.zoneId,
       };
-      autoCourier = order.roundId
-        ? await roundCourier({ ...request, id: order.id, roundId: order.roundId })
-        : null;
-      autoCourier ??= await findBestCourier({ ...request, companyId: order.deliveryCompanyId });
+      const held = order.missionId ? await missionCourier(order.missionId, request) : null;
+      autoCourier =
+        held?.proposal ??
+        (await findBestCourier({ ...request, companyId: order.deliveryCompanyId, excludeIds: held?.excludeIds }));
       if (!autoCourier) {
         return NextResponse.json(
           { error: "Aucun livreur disponible près de cette position" },
@@ -187,9 +189,9 @@ export async function POST(
           },
         });
 
-        // Tournée : les autres boutiques gardent le même livreur.
+        // Mission : les autres articles gardent le même livreur.
         if (next.courier && next.courierId !== order.courierId) {
-          await moveRound(
+          await followCourierChange(
             tx,
             order,
             next.courier,

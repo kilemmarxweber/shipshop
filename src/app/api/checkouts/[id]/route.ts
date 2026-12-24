@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { cartCode, cartOrderIds, cartQrPayload } from "@/lib/cart-handover";
 import { checkoutProgress, checkoutReference } from "@/lib/checkout-record";
+import { checkoutTracking } from "@/lib/delivery/checkout-tracking";
+import { currentStage, STAGE_LABEL_FR } from "@/lib/delivery/stages";
 import { HANDOVER_CLOSED_STATUSES } from "@/lib/handover";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
@@ -22,6 +24,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         status: true,
         createdAt: true,
         fulfillmentType: true,
+        deliveryStage: true,
+        courierId: true,
+        etaAt: true,
         productCents: true,
         shippingCents: true,
         totalCents: true,
@@ -53,8 +58,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     return parcels.get(key)!;
   };
 
+  const tracking = await checkoutTracking(session.user.id, id);
+
   return NextResponse.json({
     checkout: {
+      ...tracking,
       id,
       reference: checkoutReference(id),
       progress: checkoutProgress(orders),
@@ -84,6 +92,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
           received: Boolean(o.pickupReceipt?.redeemedAt),
           /** Envoi vers une autre ville : suivi dans « Expéditions ». */
           shipment: Boolean(o.handover?.shipment),
+          /** Étape de la livraison à domicile ; null : retrait en boutique ou envoi. */
+          stage: o.fulfillmentType === "DELIVERY" && !o.handover?.shipment ? STAGE_LABEL_FR[currentStage(o)] : null,
+          etaAt: o.pickupReceipt?.redeemedAt || closed.includes(o.status) ? null : o.etaAt,
         })),
       })),
     },

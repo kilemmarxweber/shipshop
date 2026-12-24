@@ -49,7 +49,8 @@ type Props = {
   volume?: number;
   /** Montage : le son importé passe en premier, la vidéo d’origine reste muette. */
   hasSoundtrack?: boolean;
-  onDoubleLike?: () => void;
+  /** `true` : l'appelant dessine ses propres cœurs (au point touché). */
+  onDoubleLike?: (point: { x: number; y: number }) => boolean | void;
   onAutoplayBlocked?: () => void;
   /** Id produit : un seul son (vidéo / musique) à la fois dans le feed. */
   audioKey?: string;
@@ -746,9 +747,10 @@ export function ProductImageCarousel({
           pendingTapRef.current = null;
         }
         lastTapRef.current = 0;
-        onDoubleLike?.();
-        setLikeBurst(true);
-        window.setTimeout(() => setLikeBurst(false), 700);
+        if (onDoubleLike?.({ x: e.clientX, y: e.clientY }) !== true) {
+          setLikeBurst(true);
+          window.setTimeout(() => setLikeBurst(false), 700);
+        }
         return;
       }
       lastTapRef.current = now;

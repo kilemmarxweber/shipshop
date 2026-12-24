@@ -18,7 +18,6 @@ import { ProductPriceTag } from "@/components/product-price-tag";
 import { notifyCartUpdated } from "@/lib/cart-events";
 import { notifyWalletUpdated } from "@/lib/wallet-events";
 import { useI18n } from "@/components/i18n-provider";
-import { AuthInline } from "@/components/auth-inline";
 import { FulfillmentForm, type FulfillmentState } from "@/components/fulfillment-form";
 import { InsufficientFundsSheet } from "@/components/insufficient-funds-sheet";
 import { FoxDispatchOverlay } from "@/components/fox-dispatch-overlay";
@@ -208,6 +207,7 @@ export default function CartPage() {
       balance?: number;
       orders?: { id: string }[];
       tickets?: { id: string }[];
+      checkoutId?: string;
     };
     try {
       const paid = await fetchPaymentJson<typeof data>(
@@ -228,6 +228,8 @@ export default function CartPage() {
             deliveryLat: fulfillment.deliveryLat,
             deliveryLng: fulfillment.deliveryLng,
             transportMode: fulfillment.transportMode ?? null,
+            transportOnQuote: fulfillment.onQuoteCity === fulfillment.deliveryCity,
+            groupTransport: fulfillment.groupTransport === true,
             expectedShippingCents:
               fulfillment.fulfillmentType === "DELIVERY" ? fulfillment.shippingCents : null,
             contactPhone,
@@ -271,7 +273,11 @@ export default function CartPage() {
     notifyCartUpdated(0);
     const ticket = data?.tickets?.[0]?.id;
     const first = data?.orders?.[0]?.id;
-    afterPayHref.current = ticket
+    // Plusieurs boutiques : une seule facture, un seul QR (comme dans l'app).
+    afterPayHref.current =
+      data?.checkoutId && (data.tickets?.length ?? 0) > 1
+        ? `/orders/checkout/${data.checkoutId}`
+        : ticket
       ? `/orders/ticket/${ticket}`
       : first
         ? `/orders/${first}`
@@ -285,14 +291,19 @@ export default function CartPage() {
 
   if (!session) {
     return (
-      <div className="px-5 py-16 text-center">
-        <ShoppingCart className="mx-auto mb-3 size-8 text-muted-foreground" />
-        <p className="font-heading text-lg font-bold">{t("cart.title")}</p>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {t("cart.guestHint")}
-        </p>
-        <div className="mx-auto mt-6 max-w-sm text-left">
-          <AuthInline />
+      <div className="flex min-h-full flex-1 flex-col px-4 pt-3 md:px-8">
+        <h1 className="font-heading text-[1.75rem] font-extrabold tracking-tight">
+          {t("cart.title")}
+        </h1>
+        <div className="flex flex-1 flex-col items-center justify-center py-12 text-center">
+          <ShoppingCart className="mb-3 size-9 text-muted-foreground" />
+          <p className="text-sm text-muted-foreground">{t("cart.guestHint")}</p>
+          <Link
+            href="/auth/login"
+            className="mt-4 inline-flex h-12 items-center justify-center rounded-2xl bg-trust px-6 text-sm font-bold text-white"
+          >
+            {t("auth.login")}
+          </Link>
         </div>
       </div>
     );
@@ -302,7 +313,7 @@ export default function CartPage() {
     <div className="px-4 pb-6 pt-3 md:px-8">
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
-          <h1 className="font-heading text-xl font-bold">{t("cart.title")}</h1>
+          <h1 className="font-heading text-[1.75rem] font-extrabold tracking-tight">{t("cart.title")}</h1>
           <p className="text-xs text-muted-foreground">
             {items.length}{" "}
             {items.length > 1 ? t("cart.itemOther") : t("cart.itemOne")}
@@ -448,6 +459,7 @@ export default function CartPage() {
           <div className="mt-6 space-y-3">
             <FulfillmentForm
               compact
+              cartPlan
               parcels={[...new Set(items.map((item) => item.product.shop.id))].map((shopId) => ({
                 shopId,
                 items: items

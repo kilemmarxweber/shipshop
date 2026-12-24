@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, BrainCircuit } from "lucide-react";
+import { BrainCircuit } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { PageLoader } from "@/components/page-loader";
@@ -99,12 +98,6 @@ export default function CisAdminPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-6">
       <div className="flex items-center gap-3">
-        <Link
-          href="/shops"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
         <div>
           <h1 className="flex items-center gap-2 text-lg font-semibold">
             <BrainCircuit className="h-5 w-5 text-primary" />

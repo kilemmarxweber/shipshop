@@ -42,7 +42,7 @@ import { eventPosterUrl } from "@/lib/tickets/posters";
 import {
     disableFeedSound,
     enableFeedSound,
-    suspendFeedAutoSound,
+    playFirstVisibleFeedSound,
 } from "@/lib/try-play-media";
 import { useAppConfig } from "@/lib/use-app-config";
 import { usePaginatedList } from "@/lib/use-paginated-list";
@@ -319,11 +319,11 @@ export default function DiscoverPage() {
   audioOffRef.current = audioOff;
   audioFocusRef.current = audioFocusId;
 
-  /* Découvrir : aucun son automatique — seul le bouton volume active le son. */
-  useEffect(() => {
-    suspendFeedAutoSound(true);
-    resetFeedAudioFocus();
-    return () => suspendFeedAutoSound(false);
+  /* Découvrir : la 1re carte sonore à l'écran joue avec le son, comme dans l'app. */
+  const assignVisibleAudio = useCallback(() => {
+    if (audioOffRef.current || userPinnedRef.current) return;
+    const id = playFirstVisibleFeedSound();
+    if (id) requestFeedAudioFocus(id);
   }, []);
 
   useEffect(() => {
@@ -360,8 +360,28 @@ export default function DiscoverPage() {
     visibleRef.current.clear();
   }, [debouncedQ, category]);
 
+  const productSoundKey = `${products.length}:${products[0]?.id ?? ""}:${products.at(-1)?.id ?? ""}:${momentAudioKey ?? ""}`;
+
+  // À l'arrivée des cartes, puis au clic sur l'onglet Découvrir.
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      enableFeedSound(false);
+      assignVisibleAudio();
+    }, 160);
+    return () => window.clearTimeout(id);
+  }, [productSoundKey, assignVisibleAudio]);
+
+  useEffect(() => {
+    const onDiscover = () => {
+      enableFeedSound();
+      assignVisibleAudio();
+    };
+    window.addEventListener("ss:discover-feed", onDiscover);
+    return () => window.removeEventListener("ss:discover-feed", onDiscover);
+  }, [assignVisibleAudio]);
+
   function soundOn(cardKey: string) {
-    return !audioOff && userPinned === cardKey && audioFocusId === cardKey;
+    return !audioOff && audioFocusId === cardKey;
   }
 
   function mediaSound(cardKey: string): VideoSoundState {
@@ -424,10 +444,63 @@ export default function DiscoverPage() {
   return (
     <div className="discover-scroll px-4 pb-4 pt-3 md:px-8">
       <ScrollAdFeedSurface on />
+      <h1 className="mb-4 font-heading text-[1.75rem] font-extrabold tracking-tight">
+        {t("nav.discover")}
+      </h1>
+      <div className="mb-5 flex h-12 items-center gap-2 rounded-full border border-field-border bg-field px-4 sm:h-[3.4rem]">
+        <Search className="size-5 text-muted-foreground" />
+        <Input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder={t("discover.searchPlaceholder")}
+          className="h-full border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0"
+        />
+      </div>
+
       <GrowthFeedFormats
         variant="discover"
         // Partenaire de livraison : il regarde, sans défi à relever.
         pinChallenges={!partner}
+        afterChallenge={
+          liveEvents.length ? (
+        <section className="mb-6">
+          <h2 className="mb-3.5 font-heading text-[1.05rem] font-bold tracking-tight">
+            {t("tickets.events")}
+          </h2>
+          <EventCarousel>
+            {liveEvents.map((event) => {
+              const poster = eventPosterUrl(event.imageUrl, event.id);
+              return (
+                <Link
+                  key={event.id}
+                  href={`/events/${event.id}`}
+                  // Tablette : la largeur de 2 cards (2 × 11 rem + l'écart).
+                  className="w-44 shrink-0 overflow-hidden rounded-2xl border border-border bg-surface no-underline md:w-[22.625rem]"
+                >
+                  <div
+                    className="relative aspect-[3/4] bg-cover bg-center md:aspect-auto md:h-[14.5rem]"
+                    style={{ backgroundImage: `url(${poster})` }}
+                  >
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+                    <span className="absolute left-2 top-2 rounded-full bg-[#ff4d8d] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                      {event.organizerKind === "ORGANIZATION" ? "ORG" : "LIVE"}
+                    </span>
+                    <div className="absolute inset-x-0 bottom-0 p-2.5 md:p-3.5">
+                      <p className="line-clamp-2 text-sm font-extrabold text-white md:text-lg md:leading-tight">
+                        {event.title}
+                      </p>
+                      <p className="truncate text-[11px] text-white/70 md:mt-0.5 md:text-[13px]">
+                        {event.organizerName}
+                      </p>
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </EventCarousel>
+        </section>
+      ) : null
+        }
         playback={{
           clipMs: appConfig.clipMs,
           soundFor,
@@ -452,16 +525,6 @@ export default function DiscoverPage() {
           },
         }}
       />
-      <div className="mb-5 flex h-12 items-center gap-2 rounded-full border border-[#30303b] bg-[#22222c] px-4 sm:h-[3.4rem]">
-        <Search className="size-5 text-muted-foreground" />
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t("discover.searchPlaceholder")}
-          className="h-full border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0"
-        />
-      </div>
-
       {(surface?.lives?.filter((row) => row.status !== "ENDED")?.length ?? 0) >
       0 ? (
         <section className="mb-6">
@@ -515,45 +578,6 @@ export default function DiscoverPage() {
         </section>
       ) : null}
 
-      {liveEvents.length ? (
-        <section className="mb-6">
-          <h2 className="mb-3.5 font-heading text-[1.05rem] font-bold tracking-tight">
-            {t("tickets.events")}
-          </h2>
-          <EventCarousel>
-            {liveEvents.map((event) => {
-              const poster = eventPosterUrl(event.imageUrl, event.id);
-              return (
-                <Link
-                  key={event.id}
-                  href={`/events/${event.id}`}
-                  // Tablette : la largeur de 2 cards (2 × 11 rem + l'écart).
-                  className="w-44 shrink-0 overflow-hidden rounded-2xl border border-border bg-surface no-underline md:w-[22.625rem]"
-                >
-                  <div
-                    className="relative aspect-[3/4] bg-cover bg-center md:aspect-auto md:h-[14.5rem]"
-                    style={{ backgroundImage: `url(${poster})` }}
-                  >
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-                    <span className="absolute left-2 top-2 rounded-full bg-[#ff4d8d] px-2 py-0.5 text-[10px] font-extrabold text-white">
-                      {event.organizerKind === "ORGANIZATION" ? "ORG" : "LIVE"}
-                    </span>
-                    <div className="absolute inset-x-0 bottom-0 p-2.5 md:p-3.5">
-                      <p className="line-clamp-2 text-sm font-extrabold text-white md:text-lg md:leading-tight">
-                        {event.title}
-                      </p>
-                      <p className="truncate text-[11px] text-white/70 md:mt-0.5 md:text-[13px]">
-                        {event.organizerName}
-                      </p>
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </EventCarousel>
-        </section>
-      ) : null}
-
       <section className="mb-6">
         <h2 className="mb-3.5 font-heading text-[1.05rem] font-bold tracking-tight">
           {t("discover.categoriesHeading")}
@@ -581,7 +605,7 @@ export default function DiscoverPage() {
                     "grid size-12 place-items-center rounded-full text-white transition duration-200 sm:size-14",
                     c.fill,
                     selected
-                      ? "ring-2 ring-white ring-offset-2 ring-offset-background"
+                      ? "ring-2 ring-foreground ring-offset-2 ring-offset-background"
                       : "opacity-90",
                   )}
                 >
@@ -611,7 +635,7 @@ export default function DiscoverPage() {
         </h2>
         <Link
           href="#discover-results"
-          className="inline-flex items-center text-white/50 hover:text-white"
+          className="inline-flex items-center text-muted-foreground hover:text-foreground"
         >
           <ChevronRight className="size-5" />
         </Link>
@@ -809,7 +833,7 @@ export default function DiscoverPage() {
             </h2>
             <Link
               href="#discover-results"
-              className="inline-flex items-center text-white/50 hover:text-white"
+              className="inline-flex items-center text-muted-foreground hover:text-foreground"
             >
               <ChevronRight className="size-5" />
             </Link>

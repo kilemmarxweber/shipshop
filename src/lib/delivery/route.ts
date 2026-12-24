@@ -14,6 +14,9 @@ export type RouteResult = {
   source: "osrm" | "estimate";
 };
 
+/** Serveur d'itinéraires. Par défaut, le serveur public de démonstration OSRM. */
+const OSRM_URL = process.env.OSRM_URL?.replace(/\/$/, "") || "https://router.project-osrm.org";
+
 const CACHE_TTL_MS = 45_000;
 const cache = new Map<string, { at: number; value: RouteResult }>();
 
@@ -39,7 +42,7 @@ export async function routeBetween(from: LatLng, to: LatLng): Promise<RouteResul
 
   let value: RouteResult;
   try {
-    const url = `https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`;
+    const url = `${OSRM_URL}/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`;
     const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
     if (!res.ok) throw new Error(`osrm ${res.status}`);
     const json = (await res.json()) as {
@@ -70,4 +73,31 @@ export async function routeBetween(from: LatLng, to: LatLng): Promise<RouteResul
     for (const [k2] of oldest) cache.delete(k2);
   }
   return value;
+}
+
+/**
+ * Durées routières en minutes, trafic compris, entre tous les points (un seul
+ * appel). Repli à vol d'oiseau si le serveur ne répond pas.
+ */
+export async function durationMatrix(points: LatLng[]): Promise<number[][]> {
+  const estimate = (a: LatLng, b: LatLng) => estimateCourierEta(a.lat, a.lng, b.lat, b.lng).etaMinutes;
+  const fallback = () => points.map((a, i) => points.map((b, j) => (i === j ? 0 : estimate(a, b))));
+  if (points.length < 2 || points.length > 25 || process.env.ROUTING_OFFLINE === "1") return fallback();
+  try {
+    const coords = points.map((p) => `${p.lng},${p.lat}`).join(";");
+    const res = await fetch(`${OSRM_URL}/table/v1/driving/${coords}?annotations=duration`, {
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) throw new Error(`osrm ${res.status}`);
+    const json = (await res.json()) as { durations?: (number | null)[][] };
+    if (json.durations?.length !== points.length) throw new Error("no table");
+    const factor = kinshasaTrafficFactor();
+    return json.durations.map((row, i) =>
+      row.map((seconds, j) =>
+        i === j ? 0 : seconds == null ? estimate(points[i]!, points[j]!) : Math.ceil((seconds / 60) * factor),
+      ),
+    );
+  } catch {
+    return fallback();
+  }
 }

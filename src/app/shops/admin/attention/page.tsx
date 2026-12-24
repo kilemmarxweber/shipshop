@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Activity, ArrowLeft, ShieldAlert } from "lucide-react";
+import { Activity, ShieldAlert } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { formatMoney } from "@/lib/utils";
@@ -86,12 +85,6 @@ export default function AttentionKpiPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-4 px-4 py-5">
       <div>
-        <Link
-          href="/shops"
-          className="mb-2 inline-flex items-center gap-1 text-xs text-primary"
-        >
-          <ArrowLeft className="size-3" /> Boutiques
-        </Link>
         <h1 className="flex items-center gap-2 font-heading text-xl font-bold">
           <Activity className="size-5 text-primary" /> KPI attention
         </h1>
