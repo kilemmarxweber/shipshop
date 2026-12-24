@@ -20,7 +20,7 @@ type Mission = {
   currency: string;
   shops: { id: string; name: string }[];
   parcels: { id: string; title: string; shopId: string; pickedUp: boolean }[];
-  history: { courier: string; from: string; to: string | null; end: string | null }[];
+  history: { courier: string; from: string; to: string | null; end: string | null; reason?: string | null }[];
 };
 type Listing = { missions: Mission[]; couriers: { id: string; name: string; team: string }[] };
 
@@ -104,13 +104,16 @@ function MissionRow({
 }) {
   const [courierId, setCourierId] = useState("");
   const [shopId, setShopId] = useState("");
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const hasReason = reason.trim().length >= 3;
   const moving = mission.parcels.some((parcel) => parcel.pickedUp);
   const act = async (body: object, done: string) => {
     setBusy(true);
     await onRun(body, done);
     setBusy(false);
     setCourierId("");
+    setReason("");
   };
 
   return (
@@ -140,7 +143,10 @@ function MissionRow({
         <p className="text-xs text-muted-foreground">
           Historique :{" "}
           {mission.history
-            .map((turn) => `${turn.courier}${turn.end ? ` (${END_LABEL[turn.end] ?? turn.end})` : ""}`)
+            .map(
+              (turn) =>
+                `${turn.courier}${turn.reason ? ` — ${turn.reason}` : ""}${turn.end ? ` (${END_LABEL[turn.end] ?? turn.end})` : ""}`,
+            )
             .join(" → ")}
         </p>
       ) : null}
@@ -161,12 +167,20 @@ function MissionRow({
               </option>
             ))}
         </select>
+        <input
+          aria-label="Motif du changement"
+          placeholder="Motif (obligatoire)"
+          className={SELECT}
+          value={reason}
+          maxLength={300}
+          onChange={(event) => setReason(event.target.value)}
+        />
         <Button
           className="min-h-10"
-          disabled={busy || !courierId}
+          disabled={busy || !courierId || !hasReason}
           onClick={() =>
             void act(
-              { action: "assign", courierId },
+              { action: "assign", courierId, reason },
               moving ? "Transfert demandé : le nouveau livreur scanne le colis" : "Mission confiée",
             )
           }
@@ -193,8 +207,8 @@ function MissionRow({
           <Button
             variant="outline"
             className="min-h-10"
-            disabled={busy || !shopId || !courierId}
-            onClick={() => void act({ action: "split", shopId, courierId }, "Boutique confiée à un autre livreur")}
+            disabled={busy || !shopId || !courierId || !hasReason}
+            onClick={() => void act({ action: "split", shopId, courierId, reason }, "Boutique confiée à un autre livreur")}
           >
             Séparer
           </Button>

@@ -4460,6 +4460,8 @@ model DeliveryMission {
 
 /// Qui a été responsable d'une mission, et pourquoi il ne l'est plus.
 model MissionAssignment {
+  /// Motif d'une réaffectation manuelle.
+  reason String?
   /// Rappel « vous pouvez céder la course » déjà envoyé.
   cessionRemindedAt DateTime?
   id          String          @id @default(cuid())

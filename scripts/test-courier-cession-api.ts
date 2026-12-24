@@ -211,6 +211,22 @@ async function main() {
     assert.equal(res.data.offered, false);
   });
 
+  await step("réaffectation par la société : motif obligatoire, gardé dans l'historique", async () => {
+    const moved = await newRun();
+    await prisma.courierCompanyMember.create({ data: { companyId: company.id, userId: seller.id } });
+    const path = `/api/missions/${moved.mission.id}?companyId=${company.id}`;
+    const none = await seller.raw("POST", path, { action: "assign", courierId: ids[1] });
+    assert.equal(none.status, 400);
+    assert.match(none.data.error, /motif/i);
+    assert.equal(await courierOf(moved.order.id), holder);
+    const done = await seller.raw("POST", path, { action: "assign", courierId: ids[1], reason: "Panne de moto" });
+    assert.equal(done.status, 200, done.data.error);
+    assert.equal(await courierOf(moved.order.id), ids[1]);
+    const turn = await prisma.missionAssignment.findFirstOrThrow({ where: { missionId: moved.mission.id, endedAt: null } });
+    assert.equal(turn.reason, "Panne de moto");
+    assert.equal(turn.actorUserId, seller.id);
+  });
+
   await prisma.$disconnect();
   console.log(failed ? `\n${failed} scénario(s) en échec` : "\nTous les scénarios passent");
   process.exit(failed ? 1 : 0);

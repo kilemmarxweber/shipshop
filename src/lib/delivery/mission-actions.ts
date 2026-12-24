@@ -237,6 +237,7 @@ export async function transferMission(input: {
   actorUserId: string;
   /** Société qui agit : seulement entre ses livreurs. */
   companyId?: string;
+  reason?: string;
 }) {
   const mission = await loadMission(input.missionId);
   if (!mission || (input.companyId && mission.courier?.companyId !== input.companyId)) {
@@ -271,6 +272,7 @@ export async function transferMission(input: {
   const collect = mission.kind === "COLLECT";
   if (!waiting.length && !moving.length) throw new DeliveryError("Plus rien à confier sur cette mission", 409);
   const name = mission.courier?.name ?? "—";
+  const why = input.reason ? ` · motif : ${input.reason}` : "";
 
   await prisma.$transaction(async (tx) => {
     const locked = await tx.deliveryMission.updateMany({
@@ -285,7 +287,7 @@ export async function transferMission(input: {
         data: { collectedAt: null },
       });
     } else {
-      await handOrdersTo(tx, waiting, target, {}, `Mission confiée à ${target.name} (avant : ${name})`, input.actorUserId);
+      await handOrdersTo(tx, waiting, target, {}, `Mission confiée à ${target.name} (avant : ${name})${why}`, input.actorUserId);
     }
     for (const order of moving) {
       await tx.deliveryEvent.create({
@@ -293,11 +295,11 @@ export async function transferMission(input: {
           orderId: order.id,
           status: order.status,
           actorUserId: input.actorUserId,
-          note: `Transfert demandé : ${name} remet le colis à ${target.name}, qui le scanne`,
+          note: `Transfert demandé : ${name} remet le colis à ${target.name}, qui le scanne${why}`,
         },
       });
     }
-    await setMissionCourier(tx, mission.id, target, moving.length ? "TRANSFERRED" : "REASSIGNED", input.actorUserId);
+    await setMissionCourier(tx, mission.id, target, moving.length ? "TRANSFERRED" : "REASSIGNED", input.actorUserId, input.reason);
   });
 
   const previous = mission.courierId;

@@ -75,6 +75,8 @@ export async function setMissionCourier(
   courier: CourierRef | null,
   reason: "REASSIGNED" | "REFUSED" | "TRANSFERRED",
   actorUserId: string | null,
+  /** Motif saisi par la personne qui change le livreur. */
+  note?: string,
 ) {
   await tx.missionAssignment.updateMany({
     where: { missionId, endedAt: null },
@@ -82,7 +84,7 @@ export async function setMissionCourier(
   });
   if (courier) {
     await tx.missionAssignment.create({
-      data: { missionId, courierId: courier.id, courierName: courier.name, actorUserId },
+      data: { missionId, courierId: courier.id, courierName: courier.name, actorUserId, reason: note },
     });
   }
   await tx.deliveryMission.update({
@@ -246,11 +248,17 @@ export async function followCourierChange(
 /** L'équipe confie une boutique à un autre livreur que le reste de la mission. */
 export async function splitMission(
   tx: Tx,
-  input: { missionId: string; shopId: string; courier: CourierRef; actorUserId: string },
+  input: { missionId: string; shopId: string; courier: CourierRef; actorUserId: string; reason?: string },
 ) {
   const split = await separateShop(tx, input.missionId, input.shopId, input.courier, input.actorUserId);
   if (!split) return null;
-  await handOrdersTo(tx, split.orders, input.courier, {}, `Mission séparée : ${input.courier.name}`, input.actorUserId);
+  if (input.reason) {
+    await tx.missionAssignment.updateMany({
+      where: { missionId: split.missionId, endedAt: null },
+      data: { reason: input.reason, actorUserId: input.actorUserId },
+    });
+  }
+  await handOrdersTo(tx, split.orders, input.courier, {}, `Mission séparée : ${input.courier.name}${input.reason ? ` · motif : ${input.reason}` : ""}`, input.actorUserId);
   return split;
 }
 

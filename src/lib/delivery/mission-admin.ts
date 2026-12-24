@@ -75,6 +75,7 @@ export async function listMissions(input: { companyId?: string }) {
           from: turn.startedAt.toISOString(),
           to: turn.endedAt?.toISOString() ?? null,
           end: turn.endReason,
+          reason: turn.reason,
         })),
       };
     }),
@@ -87,15 +88,15 @@ export async function listMissions(input: { companyId?: string }) {
 }
 
 export type MissionAction =
-  | { action: "assign"; courierId: string }
-  | { action: "split"; courierId: string; shopId: string }
+  | { action: "assign"; courierId: string; reason: string }
+  | { action: "split"; courierId: string; shopId: string; reason: string }
   | { action: "merge"; intoId: string }
   | { action: "cancel" };
 
 export async function runMissionAction(missionId: string, input: MissionAction, actor: { userId: string; companyId?: string }) {
   const { userId, companyId } = actor;
   if (input.action === "assign") {
-    return transferMission({ missionId, courierId: input.courierId, actorUserId: userId, companyId });
+    return transferMission({ missionId, courierId: input.courierId, actorUserId: userId, companyId, reason: input.reason });
   }
   const mission = await withDbRetry(() =>
     prisma.deliveryMission.findUnique({ where: { id: missionId }, include: { courier: { select: { companyId: true } } } }),
@@ -109,7 +110,7 @@ export async function runMissionAction(missionId: string, input: MissionAction, 
       throw new DeliveryError("Ce livreur ne fait pas partie de votre société", 403);
     }
     const split = await prisma.$transaction((tx) =>
-      splitMission(tx, { missionId, shopId: input.shopId, courier, actorUserId: userId }),
+      splitMission(tx, { missionId, shopId: input.shopId, courier, actorUserId: userId, reason: input.reason }),
     );
     if (!split) throw new DeliveryError("Ces colis sont déjà partis : utilisez le transfert", 409);
     void Promise.allSettled(split.orders.map((order) => notifyCourierJob(order.id)));
