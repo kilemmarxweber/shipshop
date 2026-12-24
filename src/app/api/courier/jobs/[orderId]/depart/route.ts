@@ -1,3 +1,4 @@
+import { hideSaleFees } from "@/lib/order-privacy";
 import { NextResponse } from "next/server";
 import { DeliveryError, applyCourierAction } from "@/lib/delivery/service";
 import { prisma, withDbRetry } from "@/lib/prisma";
@@ -31,5 +32,5 @@ export async function POST(
   const order = await withDbRetry(() =>
     prisma.order.findUnique({ where: { id: orderId } }),
   );
-  return NextResponse.json({ order });
+  return NextResponse.json({ order: order && hideSaleFees(order) });
 }

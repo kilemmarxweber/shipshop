@@ -1,3 +1,4 @@
+import { hideBodySaleFees, hideSaleFees } from "@/lib/order-privacy";
 import { hideHandoverSecrets } from "@/lib/handover";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -230,7 +231,7 @@ export async function GET(req: Request) {
       }),
     );
 
-    return NextResponse.json({ orders });
+    return NextResponse.json({ orders: orders.map((order) => hideSaleFees(order)) });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Erreur commandes";
@@ -277,7 +278,7 @@ export async function POST(req: Request) {
       key,
     });
     if (prior?.status === "COMPLETED" && prior.response) {
-      return NextResponse.json(prior.response, {
+      return NextResponse.json(hideBodySaleFees(prior.response), {
         status: prior.httpStatus || 201,
         headers: { "x-idempotent-replay": "1" },
       });
@@ -357,7 +358,7 @@ export async function POST(req: Request) {
         void notifyOrderEvent(order.id, eventKey).catch(console.error);
     }
 
-    return NextResponse.json(result, { status: 201 });
+    return NextResponse.json(hideBodySaleFees(result), { status: 201 });
   } catch (error) {
     if (isUniqueConflict(error) && key) {
       const row = await findIdempotentOp({
@@ -366,7 +367,7 @@ export async function POST(req: Request) {
         key,
       });
       if (row?.status === "COMPLETED" && row.response) {
-        return NextResponse.json(row.response, {
+        return NextResponse.json(hideBodySaleFees(row.response), {
           status: row.httpStatus || 201,
         });
       }

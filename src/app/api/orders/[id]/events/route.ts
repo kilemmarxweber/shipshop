@@ -1,3 +1,4 @@
+import { ORDER_COURIER_SELECT } from "@/lib/order-privacy";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { OrderStatus } from "@/generated/prisma/client";
@@ -182,7 +183,7 @@ export async function POST(
           where: { id },
           data,
           include: {
-            courier: true,
+            courier: { select: { ...ORDER_COURIER_SELECT, shopId: true, companyId: true } },
             pickupReceipt: true,
             product: { select: { title: true, images: true } },
             shop: { select: { id: true, name: true } },

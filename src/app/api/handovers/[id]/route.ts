@@ -1,3 +1,4 @@
+import { hideSaleFees } from "@/lib/order-privacy";
 import { NextResponse } from "next/server";
 import { hideHandoverSecrets } from "@/lib/handover";
 import { prisma, withDbRetry } from "@/lib/prisma";
@@ -61,7 +62,7 @@ export async function GET(
   );
   return NextResponse.json({
     handover: isBuyer
-      ? { ...handover, orders }
+      ? { ...handover, orders: orders.map((order) => hideSaleFees(order)) }
       : {
           ...handover,
           code: "",

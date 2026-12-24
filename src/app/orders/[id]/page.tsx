@@ -15,7 +15,6 @@ import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { ISSUE_TYPE_LABELS, qrImageUrl } from "@/lib/handover";
-import { SALE_FEE_BPS_DEFAULT } from "@/lib/platform-fee-math";
 import { formatEstimate, type WeightEstimate } from "@/lib/product-measures";
 import type { OrderShipment } from "@/lib/shipments/client";
 import { SHIPPED } from "@/lib/shipments/rules";
@@ -57,8 +56,6 @@ type OrderDetail = {
   productCents: number;
   shippingCents: number;
   saleFeeCents?: number;
-  saleFeeBps?: number;
-  shippingFeeCents?: number;
   totalCents: number;
   amountCents: number;
   fulfillmentType: "DELIVERY" | "PICKUP";
@@ -320,13 +317,6 @@ function OrderInner() {
   }
 
   const total = order.totalCents || order.amountCents;
-  const estimatedSaleFeeCents = Math.floor(
-    (Math.max(0, order.productCents) * (order.saleFeeBps ?? SALE_FEE_BPS_DEFAULT)) /
-      10_000,
-  );
-  const saleFeeCents =
-    order.saleFeeCents != null ? order.saleFeeCents : estimatedSaleFeeCents;
-  const vendorNetCents = Math.max(0, order.productCents - saleFeeCents);
   const estimatedWeight = formatEstimate(order.estimatedWeight);
   const handedOver = Boolean(order.pickupReceipt?.redeemedAt);
   const isBuyer =
@@ -426,10 +416,13 @@ function OrderInner() {
               {formatMoney(total)}
             </p>
             <p className="mt-1 text-[11px] text-muted-foreground">
-              Produit {formatMoney(order.productCents)} · Vendeur{" "}
-              {formatMoney(vendorNetCents)} · ShipShop {formatMoney(saleFeeCents)}
+              Produit {formatMoney(order.productCents)}
+              {/* L'API n'envoie la commission qu'à la boutique. */}
+              {!isBuyer && order.saleFeeCents != null
+                ? ` · Vous encaissez ${formatMoney(Math.max(0, order.productCents - order.saleFeeCents))} · Commission ShipShop ${formatMoney(order.saleFeeCents)}`
+                : ""}
               {order.shippingCents > 0
-                ? ` · Livreur ${formatMoney(Math.max(0, order.shippingCents - (order.shippingFeeCents ?? 50)))} · Course ShipShop ${formatMoney(order.shippingFeeCents ?? 50)}`
+                ? ` · Livraison ${formatMoney(order.shippingCents)}`
                 : ""}
             </p>
           </div>

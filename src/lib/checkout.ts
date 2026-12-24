@@ -1,3 +1,4 @@
+import { ORDER_COURIER_SELECT } from "@/lib/order-privacy";
 import type { FulfillmentType, Prisma, TransportMode } from "@/generated/prisma/client";
 import { randomUUID } from "node:crypto";
 import { composeAddress } from "@/lib/address";
@@ -600,7 +601,7 @@ export async function purchaseProduct(
     include: {
       product: true,
       shop: { select: { id: true, name: true, slug: true } },
-      courier: true,
+      courier: { select: ORDER_COURIER_SELECT },
       pickupReceipt: true,
     },
   });
@@ -735,7 +736,7 @@ export async function purchaseProduct(
     include: {
       product: true,
       shop: { select: { id: true, name: true, slug: true } },
-      courier: true,
+      courier: { select: ORDER_COURIER_SELECT },
       pickupReceipt: true,
       handover: true,
       deliveryEvents: { orderBy: { createdAt: "asc" } },
@@ -892,7 +893,7 @@ async function refundOrderInternal(
       product: true,
       shop: { select: { id: true, name: true, slug: true } },
       pickupReceipt: true,
-      courier: true,
+      courier: { select: ORDER_COURIER_SELECT },
     },
   });
 

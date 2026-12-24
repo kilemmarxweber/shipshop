@@ -1,3 +1,4 @@
+import { hideSaleFees } from "@/lib/order-privacy";
 import { NextResponse } from "next/server";
 import { notifyOrderEvent } from "@/lib/messaging/notify";
 import { confirmReceiptInTx } from "@/lib/order-receipt";
@@ -87,7 +88,7 @@ export async function POST(
     ).catch(console.error);
 
     return NextResponse.json({
-      order: updated,
+      order: hideSaleFees(updated),
       status: nextStatus,
       message:
         nextStatus === "PICKED_UP"
