@@ -768,6 +768,9 @@ async function refundOrderInternal(
   if (order.status === "CANCELLED" || order.status === "REFUNDED") {
     throw new Error("Commande déjà remboursée");
   }
+  if (await tx.lossClaim.count({ where: { OR: [{ orderId }, { replacementOrderId: orderId }] } })) {
+    throw new Error("Colis perdu ou remplacé : le dossier est suivi par ShipShop");
+  }
   // Colis chez le livreur : la boutique ne l'annule plus, il faut d'abord
   // qu'il revienne (« retour » du livreur, ou scan de retour en boutique).
   if (
@@ -1061,6 +1064,9 @@ export async function releaseShippingToCourier(tx: Tx, orderId: string) {
     },
   });
   if (!order || order.shippingCents <= 0) return null;
+  // Colis perdu : son transport suit la commande de remplacement, ou revient
+  // à l'acheteur (lib/delivery/loss).
+  if (await tx.lossClaim.count({ where: { orderId } })) return null;
   // Transport rendu à l'acheteur par le support (la course n'a pas eu lieu) :
   // plus rien à verser. Le verrou évite qu'un livreur soit payé pendant que
   // ce remboursement est décidé.

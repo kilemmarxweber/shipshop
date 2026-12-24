@@ -2,6 +2,7 @@
 
 import { DateFilter } from "@/components/deliveries/date-filter";
 import { DeliveryList } from "@/components/deliveries/delivery-list";
+import { LossPanel } from "@/components/delivery/loss-panel";
 import { MissionsPanel } from "@/components/delivery/missions-panel";
 import { WorkTabs } from "@/components/deliveries/tabs";
 import { PartnerForm } from "@/components/shop-users/forms";
@@ -30,6 +31,7 @@ const TABS = [
   { key: "delivered", label: "Livrées" },
   { key: "parcels", label: "Colis" },
   { key: "missions", label: "Missions" },
+  { key: "losses", label: "Pertes" },
   { key: "couriers", label: "Livreurs" },
   { key: "rates", label: "Tarifs" },
   { key: "company", label: "Société" },
@@ -81,6 +83,8 @@ export function PartnerWorkspace({
       {tab === "parcels" ? <PartnerParcels companyId={partner.id} /> : null}
 
       {tab === "missions" ? <MissionsPanel companyId={partner.id} /> : null}
+
+      {tab === "losses" ? <LossPanel companyId={partner.id} /> : null}
 
       {tab === "couriers" ? (
         <>

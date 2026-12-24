@@ -16,6 +16,7 @@
  */
 import "dotenv/config";
 import { runCessionJob } from "../src/lib/delivery/cession";
+import { runLossJob } from "../src/lib/delivery/loss";
 import { runCourierRetryJob } from "../src/lib/delivery/courier-retry-job";
 import { purgeOldLocations } from "../src/lib/delivery/service";
 import { checkPushReceipts, processDueJobs } from "../src/lib/notify/engine";
@@ -62,6 +63,8 @@ async function tick() {
     lastCourierRetry = now;
     const cession = await runCessionJob();
     if (cession.reminded || cession.expired) console.log("[notify-worker] cession", JSON.stringify(cession));
+    const losses = await runLossJob();
+    if (losses.replaced || losses.refunded || losses.invoiced) console.log("[notify-worker] losses", JSON.stringify(losses));
     const retry = await runCourierRetryJob();
     if (retry.checked) console.log("[notify-worker] courier retry", JSON.stringify(retry));
   }

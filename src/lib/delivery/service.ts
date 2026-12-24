@@ -318,6 +318,9 @@ export async function applyCourierAction(input: CourierActionInput) {
   if (order.fulfillmentType !== "DELIVERY") {
     throw new DeliveryError("Cette commande n'est pas une livraison", 400);
   }
+  if (await withDbRetry(() => prisma.lossClaim.count({ where: { orderId: order.id } }))) {
+    throw new DeliveryError("Colis déclaré perdu ou abîmé : la course est close", 409);
+  }
   const from = currentStage(order);
   if (!canTransition(from, input.action)) {
     throw new DeliveryError(

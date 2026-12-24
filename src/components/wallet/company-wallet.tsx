@@ -85,7 +85,7 @@ type Performance = { gains: Money[]; activity: ActivityStats; couriers: CourierR
 
 type Entry = {
   id: string;
-  kind: "DELIVERY" | "DELIVERY_REVERSAL" | "WITHDRAWAL" | "WITHDRAWAL_REVERSAL";
+  kind: "DELIVERY" | "DELIVERY_REVERSAL" | "WITHDRAWAL" | "WITHDRAWAL_REVERSAL" | "LOSS_CHARGE";
   amountCents: number;
   currency: string;
   createdAt: string;
@@ -369,6 +369,7 @@ const ENTRY_ICON: Record<Entry["kind"], { icon: LucideIcon; tone: string }> = {
   DELIVERY_REVERSAL: { icon: Undo2, tone: "bg-destructive/12 text-destructive" },
   WITHDRAWAL: { icon: ArrowUp, tone: "bg-primary/14 text-primary" },
   WITHDRAWAL_REVERSAL: { icon: RefreshCw, tone: "bg-blue-500/14 text-blue-600 dark:text-blue-400" },
+  LOSS_CHARGE: { icon: Undo2, tone: "bg-destructive/12 text-destructive" },
 };
 
 const PROVIDER_LABEL: Record<string, string> = { MPESA: "M-Pesa", ORANGE: "Orange", AIRTEL: "Airtel" };
@@ -383,6 +384,8 @@ function entryTitle(item: Entry) {
       return `Retrait ${PROVIDER_LABEL[item.withdrawal?.provider ?? ""] ?? "Mobile Money"}`;
     case "WITHDRAWAL_REVERSAL":
       return "Retrait non envoyé, argent rendu";
+    case "LOSS_CHARGE":
+      return "Colis perdu ou abîmé";
   }
 }
 

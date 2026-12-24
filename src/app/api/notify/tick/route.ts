@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { runCessionJob } from "@/lib/delivery/cession";
+import { runLossJob } from "@/lib/delivery/loss";
 import { runCourierRetryJob } from "@/lib/delivery/courier-retry-job";
 import { purgeOldLocations } from "@/lib/delivery/service";
 import { checkPushReceipts, processDueJobs } from "@/lib/notify/engine";
@@ -38,6 +39,10 @@ export async function POST(req: Request) {
   const cession = await runCessionJob().catch((error) => ({
     error: error instanceof Error ? error.message : "cession",
   }));
+  // Colis perdus : débit de la société après 24 h, rachat ou remboursement
+  const losses = await runLossJob().catch((error) => ({
+    error: error instanceof Error ? error.message : "losses",
+  }));
   // Commandes payées toujours sans livreur : nouvelle recherche
   const courierRetry = await runCourierRetryJob().catch((error) => ({
     error: error instanceof Error ? error.message : "courier_retry",
@@ -46,5 +51,5 @@ export async function POST(req: Request) {
   const boost = await runBoostJob().catch((error) => ({
     error: error instanceof Error ? error.message : "shipboost",
   }));
-  return NextResponse.json({ jobs, receipts, purged, refundsDue, cession, courierRetry, boost });
+  return NextResponse.json({ jobs, receipts, purged, refundsDue, cession, losses, courierRetry, boost });
 }
