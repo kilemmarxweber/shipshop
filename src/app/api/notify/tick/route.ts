@@ -7,6 +7,7 @@ import { purgeOldLocations } from "@/lib/delivery/service";
 import { checkPushReceipts, processDueJobs } from "@/lib/notify/engine";
 import { runRefundDueJob } from "@/lib/shipdeal-preorder/refund-due-job";
 import { runBoostJob } from "@/lib/boost/job";
+import { reconcilePendingWithdrawals } from "@/lib/payments/settle-withdrawal";
 
 function authorized(req: Request) {
   const secret = process.env.NOTIFY_WORKER_SECRET?.trim();
@@ -51,5 +52,9 @@ export async function POST(req: Request) {
   const boost = await runBoostJob().catch((error) => ({
     error: error instanceof Error ? error.message : "shipboost",
   }));
-  return NextResponse.json({ jobs, receipts, purged, refundsDue, cession, losses, courierRetry, boost });
+  // Retraits dont la notification CinetPay n'est pas arrivée
+  const withdrawals = await reconcilePendingWithdrawals().catch((error) => ({
+    error: error instanceof Error ? error.message : "withdrawals",
+  }));
+  return NextResponse.json({ jobs, receipts, purged, refundsDue, cession, losses, courierRetry, boost, withdrawals });
 }

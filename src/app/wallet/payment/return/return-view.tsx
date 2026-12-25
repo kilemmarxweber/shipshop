@@ -17,6 +17,8 @@ export function CinetPayReturnView({ appName }: { appName: string }) {
   const [tx, setTx] = useState<string | null>(null);
   const [data, setData] = useState<StatusPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  // Le navigateur ouvert par l'application mobile n'a pas la session du compte.
+  const [noSession, setNoSession] = useState(false);
 
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("tx");
@@ -33,6 +35,10 @@ export function CinetPayReturnView({ appName }: { appName: string }) {
         );
         const json = (await res.json()) as StatusPayload;
         if (stop) return;
+        if (res.status === 401) {
+          setNoSession(true);
+          return;
+        }
         setData(
           !res.ok && !json.error
             ? { error: "Impossible de vérifier le paiement. Réessayez." }
@@ -55,7 +61,9 @@ export function CinetPayReturnView({ appName }: { appName: string }) {
   const failed = data?.status === "REJECTED" || data?.status === "FAILED";
   const title = loading
     ? "Vérification du paiement"
-    : posted
+    : noSession
+      ? "Retournez dans ShipShop"
+      : posted
       ? "Paiement confirmé"
       : failed
         ? "Paiement refusé"
@@ -77,7 +85,9 @@ export function CinetPayReturnView({ appName }: { appName: string }) {
       <p className="mt-3 text-sm text-muted-foreground">
         {loading
           ? "CinetPay est en train d'être relu. Le portefeuille n'est crédité qu'une fois le paiement accepté."
-          : posted
+          : noSession
+            ? "Fermez cette page pour revenir à l'application. Le résultat du paiement s'affiche dans votre portefeuille."
+            : posted
             ? "CinetPay a accepté la transaction. Le montant est sur le portefeuille ShipShop."
             : failed
               ? "CinetPay a refusé la transaction. Aucun montant n'a été crédité."

@@ -50,10 +50,21 @@ export async function revertUnsentWithdrawal(withdrawalId: string) {
       await revertCompanyWithdrawal(tx, { ...withdrawal, companyId: withdrawal.companyId });
       return;
     }
-    const wallet = await tx.wallet.findUnique({
+    // Verrou sur le portefeuille avant de le relire, puis un seul passe :
+    // la notification et la revérification peuvent arriver en même temps.
+    const locked = await tx.wallet.updateMany({
+      where: { userId: withdrawal.userId },
+      data: { updatedAt: new Date() },
+    });
+    if (locked.count === 0) return;
+    const claimed = await tx.withdrawal.updateMany({
+      where: { id: withdrawal.id, status: "PENDING" },
+      data: { status: "FAILED" },
+    });
+    if (claimed.count === 0) return;
+    const wallet = await tx.wallet.findUniqueOrThrow({
       where: { userId: withdrawal.userId },
     });
-    if (!wallet) return;
     const currency = parseCurrency(withdrawal.currency);
     const bucket = withdrawal.bucket as "BUYER" | "VENDOR" | "COURIER";
     const patch = applyBucketDelta(
@@ -75,10 +86,6 @@ export async function revertUnsentWithdrawal(withdrawalId: string) {
         detail: { withdrawalId: withdrawal.id },
       });
     }
-    await tx.withdrawal.update({
-      where: { id: withdrawal.id },
-      data: { status: "FAILED" },
-    });
     const total = walletCents({ ...wallet, ...patch }, currency);
     await tx.walletTransaction.updateMany({
       where: {

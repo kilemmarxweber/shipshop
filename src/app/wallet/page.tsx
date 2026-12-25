@@ -1185,7 +1185,9 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
                       ? "Échoué — pot recrédité"
                       : failed
                         ? "Échoué — pot non débité"
-                        : pending
+                        : row.type === "WITHDRAWAL" && pending
+                          ? "En attente — envoi en cours"
+                          : pending
                           ? "En attente — solde inchangé"
                           : row.type === "WITHDRAWAL"
                             ? "Sortie"

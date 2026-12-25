@@ -10,7 +10,8 @@
  * - relance les remboursements de précommande en attente (avance vendeur à
  *   rendre, délai puis suspension), toutes les 5 min ;
  * - cherche à nouveau un livreur pour les commandes payées qui n'en ont pas,
- *   toutes les 2 min.
+ *   toutes les 2 min ;
+ * - relit chez CinetPay les retraits restés en attente, toutes les 2 min.
  *
  * `--once` : un seul passage puis sortie (test, cron).
  */
@@ -22,6 +23,7 @@ import { purgeOldLocations } from "../src/lib/delivery/service";
 import { checkPushReceipts, processDueJobs } from "../src/lib/notify/engine";
 import { runRefundDueJob } from "../src/lib/shipdeal-preorder/refund-due-job";
 import { runBoostJob } from "../src/lib/boost/job";
+import { reconcilePendingWithdrawals } from "../src/lib/payments/settle-withdrawal";
 
 const JOB_INTERVAL_MS = 3_000;
 const RECEIPT_INTERVAL_MS = 5 * 60_000;
@@ -67,6 +69,8 @@ async function tick() {
     if (losses.replaced || losses.refunded || losses.invoiced) console.log("[notify-worker] losses", JSON.stringify(losses));
     const retry = await runCourierRetryJob();
     if (retry.checked) console.log("[notify-worker] courier retry", JSON.stringify(retry));
+    const withdrawals = await reconcilePendingWithdrawals();
+    if (withdrawals.checked) console.log("[notify-worker] withdrawals", JSON.stringify(withdrawals));
   }
   if (now - lastBoost > BOOST_INTERVAL_MS) {
     lastBoost = now;
