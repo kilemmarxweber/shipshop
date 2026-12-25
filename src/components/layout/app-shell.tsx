@@ -204,8 +204,8 @@ export function AppShell({
     ) {
       return;
     }
-    const unlockSound = href === "/" || href === "/discover";
-    if (unlockSound) enableFeedSound();
+    // Découvrir : le son reste un choix, carte par carte.
+    if (href === "/") enableFeedSound();
     if (pathname === href) {
       event.preventDefault();
       if (href === "/") {

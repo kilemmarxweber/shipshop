@@ -42,7 +42,6 @@ import { eventPosterUrl } from "@/lib/tickets/posters";
 import {
     disableFeedSound,
     enableFeedSound,
-    playFirstVisibleFeedSound,
 } from "@/lib/try-play-media";
 import { useAppConfig } from "@/lib/use-app-config";
 import { usePaginatedList } from "@/lib/use-paginated-list";
@@ -160,11 +159,7 @@ export default function DiscoverPage() {
   const [audioOff, setAudioOff] = useState(false);
   const audioFocusId = useFeedAudioFocus();
   const prevAudioFocus = useRef<string | null>(null);
-  const audioFocusRef = useRef<string | null>(null);
-  const userPinnedRef = useRef<string | null>(null);
-  const audioOffRef = useRef(false);
   const visibleRef = useRef(new Set<string>());
-  const orderedAudioRef = useRef<string[]>([]);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQ(q.trim()), 200);
@@ -303,35 +298,12 @@ export default function DiscoverPage() {
     const stop = setTimeout(() => setEntrance(null), 900);
     return () => clearTimeout(stop);
   }, [entrance]);
-  orderedAudioRef.current = [
-    ...(momentAudioKey ? [momentAudioKey] : []),
-    ...featuredEntries,
-    ...videoEntries,
-    ...budgetEntries,
-    ...dealsEntries,
-    ...resultEntries,
-  ]
-    .filter((entry) =>
-      typeof entry === "string" ? true : hasAudio(entry.product),
-    )
-    .map((entry) => (typeof entry === "string" ? entry : entry.key));
-  userPinnedRef.current = userPinned;
-  audioOffRef.current = audioOff;
-  audioFocusRef.current = audioFocusId;
-
-  /* Découvrir : la 1re carte sonore à l'écran joue avec le son, comme dans l'app. */
-  const assignVisibleAudio = useCallback(() => {
-    if (audioOffRef.current || userPinnedRef.current) return;
-    const id = playFirstVisibleFeedSound();
-    if (id) requestFeedAudioFocus(id);
-  }, []);
 
   useEffect(() => {
     const root = document.querySelector(".app-main");
     if (!root) return;
     const onScroll = () => {
       feed.noteUserScroll();
-      unpinFeedAudio();
     };
     root.addEventListener("scroll", onScroll, { passive: true });
     return () => root.removeEventListener("scroll", onScroll);
@@ -360,26 +332,6 @@ export default function DiscoverPage() {
     visibleRef.current.clear();
   }, [debouncedQ, category]);
 
-  const productSoundKey = `${products.length}:${products[0]?.id ?? ""}:${products.at(-1)?.id ?? ""}:${momentAudioKey ?? ""}`;
-
-  // À l'arrivée des cartes, puis au clic sur l'onglet Découvrir.
-  useEffect(() => {
-    const id = window.setTimeout(() => {
-      enableFeedSound(false);
-      assignVisibleAudio();
-    }, 160);
-    return () => window.clearTimeout(id);
-  }, [productSoundKey, assignVisibleAudio]);
-
-  useEffect(() => {
-    const onDiscover = () => {
-      enableFeedSound();
-      assignVisibleAudio();
-    };
-    window.addEventListener("ss:discover-feed", onDiscover);
-    return () => window.removeEventListener("ss:discover-feed", onDiscover);
-  }, [assignVisibleAudio]);
-
   function soundOn(cardKey: string) {
     return !audioOff && audioFocusId === cardKey;
   }
@@ -404,18 +356,8 @@ export default function DiscoverPage() {
     );
   }
 
-  const playNext = useCallback((fromCardKey: string) => {
-    if (userPinnedRef.current || audioOffRef.current) return;
-    const visible = visibleRef.current;
-    const order = orderedAudioRef.current.filter((key) => visible.has(key));
-    if (order.length === 0) return;
-    const group = `${fromCardKey.split(":")[0] ?? ""}:`;
-    const scoped = order.filter((key) => key.startsWith(group));
-    const pool = scoped.length > 0 ? scoped : order;
-    const i = pool.indexOf(fromCardKey);
-    const next = pool[(i + 1) % pool.length] ?? pool[0];
-    if (next) requestFeedAudioFocus(next);
-  }, []);
+  /** Pas d'enchaînement : le son d'une autre carte se demande d'un clic. */
+  const playNext = useCallback((_fromCardKey: string) => {}, []);
 
   const onTileVisible = useCallback(
     (cardKey: string, visible: boolean) => {

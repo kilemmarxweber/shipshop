@@ -29,6 +29,11 @@ export function isIosDevice() {
   );
 }
 
+/** Découvrir : aucun son tant que la personne n'a pas touché le bouton d'une carte. */
+export function isManualSoundRoute() {
+  return typeof window !== "undefined" && window.location.pathname === "/discover";
+}
+
 export function isFeedSoundUnlocked() {
   return soundUnlocked;
 }
@@ -231,7 +236,7 @@ export function pickFrontRowLeft<T extends { top: number; left: number; score: n
 /** 1re card vraiment à l’écran (gauche de la rangée). Sinon on attend. */
 export function playFirstVisibleFeedSound(): string | null {
   if (typeof document === "undefined") return null;
-  if (playbackHeld) return null;
+  if (playbackHeld || isManualSoundRoute()) return null;
   const vh = window.innerHeight;
   const cards = [
     ...document.querySelectorAll<HTMLElement>(

@@ -11,6 +11,7 @@ import {
   SOUND_UNLOCK_EVENT,
   bumpFeedPlayGeneration,
   canAttemptUnmute,
+  isManualSoundRoute,
   isFeedSoundLive,
   noteUnmutedPlayOk,
   pickCardSoundSource,
@@ -64,6 +65,7 @@ function pickWinner(): string | null {
     }
     pinnedId = null;
   }
+  if (isManualSoundRoute()) return null;
 
   // Snap feed : index actif = source audio (pas de flicker mid-scroll IO)
   if (snapPreferredId) {

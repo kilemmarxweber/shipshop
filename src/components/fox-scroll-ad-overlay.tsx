@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { holdFeedAudio } from "@/lib/feed-audio-focus";
 import { isVideoUrl } from "@/lib/media";
 import { SCROLL_AD_IMAGE_SECONDS } from "@/lib/scroll-ad";
+import { isManualSoundRoute } from "@/lib/try-play-media";
 import { useScrollAd } from "@/lib/use-scroll-ad";
 import { Slider } from "@/components/ui/slider";
 import { iosInlineVideo } from "@/lib/ios-inline-video";
@@ -36,7 +37,8 @@ function AdPlayer({ src, onFinished }: { src: string; onFinished: () => void }) 
     const el = videoRef.current;
     if (!el) return;
     el.currentTime = 0;
-    el.muted = false;
+    // Découvrir : rien ne sonne sans un clic, la publicité non plus.
+    el.muted = isManualSoundRoute();
     const attempt = el.play();
     if (attempt) {
       void attempt.catch(() => {

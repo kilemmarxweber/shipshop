@@ -34,13 +34,9 @@ export function FoxDispatchOverlay({ open, onFinished }: Props) {
     const el = videoRef.current;
     if (!el) return;
     el.currentTime = 0;
-    const attempt = el.play();
-    if (attempt) {
-      void attempt.catch(() => {
-        el.muted = true;
-        void el.play().catch(() => finish());
-      });
-    }
+    // Au moment de payer, rien ne fait de bruit.
+    el.muted = true;
+    void el.play()?.catch(() => finish());
   }, [open]);
 
   function finish() {
@@ -71,6 +67,7 @@ export function FoxDispatchOverlay({ open, onFinished }: Props) {
             className="absolute inset-0 size-full scale-[1.08] object-cover"
             {...iosInlineVideo}
             autoPlay
+            muted
             preload="auto"
             onEnded={finish}
           />

@@ -124,6 +124,8 @@ function ProductInner() {
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState<"cart" | "buy" | null>(null);
   const [foxOpen, setFoxOpen] = useState(false);
+  /** Achat ou ajout au panier lancé : la fiche reste silencieuse ensuite. */
+  const [quiet, setQuiet] = useState(false);
   const afterPayHref = useRef("/orders");
   const [manageBusy, setManageBusy] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
@@ -452,6 +454,7 @@ function ProductInner() {
       toast.error(fulfillment.quoteError);
       return;
     }
+    setQuiet(true);
     setLoading("buy");
     const intent = `order:${id}`;
     const idempotencyKey = paymentIdempotencyKey(intent);
@@ -674,7 +677,7 @@ function ProductInner() {
               audioUrl={soundOf(product)!}
               startMs={product.soundtrackStartMs}
               sound={DEFAULT_VIDEO_SOUND}
-              active
+              active={!quiet}
             />
           ) : null}
         </div>
