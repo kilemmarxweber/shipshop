@@ -63,6 +63,8 @@ const schema = z.object({
   /** Frais de livraison affichés au client : jamais débité davantage. */
   expectedShippingCents: z.number().int().min(0).optional().nullable(),
   idempotencyKey: z.string().min(8).max(128).optional(),
+  /** Payer une partie du panier seulement ; absent : tout le panier. */
+  cartItemIds: z.array(z.string().min(1).max(64)).min(1).max(100).optional(),
 });
 
 const SHIPPING_CHANGED = "Le prix de la livraison a changé : vérifiez le panier avant de payer";
@@ -170,13 +172,17 @@ export async function POST(req: Request) {
 
     await getOrCreateWallet(session.user.id);
 
+    // Les lignes payées ; les autres restent au panier.
+    const only = fulfillment.cartItemIds ? [...new Set(fulfillment.cartItemIds)] : null;
+    const lines = { userId: session.user.id, ...(only ? { id: { in: only } } : {}) };
+
     // Calculé avant la transaction : le serveur d'itinéraires ne doit pas être
     // appelé pendant qu'un portefeuille est verrouillé.
     let missions: PlannedMission[] = [];
     let collects: CollectPlan[] = [];
     if (fulfillment.fulfillmentType === "DELIVERY") {
       const preview = await prisma.cartItem.findMany({
-        where: { userId: session.user.id },
+        where: lines,
         select: { quantity: true, product: { select: { shopId: true, weightGrams: true } } },
       });
       ({ missions, collects } = await planCart({
@@ -202,7 +208,7 @@ export async function POST(req: Request) {
         await lockBuyerCheckout(tx, session.user.id);
 
         const cartItems = await tx.cartItem.findMany({
-          where: { userId: session.user.id },
+          where: lines,
           include: {
             product: {
               select: {
@@ -248,7 +254,7 @@ export async function POST(req: Request) {
           allowHashMismatch: cartItems.length === 0,
         });
         if (began.replayed) {
-          await tx.cartItem.deleteMany({ where: { userId: session.user.id } });
+          await tx.cartItem.deleteMany({ where: lines });
           return {
             ...(asPayload(began.replay.response) ?? {
               orders: [],
@@ -262,6 +268,9 @@ export async function POST(req: Request) {
 
         if (cartItems.length === 0) {
           throw new Error("Panier vide");
+        }
+        if (only && cartItems.length !== only.length) {
+          throw new Error("Le panier a changé : vérifiez-le avant de payer");
         }
 
         // Stock par produit, toutes variantes confondues.
@@ -398,7 +407,7 @@ export async function POST(req: Request) {
           deliveryAddress: fulfillment.deliveryAddress,
           contactPhone: fulfillment.contactPhone,
         });
-        await tx.cartItem.deleteMany({ where: { userId: session.user.id } });
+        await tx.cartItem.deleteMany({ where: lines });
         const fresh: CheckoutPayload = {
           orders,
           tickets,

@@ -14,6 +14,8 @@ const schema = z.object({
   deliveryLng: z.number().optional().nullable(),
   transportMode: z.enum(TRANSPORT_MODES).optional().nullable(),
   transportOnQuote: z.boolean().optional(),
+  /** Payer une partie du panier seulement ; absent : tout le panier. */
+  cartItemIds: z.array(z.string().min(1).max(64)).min(1).max(100).optional(),
 });
 
 /**
@@ -29,7 +31,10 @@ export async function POST(req: Request) {
   try {
     const items = await withDbRetry(() =>
       prisma.cartItem.findMany({
-        where: { userId: session.user.id },
+        where: {
+          userId: session.user.id,
+          ...(body.data.cartItemIds ? { id: { in: body.data.cartItemIds } } : {}),
+        },
         orderBy: { createdAt: "asc" },
         select: {
           quantity: true,

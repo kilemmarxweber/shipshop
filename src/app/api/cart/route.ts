@@ -44,7 +44,8 @@ function cartTotals(
     (sum, item) => sum + Math.max(1, item.quantity),
     0,
   );
-  return { totalCents, count: items.length, pieces };
+  // `paySingle` : ce serveur sait payer une partie du panier (`cartItemIds`).
+  return { totalCents, count: items.length, pieces, paySingle: true };
 }
 
 async function loadCart(userId: string) {

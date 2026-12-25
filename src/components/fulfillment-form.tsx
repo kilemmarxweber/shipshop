@@ -81,6 +81,8 @@ type Props = {
   compact?: boolean;
   /** Panier : les courses et regroupements sont calculés par le serveur. */
   cartPlan?: boolean;
+  /** Panier : lignes payées quand ce n'est pas tout le panier. */
+  cartItemIds?: string[];
 };
 
 export function FulfillmentForm({
@@ -92,6 +94,7 @@ export function FulfillmentForm({
   onChange,
   compact = false,
   cartPlan = false,
+  cartItemIds,
 }: Props) {
   const [quoting, setQuoting] = useState(false);
   const [plan, setPlan] = useState<CartPlanView | null>(null);
@@ -109,6 +112,7 @@ export function FulfillmentForm({
   const allLater = trips.length > 0 && trips.length === parcels.length;
   // Contenu stable : `parcels` est recréé à chaque rendu du parent.
   const parcelsKey = JSON.stringify(parcels);
+  const onlyKey = cartItemIds?.join() ?? "";
 
   function applyAddress(addr: AddressState, phone?: string | null) {
     onChange({
@@ -211,6 +215,7 @@ export function FulfillmentForm({
                   deliveryLat: value.deliveryLat,
                   deliveryLng: value.deliveryLng,
                   transportMode: mode,
+                  cartItemIds,
                   transportOnQuote: value.onQuoteCity === value.deliveryCity,
                 }),
               })
@@ -250,6 +255,7 @@ export function FulfillmentForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     delivery,
+    onlyKey,
     value.deliveryCityId,
     value.deliveryCity,
     value.deliveryCommune,

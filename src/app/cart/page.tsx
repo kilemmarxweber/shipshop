@@ -72,6 +72,8 @@ export default function CartPage() {
   const [needed, setNeeded] = useState(0);
   const [balance, setBalance] = useState(0);
   const [profilePhone, setProfilePhone] = useState("");
+  /** Article payé seul ; null : tout le panier. */
+  const [onlyId, setOnlyId] = useState<string | null>(null);
   const [fulfillment, setFulfillment] = useState<FulfillmentState>({
     fulfillmentType: "PICKUP",
     deliveryCityId: null,
@@ -88,6 +90,14 @@ export default function CartPage() {
     distanceKm: null,
     quoteError: null,
   });
+
+  // Une ligne retirée entre-temps : on revient à tout le panier.
+  const single = items.find((item) => item.id === onlyId) ?? null;
+  const paying = single ? [single] : items;
+  const payingCents = single
+    ? single.product.priceCents * Math.max(1, single.quantity ?? 1)
+    : totalCents;
+  const cartItemIds = single ? [single.id] : undefined;
 
   async function loadCart() {
     const { res, data } = await fetchJson<CartPayload>("/api/cart");
@@ -209,6 +219,7 @@ export default function CartPage() {
     }
     setBusy(true);
     const intent = "checkout";
+    const left = items.length - paying.length;
     const idempotencyKey = paymentIdempotencyKey(intent);
     let res: Response;
     let data: CartPayload & {
@@ -244,6 +255,7 @@ export default function CartPage() {
             expectedShippingCents:
               fulfillment.fulfillmentType === "DELIVERY" ? fulfillment.shippingCents : null,
             contactPhone,
+            cartItemIds,
             attributedCreatorId: readCreatorAttribution(),
             idempotencyKey,
           }),
@@ -264,7 +276,7 @@ export default function CartPage() {
 
     if (res.status === 402) {
       toast.error(data?.error ?? t("cart.insufficient"));
-      setNeeded(data?.needed ?? totalCents + fulfillment.shippingCents);
+      setNeeded(data?.needed ?? payingCents + fulfillment.shippingCents);
       setBalance(data?.balance ?? 0);
       setShowTopUp(true);
       return;
@@ -281,7 +293,7 @@ export default function CartPage() {
     }
     clearPaymentIdempotencyKey(intent);
     notifyWalletUpdated();
-    notifyCartUpdated(0);
+    notifyCartUpdated(left);
     const ticket = data?.tickets?.[0]?.id;
     const first = data?.orders?.[0]?.id;
     // Plusieurs boutiques : une seule facture, un seul QR (comme dans l'app).
@@ -412,6 +424,17 @@ export default function CartPage() {
                         )}{" "}
                         × {item.quantity ?? 1}
                       </p>
+                      {items.length > 1 ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setOnlyId(single?.id === item.id ? null : item.id)}
+                          className="mt-1 text-[11px] font-bold text-trust underline-offset-2 hover:underline"
+                          aria-pressed={single?.id === item.id}
+                        >
+                          {single?.id === item.id ? t("cart.payWholeCart") : t("cart.payOnly")}
+                        </button>
+                      ) : null}
                       {item.product.status !== "ACTIVE" && (
                         <p className="text-[11px] text-destructive">
                           {t("cart.unavailable")}
@@ -474,18 +497,24 @@ export default function CartPage() {
             <FulfillmentForm
               compact
               cartPlan
-              parcels={[...new Set(items.map((item) => item.product.shop.id))].map((shopId) => ({
+              cartItemIds={cartItemIds}
+              parcels={[...new Set(paying.map((item) => item.product.shop.id))].map((shopId) => ({
                 shopId,
-                items: items
+                items: paying
                   .filter((item) => item.product.shop.id === shopId)
                   .map(({ productId, quantity }) => ({ productId, quantity: Math.max(1, quantity ?? 1) })),
               }))}
-              productCents={totalCents}
+              productCents={payingCents}
               defaultPhone={profilePhone}
               value={fulfillment}
               onChange={setFulfillment}
             />
             <div className="rounded-2xl border border-border bg-surface p-4">
+            {single ? (
+              <p className="mb-2 text-xs text-muted-foreground">
+                {single.product.title} — {t("cart.payingOnly")}
+              </p>
+            ) : null}
             <Button
               disabled={busy}
               onClick={confirmPurchase}

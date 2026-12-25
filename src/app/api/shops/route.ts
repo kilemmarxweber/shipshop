@@ -57,7 +57,10 @@ export async function GET(req: Request) {
         },
       },
     });
-    return NextResponse.json({ shops, isPlatformOwner: isPlatform });
+    // Boutique principale du compte : la plus ancienne dont il est propriétaire.
+    const oldestFirst = [...shops].reverse();
+    const main = oldestFirst.find((s) => s.ownerUserId === session.user.id) ?? oldestFirst[0];
+    return NextResponse.json({ shops, isPlatformOwner: isPlatform, mainShopId: main?.id ?? null });
   }
 
   if (organizationId) {

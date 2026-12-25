@@ -389,9 +389,11 @@ export function KinshasaAddressForm({
           <Label htmlFor="addr-repere-c">Point de repère</Label>
           <Input
             id="addr-repere-c"
-            value={value.parcelle || value.avenue}
+            // Seul le repère : afficher l'avenue ici empêchait de vider le champ.
+            value={value.parcelle}
             onChange={(e) => patch({ parcelle: e.target.value })}
             placeholder="Église, arrêt, n° parcelle…"
+            maxLength={40}
             className="h-11 bg-surface-2"
           />
         </div>

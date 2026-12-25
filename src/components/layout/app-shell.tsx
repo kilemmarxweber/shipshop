@@ -117,7 +117,7 @@ export function AppShell({
   const blocked = partner && partnerBlocked(pathname);
   useBindPageMediaSession();
   const { t } = useI18n();
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending: sessionPending } = authClient.useSession();
   const userId = session?.user?.id;
   const [cartCount, setCartCount] = useState(0);
   const inbox = useInboxUnread(userId, pathname);
@@ -238,7 +238,13 @@ export function AppShell({
       )}
     </Link>
   );
-  const actions = (
+  const actions = sessionPending && !session ? (
+    // Session pas encore connue : ni « connecté » ni « déconnecté ».
+    <>
+      <span className="size-9 rounded-full border border-border bg-muted/50" aria-hidden />
+      <span className="size-9 rounded-full border border-border bg-muted/50" aria-hidden />
+    </>
+  ) : (
     <>
                     {session ? (
                       <NotificationsBell

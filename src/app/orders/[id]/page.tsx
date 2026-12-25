@@ -504,16 +504,6 @@ function OrderInner() {
               )}
             </div>
           )}
-          {order.fulfillmentType === "DELIVERY" &&
-            (order.courierDistanceKm != null || liveEtaText) && (
-              <p className="text-trust">
-                Parcours ≈ {order.courierDistanceKm ?? "—"} km
-                {liveEtaText ? ` · ETA live ~${liveEtaText}` : ""}
-                {order.etaAt
-                  ? ` · arrivée ~${new Date(order.etaAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`
-                  : ""}
-              </p>
-            )}
           {order.proximityNotifiedAt && (
             <p className="text-amber-400">
               Livreur signalé à proximité (&lt; 100 m)

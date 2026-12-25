@@ -180,10 +180,11 @@ function PublishInner() {
 
   useEffect(() => {
     async function load() {
-      const { data } = await fetchJson<{ shops?: Shop[] }>("/api/shops?mine=1");
+      const { data } = await fetchJson<{ shops?: Shop[]; mainShopId?: string | null }>("/api/shops?mine=1");
       const list = data?.shops ?? [];
       setShops(list);
-      const selected = list.find((s) => s.id === shopId) ?? list[0] ?? null;
+      const selected =
+        list.find((s) => s.id === shopId) ?? list.find((s) => s.id === data?.mainShopId) ?? list[0] ?? null;
       if (selected && selected.id !== shopId) setShopId(selected.id);
       if (selected?.currency) setCurrency(parseCurrency(selected.currency));
       if (selected) void applyShopLocation(selected);

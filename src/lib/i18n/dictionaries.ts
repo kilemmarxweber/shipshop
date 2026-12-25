@@ -434,6 +434,9 @@ export type Messages = {
     unavailable: string;
     confirmPurchase: string;
     cancelCart: string;
+    payOnly: string;
+    payWholeCart: string;
+    payingOnly: string;
     removeAria: string;
     payOneClick: string;
     perShopQr: string;
@@ -1284,6 +1287,9 @@ const fr: Messages = {
     unavailable: "Plus disponible",
     confirmPurchase: "Confirmer l'achat",
     cancelCart: "Annuler le panier",
+    payOnly: "Payer seulement cet article",
+    payWholeCart: "Payer tout le panier",
+    payingOnly: "Vous payez un seul article. Les autres restent au panier.",
     removeAria: "Retirer du panier",
     payOneClick: "Payer en 1 clic",
     perShopQr:
@@ -2143,6 +2149,9 @@ const en: Messages = {
     unavailable: "No longer available",
     confirmPurchase: "Confirm purchase",
     cancelCart: "Clear cart",
+    payOnly: "Pay for this item only",
+    payWholeCart: "Pay for the whole cart",
+    payingOnly: "You are paying for one item. The others stay in your cart.",
     removeAria: "Remove from cart",
     payOneClick: "Pay in 1 tap",
     perShopQr: "Each shop only gets its items — one QR to scan.",
@@ -2998,6 +3007,9 @@ const pt: Messages = {
     unavailable: "Já não disponível",
     confirmPurchase: "Confirmar compra",
     cancelCart: "Limpar carrinho",
+    payOnly: "Pagar só este artigo",
+    payWholeCart: "Pagar o carrinho todo",
+    payingOnly: "Está a pagar um só artigo. Os outros ficam no carrinho.",
     removeAria: "Remover do carrinho",
     payOneClick: "Pagar num toque",
     perShopQr: "Cada loja recebe só os seus artigos — um QR para validar.",
