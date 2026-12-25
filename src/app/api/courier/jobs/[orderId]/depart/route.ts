@@ -32,5 +32,8 @@ export async function POST(
   const order = await withDbRetry(() =>
     prisma.order.findUnique({ where: { id: orderId } }),
   );
-  return NextResponse.json({ order: order && hideSaleFees(order) });
+  if (!order) {
+    return NextResponse.json({ error: "Commande introuvable" }, { status: 404 });
+  }
+  return NextResponse.json({ order: hideSaleFees(order) });
 }
