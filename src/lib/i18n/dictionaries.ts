@@ -568,6 +568,9 @@ export type Messages = {
     orange: string;
     airtel: string;
     emoneyPhone: string;
+    card: string;
+    cardPhone: string;
+    qrHint: string;
     fromBalance: string;
     sendFromBalance: string;
     balanceHint: string;
@@ -1419,6 +1422,9 @@ const fr: Messages = {
     orange: "Orange Money",
     airtel: "Airtel Money",
     emoneyPhone: "Votre numéro sur ce réseau",
+    card: "Carte Visa / Mastercard",
+    cardPhone: "Votre numéro de téléphone (demandé pour la carte)",
+    qrHint: "Scannez ce code avec un téléphone pour payer.",
     fromBalance: "Solde ShipShop",
     sendFromBalance: "Envoyer depuis mon solde",
     balanceHint:
@@ -2273,6 +2279,9 @@ const en: Messages = {
     orange: "Orange Money",
     airtel: "Airtel Money",
     emoneyPhone: "Your number on this network",
+    card: "Visa / Mastercard card",
+    cardPhone: "Your phone number (required for card)",
+    qrHint: "Scan this code with a phone to pay.",
     fromBalance: "ShipShop balance",
     sendFromBalance: "Send from my balance",
     balanceHint:
@@ -3125,6 +3134,9 @@ const pt: Messages = {
     orange: "Orange Money",
     airtel: "Airtel Money",
     emoneyPhone: "O seu número nesta rede",
+    card: "Cartão Visa / Mastercard",
+    cardPhone: "O seu número de telefone (exigido para o cartão)",
+    qrHint: "Digitalize este código com um telefone para pagar.",
     fromBalance: "Saldo ShipShop",
     sendFromBalance: "Enviar do meu saldo",
     balanceHint:

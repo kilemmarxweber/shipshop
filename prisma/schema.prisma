@@ -1706,6 +1706,8 @@ enum MobileMoneyProvider {
   ORANGE
   AIRTEL
   INTERNAL
+  /// Visa / Mastercard via CinetPay : recharge seulement, jamais retrait.
+  CARD
 }
 
 enum WalletTxnStatus {

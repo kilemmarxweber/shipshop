@@ -27,6 +27,12 @@ assert.equal(cinetPayPhone("0812345678"), "+243812345678");
 assert.equal(cinetPayPhone("+243812345678"), "+243812345678");
 assert.throws(() => cinetPayPhone("12"), /invalide/);
 
+// An IP refused by CinetPay (2011) is not a refused payment.
+assert.equal(
+  cinetPayRefused({ code: "2011", status: "NOT_ALLOWED" } as Parameters<typeof cinetPayRefused>[0]),
+  false,
+);
+
 const id = newCinetPayTransactionId();
 assert.ok(id.startsWith("SS"));
 assert.ok(id.length <= 30);

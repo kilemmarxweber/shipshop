@@ -7,6 +7,7 @@ import { useI18n, type MessagePath } from "@/components/i18n-provider";
 import { PageLoader } from "@/components/page-loader";
 import { CompanyWallet } from "@/components/wallet/company-wallet";
 import { PhoneField } from "@/components/phone-field";
+import { PaymentQr } from "@/components/wallet/payment-qr";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,7 +25,7 @@ import {
     fetchPaymentJson,
     paymentIdempotencyKey,
 } from "@/lib/payments/idempotency-client";
-import type { RailProvider } from "@/lib/payments/provider";
+import type { DepositMethod, RailProvider } from "@/lib/payments/provider";
 import { composePhone, isValidContactPhone, splitPhone } from "@/lib/phone";
 import { cn, formatMoney } from "@/lib/utils";
 import { notifyWalletUpdated, WALLET_UPDATED_EVENT } from "@/lib/wallet-events";
@@ -138,7 +139,8 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
     AIRTEL: "",
   });
   const [tab, setTab] = useState<"me" | "someone">("me");
-  const [provider, setProvider] = useState<RailProvider | null>("MPESA");
+  const [provider, setProvider] = useState<DepositMethod | null>("MPESA");
+  const [cardPhone, setCardPhone] = useState("");
   const [amount, setAmount] = useState("50");
   const [currency, setCurrency] = useState<AppCurrency>("USD");
   const [query, setQuery] = useState("");
@@ -191,6 +193,7 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
       if (c.provider in next) next[c.provider] = c.phone;
     }
     const accountPhone = (json.accountPhone as string | null) ?? "";
+    if (accountPhone) setCardPhone((current) => current || accountPhone);
     if (accountPhone && !next.MPESA && !next.ORANGE && !next.AIRTEL) {
       next.MPESA = accountPhone;
     }
@@ -228,6 +231,30 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
     }, 250);
     return () => clearTimeout(handle);
   }, [query, tab]);
+
+  // Paid from another phone through the QR code: the screen updates by itself.
+  useEffect(() => {
+    if (!paymentUrl || !pendingId) return;
+    const timer = setInterval(() => {
+      void (async () => {
+        try {
+          const { res, data } = await fetchPaymentJson<PayResult>("/api/wallet/deposit", {
+            method: "POST",
+            idempotencyKey: paymentIdempotencyKey(payIntent),
+            body: JSON.stringify({ action: "confirm", transactionId: pendingId }),
+          });
+          if (res.ok && ["POSTED", "REJECTED", "EXPIRED"].includes(data.status ?? "")) {
+            await applyPayResult(data, "done");
+          }
+        } catch {
+          // Offline: the next tick tries again.
+        }
+      })();
+    }, 5000);
+    return () => clearInterval(timer);
+    // applyPayResult is new on every render: listing it would restart the timer forever.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paymentUrl, pendingId, payIntent]);
 
   if (isPending) {
     return <PageLoader />;
@@ -272,6 +299,7 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
 
   async function resetAfterSend() {
     clearPaymentIdempotencyKey(payIntent);
+    setPaymentUrl(null);
     setPendingId(null);
     setPendingMovementId(null);
     setUssdHint(null);
@@ -321,7 +349,10 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
       setPaymentUrl(json.paymentUrl);
       setPendingId(json.transactionId ?? null);
       setPendingMovementId(json.movementId ?? null);
-      window.location.assign(json.paymentUrl);
+      // On a computer the QR code stays on screen; a phone goes straight to pay.
+      if (!window.matchMedia("(pointer: fine)").matches) {
+        window.location.assign(json.paymentUrl);
+      }
       return;
     }
     if (mode === "initiate" && json.status && json.status !== "POSTED") {
@@ -410,11 +441,15 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
       toast.error("Choisissez un réseau");
       return;
     }
-    const raw = contacts[provider];
+    const raw = provider === "CARD" ? cardPhone : contacts[provider];
     const parts = splitPhone(raw);
     const e164 = composePhone(parts.dial, parts.national);
     if (!isValidContactPhone(e164)) {
-      toast.error("Enregistrez votre numéro sur ce réseau");
+      toast.error(
+        provider === "CARD"
+          ? t("wallet.cardPhone")
+          : "Enregistrez votre numéro sur ce réseau",
+      );
       return;
     }
     setLoading(true);
@@ -574,6 +609,7 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
     if (id === "MPESA") return t("wallet.vodacom");
     if (id === "ORANGE") return t("wallet.orange");
     if (id === "AIRTEL") return t("wallet.airtel");
+    if (id === "CARD") return t("wallet.card");
     if (id === "INTERNAL") return t("wallet.fromBalance");
     return id;
   }
@@ -960,7 +996,7 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
         <div
           className={cn(
             "grid gap-2",
-            tab === "someone" ? "grid-cols-2" : "grid-cols-3",
+            "grid-cols-2",
           )}
         >
           {PROVIDERS.map((p) => (
@@ -984,6 +1020,17 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
               {t(p.label)}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setProvider("CARD")}
+            className={cn(
+              "rounded-2xl bg-gradient-to-br from-blue-700 to-blue-500 p-3 text-center text-[11px] font-bold leading-tight",
+              provider === "CARD" &&
+                "ring-2 ring-white ring-offset-2 ring-offset-background",
+            )}
+          >
+            {t("wallet.card")}
+          </button>
           {tab === "someone" ? (
             <button
               type="button"
@@ -1005,9 +1052,16 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
         ) : (
           <>
             <p className="text-[11px] text-muted-foreground">
-              {t("wallet.emoneyPhone")}
+              {provider === "CARD" ? null : t("wallet.emoneyPhone")}
             </p>
-            {provider ? (
+            {provider === "CARD" ? (
+              <PhoneField
+                id="wallet-card-phone"
+                label={t("wallet.cardPhone")}
+                value={cardPhone}
+                onChange={setCardPhone}
+              />
+            ) : provider ? (
               <PhoneField
                 id="wallet-phone"
                 label={t(PROVIDERS.find((p) => p.id === provider)!.label)}
@@ -1051,6 +1105,9 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
         ) : (
           <div className="space-y-3 rounded-2xl border border-primary/30 bg-primary/10 p-4">
             <p className="text-sm">{ussdHint ?? t("wallet.ussdHint")}</p>
+            {paymentUrl ? (
+              <PaymentQr url={paymentUrl} hint={t("wallet.qrHint")} />
+            ) : null}
             {paymentUrl ? (
               <Button
                 type="button"

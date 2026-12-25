@@ -14,6 +14,7 @@ const PROVIDERS = [
   { id: "MPESA" as const, label: "M-Pesa" },
   { id: "ORANGE" as const, label: "Orange" },
   { id: "AIRTEL" as const, label: "Airtel" },
+  { id: "CARD" as const, label: "Visa / MC" },
 ];
 
 type Props = {
@@ -69,6 +70,7 @@ export function WalletInlineTopUp({
       error?: string;
       transactionId?: string;
       ussdHint?: string;
+      paymentUrl?: string | null;
     }>("/api/wallet/deposit", {
       method: "POST",
       headers: {
@@ -90,6 +92,11 @@ export function WalletInlineTopUp({
       return;
     }
     setPendingId(data?.transactionId ?? null);
+    // A card is typed on CinetPay's page, which brings the buyer back.
+    if (provider === "CARD" && data?.paymentUrl) {
+      window.location.assign(data.paymentUrl);
+      return;
+    }
     setUssdHint(data?.ussdHint ?? null);
     toast.message(data?.ussdHint ?? t("buy.confirmUssd"));
   }
@@ -126,7 +133,7 @@ export function WalletInlineTopUp({
         . {t("buy.topUpHint")}
       </p>
       <p className="text-[11px] text-muted-foreground">{t("buy.heldLine")}</p>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-4 gap-2">
         {PROVIDERS.map((p) => (
           <button
             key={p.id}

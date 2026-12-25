@@ -1,0 +1,1 @@
+ALTER TYPE "MobileMoneyProvider" ADD VALUE IF NOT EXISTS 'CARD';

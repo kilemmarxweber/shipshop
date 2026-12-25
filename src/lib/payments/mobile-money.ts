@@ -37,7 +37,7 @@ import {
 import {
     createCollectionSession,
     merchantMsisdn,
-    type RailProvider,
+    type DepositMethod,
 } from "@/lib/payments/provider";
 import { prisma } from "@/lib/prisma";
 import { getOrCreateWallet } from "@/lib/session";
@@ -45,7 +45,7 @@ import { getOrCreateWallet } from "@/lib/session";
 export type DepositInput = {
   userId: string;
   amountCents: number;
-  provider: RailProvider;
+  provider: DepositMethod;
   phone: string;
   currency?: AppCurrency;
   beneficiaryUserId?: string | null;
@@ -215,6 +215,10 @@ export async function initiateDeposit(input: DepositInput) {
     throw new Error(minCashMoveLabel(currency));
   }
   const live = isCinetPayConfigured();
+  // The simulated rail has no card page to send the buyer to.
+  if (input.provider === "CARD" && !live) {
+    throw new Error("Paiement par carte indisponible");
+  }
   const amountMajor = live
     ? assertCinetPayAmount(input.amountCents, currency)
     : input.amountCents / 100;
@@ -267,7 +271,7 @@ export async function initiateDeposit(input: DepositInput) {
   const wallet = await getOrCreateWallet(input.userId);
 
   const clientReference = newCinetPayTransactionId();
-  const session = live
+  const session = live || input.provider === "CARD"
     ? null
     : createCollectionSession({
         amount: String(amountMajor),
@@ -294,7 +298,8 @@ export async function initiateDeposit(input: DepositInput) {
     beneficiaryUserId: beneficiaryId ?? undefined,
     beneficiaryName: beneficiary?.name,
     collectionProvider: input.provider,
-    merchantMsisdn: merchantMsisdn(input.provider),
+    merchantMsisdn:
+      input.provider === "CARD" ? undefined : merchantMsisdn(input.provider),
     clientReference,
     idempotencyKey: key,
   };

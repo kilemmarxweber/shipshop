@@ -1,6 +1,8 @@
 import type { MobileMoneyProvider } from "@/generated/prisma/client";
 
-export type RailProvider = Exclude<MobileMoneyProvider, "INTERNAL">;
+export type RailProvider = Exclude<MobileMoneyProvider, "INTERNAL" | "CARD">;
+/** A card can fund a wallet; payouts only go to Mobile Money. */
+export type DepositMethod = RailProvider | "CARD";
 
 export const RAIL_PROVIDERS = ["MPESA", "ORANGE", "AIRTEL"] as const;
 

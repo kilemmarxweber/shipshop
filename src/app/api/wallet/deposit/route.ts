@@ -9,7 +9,7 @@ import { refuseWorkAccountPurchase } from "@/lib/work-account";
 
 const initiateSchema = z.object({
   amountCents: z.number().int().min(MIN_CASH_MOVE_CENTS, "Minimum 5"),
-  provider: z.enum(["MPESA", "ORANGE", "AIRTEL"]),
+  provider: z.enum(["MPESA", "ORANGE", "AIRTEL", "CARD"]),
   phone: z.string().min(10).max(24),
   currency: z.enum(APP_CURRENCIES).default("USD"),
   beneficiaryUserId: z.string().min(1).optional().nullable(),

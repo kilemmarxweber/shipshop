@@ -1,16 +1,21 @@
 import { timingSafeEqual } from "node:crypto";
 import { setDefaultResultOrder } from "node:dns";
+import { setDefaultAutoSelectFamily } from "node:net";
 
 // The panel allowlist is IPv4. Node otherwise prefers IPv6 and CinetPay answers 2011.
 setDefaultResultOrder("ipv4first");
+// Without this Node still falls back to IPv6 when IPv4 is slow to connect.
+setDefaultAutoSelectFamily(false);
 import type { AppCurrency } from "@/lib/money";
 import { getAppName } from "@/lib/app-name";
-import type { RailProvider } from "@/lib/payments/provider";
+import type { DepositMethod, RailProvider } from "@/lib/payments/provider";
 
 const SANDBOX_BASE = "https://api.cinetpay.net";
 const LIVE_BASE = "https://api.cinetpay.co";
 
-const PAYMENT_METHODS: Record<RailProvider, string> = {
+const PAYMENT_METHODS: Record<DepositMethod, string> = {
+  // One CinetPay method covers Visa and Mastercard, prepaid included.
+  CARD: "VISA_CD",
   ORANGE: "OM_CD",
   AIRTEL: "AIRTEL_CD",
   MPESA: "MPESA_CD",
@@ -24,7 +29,6 @@ const REFUSED_STATUSES = new Set([
   "INSUFFICIENT_BALANCE",
   "USER_NOT_FOUND",
   "USER_IS_BLOCKED",
-  "NOT_ALLOWED",
 ]);
 
 const REFUSED_CODES = new Set([
@@ -35,7 +39,6 @@ const REFUSED_CODES = new Set([
   "2006",
   "2007",
   "2008",
-  "2011",
 ]);
 
 export type CinetPayConfig = {
@@ -107,7 +110,9 @@ export function cinetpayConfig(): CinetPayConfig {
 }
 
 export function cinetpayCallbackOrigin() {
+  // CinetPay rejects localhost: a dev machine gives it a public address here.
   const raw =
+    process.env.CINETPAY_CALLBACK_ORIGIN?.trim() ||
     process.env.NEXT_PUBLIC_APP_URL?.trim() ||
     process.env.BETTER_AUTH_URL?.trim() ||
     "http://localhost:3000";
@@ -160,7 +165,7 @@ export function cinetPayPhone(raw: string) {
   return phone;
 }
 
-export function cinetPayMethod(provider: RailProvider) {
+export function cinetPayMethod(provider: DepositMethod) {
   return PAYMENT_METHODS[provider];
 }
 
@@ -199,7 +204,7 @@ type InitInput = {
   amount: number;
   currency: "CDF" | "USD";
   phone: string;
-  provider: RailProvider;
+  provider: DepositMethod;
   customerName: string;
   customerSurname: string;
   customerEmail: string;
@@ -237,7 +242,8 @@ export async function initiateCinetPayPayment(
     success_url: returnUrl,
     failed_url: returnUrl,
     notify_url: notifyUrl,
-    channel: "PUSH",
+    // PUSH asks the phone to confirm: meaningless for a card.
+    ...(input.provider === "CARD" ? {} : { channel: "PUSH" }),
     payment_method: cinetPayMethod(input.provider),
   };
 
@@ -276,14 +282,23 @@ export async function initiateCinetPayPayment(
   };
 }
 
-export async function checkCinetPayPayment(
+export function checkCinetPayPayment(transactionId: string) {
+  return checkCinetPayOperation("payment", transactionId);
+}
+
+export function checkCinetPayTransfer(transactionId: string) {
+  return checkCinetPayOperation("transfer", transactionId);
+}
+
+async function checkCinetPayOperation(
+  kind: "payment" | "transfer",
   transactionId: string,
 ): Promise<CinetPayCheck> {
   const config = cinetpayConfig();
   const json = await cinetPayRequest(
     config,
     "GET",
-    `/v1/payment/${encodeURIComponent(transactionId)}`,
+    `/v1/${kind}/${encodeURIComponent(transactionId)}`,
   );
   const details =
     json.details && typeof json.details === "object"
@@ -336,14 +351,29 @@ export async function createCinetPayTransfer(input: {
       sanitizeCinetPayText(input.description, 255) || "Retrait ShipShop",
     client_phone_number: phone,
     phone_number: phone,
+    reason:
+      sanitizeCinetPayText(input.description, 255) || "Retrait ShipShop",
     notify_url: input.notifyUrl,
     payment_method: cinetPayMethod(input.provider),
     channel: "PUSH",
   };
   const json = await cinetPayRequest(config, "POST", "/v1/transfer", body);
+  const code = String(json.code ?? "");
+  const status = stringField(json, "status");
+  // A refusal comes back as a normal reply: throw so the caller refunds.
+  if (
+    status === "NOT_ALLOWED" ||
+    REFUSED_STATUSES.has(status) ||
+    REFUSED_CODES.has(code)
+  ) {
+    throw new CinetPayApiError(
+      code,
+      stringField(json, "description") || "CinetPay a refusé le retrait",
+    );
+  }
   return {
-    code: String(json.code ?? ""),
-    status: stringField(json, "status"),
+    code,
+    status,
     transactionId: stringField(json, "transaction_id"),
     message: stringField(json, "message") || stringField(json, "description"),
   };
