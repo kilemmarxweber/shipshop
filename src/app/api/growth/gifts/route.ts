@@ -1,3 +1,4 @@
+import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/session";
@@ -41,6 +42,8 @@ export async function POST(req: Request) {
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
+  const pending = await refusePendingPasswordChange(session.user.id);
+  if (pending) return pending;
   const refused = await refuseWorkAccountPurchase(session.user.id);
   if (refused) return refused;
   try {

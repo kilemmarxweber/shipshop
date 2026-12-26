@@ -1,5 +1,8 @@
 import { parseCurrency, walletCents } from "@/lib/money";
-import { isCinetPayConfigured } from "@/lib/payments/cinetpay";
+import { CinetPayPayoutUnknownError, isCinetPayConfigured } from "@/lib/payments/cinetpay";
+import { assertPaymentRail } from "@/lib/payments/rail-guard";
+import { logSecurityEvent } from "@/lib/security/security-events";
+import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { sendCinetPayPayout } from "@/lib/payments/cinetpay-transfer";
 import {
     beginIdempotentInTx,
@@ -44,6 +47,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 
+  const pending = await refusePendingPasswordChange(session.user.id);
+  if (pending) return pending;
+
   // Avance de précommande à rendre : le solde sert d'abord à rembourser l'acheteur.
   const refundDue = await refundDueBlockMessage(prisma, session.user.id);
   if (refundDue) {
@@ -77,6 +83,7 @@ export async function POST(req: Request) {
       return NextResponse.json(prior.response, { status: prior.httpStatus });
     }
 
+    assertPaymentRail();
     const wallet = await getOrCreateWallet(session.user.id);
     const available = getBucketCents(wallet, body.bucket, currency);
     if (body.amountCents > available) {
@@ -267,6 +274,16 @@ export async function POST(req: Request) {
             });
           } catch (error) {
             console.error("[cinetpay-payout]", withdrawal.id, error);
+            if (error instanceof CinetPayPayoutUnknownError) {
+              // Reste PENDING : la revérification tranche, ou l'équipe.
+              logSecurityEvent({
+                type: "payout_outcome_unknown",
+                severity: "high",
+                userId: session.user.id,
+                detail: { withdrawalId: withdrawal.id },
+              });
+              return;
+            }
             try {
               await revertUnsentWithdrawal(withdrawal.id);
             } catch (revertError) {

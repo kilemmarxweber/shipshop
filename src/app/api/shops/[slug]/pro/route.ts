@@ -1,3 +1,4 @@
+import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import * as Sentry from "@sentry/nextjs";
 import { NextResponse } from "next/server";
 import { prisma, withDbRetry } from "@/lib/prisma";
@@ -21,6 +22,8 @@ export async function POST(
       { status: 401 },
     );
   }
+  const pending = await refusePendingPasswordChange(session.user.id);
+  if (pending) return pending;
   const { slug } = await params;
   const shop = await withDbRetry(() =>
     prisma.shop.findFirst({ where: { slug }, select: { id: true } }),

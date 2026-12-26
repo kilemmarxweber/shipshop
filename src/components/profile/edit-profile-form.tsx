@@ -3,6 +3,13 @@
 import { useBackNav } from "@/components/back-nav-context";
 import { useI18n } from "@/components/i18n-provider";
 import { PhoneField } from "@/components/phone-field";
+import {
+  ContactProofField,
+  proofBody,
+  proofMethodOf,
+  sendProofCode,
+  type ProofMethod,
+} from "@/components/profile/contact-proof-field";
 import { EmailClaimSheet } from "@/components/profile/email-claim-sheet";
 import { ProfileAvatar } from "@/components/profile/settings-ui";
 import { Input } from "@/components/ui/input";
@@ -49,6 +56,8 @@ export function EditProfileForm({
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [claimOpen, setClaimOpen] = useState(false);
+  const [proofMethod, setProofMethod] = useState<ProofMethod | null>(null);
+  const [proof, setProof] = useState("");
   const temporaryPhone = user?.temporaryPhone ?? null;
 
   // Date de naissance : ajout ou modification ; vendeur = âge du pays (18+).
@@ -150,12 +159,18 @@ export function EditProfileForm({
           ...(nextEmail && !summary.needsEmail ? { email: nextEmail } : {}),
           phone: nextPhone || null,
           ...(image && image !== user?.image ? { image } : {}),
+          ...proofBody(proofMethod, proof),
         }),
       },
     );
     if (!res.ok || !data?.user) {
       if (birthChanged) await onSaved().catch(() => undefined);
       setSaving(false);
+      const asked = proofMethodOf(data);
+      if (asked) {
+        setProofMethod(asked);
+        if (asked === "code" && !proofMethod) void sendProofCode();
+      }
       toast.error(data?.error ?? "Échec enregistrement");
       return;
     }
@@ -299,6 +314,9 @@ export function EditProfileForm({
           ) : null}
         </div>
       )}
+      {proofMethod ? (
+        <ContactProofField method={proofMethod} value={proof} onChange={setProof} className={FIELD} />
+      ) : null}
       <div className="flex items-center gap-2 pt-1">
         <button
           type="button"

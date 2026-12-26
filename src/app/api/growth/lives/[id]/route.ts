@@ -2,6 +2,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { createAppNotice } from "@/lib/app-notice";
 import { type GiftKind } from "@/lib/growth/constants";
 import { sendCreatorGift } from "@/lib/growth/gifts";
+import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { endLiveWithBackdropPurge } from "@/lib/growth/live-backdrop-purge";
 import {
     isLiveBackdropPresetId,
@@ -1849,6 +1850,8 @@ export async function POST(
   }
 
   if (json.action === "gift") {
+    const pending = await refusePendingPasswordChange(session.user.id);
+    if (pending) return pending;
     const refused = await refuseWorkAccountPurchase(session.user.id);
     if (refused) return refused;
     if (live.status === "ENDED") {

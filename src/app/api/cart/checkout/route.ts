@@ -1,3 +1,4 @@
+import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { isInsufficientFunds, purchaseProduct } from "@/lib/checkout";
 import { recordCheckout } from "@/lib/checkout-record";
 import { planCart } from "@/lib/delivery/cart-plan";
@@ -156,6 +157,8 @@ export async function POST(req: Request) {
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
+  const pending = await refusePendingPasswordChange(session.user.id);
+  if (pending) return pending;
   const refused = await refuseWorkAccountPurchase(session.user.id);
   if (refused) return refused;
 

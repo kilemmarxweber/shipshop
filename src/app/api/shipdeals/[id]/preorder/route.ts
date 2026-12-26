@@ -7,6 +7,7 @@
  *
  * Les notifications partent après validation de la transaction.
  */
+import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma, withDbRetry } from "@/lib/prisma";
@@ -93,6 +94,8 @@ export async function POST(
 ) {
   const session = await getSession();
   if (!session) return unauthorized();
+  const pending = await refusePendingPasswordChange(session.user.id);
+  if (pending) return pending;
   const userId = session.user.id;
   const refused = await refuseWorkAccountPurchase(userId);
   if (refused) return refused;

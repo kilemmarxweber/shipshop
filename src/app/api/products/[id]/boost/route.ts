@@ -1,3 +1,4 @@
+import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { assertCanManageShop } from "@/lib/shop-access";
@@ -11,7 +12,13 @@ import {
   boostZoneLabel,
   type BoostZoneTarget,
 } from "@/lib/shop-boost";
-import { lockWallet } from "@/lib/payments/ledger";
+import { lockWallet, parseIdempotencyKey } from "@/lib/payments/ledger";
+import {
+  beginIdempotentInTx,
+  completeIdempotentInTx,
+  fingerprintPayload,
+  IdempotencyKeyReusedError,
+} from "@/lib/payments/idempotent-op";
 import { drainBucketsData } from "@/lib/wallet-buckets";
 import { parseCurrency, shopFxRates, walletCents } from "@/lib/money";
 import { loadBoostConfig } from "@/lib/boost/config";
@@ -34,6 +41,17 @@ const zoneSchema = z.object({
   /** Zone stricte : aucun élargissement de secours */
   strict: z.boolean().optional(),
 });
+
+/** Sans clé : le même boost payé deux fois de suite est un double envoi. */
+const DUPLICATE_WINDOW_MS = 60_000;
+
+class DuplicateBoostError extends Error {
+  constructor() {
+    super("Ce boost vient d'être payé : patientez une minute avant de le reprendre");
+  }
+}
+
+const zonesKey = (zones: BoostZoneTarget[]) => zones.map(boostZoneKey).sort().join("|");
 
 const schema = z.object({
   days: z.union([
@@ -249,6 +267,8 @@ export async function POST(
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
+  const pending = await refusePendingPasswordChange(session.user.id);
+  if (pending) return pending;
   const { id } = await params;
   let body: z.infer<typeof schema>;
   try {
@@ -291,6 +311,16 @@ export async function POST(
       { status: 409 },
     );
   }
+  // Absente avec les applications déjà installées.
+  const rawKey = req.headers.get("idempotency-key");
+  let key: string | null = null;
+  if (rawKey) {
+    try {
+      key = parseIdempotencyKey(rawKey);
+    } catch {
+      return NextResponse.json({ error: "Clé d’idempotence invalide" }, { status: 400 });
+    }
+  }
   const addMs = pack.days * 86_400_000;
   // Objectif d'impressions : plafonné au double de l'estimation de la durée
   // (un pack court ne peut pas réclamer l'audience d'un long).
@@ -310,6 +340,36 @@ export async function POST(
       await lockWallet(tx, wallet.id);
       const locked = await tx.wallet.findUnique({ where: { id: wallet.id } });
       if (!locked) throw new Error("Portefeuille introuvable");
+      // Sous le verrou du portefeuille : deux envois simultanés se suivent.
+      const op = key && {
+        userId: session.user.id,
+        scope: "BOOST" as const,
+        key,
+      };
+      if (op) {
+        const began = await beginIdempotentInTx(tx, {
+          ...op,
+          requestHash: fingerprintPayload({ id, days: pack.days, zones: targetZones }),
+        });
+        if (began.replayed) return { replay: began.replay };
+      } else {
+        const recent = await tx.walletTransaction.findMany({
+          where: {
+            walletId: locked.id,
+            reference: `BOOST-${id.slice(0, 8)}`,
+            amountCents: -totalCents,
+            currency,
+            createdAt: { gt: new Date(Date.now() - DUPLICATE_WINDOW_MS) },
+          },
+          select: { metadata: true },
+        });
+        const wanted = zonesKey(targetZones);
+        const twice = recent.some(({ metadata }) => {
+          const meta = metadata as { productId?: string; days?: number; zones?: BoostZoneTarget[] } | null;
+          return meta?.productId === id && meta.days === pack.days && zonesKey(meta.zones ?? []) === wanted;
+        });
+        if (twice) throw new DuplicateBoostError();
+      }
       if (walletCents(locked, currency) < totalCents) {
         throw new Error("Solde vendeur insuffisant pour ShipBoost");
       }
@@ -407,17 +467,28 @@ export async function POST(
           extended: false,
         });
       }
-      return { boosts: out, extended, created, balanceAfterCents: next };
+      const payload = {
+        boosts: out,
+        extended,
+        created,
+        balanceAfterCents: next,
+        boostCount: rows.length,
+        totalCents,
+        currency,
+      };
+      if (op) await completeIdempotentInTx(tx, { ...op, httpStatus: 200, response: payload });
+      return { payload };
     });
 
+    if ("replay" in result && result.replay) {
+      return NextResponse.json(result.replay.response, { status: result.replay.httpStatus });
+    }
     invalidateCampaignCache();
-    return NextResponse.json({
-      ...result,
-      boostCount: rows.length,
-      totalCents,
-      currency,
-    });
+    return NextResponse.json(result.payload);
   } catch (error) {
+    if (error instanceof DuplicateBoostError || error instanceof IdempotencyKeyReusedError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
     if (isInsufficientBoostBalance(error)) {
       return NextResponse.json(
         { error: "Solde vendeur insuffisant pour ShipBoost" },

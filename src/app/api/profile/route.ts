@@ -10,6 +10,10 @@ import {
   reachablePhone,
 } from "@/lib/phone";
 import { getSession } from "@/lib/session";
+import { runInBackground } from "@/lib/background";
+import { noticeContactChange, refuseWithoutContactProof } from "@/lib/security/contact-proof";
+import { changesContact, needsContactProof } from "@/lib/security/contact-rules";
+import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { CURRENT_TERMS_VERSION, needsTermsAcceptance } from "@/lib/terms";
 import { isPublicUploadPath } from "@/lib/upload-url";
 import { workAccount } from "@/lib/work-account";
@@ -23,6 +27,9 @@ const schema = z.object({
   image: z.string().min(1).max(500).optional().nullable(),
   locale: z.enum(["fr", "en", "pt"]).optional(),
   theme: z.enum(["light", "dark"]).optional(),
+  /** Exigés pour changer un numéro ou un e-mail (voir contact-proof). */
+  currentPassword: z.string().max(128).optional(),
+  securityCode: z.string().max(12).optional(),
 });
 
 /**
@@ -208,6 +215,24 @@ export async function PATCH(req: Request) {
       }
     }
 
+    const before = await withDbRetry(() =>
+      prisma.user.findUniqueOrThrow({
+        where: { id: session.user.id },
+        select: { name: true, email: true, phone: true },
+      }),
+    );
+    const next = { email: body.email, phone: nextPhone };
+    const contactChanged = changesContact(before, next);
+    if (contactChanged) {
+      const pending = await refusePendingPasswordChange(session.user.id);
+      if (pending) return pending;
+    }
+    if (needsContactProof(before, next)) {
+      const refused = await refuseWithoutContactProof(session.user.id, body);
+      if (refused) return refused;
+    }
+    const emailChanged = changesContact(before, { email: body.email });
+
     const user = await withDbRetry(() =>
       prisma.user.update({
         where: { id: session.user.id },
@@ -216,6 +241,8 @@ export async function PATCH(req: Request) {
           ...(body.email !== undefined
             ? { email: body.email.trim().toLowerCase() }
             : {}),
+          // Une nouvelle adresse n'a pas encore été vérifiée.
+          ...(emailChanged ? { emailVerified: false } : {}),
           ...(nextPhone !== undefined ? { phone: nextPhone } : {}),
           ...(body.image !== undefined ? { image: body.image } : {}),
           ...(body.locale !== undefined ? { locale: body.locale } : {}),
@@ -234,6 +261,7 @@ export async function PATCH(req: Request) {
         },
       }),
     );
+    if (contactChanged) runInBackground("avis coordonnées", () => noticeContactChange(before));
     const needsEmail = isPlaceholderEmail(user.email);
     return NextResponse.json({
       user: {

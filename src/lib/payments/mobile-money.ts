@@ -39,6 +39,11 @@ import {
     merchantMsisdn,
     type DepositMethod,
 } from "@/lib/payments/provider";
+import {
+    assertPaymentRail,
+    PaymentRailUnavailableError,
+    simulatedPaymentsAllowed,
+} from "@/lib/payments/rail-guard";
 import { prisma } from "@/lib/prisma";
 import { getOrCreateWallet } from "@/lib/session";
 
@@ -214,6 +219,7 @@ export async function initiateDeposit(input: DepositInput) {
   if (input.amountCents < minCashMoveCents(currency)) {
     throw new Error(minCashMoveLabel(currency));
   }
+  assertPaymentRail();
   const live = isCinetPayConfigured();
   // The simulated rail has no card page to send the buyer to.
   if (input.provider === "CARD" && !live) {
@@ -616,6 +622,10 @@ export async function confirmSimulatedDeposit(
   audit: AuditCtx,
   opts?: { evidenceNote?: string },
 ) {
+  // L'équipe peut toujours régulariser ; un utilisateur jamais hors développement.
+  if (audit.actorType !== "OWNER" && !simulatedPaymentsAllowed()) {
+    throw new PaymentRailUnavailableError();
+  }
   await expireStaleMovements();
   const pendingTxn = await prisma.walletTransaction.findFirst({
     where: {

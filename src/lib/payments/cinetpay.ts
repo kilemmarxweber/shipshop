@@ -71,10 +71,13 @@ export type CinetPayInit = {
 
 export class CinetPayApiError extends Error {
   code: string;
-  constructor(code: string, message: string) {
+  /** Absent : réponse normale de CinetPay (le refus est dans le contenu). */
+  httpStatus?: number;
+  constructor(code: string, message: string, httpStatus?: number) {
     super(message);
     this.name = "CinetPayApiError";
     this.code = code;
+    this.httpStatus = httpStatus;
   }
 }
 
@@ -357,7 +360,15 @@ export async function createCinetPayTransfer(input: {
     payment_method: cinetPayMethod(input.provider),
     channel: "PUSH",
   };
-  const json = await cinetPayRequest(config, "POST", "/v1/transfer", body);
+  // Échec ici : rien n'est parti, l'appelant peut rembourser.
+  await accessToken(config);
+  let json: Record<string, unknown>;
+  try {
+    json = await cinetPayRequest(config, "POST", "/v1/transfer", body);
+  } catch (error) {
+    if (isDefiniteTransferRejection(error)) throw error;
+    throw new CinetPayPayoutUnknownError(error);
+  }
   const code = String(json.code ?? "");
   const status = stringField(json, "status");
   // A refusal comes back as a normal reply: throw so the caller refunds.
@@ -377,6 +388,26 @@ export async function createCinetPayTransfer(input: {
     transactionId: stringField(json, "transaction_id"),
     message: stringField(json, "message") || stringField(json, "description"),
   };
+}
+
+/** La demande est partie (ou a pu partir) sans réponse exploitable. */
+export class CinetPayPayoutUnknownError extends Error {
+  constructor(cause?: unknown) {
+    super("Issue du retrait inconnue : vérification en cours", { cause });
+    this.name = "CinetPayPayoutUnknownError";
+  }
+}
+
+/**
+ * Vrai seulement si CinetPay a répondu « non ». Coupure réseau, erreur serveur,
+ * trop de demandes ou « transaction déjà enregistrée » (1200) : le transfert a
+ * pu être pris en compte.
+ */
+export function isDefiniteTransferRejection(error: unknown) {
+  if (!(error instanceof CinetPayApiError)) return false;
+  if (error.code === "1200") return false;
+  const status = error.httpStatus ?? 200;
+  return status < 500 && status !== 408 && status !== 409 && status !== 429;
 }
 
 export function cinetPayAccepted(check: CinetPayCheck) {
@@ -478,6 +509,7 @@ async function callApi(
     throw new CinetPayApiError(
       String(res.status),
       "CinetPay indisponible",
+      res.status,
     );
   }
   const code = String(json.code ?? "");
@@ -496,6 +528,7 @@ async function callApi(
       stringField(json, "message") ||
         stringField(json, "description") ||
         "CinetPay a refusé la requête",
+      res.status,
     );
   }
   return { json };

@@ -1,12 +1,11 @@
+import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import {
-    beginIdempotentInTx,
-    completeIdempotentInTx,
     findIdempotentOp,
+    isUniqueConflict,
     fingerprintPayload,
     replayIfComplete,
 } from "@/lib/payments/idempotent-op";
 import { auditFromRequest, idempotencyFrom } from "@/lib/payments/ledger";
-import { prisma } from "@/lib/prisma";
 import { requireBuyerSession, ticketHttp } from "@/lib/tickets/auth";
 import { purchaseTickets } from "@/lib/tickets/ledger";
 import { NextResponse } from "next/server";
@@ -24,6 +23,8 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function POST(req: Request, ctx: Ctx) {
   const auth = await requireBuyerSession();
   if (auth.error) return auth.error;
+  const pending = await refusePendingPasswordChange(auth.session.user.id);
+  if (pending) return pending;
   const refused = await refuseWorkAccountPurchase(auth.session.user.id);
   if (refused) return refused;
   const { id } = await ctx.params;
@@ -67,25 +68,6 @@ export async function POST(req: Request, ctx: Ctx) {
 
   const audit = auditFromRequest(req, auth.session.user.id);
   try {
-    const result = await prisma.$transaction(async (tx) => {
-      const gate = await beginIdempotentInTx(tx, {
-        userId: auth.session.user.id,
-        scope: "TICKET",
-        key,
-        requestHash,
-      });
-      if (gate.replayed && gate.replay.response) {
-        return {
-          replayed: true as const,
-          payload: gate.replay.response,
-          status: gate.replay.httpStatus || 200,
-        };
-      }
-      return { replayed: false as const };
-    });
-    if (result.replayed) {
-      return NextResponse.json(result.payload, { status: result.status });
-    }
     const payload = await purchaseTickets({
       buyerUserId: auth.session.user.id,
       eventId: id,
@@ -93,18 +75,17 @@ export async function POST(req: Request, ctx: Ctx) {
       qty: parsed.data.qty,
       acceptedNonRefundable: parsed.data.acceptedNonRefundable,
       audit,
+      idempotency: { key, requestHash },
     });
-    await prisma.$transaction((tx) =>
-      completeIdempotentInTx(tx, {
-        userId: auth.session.user.id,
-        scope: "TICKET",
-        key,
-        httpStatus: 200,
-        response: payload,
-      }),
-    );
     return NextResponse.json(payload);
   } catch (error) {
+    // Deux envois en même temps : le second rend la réponse du premier.
+    if (isUniqueConflict(error)) {
+      const row = await findIdempotentOp({ userId: auth.session.user.id, scope: "TICKET", key });
+      if (row?.status === "COMPLETED" && row.response) {
+        return NextResponse.json(row.response, { status: row.httpStatus || 200 });
+      }
+    }
     return ticketHttp(error);
   }
 }

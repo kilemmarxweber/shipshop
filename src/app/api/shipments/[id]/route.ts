@@ -1,3 +1,4 @@
+import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isInsufficientFunds } from "@/lib/checkout";
@@ -114,6 +115,11 @@ export async function POST(req: Request, { params }: Params) {
   const who = { id: (await params).id, userId: session.user.id, audit: auditFromRequest(req, session.user.id) };
   try {
     const body = schema.parse(await req.json());
+    // Les deux actions qui dépensent l'argent de l'acheteur : le transport et la livraison à domicile.
+    if (body.action === "accept" || body.action === "request_delivery") {
+      const pending = await refusePendingPasswordChange(session.user.id);
+      if (pending) return pending;
+    }
     const run = () => {
       switch (body.action) {
         case "quote":

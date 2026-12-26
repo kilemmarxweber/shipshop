@@ -1,3 +1,4 @@
+import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { APP_CURRENCIES } from "@/lib/money";
 import { auditFromRequest, idempotencyFrom } from "@/lib/payments/ledger";
 import { confirmDeposit, initiateDeposit } from "@/lib/payments/mobile-money";
@@ -25,6 +26,8 @@ export async function POST(req: Request) {
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
+  const pending = await refusePendingPasswordChange(session.user.id);
+  if (pending) return pending;
 
   const body = await req.json();
   const action = body.action as "initiate" | "confirm";

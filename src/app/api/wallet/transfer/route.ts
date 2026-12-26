@@ -1,3 +1,4 @@
+import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { APP_CURRENCIES } from "@/lib/money";
 import { auditFromRequest, idempotencyFrom } from "@/lib/payments/ledger";
 import {
@@ -23,6 +24,8 @@ export async function POST(req: Request) {
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
+  const pending = await refusePendingPasswordChange(session.user.id);
+  if (pending) return pending;
 
   // Avance de précommande à rendre : le solde sert d'abord à rembourser l'acheteur.
   const refundDue = await refundDueBlockMessage(prisma, session.user.id);

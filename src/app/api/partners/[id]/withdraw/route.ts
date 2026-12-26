@@ -5,6 +5,7 @@ import { idempotencyFrom } from "@/lib/payments/ledger";
 import { partnerAccess } from "@/lib/people/access";
 import { jsonError, peopleRoute, readJson } from "@/lib/people/http";
 import { MIN_CASH_MOVE_CENTS } from "@/lib/platform-fees";
+import { refusePendingPasswordChange } from "@/lib/security/money-access";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -23,6 +24,8 @@ const schema = z.object({
 /** POST — retrait vers Mobile Money, par le responsable principal seulement. */
 export function POST(req: Request, ctx: Ctx) {
   return peopleRoute("write", async (userId) => {
+    const pending = await refusePendingPasswordChange(userId);
+    if (pending) return pending;
     const { id } = await ctx.params;
     const access = await partnerAccess(userId, id);
     if (!access.ok) return jsonError(access.status, access.error);

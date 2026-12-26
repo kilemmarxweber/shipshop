@@ -1,5 +1,12 @@
 "use client";
 
+import {
+  ContactProofField,
+  proofBody,
+  proofMethodOf,
+  sendProofCode,
+  type ProofMethod,
+} from "@/components/profile/contact-proof-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -45,6 +52,8 @@ export function EmailClaimSheet({
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [proofMethod, setProofMethod] = useState<ProofMethod | null>(null);
+  const [proof, setProof] = useState("");
 
   function reset() {
     setStep("email");
@@ -64,11 +73,16 @@ export function EmailClaimSheet({
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: value }),
+        body: JSON.stringify({ email: value, ...proofBody(proofMethod, proof) }),
       },
     );
     setBusy(false);
     if (!res.ok) {
+      const asked = proofMethodOf(data);
+      if (asked) {
+        setProofMethod(asked);
+        if (asked === "code" && !proofMethod) void sendProofCode();
+      }
       toast.error(data?.error ?? "Envoi impossible");
       return;
     }
@@ -169,6 +183,9 @@ export function EmailClaimSheet({
               className="h-12 text-center text-xl tracking-[0.4em]"
             />
           )}
+          {step === "email" && proofMethod ? (
+            <ContactProofField method={proofMethod} value={proof} onChange={setProof} className="h-12" />
+          ) : null}
           <Button type="submit" disabled={busy} className="h-12 w-full bg-trust text-base font-extrabold text-trust-foreground hover:bg-trust/85">
             {busy ? "…" : step === "email" ? "Recevoir le code" : "Vérifier"}
           </Button>

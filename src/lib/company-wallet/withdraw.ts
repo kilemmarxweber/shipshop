@@ -2,7 +2,9 @@
 import { balanceIn, lockCompany } from "@/lib/company-wallet/ledger";
 import { lossReserved } from "@/lib/delivery/loss";
 import type { AppCurrency } from "@/lib/money";
-import { isCinetPayConfigured } from "@/lib/payments/cinetpay";
+import { CinetPayPayoutUnknownError, isCinetPayConfigured } from "@/lib/payments/cinetpay";
+import { assertPaymentRail, PaymentRailUnavailableError } from "@/lib/payments/rail-guard";
+import { logSecurityEvent } from "@/lib/security/security-events";
 import { sendCinetPayPayout } from "@/lib/payments/cinetpay-transfer";
 import type { RailProvider } from "@/lib/payments/provider";
 import {
@@ -53,6 +55,12 @@ export async function withdrawFromCompany(input: CompanyWithdrawInput) {
   }
   if (prior) return { status: prior.httpStatus, body: prior.response, payout: null };
 
+  try {
+    assertPaymentRail();
+  } catch (error) {
+    if (!(error instanceof PaymentRailUnavailableError)) throw error;
+    throw new PeopleError(error.message, 503, "PAYMENTS_UNAVAILABLE");
+  }
   if (amountCents < minCashMoveCents(currency)) {
     throw new PeopleError(minCashMoveLabel(currency), 400, "MINIMUM");
   }
@@ -170,6 +178,15 @@ async function payOut(input: {
     });
   } catch (error) {
     console.error("[company-payout]", input.id, error);
+    if (error instanceof CinetPayPayoutUnknownError) {
+      // Reste PENDING : la revérification tranche, ou l'équipe.
+      logSecurityEvent({
+        type: "payout_outcome_unknown",
+        severity: "high",
+        detail: { withdrawalId: input.id, companyId: input.companyId },
+      });
+      return;
+    }
     try {
       await revertUnsentWithdrawal(input.id);
     } catch (revertError) {

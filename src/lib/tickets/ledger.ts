@@ -5,6 +5,7 @@ import {
     writeAudit,
     type AuditCtx,
 } from "@/lib/payments/ledger";
+import { beginIdempotentInTx, completeIdempotentInTx } from "@/lib/payments/idempotent-op";
 import { debitWalletWithFx } from "@/lib/payments/fx-wallet";
 import { PURCHASE_PROVIDER } from "@/lib/payments/rails";
 import {
@@ -67,6 +68,13 @@ async function lockTicketType(tx: Tx, typeId: string) {
   });
 }
 
+export type TicketPurchase = {
+  tickets: ReturnType<typeof publicTicket>[];
+  count: number;
+  chargedCents: number;
+  currency: ReturnType<typeof eventCurrency>;
+};
+
 export async function purchaseTickets(input: {
   buyerUserId: string;
   eventId: string;
@@ -74,6 +82,7 @@ export async function purchaseTickets(input: {
   qty: number;
   acceptedNonRefundable: boolean;
   audit: AuditCtx;
+  idempotency?: { key: string; requestHash: string };
 }) {
   if (!input.acceptedNonRefundable) {
     throw new TicketError(
@@ -86,7 +95,17 @@ export async function purchaseTickets(input: {
     throw new TicketError(400, "Quantité invalide (1 à 10)");
   }
 
+  const op = input.idempotency && {
+    userId: input.buyerUserId,
+    scope: "TICKET" as const,
+    ...input.idempotency,
+  };
   return prisma.$transaction(async (tx) => {
+    if (op) {
+      const began = await beginIdempotentInTx(tx, op);
+      // Même demande déjà payée : on rend sa réponse, sans rien débiter.
+      if (began.replayed) return began.replay.response as unknown as TicketPurchase;
+    }
     const event = await tx.event.findUnique({
       where: { id: input.eventId },
       include: { ticketTypes: true },
@@ -247,12 +266,14 @@ export async function purchaseTickets(input: {
       },
     });
 
-    return {
+    const payload: TicketPurchase = {
       tickets: tickets.map((row) => publicTicket(row)),
       count: tickets.length,
       chargedCents: total,
       currency,
     };
+    if (op) await completeIdempotentInTx(tx, { ...op, httpStatus: 200, response: payload });
+    return payload;
   });
 }
 

@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  clearPaymentIdempotencyKey,
+  paymentIdempotencyKey,
+} from "@/lib/payments/idempotency-client";
 import Link from "next/link";
 import {
   BarChart3,
@@ -283,13 +287,17 @@ export function ShipBoostCheckout({
   async function pay() {
     if (!pack) return;
     setPaying(true);
+    const intent = `boost.${productId}.${pack.days}.${total}.${zoneLabels.join(",")}`;
     const { res, data } = await fetchJson<{
       error?: string;
       extended?: number;
       created?: number;
     }>(`/api/products/${productId}/boost`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": paymentIdempotencyKey(intent),
+      },
       body: JSON.stringify({ days: pack.days, zones, expectedTotalCents: total }),
     });
     setPaying(false);
@@ -298,6 +306,7 @@ export function ShipBoostCheckout({
       if (res.status === 409) onBoosted();
       return;
     }
+    clearPaymentIdempotencyKey(intent);
     setConfirmOpen(false);
     const ext = data?.extended ?? 0;
     const created = data?.created ?? 0;

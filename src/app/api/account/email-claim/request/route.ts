@@ -19,8 +19,15 @@ import {
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { logSecurityEvent } from "@/lib/security/security-events";
 import { getSession } from "@/lib/session";
+import { refuseWithoutContactProof } from "@/lib/security/contact-proof";
+import { hasReachableContact } from "@/lib/security/contact-rules";
+import { refusePendingPasswordChange } from "@/lib/security/money-access";
 
-const schema = z.object({ email: z.string().trim().min(5).max(160) });
+const schema = z.object({
+  email: z.string().trim().min(5).max(160),
+  currentPassword: z.string().max(128).optional(),
+  securityCode: z.string().max(12).optional(),
+});
 
 /**
  * Compte connecté sans vraie adresse (TikTok, téléphone) : envoie un code à
@@ -45,7 +52,7 @@ export async function POST(req: Request) {
   const user = await withDbRetry(() =>
     prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { id: true, name: true, email: true },
+      select: { id: true, name: true, email: true, phone: true },
     }),
   );
   if (!user) {
@@ -56,6 +63,14 @@ export async function POST(req: Request) {
       { error: "Ton compte a déjà un e-mail", code: "EMAIL_ALREADY_SET" },
       { status: 409 },
     );
+  }
+
+  const pending = await refusePendingPasswordChange(user.id);
+  if (pending) return pending;
+  // Ajouter un e-mail ouvre un second moyen de récupérer le compte.
+  if (hasReachableContact(user)) {
+    const refused = await refuseWithoutContactProof(user.id, parsed.data!);
+    if (refused) return refused;
   }
 
   // Seule vérification faite avant de répondre : l'envoi part ensuite en
