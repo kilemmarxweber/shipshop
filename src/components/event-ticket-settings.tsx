@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import { DEFAULT_FX, formatMoney } from "@/lib/money";
 import { EVENT_POSTERS, eventPosterUrl } from "@/lib/tickets/posters";
@@ -325,6 +326,7 @@ export function EventTicketSettings() {
 
   async function act(action: string) {
     if (!selectedId || selectedId === "new") return;
+    if (action === "cancel" && !(await askConfirm({ title: "Annuler l’événement ?", description: "Tous les billets vendus sont remboursés. Cette action est définitive.", confirmLabel: "Annuler l’événement" }))) return;
     setBusy(true);
     const path =
       action === "promote"
@@ -345,6 +347,7 @@ export function EventTicketSettings() {
   }
 
   async function reviewRefund(id: string, action: "APPROVE" | "REJECT") {
+    if (action === "REJECT" && !(await askConfirm({ title: "Refuser le remboursement ?", confirmLabel: "Refuser" }))) return;
     setBusy(true);
     const { res, data } = await fetchJson<{ error?: string }>(
       "/api/admin/ticket-refunds",

@@ -120,6 +120,10 @@ NEXT_PUBLIC_APP_NAME="ShipShop"
 
 ENCRYPTION_SECRET="...autre secret, à ne jamais changer après coup..."
 
+# Code PIN du portefeuille : 32 caractères au moins (openssl rand -hex 32).
+# Absent : créer un PIN échoue (503, « maintenance »). Le changer annule tous les PIN.
+WALLET_PIN_PEPPER="...encore un autre secret, à sauvegarder..."
+
 UPLOAD_DIR=/var/www/chipshop-uploads
 #UPLOAD_DIR=C:/chipshop-uploads
 NEXT_PUBLIC_UPLOAD_URL=/uploads
@@ -334,6 +338,7 @@ Si le process démarre sans les variables : `pm2 restart shipshop --update-env`.
 | `pnpm-workspace.yaml` (`allowBuilds`) | pnpm 10/11 ignore sinon prisma/esbuild → `ERR_PNPM_IGNORED_BUILDS` |
 | HTTPS + URL canonique                 | Auth Better Auth et liens d’invitation                             |
 | `ENCRYPTION_SECRET`                   | Sinon fallback dangereux / clés illisibles plus tard               |
+| `WALLET_PIN_PEPPER`                   | Sinon impossible de créer un code PIN, donc de payer un panier     |
 | Uploads persistants                   | Hors Git, hors `.next`                                             |
 | Pas d’e-mail                          | Les invitations vont dans les **logs**, pas en SMTP                |
 | Compte owner                          | Créer le compte réel après migrate                                 |

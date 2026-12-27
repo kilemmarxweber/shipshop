@@ -317,14 +317,13 @@ export default function AdminUsersPage() {
       confirmLabel: "Désactiver",
     });
     if (!ok) return;
-    const reason =
-      (
-        await prompt({
-          title: "Motif",
-          description: "Optionnel, gardé avec le compte",
-          placeholder: "Motif (optionnel)",
-        })
-      )?.trim() || undefined;
+    const typed = await prompt({
+      title: "Motif",
+      description: "Optionnel, gardé avec le compte. « Annuler » ne change rien.",
+      placeholder: "Motif (optionnel)",
+    });
+    if (typed === null) return;
+    const reason = typed.trim() || undefined;
     await send(
       `/api/admin/users/${user.id}`,
       { method: "PATCH", body: JSON.stringify({ action: "archive", reason }) },
@@ -462,14 +461,13 @@ export default function AdminUsersPage() {
     if (!ok) return;
     let reason: string | undefined;
     if (action === "archive") {
-      reason =
-        (
-          await prompt({
-            title: "Motif",
-            description: "Optionnel, gardé avec chaque compte",
-            placeholder: "Motif (optionnel)",
-          })
-        )?.trim() || undefined;
+      const typed = await prompt({
+        title: "Motif",
+        description: "Optionnel, gardé avec chaque compte. « Annuler » ne change rien.",
+        placeholder: "Motif (optionnel)",
+      });
+      if (typed === null) return;
+      reason = typed.trim() || undefined;
     }
     setBusy(true);
     const { res, data } = await fetchJson<{ done?: number; skipped?: { reason: string }[]; error?: string }>(

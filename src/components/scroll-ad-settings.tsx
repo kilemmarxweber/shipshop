@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Clapperboard, ImageIcon, Trash2, Upload } from "luc
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import {
   mediaUploadToastMessage,
@@ -363,7 +364,9 @@ export function ScrollAdSettings() {
                   className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"
                   disabled={busy}
                   onClick={() =>
-                    setVideos((prev) => prev.filter((_, idx) => idx !== index))
+                    void askConfirm({ title: "Retirer cette vidéo ?", confirmLabel: "Retirer" }).then((sure) => {
+                      if (sure) setVideos((prev) => prev.filter((_, idx) => idx !== index));
+                    })
                   }
                   aria-label="Retirer"
                 >

@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/lib/confirm";
 import { mediaCoverUrl } from "@/lib/media";
 
 import { variantLabel as orderVariant } from "@/lib/cart-variant";
@@ -206,6 +207,7 @@ export default function OrdersPage() {
   }, [userId, tab, refresh]);
 
   async function cancelOrder(orderId: string) {
+    if (!(await askConfirm({ title: "Annuler la commande ?", description: "Le paiement revient sur ton portefeuille.", confirmLabel: "Annuler la commande" }))) return;
     setCancellingId(orderId);
     const { res, data } = await fetchJson<{ error?: string }>(
       `/api/orders/${orderId}`,

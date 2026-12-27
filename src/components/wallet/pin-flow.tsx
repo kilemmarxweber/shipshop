@@ -234,7 +234,9 @@ export function PinFlow({
     <div
       className={`flex flex-col items-center gap-4 text-center ${bare ? "" : "rounded-3xl border border-border bg-card p-6"}`}
     >
-      <h2 className="text-lg font-extrabold">{TITLES[flow.type]}</h2>
+      <h2 className="text-lg font-extrabold">{flow.type !== "device"
+          ? TITLES[flow.type]
+          : flow.action === "revoke" ? "Retirer cet appareil ?" : "Remettre cet appareil ?"}</h2>
       <p className="text-sm text-muted-foreground">
         {intro && step === "proof" ? `${intro} ` : ""}
         {prompt}

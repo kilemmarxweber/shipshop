@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { uploadCompressedMedia } from "@/lib/compress-media";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import { isVideoUrl, VIDEO_INPUT_MAX_BYTES } from "@/lib/media";
 import {
@@ -997,8 +998,9 @@ export function PublishMontage({
     addTextOverlay(draft, s);
   }
 
-  function removeActiveOverlay() {
+  async function removeActiveOverlay() {
     if (!activeOverlayId) return;
+    if (!(await askConfirm({ title: `${t("montage.deleteOverlay")} ?`, confirmLabel: t("montage.deleteOverlay"), cancelLabel: t("common.back") }))) return;
     setOverlays((prev) => prev.filter((o) => o.id !== activeOverlayId));
     setActiveOverlayId(null);
   }

@@ -28,6 +28,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { askConfirm } from "@/lib/confirm";
 import { iosInlineVideo } from "@/lib/ios-inline-video";
 import { isVideoUrl } from "@/lib/media";
 import { cn } from "@/lib/utils";
@@ -175,7 +176,11 @@ export function PublishStudio({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onImages(images.filter((_, i) => i !== index))}
+                  onClick={() =>
+                    void askConfirm({ title: "Retirer ce média ?", confirmLabel: "Retirer" }).then((sure) => {
+                      if (sure) onImages(images.filter((_, i) => i !== index));
+                    })
+                  }
                   disabled={busy}
                   aria-label={`Retirer le média ${index + 1}`}
                   className="absolute top-[3px] right-[3px] grid size-5 cursor-pointer place-items-center rounded-full border border-white/55 bg-black/70"

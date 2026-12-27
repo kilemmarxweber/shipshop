@@ -7,6 +7,7 @@ import {
     uploadCompressedMedia,
 } from "@/lib/compress-media";
 import { canFilterPhoto, PhotoFilterSheet } from "@/components/photo-filter-sheet";
+import { askConfirm } from "@/lib/confirm";
 import { iosInlineVideo } from "@/lib/ios-inline-video";
 import {
     isVideoUrl,
@@ -123,7 +124,8 @@ export function MediaUploader({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- urls/category drive re-probe
   }, [urls.join("|"), category]);
 
-  function removeAt(index: number) {
+  async function removeAt(index: number) {
+    if (!(await askConfirm({ title: "Retirer ce média ?", confirmLabel: "Retirer" }))) return;
     onChange(urls.filter((_, i) => i !== index));
   }
 

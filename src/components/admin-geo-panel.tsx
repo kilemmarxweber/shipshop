@@ -8,6 +8,7 @@ import { refreshCities } from "@/components/city-select";
 import { SearchSelect } from "@/components/search-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import { cn } from "@/lib/utils";
 
@@ -137,7 +138,10 @@ export function AdminGeoPanel({ onOpenZones }: { onOpenZones: (cityId: string) =
             variant="outline"
             className="h-12 shrink-0"
             disabled={busy}
-            onClick={() => void send("PATCH", { kind: "country", id: current.iso2, isActive: !current.isActive }, "Pays mis à jour")}
+            onClick={async () => {
+              if (current.isActive && !(await askConfirm({ title: "Désactiver ce pays ?", confirmLabel: "Désactiver" }))) return;
+              void send("PATCH", { kind: "country", id: current.iso2, isActive: !current.isActive }, "Pays mis à jour");
+            }}
           >
             {current.isActive ? "Désactiver" : "Activer"}
           </Button>
@@ -174,7 +178,10 @@ export function AdminGeoPanel({ onOpenZones }: { onOpenZones: (cityId: string) =
               variant="outline"
               className="h-9 shrink-0 text-[11px]"
               disabled={busy}
-              onClick={() => void send("PATCH", { kind: "city", id: c.id, isActive: !c.isActive }, c.isActive ? "Ville désactivée" : "Ville activée")}
+              onClick={async () => {
+                if (c.isActive && !(await askConfirm({ title: `Désactiver ${c.name} ?`, confirmLabel: "Désactiver" }))) return;
+                void send("PATCH", { kind: "city", id: c.id, isActive: !c.isActive }, c.isActive ? "Ville désactivée" : "Ville activée");
+              }}
             >
               {c.isActive ? "Désactiver" : "Activer"}
             </Button>

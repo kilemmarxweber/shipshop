@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import { uploadCompressedMedia } from "@/lib/compress-media";
 import { formatMoney, cn } from "@/lib/utils";
@@ -403,7 +404,11 @@ export default function CampaignsAdminPage() {
                         size="sm"
                         variant="ghost"
                         className="h-7 text-[10px] text-destructive"
-                        onClick={() => setMediaUrl(null)}
+                        onClick={() =>
+                          void askConfirm({ title: "Retirer l’image ?", confirmLabel: "Retirer" }).then((sure) => {
+                            if (sure) setMediaUrl(null);
+                          })
+                        }
                       >
                         <Trash2 className="mr-1 size-3" />
                         Retirer
@@ -519,7 +524,11 @@ export default function CampaignsAdminPage() {
                       <button
                         type="button"
                         className="grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-muted"
-                        onClick={() => setProduct(null)}
+                        onClick={() =>
+                          void askConfirm({ title: "Retirer le produit ?", confirmLabel: "Retirer" }).then((sure) => {
+                            if (sure) setProduct(null);
+                          })
+                        }
                         aria-label="Retirer le produit"
                       >
                         <X className="size-3.5" />

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageLoader } from "@/components/page-loader";
 import { Button } from "@/components/ui/button";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import { formatMoney } from "@/lib/utils";
 
@@ -160,9 +161,10 @@ export function LossPanel({ companyId }: { companyId?: string }) {
                 companyId={companyId}
                 companies={data.companies ?? []}
                 busy={busy}
-                onSend={(target) =>
-                  send(`${url}/${claim.id}`, { action: "cede", companyId: target }, "Course cédée")
-                }
+                onSend={async (target) => {
+                  if (!(await askConfirm({ title: "Céder la livraison ?", confirmLabel: "Céder" }))) return;
+                  void send(`${url}/${claim.id}`, { action: "cede", companyId: target }, "Course cédée");
+                }}
               />
             ) : claim.status === "INVOICED" ? (
               <>

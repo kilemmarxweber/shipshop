@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { usePromptDialog } from "@/components/use-prompt-dialog";
 import { authClient } from "@/lib/auth-client";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import { measuresError, pickMeasures, type ProductMeasures } from "@/lib/product-measures";
 import { canResetPassword } from "@/lib/org-access";
@@ -354,6 +355,7 @@ export default function AdminVendorsPage() {
   }
 
   async function setProductStatus(id: string, status: "ACTIVE" | "HIDDEN") {
+    if (status === "HIDDEN" && !(await askConfirm({ title: "Archiver cet article ?", description: "Il ne sera plus visible.", confirmLabel: "Archiver" }))) return;
     setProductBusy(true);
     const { res, data } = await fetchJson<{ error?: string }>(
       `/api/products/${id}`,
@@ -435,14 +437,14 @@ export default function AdminVendorsPage() {
   }
 
   async function archiveClient(c: Client) {
-    const reason =
-      (
-        await prompt({
-          title: "Motif d'archivage",
-          description: "Optionnel",
-          placeholder: "Motif (optionnel)",
-        })
-      )?.trim() || undefined;
+    const typed = await prompt({
+      title: "Archiver ce compte ?",
+      description: "Motif (optionnel). « Annuler » ne change rien.",
+      placeholder: "Motif (optionnel)",
+      confirmLabel: "Archiver",
+    });
+    if (typed === null) return;
+    const reason = typed.trim() || undefined;
     setClientBusy(true);
     setBusyId(c.id);
     const { res, data } = await fetchJson<{ error?: string }>(

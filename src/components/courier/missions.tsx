@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import { qrSvgMarkup } from "@/lib/qr-svg";
 import { cn, formatMoney } from "@/lib/utils";
@@ -155,6 +156,7 @@ function CedeButton({ id, onDone }: { id: string; onDone: () => void }) {
 export function OfferCard({ offer, paidToCompany, onDone }: { offer: CourierOffer; paidToCompany: boolean; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   async function answer(action: "accept" | "decline") {
+    if (action === "decline" && !(await askConfirm({ title: "Laisser cette course ?", confirmLabel: "Laisser" }))) return;
     setBusy(true);
     const { res, data } = await fetchJson<{ error?: string }>(`/api/courier/offers/${offer.id}`, {
       method: "POST",

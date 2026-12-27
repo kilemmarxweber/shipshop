@@ -12,8 +12,15 @@ import { useShipment } from "@/components/shipments/use-shipment";
 import { WeighForm } from "@/components/shipments/weigh-form";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { askConfirm } from "@/lib/confirm";
 import type { ShipmentDetail } from "@/lib/shipments/client";
-import { SHIPMENT_STATUS_LABEL } from "@/lib/shipments/rules";
+import {
+  articleText,
+  OWN_PURCHASE,
+  SHIPMENT_STATUS_LABEL,
+  shipmentArticles,
+  shipmentParcels,
+} from "@/lib/shipments/rules";
 import { formatMoney } from "@/lib/utils";
 
 type Panel = "weigh" | "late" | "problem" | "refund" | null;
@@ -60,22 +67,30 @@ export function ShipmentDialog({ id, onClose, onChanged }: { id: string; onClose
         <RefundNotice shipment={current} />
 
         <div className="space-y-1 rounded-xl border border-border p-3 text-sm">
-          {current.orders.map((order) => (
-            <p key={order.id} className="break-words">
-              {order.quantity > 1 ? `${order.quantity} × ` : ""}
-              {order.title}
-              {current.role !== "BUYER" && status !== "RECEIVED" && status !== "CANCELLED" ? (
-                <button
-                  type="button"
-                  onClick={() => setLabelOrder({ id: order.id, productTitle: order.title })}
-                  className="ml-2 cursor-pointer text-xs font-bold text-primary underline"
-                >
-                  Étiquette colis
-                </button>
-              ) : null}
+          {shipmentArticles(current.orders).map((line) => (
+            <p key={line.id} className="break-words">
+              {articleText(line)}
             </p>
           ))}
-          <ParcelLabelDialog order={labelOrder} onClose={() => setLabelOrder(null)} />
+          {current.role !== "BUYER" && status !== "RECEIVED" && status !== "CANCELLED"
+            ? shipmentParcels(current.orders).map((parcel) => (
+                <button
+                  key={parcel.orderId}
+                  type="button"
+                  onClick={() => setLabelOrder({ id: parcel.orderId, productTitle: parcel.contents })}
+                  className="block cursor-pointer text-left text-xs font-bold text-primary underline"
+                >
+                  {parcel.label}
+                </button>
+              ))
+            : null}
+          <ParcelLabelDialog
+            order={labelOrder}
+            onClose={() => {
+              setLabelOrder(null);
+              void load();
+            }}
+          />
           {recipient ? (
             <p className="pt-1 text-xs break-words text-muted-foreground">
               À écrire sur le colis : {[recipient.name, recipient.phone, recipient.address].filter(Boolean).join(" · ")}
@@ -109,7 +124,12 @@ export function ShipmentDialog({ id, onClose, onChanged }: { id: string; onClose
           </p>
         ) : null}
 
-        {weighing ? (
+        {current.role === "BUYER" ? (
+          <>
+            <p className="text-sm">{OWN_PURCHASE}</p>
+            {current.orders[0] ? <ShipButton label="Voir ma commande" href={`/orders/${current.orders[0].id}`} /> : null}
+          </>
+        ) : weighing ? (
           <>
             {status === "DECLINED" ? (
               <p className="text-sm">
@@ -224,7 +244,11 @@ export function ShipmentDialog({ id, onClose, onChanged }: { id: string; onClose
                 label="Retirer ce prix"
                 variant="ghost"
                 disabled={busy}
-                onClick={() => void run({ action: "withdraw" }, "Prix retiré")}
+                onClick={() =>
+                  void askConfirm({ title: "Retirer ce prix ?", confirmLabel: "Retirer" }).then((sure) => {
+                    if (sure) void run({ action: "withdraw" }, "Prix retiré");
+                  })
+                }
               />
             ) : null}
             {can("problem") ? (

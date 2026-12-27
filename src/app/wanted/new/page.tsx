@@ -19,6 +19,7 @@ import {
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { CATEGORIES } from "@/lib/categories";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import { WANTED_BATCH_MAX } from "@/lib/wanted";
 import { useI18n } from "@/components/i18n-provider";
@@ -200,7 +201,8 @@ export default function NewWantedPage() {
     setStep(0);
   }
 
-  function removeProduct(key: string) {
+  async function removeProduct(key: string) {
+    if (!(await askConfirm({ title: "Retirer cet article ?", confirmLabel: "Retirer" }))) return;
     setProducts((prev) => prev.filter((x) => x.key !== key));
     setCurrent(0);
   }
@@ -258,7 +260,11 @@ export default function NewWantedPage() {
                 <MediaThumb src={src} className="size-full object-cover" />
                 <button
                   type="button"
-                  onClick={() => patch(item.key, { images: item.images.filter((_, i) => i !== index) })}
+                  onClick={() =>
+                    void askConfirm({ title: "Retirer la photo ?", confirmLabel: "Retirer" }).then((sure) => {
+                      if (sure) patch(item.key, { images: item.images.filter((_, i) => i !== index) });
+                    })
+                  }
                   aria-label={`Retirer la photo ${index + 1}`}
                   className="absolute top-1.5 right-1.5 grid size-6 cursor-pointer place-items-center rounded-full bg-black/65 text-white"
                 >

@@ -5,6 +5,7 @@ import { useEffect, useMemo } from "react";
 import { toast } from "sonner";
 
 import { StoryViewer } from "@/components/growth/story-viewer";
+import { askConfirm } from "@/lib/confirm";
 import {
   deleteShopStory,
   toViewerStories,
@@ -48,6 +49,7 @@ export function ShopStoryViewer({
 
   async function remove(storyId: string) {
     if (!data) return;
+    if (!(await askConfirm({ title: "Retirer cette story ?", confirmLabel: "Retirer" }))) return;
     const before = data;
     query.setData({
       ...data,

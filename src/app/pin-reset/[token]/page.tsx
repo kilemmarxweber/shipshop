@@ -3,6 +3,7 @@
 /** Lien reçu par e-mail : annuler une demande de nouveau code PIN, sans se connecter. */
 import { PageLoader } from "@/components/page-loader";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import { AlertCircle, KeyRound, ShieldCheck } from "lucide-react";
 import Link from "next/link";
@@ -36,6 +37,7 @@ export default function PinResetCancelPage() {
   }, [load]);
 
   async function cancel() {
+    if (!(await askConfirm({ title: "Annuler la demande ?", description: "Le nouveau code ne sera pas activé : ton code actuel reste valable.", confirmLabel: "Annuler la demande" }))) return;
     setBusy(true);
     const { res, data } = await fetchJson<Answer>(path, { method: "DELETE" });
     setBusy(false);

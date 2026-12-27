@@ -35,6 +35,7 @@ import { PageLoader } from "@/components/page-loader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import {
     defaultFacePose,
@@ -1959,6 +1960,7 @@ export default function LiveRoomPage({
               busy={busy}
               onKick={(guestId) => {
                 void (async () => {
+                  if (!(await askConfirm({ title: "Retirer cet invité de la scène ?", confirmLabel: "Retirer" }))) return;
                   setBusy(true);
                   await hostAction("guest_kick", { guestId });
                   setBusy(false);

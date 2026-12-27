@@ -88,7 +88,8 @@ const ORDERS = {
     courier: { select: { name: true, phone: true } },
     product: { select: { title: true, images: true, weightGrams: true, currency: true } },
     pickupReceipt: { select: { id: true, scannedAt: true, redeemedAt: true } },
-    parcelLabel: { select: { depositedAt: true } },
+    parcelLabel: { select: { depositedAt: true, groupId: true, readyAt: true } },
+    handoverId: true,
     collectMissionId: true,
     // Livraison à domicile versée à la société du livreur (rendue : reversedAt).
     platformFees: { where: { kind: "SHIPPING" }, select: { reversedAt: true } },
@@ -212,6 +213,16 @@ export function view(shipment: Full, role: ShipmentRole): ShipmentView {
   const quote = partnerRole ? null : current;
   const staff = role !== "BUYER";
   const { partner } = shipment;
+  // Colis d'un article : son groupe (nommé par son premier article, sans le jeton),
+  // lui seul s'il a sa propre étiquette, sinon le futur colis de sa boutique.
+  const groups = new Map<string, string>();
+  const parcelOf = (order: (typeof shown)[number]) => {
+    const label = order.parcelLabel;
+    if (!label) return `new-${order.handoverId}`;
+    if (!label.groupId) return order.id;
+    if (!groups.has(label.groupId)) groups.set(label.groupId, order.id);
+    return groups.get(label.groupId)!;
+  };
   const sum = (status: string) =>
     partnerRole
       ? 0
@@ -254,6 +265,8 @@ export function view(shipment: Full, role: ShipmentRole): ShipmentView {
       title: order.product.title,
       image: order.product.images[0] ?? null,
       quantity: order.quantity,
+      parcel: parcelOf(order),
+      ready: Boolean(order.parcelLabel?.readyAt),
     })),
     estimatedWeight: estimateWeight(
       orders.map((order) => ({ weightGrams: order.product.weightGrams, quantity: order.quantity })),
@@ -447,8 +460,9 @@ export async function listShipments(userId: string, input: { shopIds: string[]; 
       take: 100,
     }),
   );
-  // `SHOP` suffit pour une liste : les actions se décident sur le détail.
-  return rows.map((row) => view(row, "SHOP"));
+  // `SHOP` suffit pour une liste : les actions se décident sur le détail. Son
+  // propre achat reste celui d'un client, comme sur le détail : il ne le pèse pas.
+  return rows.map((row) => view(row, row.buyerId === userId ? "BUYER" : "SHOP"));
 }
 
 const PARTNER_SCOPES = {

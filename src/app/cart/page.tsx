@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/lib/confirm";
 import { mediaCoverUrl } from "@/lib/media";
 
 import { variantLabel } from "@/lib/cart-variant";
@@ -161,6 +162,13 @@ export default function CartPage() {
   }, [session, isPending]);
 
   async function removeItem(item: CartItem) {
+    const sure = await askConfirm({
+      title: `${t("cart.removeAria")} ?`,
+      description: item.product.title,
+      confirmLabel: t("cart.removeAria"),
+      cancelLabel: t("common.back"),
+    });
+    if (!sure) return;
     setBusy(true);
     const { res, data } = await fetchJson<CartPayload>(
       `/api/cart?productId=${encodeURIComponent(item.productId)}&variant=${encodeURIComponent(item.variantKey ?? "")}`,
@@ -205,6 +213,12 @@ export default function CartPage() {
   }
 
   async function cancelCart() {
+    const sure = await askConfirm({
+      title: `${t("cart.cancelCart")} ?`,
+      confirmLabel: t("cart.cancelCart"),
+      cancelLabel: t("common.back"),
+    });
+    if (!sure) return;
     setBusy(true);
     const { res, data } = await fetchJson<CartPayload>("/api/cart?all=1", {
       method: "DELETE",

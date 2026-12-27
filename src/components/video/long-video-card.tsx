@@ -8,6 +8,7 @@
 import { LoaderCircle, Trash2, Video, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { formatLongDuration } from "@/components/video/long-video-player";
+import { askConfirm } from "@/lib/confirm";
 import { cn } from "@/lib/utils";
 import {
   LONG_VIDEO_MAX_BYTES,
@@ -70,7 +71,6 @@ export function LongVideoCard({ productId }: { productId: string }) {
   const [data, setData] = useState<ProductLongVideo | null>(null);
   const [sending, setSending] = useState<UploadProgress | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [confirmRemove, setConfirmRemove] = useState(false);
   const [removing, setRemoving] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const cancel = useRef<{ cancelled: boolean; leaving?: boolean }>({ cancelled: false });
@@ -94,12 +94,6 @@ export function LongVideoCard({ productId }: { productId: string }) {
     const timer = setInterval(() => void refresh(), 3000);
     return () => clearInterval(timer);
   }, [status, sending, refresh]);
-
-  useEffect(() => {
-    if (!confirmRemove) return;
-    const timer = setTimeout(() => setConfirmRemove(false), 4000);
-    return () => clearTimeout(timer);
-  }, [confirmRemove]);
 
   // Quitter la page arrête l'envoi (il reprendra au prochain choix du fichier).
   useEffect(
@@ -145,12 +139,8 @@ export function LongVideoCard({ productId }: { productId: string }) {
     }
   };
 
-  const remove = async (id: string) => {
-    if (!confirmRemove) {
-      setConfirmRemove(true);
-      return;
-    }
-    setConfirmRemove(false);
+  const remove = async (id: string, title: string, confirmLabel: string) => {
+    if (!(await askConfirm({ title, confirmLabel }))) return;
     setRemoving(true);
     try {
       await deleteLongVideo(id);
@@ -175,7 +165,15 @@ export function LongVideoCard({ productId }: { productId: string }) {
           Reste sur cette page. Si le réseau coupe, l’envoi reprend tout seul.
         </p>
         <div className="flex gap-2">
-          <Action onClick={() => (cancel.current.cancelled = true)}>
+          <Action
+            onClick={() =>
+              void askConfirm({ title: "Annuler l’envoi de la vidéo ?", confirmLabel: "Annuler l’envoi" }).then(
+                (sure) => {
+                  if (sure) cancel.current.cancelled = true;
+                },
+              )
+            }
+          >
             <X className="size-4" aria-hidden />
             Annuler
           </Action>
@@ -196,9 +194,13 @@ export function LongVideoCard({ productId }: { productId: string }) {
             <Video className="size-4" aria-hidden />
             Reprendre
           </Action>
-          <Action tone="danger" disabled={removing} onClick={() => void remove(video.id)}>
+          <Action
+            tone="danger"
+            disabled={removing}
+            onClick={() => void remove(video.id, "Annuler l’envoi de la vidéo ?", "Annuler l’envoi")}
+          >
             <X className="size-4" aria-hidden />
-            {confirmRemove ? "Confirmer" : "Annuler"}
+            Annuler
           </Action>
         </div>
       </>
@@ -230,9 +232,9 @@ export function LongVideoCard({ productId }: { productId: string }) {
           </div>
         </div>
         <div className="flex gap-2">
-          <Action tone="danger" disabled={removing} onClick={() => void remove(video.id)}>
+          <Action tone="danger" disabled={removing} onClick={() => void remove(video.id, "Retirer la vidéo ?", "Retirer")}>
             <Trash2 className="size-4" aria-hidden />
-            {confirmRemove ? "Confirmer le retrait" : "Retirer"}
+            Retirer
           </Action>
         </div>
       </>

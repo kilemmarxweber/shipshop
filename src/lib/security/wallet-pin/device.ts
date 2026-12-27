@@ -37,11 +37,57 @@ export async function isRevoked(userId: string, deviceHash: string | null) {
   return Boolean(row?.revokedAt);
 }
 
-function deviceLabel(req: Request) {
-  if (req.headers.get("x-shipshop-client") === "mobile") return "Application ShipShop";
-  const agent = req.headers.get("user-agent") ?? "";
-  const system = /Android|iPhone|iPad|Windows|Mac OS|Linux/.exec(agent)?.[0];
-  return system ? `Navigateur (${system})` : "Navigateur";
+const APP_LABEL = "Application ShipShop";
+
+/** Nom que le téléphone se donne, envoyé par l'application (encodé). */
+function phoneName(req: Request) {
+  const raw = req.headers.get("x-shipshop-device");
+  if (!raw) return null;
+  try {
+    return decodeURIComponent(raw).replace(/[\p{C}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60) || null;
+  } catch {
+    return null;
+  }
+}
+
+/** « Chrome sur Windows », « Safari sur iPhone » : d'après l'en-tête du navigateur. */
+function browserName(agent: string) {
+  const browser = /Edg(e|A|iOS)?\//.test(agent)
+    ? "Edge"
+    : /OPR\/|Opera/.test(agent)
+      ? "Opera"
+      : /SamsungBrowser/.test(agent)
+        ? "Samsung Internet"
+        : /Firefox|FxiOS/.test(agent)
+          ? "Firefox"
+          : /Chrome|CriOS/.test(agent)
+            ? "Chrome"
+            : /Safari/.test(agent)
+              ? "Safari"
+              : "Navigateur";
+  const system = /iPhone|iPad|Android|Windows|Mac OS|Linux/.exec(agent)?.[0];
+  return system ? `${browser} sur ${system === "Mac OS" ? "Mac" : system}` : browser;
+}
+
+export function deviceLabel(req: Request) {
+  const name = phoneName(req);
+  if (name) return name;
+  if (req.headers.get("x-shipshop-client") === "mobile") return APP_LABEL;
+  return browserName(req.headers.get("user-agent") ?? "");
+}
+
+/** Un nom précis remplace l'ancien ; le nom général ne l'efface pas. */
+export const betterLabel = (next: string, stored: string | null) =>
+  next === APP_LABEL && stored ? stored : next;
+
+/** Après une opération réussie : ce que cet appareil a fait en dernier. */
+export async function noteDeviceAction(userId: string, deviceHash: string | null, action: string) {
+  if (!deviceHash) return;
+  const now = new Date();
+  await prisma.trustedDevice.updateMany({
+    where: { userId, deviceHash },
+    data: { lastAction: action, lastActionAt: now, lastSeenAt: now },
+  });
 }
 
 export const deviceCookie = {
@@ -66,18 +112,20 @@ export async function trustDevice(
   const deviceHash = newId ? hashDevice(newId) : deviceHashFrom(req);
   if (!deviceHash) return;
   const where = { userId_deviceHash: { userId, deviceHash } };
-  const known = await prisma.trustedDevice.findUnique({ where, select: { sessionIds: true } });
+  const known = await prisma.trustedDevice.findUnique({ where, select: { sessionIds: true, label: true } });
+  const label = deviceLabel(req);
+  // Déjà répertorié : on ne l'ajoute pas, on met sa ligne à jour.
   if (known) {
     await prisma.trustedDevice.update({
       where,
       data: {
+        label: betterLabel(label, known.label),
         lastSeenAt: new Date(),
         sessionIds: [...new Set([...known.sessionIds, sessionId])].slice(-10),
       },
     });
     return;
   }
-  const label = deviceLabel(req);
   const created = await prisma.trustedDevice.createMany({
     data: [{ userId, deviceHash, label, sessionIds: [sessionId] }],
     skipDuplicates: true,

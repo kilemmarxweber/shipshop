@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { authClient } from "@/lib/auth-client";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import { measuresError, pickMeasures, type ProductMeasures } from "@/lib/product-measures";
 import { cn, formatMoney } from "@/lib/utils";
@@ -150,6 +151,7 @@ function AdminProductsInner() {
   }
 
   async function setStatus(id: string, status: string) {
+    if (status === "HIDDEN" && !(await askConfirm({ title: "Archiver cet article ?", description: "Il ne sera plus visible.", confirmLabel: "Archiver" }))) return;
     setBusy(true);
     const { res, data } = await fetchJson<{ error?: string }>(
       `/api/products/${id}`,

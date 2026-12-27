@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import { PageLoader } from "@/components/page-loader";
 import { Button } from "@/components/ui/button";
@@ -77,6 +78,7 @@ export default function ShopsKycPage() {
       toast.error("Indiquez la date de naissance lue sur la pièce d’identité");
       return;
     }
+    if (action === "REJECT" && !(await askConfirm({ title: "Refuser ce dossier ?", description: `Motif envoyé au vendeur : ${rejectReason}`, confirmLabel: "Refuser" }))) return;
     setBusyId(id);
     const { res, data } = await fetchJson<{ error?: string }>(
       `/api/kyc/admin/${id}`,

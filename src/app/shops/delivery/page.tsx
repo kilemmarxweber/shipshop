@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Bike, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import { formatMoney, cn } from "@/lib/utils";
 import { PageLoader } from "@/components/page-loader";
@@ -535,7 +536,9 @@ export default function ShopDeliveryPage() {
                       variant="ghost"
                       className="px-2 text-destructive"
                       onClick={() =>
-                        setRates((prev) => prev.filter((_, j) => j !== i))
+                        void askConfirm({ title: "Retirer ce tarif ?", confirmLabel: "Retirer" }).then((sure) => {
+                          if (sure) setRates((prev) => prev.filter((_, j) => j !== i));
+                        })
                       }
                     >
                       <Trash2 className="size-3.5" />

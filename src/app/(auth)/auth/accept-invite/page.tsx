@@ -7,6 +7,7 @@ import { authClient } from "@/lib/auth-client";
 import { BackButton } from "@/components/back-button";
 import { PageLoader } from "@/components/page-loader";
 import { Button } from "@/components/ui/button";
+import { askConfirm } from "@/lib/confirm";
 
 function AcceptInviteInner() {
   const router = useRouter();
@@ -31,6 +32,7 @@ function AcceptInviteInner() {
 
   async function reject() {
     if (!invitationId) return;
+    if (!(await askConfirm({ title: "Refuser l’invitation ?", confirmLabel: "Refuser" }))) return;
     setLoading(true);
     await authClient.organization.rejectInvitation({ invitationId });
     setLoading(false);

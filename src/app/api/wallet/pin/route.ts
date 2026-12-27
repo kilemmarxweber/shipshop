@@ -10,7 +10,10 @@ import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import {
   DEVICE_COOKIE,
   deviceCookie,
+  deviceHashFrom,
   deviceIdFrom,
+  hashDevice,
+  noteDeviceAction,
   trustDevice,
 } from "@/lib/security/wallet-pin/device";
 import { walletPinFailure } from "@/lib/security/wallet-pin/guard";
@@ -90,6 +93,7 @@ export async function POST(req: Request) {
   }
   const newId = deviceIdFrom(req) ? undefined : randomUUID();
   await trustDevice(req, userId, session.session.id, true, newId);
+  await noteDeviceAction(userId, newId ? hashDevice(newId) : deviceHashFrom(req), "pin.create");
   walletSecurityNotice({
     userId,
     event: "wallet_pin_created",

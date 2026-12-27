@@ -5,6 +5,7 @@
  * choix retrait / livraison quand le colis est prêt, frais de livraison,
  * demande d'annulation.
  */
+import { askConfirm } from "@/lib/confirm";
 import type { PinContext } from "@/lib/wallet-pin/prompt";
 import {
   EMPTY_ADDRESS,
@@ -269,7 +270,9 @@ export function PreorderBuyerPanel<T extends BuyerPreorderDeal>({
             className="w-full"
             disabled={busy !== null}
             onClick={() =>
-              void run("withdraw_delivery", {}, "Demande de livraison retirée")
+              void askConfirm({ title: "Retirer la demande de livraison ?", confirmLabel: "Retirer" }).then((sure) => {
+                if (sure) void run("withdraw_delivery", {}, "Demande de livraison retirée");
+              })
             }
           >
             Retirer ma demande (choisir le retrait)
@@ -302,7 +305,9 @@ export function PreorderBuyerPanel<T extends BuyerPreorderDeal>({
             className="w-full"
             disabled={busy !== null}
             onClick={() =>
-              void run("withdraw_delivery", {}, "Livraison refusée : retrait possible")
+              void askConfirm({ title: "Refuser ces frais de livraison ?", confirmLabel: "Refuser" }).then((sure) => {
+                if (sure) void run("withdraw_delivery", {}, "Livraison refusée : retrait possible");
+              })
             }
           >
             Refuser (choisir le retrait)

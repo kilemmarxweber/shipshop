@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import {
   deleteNotices,
@@ -399,7 +400,16 @@ export function NotificationsBell({
                       n={n}
                       intlLocale={intlLocale}
                       onOpen={() => openNotice(n)}
-                      onDelete={() => void deleteNotices([n.id])}
+                      onDelete={() =>
+                        void askConfirm({
+                          title: `${t("notifications.remove")} ?`,
+                          description: n.title,
+                          confirmLabel: t("notifications.remove"),
+                          cancelLabel: t("common.back"),
+                        }).then((sure) => {
+                          if (sure) void deleteNotices([n.id]);
+                        })
+                      }
                       deleteLabel={t("notifications.remove")}
                     />
                   ))}

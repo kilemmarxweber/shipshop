@@ -4721,6 +4721,9 @@ model TrustedDevice {
   /// Sessions vues sur cet appareil, fermées s'il est révoqué.
   sessionIds String[]
   lastSeenAt DateTime  @default(now())
+  /// Dernière action validée avec le PIN (clé de `operations.ts`, ou "pin.create").
+  lastAction   String?
+  lastActionAt DateTime?
   revokedAt  DateTime?
   createdAt  DateTime  @default(now())
 

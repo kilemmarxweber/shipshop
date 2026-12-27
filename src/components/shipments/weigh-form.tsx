@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Field, amountText, controlClass, parseAmount, sanitizeAmount } from "@/components/admin-transport/shared";
 import { ShipButton } from "@/components/ship-button";
 import { MODE_ICON } from "@/components/shipments/parts";
+import { askConfirm } from "@/lib/confirm";
 import { formatEstimate, formatWeight, kgText, parseKg, sanitizeCm, sanitizeKg } from "@/lib/product-measures";
 import type { ShipmentDetail } from "@/lib/shipments/client";
 import type { TripOption } from "@/lib/shipments/estimate";
@@ -149,7 +150,11 @@ export function WeighForm({
                 <button
                   type="button"
                   aria-label={`Retirer le colis ${index + 1}`}
-                  onClick={() => setParcels((list) => list.filter((p) => p.key !== parcel.key))}
+                  onClick={() =>
+                    void askConfirm({ title: `Retirer le colis ${index + 1} ?`, confirmLabel: "Retirer" }).then((sure) => {
+                      if (sure) setParcels((list) => list.filter((p) => p.key !== parcel.key));
+                    })
+                  }
                   className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border border-border text-muted-foreground"
                 >
                   <Trash2 aria-hidden className="size-4" />

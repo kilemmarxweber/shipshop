@@ -2,6 +2,7 @@
 
 import { useI18n } from "@/components/i18n-provider";
 import { mediaUploadToastMessage, uploadCompressedMedia } from "@/lib/compress-media";
+import { askConfirm } from "@/lib/confirm";
 import { Camera, Loader2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -48,7 +49,11 @@ export function PhotoInput({
           <img src={url} alt={`Photo ${index + 1}`} className="size-14 rounded-lg object-cover" />
           <button
             type="button"
-            onClick={() => onChange(photos.filter((photo) => photo !== url))}
+            onClick={() =>
+              void askConfirm({ title: "Retirer la photo ?", confirmLabel: "Retirer" }).then((sure) => {
+                if (sure) onChange(photos.filter((photo) => photo !== url));
+              })
+            }
             aria-label={`Retirer la photo ${index + 1}`}
             className="absolute -top-2 -right-2 grid size-7 cursor-pointer place-items-center rounded-full border border-border bg-background"
           >

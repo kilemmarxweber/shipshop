@@ -6,6 +6,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Send, Tag } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import { notifyInboxSeen, notifyInboxUpdated } from "@/lib/inbox-events";
 import type { IssueReturn } from "@/lib/issue-return";
@@ -179,6 +180,10 @@ function ChatInner() {
     issue: OpenIssue,
     action: "authorize_return" | "confirm_return" | "confirm_change" | "reject" | "resolve",
   ) {
+    if (action === "reject" || action === "resolve") {
+      const label = action === "reject" ? "Refuser" : "Clôturer";
+      if (!(await askConfirm({ title: `${label} ce signalement ?`, confirmLabel: label }))) return;
+    }
     setActing(true);
     const { res, data } = await fetchJson<{ error?: string }>(
       `/api/orders/${issue.orderId}/issues/${issue.id}`,

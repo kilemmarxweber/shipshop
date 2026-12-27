@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { BarChart3, Bike, Globe2, MapPin, Plane, Plus, Route, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import { formatMoney, cn } from "@/lib/utils";
 import { AdminGeoPanel } from "@/components/admin-geo-panel";
@@ -158,6 +159,7 @@ export default function AdminDeliveryPage() {
   }
 
   async function deactivateZone(id: string) {
+    if (!(await askConfirm({ title: "Désactiver cette zone ?", description: "Elle ne sera plus proposée aux clients.", confirmLabel: "Désactiver" }))) return;
     setBusyId(id);
     const { res, data } = await fetchJson<{ error?: string }>(
       `/api/admin/delivery-zones/${id}`,
@@ -556,7 +558,8 @@ export default function AdminDeliveryPage() {
                               size="sm"
                               variant="ghost"
                               className="px-2"
-                              onClick={() => {
+                              onClick={async () => {
+                                if (!(await askConfirm({ title: "Retirer cet arrêt ?", confirmLabel: "Retirer" }))) return;
                                 const busStops = (draft.busStops ?? []).filter(
                                   (_, j) => j !== i,
                                 );

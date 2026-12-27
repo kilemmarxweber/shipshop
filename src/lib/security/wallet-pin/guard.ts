@@ -7,7 +7,7 @@ import { NextResponse } from "next/server";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { refusePendingPasswordChange } from "@/lib/security/money-access";
-import { deviceHashFrom, isRevoked, trustDevice } from "@/lib/security/wallet-pin/device";
+import { deviceHashFrom, isRevoked, noteDeviceAction, trustDevice } from "@/lib/security/wallet-pin/device";
 import { operationOf, type OperationKey } from "@/lib/security/wallet-pin/operations";
 import { blockedReason, findPin, verifyPin } from "@/lib/security/wallet-pin/pin";
 import { requestFingerprint, type Amount } from "@/lib/security/wallet-pin/rules";
@@ -166,6 +166,7 @@ export function withWalletPin<Args extends unknown[], R extends Response | undef
     }
     // La route a pu transformer le refus du débit en erreur ordinaire.
     if (authorization.failure) return walletPinResponse(authorization.failure);
+    if (response?.ok) await noteDeviceAction(userId, deviceHashFrom(req), key).catch(() => undefined);
     // Réussite sans débit (rejeu, achat gratuit) : la validation ne resservira pas.
     if (response?.ok && !authorization.consumed) {
       await consumeChallenge(prisma, authorization).catch(() => undefined);

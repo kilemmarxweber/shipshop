@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { searchKey } from "@/components/city-select";
+import { Pager } from "@/components/pager";
 import { Button } from "@/components/ui/button";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import { kmBetween } from "@/lib/geo/match";
 import { APP_CURRENCIES } from "@/lib/money";
@@ -53,19 +54,38 @@ export function AdminTransportPanel() {
   const [open, setOpen] = useState<Open | null>(null);
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
+  /** Recherche envoyée au serveur, après une courte pause de frappe. */
+  const [query, setQuery] = useState("");
+  const [routesPage, setRoutesPage] = useState(1);
+  const [partnersPage, setPartnersPage] = useState(1);
+  const [providersPage, setProvidersPage] = useState(1);
+  /** Seule la dernière demande compte : une page en retard n'écrase pas la suivante. */
+  const latest = useRef(0);
 
-  const load = useCallback(
-    () =>
-      fetchJson<TransportData>("/api/admin/transport").then(({ res, data: next }) => {
-        const ok = res.ok && Boolean(next?.routes);
-        setFailed(!ok);
-        if (ok) setData(next);
-      }),
-    [],
-  );
+  const load = useCallback(() => {
+    const params = new URLSearchParams({
+      routesPage: String(routesPage),
+      partnersPage: String(partnersPage),
+      q: query,
+    });
+    const asked = ++latest.current;
+    return fetchJson<TransportData>(`/api/admin/transport?${params}`).then(({ res, data: next }) => {
+      if (asked !== latest.current) return;
+      const ok = res.ok && Boolean(next?.routes);
+      setFailed(!ok);
+      if (ok) setData(next);
+    });
+  }, [routesPage, partnersPage, query]);
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setQuery(search.trim());
+      setRoutesPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const save: Save = async (method, body, done) => {
     setBusy(true);
@@ -97,8 +117,10 @@ export function AdminTransportPanel() {
   }
 
   const close = () => setOpen(null);
-  const key = searchKey(search);
-  const routes = data.routes.filter((r) => searchKey(`${r.fromCity.name} ${r.toCity.name}`).includes(key));
+  const routes = data.routes;
+  const pagesOf = (total: number) => Math.max(1, Math.ceil(total / data.pageSize));
+  const providerPage = Math.min(providersPage, pagesOf(data.providers.length));
+  const providers = data.providers.slice((providerPage - 1) * data.pageSize, providerPage * data.pageSize);
 
   return (
     <div className="space-y-8">
@@ -108,7 +130,7 @@ export function AdminTransportPanel() {
             <Plus className="size-4" /> Nouvelle route
           </Button>
         </Title>
-        {data.routes.length > 6 ? (
+        {data.routesCount > 6 ? (
           <input
             type="search"
             className={controlClass}
@@ -120,7 +142,7 @@ export function AdminTransportPanel() {
         ) : null}
         {routes.length === 0 ? (
           <p className="rounded-xl border border-border px-3 py-4 text-sm text-muted-foreground">
-            {data.routes.length === 0
+            {data.routesCount === 0
               ? "Aucune route : pour l’instant, les colis ne partent pas vers une autre ville."
               : "Aucune route pour cette ville."}
           </p>
@@ -137,6 +159,7 @@ export function AdminTransportPanel() {
             />
           ))}
         </ul>
+        <Pager page={data.routesPage} pages={pagesOf(data.routesTotal)} busy={busy} onPage={setRoutesPage} />
       </section>
 
       <section className="space-y-3">
@@ -159,7 +182,7 @@ export function AdminTransportPanel() {
           <p className="text-sm text-muted-foreground">Aucun transporteur enregistré.</p>
         ) : null}
         <ul className="grid gap-2 sm:grid-cols-2">
-          {data.providers.map((p) => (
+          {providers.map((p) => (
             <li key={p.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-border p-3">
               <div className={cn("min-w-0 flex-1", !p.isActive && "opacity-60")}>
                 <p className="truncate text-sm font-semibold">{p.name}</p>
@@ -175,17 +198,19 @@ export function AdminTransportPanel() {
               <Toggle
                 active={p.isActive}
                 busy={busy}
-                onClick={() =>
+                onClick={async () => {
+                  if (p.isActive && !(await confirmOff(`Désactiver le transporteur ${p.name} ?`))) return;
                   void apply(
                     "PATCH",
                     { type: "provider", id: p.id, isActive: !p.isActive },
                     p.isActive ? "Transporteur désactivé" : "Transporteur activé",
-                  )
-                }
+                  );
+                }}
               />
             </li>
           ))}
         </ul>
+        <Pager page={providerPage} pages={pagesOf(data.providers.length)} onPage={setProvidersPage} />
       </section>
 
       <section className="space-y-3">
@@ -219,17 +244,19 @@ export function AdminTransportPanel() {
               <Toggle
                 active={p.isActive}
                 busy={busy}
-                onClick={() =>
+                onClick={async () => {
+                  if (p.isActive && !(await confirmOff(`Désactiver le partenaire ${p.name} à ${p.city.name} ?`))) return;
                   void apply(
                     "PATCH",
                     { type: "partner", id: p.id, isActive: !p.isActive },
                     p.isActive ? "Plus de nouveau colis pour ce partenaire" : "Partenaire activé",
-                  )
-                }
+                  );
+                }}
               />
             </li>
           ))}
         </ul>
+        <Pager page={data.partnersPage} pages={pagesOf(data.partnersTotal)} busy={busy} onPage={setPartnersPage} />
       </section>
 
       <section className="space-y-3">
@@ -267,6 +294,9 @@ export function AdminTransportPanel() {
     </div>
   );
 }
+
+const confirmOff = (title: string) =>
+  askConfirm({ title, description: "Plus proposé aux nouveaux colis. Vous pourrez le réactiver.", confirmLabel: "Désactiver" });
 
 function Title({ text, children }: { text: string; children?: React.ReactNode }) {
   return (
@@ -347,13 +377,15 @@ function RouteCard({
               <Toggle
                 active={rate.isActive}
                 busy={busy}
-                onClick={() =>
+                onClick={async () => {
+                  const name = `${MODE_LABEL[rate.mode]}, ${fromCity.name} vers ${toCity.name}`;
+                  if (rate.isActive && !(await confirmOff(`Désactiver le tarif ${name} ?`))) return;
                   void apply(
                     "PATCH",
                     { type: "rate", id: rate.id, rate: { isActive: !rate.isActive } },
                     rate.isActive ? "Tarif désactivé" : "Tarif activé",
-                  )
-                }
+                  );
+                }}
               />
             </li>
           ))}
@@ -382,13 +414,14 @@ function RouteCard({
         <Toggle
           active={route.isActive}
           busy={busy}
-          onClick={() =>
+          onClick={async () => {
+            if (route.isActive && !(await confirmOff(`Désactiver la route ${fromCity.name} vers ${toCity.name} ?`))) return;
             void apply(
               "PATCH",
               { type: "route", id: route.id, isActive: !route.isActive },
               route.isActive ? "Route désactivée" : "Route activée",
-            )
-          }
+            );
+          }}
         />
       </div>
     </li>

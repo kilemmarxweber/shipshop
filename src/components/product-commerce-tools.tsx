@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { getCurrentGeoCoords, reverseGeocode } from "@/lib/browser-geolocation";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -612,6 +613,7 @@ export function ProductCommerceTools({
   }
 
   async function stopPromo() {
+    if (!(await askConfirm({ title: "Arrêter la réduction ?", description: "Le prix d’origine revient tout de suite.", confirmLabel: "Arrêter" }))) return;
     setBusy(true);
     const { res, data } = await fetchJson<{ error?: string }>(
       `/api/products/${productId}/promo`,
@@ -888,7 +890,11 @@ export function ProductCommerceTools({
               size="sm"
               variant="ghost"
               disabled={busy || zones.length === 0}
-              onClick={() => setZones([])}
+              onClick={() =>
+                void askConfirm({ title: "Vider toutes les zones ?", confirmLabel: "Vider" }).then((sure) => {
+                  if (sure) setZones([]);
+                })
+              }
             >
               Vider zones
             </Button>
@@ -904,7 +910,9 @@ export function ProductCommerceTools({
                   key={`${zoneLabel(z)}:${index}`}
                   type="button"
                   onClick={() =>
-                    setZones((prev) => prev.filter((_, i) => i !== index))
+                    void askConfirm({ title: `Retirer la zone ${zoneLabel(z)} ?`, confirmLabel: "Retirer" }).then((sure) => {
+                      if (sure) setZones((prev) => prev.filter((_, i) => i !== index));
+                    })
                   }
                   className="rounded-full border border-border bg-surface-2 px-2 py-1 text-[10px] text-foreground hover:border-primary/50"
                   title="Retirer cette zone"

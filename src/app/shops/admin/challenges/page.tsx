@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
 import { CATEGORIES } from "@/lib/categories";
 import { uploadCompressedMedia } from "@/lib/compress-media";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import { categoryLook, isProbablyVideo } from "@/lib/growth/challenge-look";
 import {
@@ -917,7 +918,11 @@ export default function ChallengesAdminPage() {
                   <button
                     type="button"
                     className="text-[11px] font-semibold text-destructive"
-                    onClick={() => setSpotlight(null)}
+                    onClick={() =>
+                      void askConfirm({ title: "Retirer l’article mis en avant ?", confirmLabel: "Retirer" }).then((sure) => {
+                        if (sure) setSpotlight(null);
+                      })
+                    }
                   >
                     Retirer
                   </button>
@@ -969,7 +974,11 @@ export default function ChallengesAdminPage() {
                     <button
                       type="button"
                       className="grid size-8 place-items-center rounded-full hover:bg-surface"
-                      onClick={() => setProduct(null)}
+                      onClick={() =>
+                        void askConfirm({ title: "Retirer le produit ?", confirmLabel: "Retirer" }).then((sure) => {
+                          if (sure) setProduct(null);
+                        })
+                      }
                       aria-label="Retirer"
                     >
                       <X className="size-4" />
@@ -1183,7 +1192,9 @@ export default function ChallengesAdminPage() {
                       type="button"
                       className="text-[11px] text-muted-foreground"
                       onClick={() =>
-                        setTeaser((prev) => ({ ...prev, image: null }))
+                        void askConfirm({ title: "Retirer l’image ?", confirmLabel: "Retirer" }).then((sure) => {
+                          if (sure) setTeaser((prev) => ({ ...prev, image: null }));
+                        })
                       }
                     >
                       Retirer

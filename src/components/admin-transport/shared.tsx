@@ -51,6 +51,14 @@ export type TransportData = {
   defaults: ModeDefault[];
   partners: DestinationPartner[];
   companies: Company[];
+  /** Listes reçues une page à la fois. */
+  pageSize: number;
+  routesPage: number;
+  /** Routes qui répondent à la recherche, et toutes les routes. */
+  routesTotal: number;
+  routesCount: number;
+  partnersPage: number;
+  partnersTotal: number;
 };
 
 /** Enregistre puis recharge ; renvoie la raison en cas de refus, sinon null. */

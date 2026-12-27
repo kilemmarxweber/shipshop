@@ -108,12 +108,15 @@ export async function prepareParcelLabel(input: {
   order: OrderForLabel;
   userId: string;
   ready: boolean;
+  /** False : cet article seul (la boutique compose elle-même le colis). */
+  together?: boolean;
 }) {
   const { order } = input;
   let label = order.parcelLabel;
   if (!label) {
     const blocker = labelBlocker(order);
     if (blocker) throw new DeliveryError(blocker.message, 409, blocker.code);
+    if (input.together !== false) label = await createSharedLabels(order, input.userId, input.ready);
     for (let attempt = 0; attempt < 4 && !label; attempt += 1) {
       try {
         label = await withDbRetry(() =>
@@ -201,9 +204,37 @@ async function notifyCourierParcelReady(orderId: string) {
 
 // ─── Colis à plusieurs articles ──────────────────────────────────
 
+/**
+ * Entre villes, les articles d'une boutique voyagent ensemble (le panier fait
+ * une commande par unité) : la première préparation donne une seule étiquette à
+ * tous ceux qui n'en ont pas encore. Null : rien à regrouper.
+ */
+async function createSharedLabels(order: OrderForLabel, userId: string, ready: boolean) {
+  if (!order.handover?.shipment) return null;
+  const rows = (await parcelCandidates(order)).filter((row) => !row.parcelLabel);
+  if (rows.length < 2 || !rows.some((row) => row.id === order.id)) return null;
+  const groupId = newParcelToken();
+  const readyAt = ready ? new Date() : null;
+  // Un seul envoi, et les doublons ignorés : deux appuis ne créent pas deux colis.
+  await withDbRetry(() =>
+    prisma.parcelLabel.createMany({
+      data: rows.map((row) => ({
+        orderId: row.id,
+        token: newParcelToken(),
+        code: newParcelCode(),
+        readyByUserId: userId,
+        readyAt,
+        groupId,
+      })),
+      skipDuplicates: true,
+    }),
+  );
+  return withDbRetry(() => prisma.parcelLabel.findUnique({ where: { orderId: order.id } }));
+}
+
 /** Articles de la même boutique, du même achat et du même livreur, encore sur place. */
 async function parcelCandidates(order: OrderForLabel) {
-  if (!order.handoverId || order.handover?.shipment) return [];
+  if (!order.handoverId) return [];
   return withDbRetry(() =>
     prisma.order.findMany({
       where: {
@@ -237,6 +268,10 @@ export async function parcelContents(order: OrderForLabel) {
       : Promise.resolve([{ orderId: order.id }]),
   ]);
   const inParcel = new Set(members.map((row) => row.orderId));
+  // Entre villes, sans étiquette : montrer ce que « Marquer prêt » mettra dedans.
+  if (order.handover?.shipment && !order.parcelLabel) {
+    for (const row of candidates) if (!row.parcelLabel) inParcel.add(row.id);
+  }
   const history = await withDbRetry(() =>
     prisma.deliveryEvent.findMany({
       where: { orderId: { in: [...inParcel] }, note: { not: null } },
@@ -277,7 +312,7 @@ export async function setParcelContents(input: { order: OrderForLabel; userId: s
   }
   for (const id of wanted) {
     const row = id === order.id ? order : await loadOrderForLabel(id);
-    if (row && !row.parcelLabel) await prepareParcelLabel({ order: row, userId, ready: false });
+    if (row && !row.parcelLabel) await prepareParcelLabel({ order: row, userId, ready: false, together: false });
   }
 
   await prisma.$transaction(async (tx) => {

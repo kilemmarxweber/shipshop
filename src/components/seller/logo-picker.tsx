@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { mediaUploadToastMessage, uploadCompressedMedia } from "@/lib/compress-media";
+import { askConfirm } from "@/lib/confirm";
 import { cn } from "@/lib/utils";
 import { ImageIcon, Loader2, Pencil, Plus } from "lucide-react";
 import { useRef, useState } from "react";
@@ -116,7 +117,11 @@ export function LogoPicker({
             <DropdownMenuItem onClick={choose}>Changer le logo</DropdownMenuItem>
             <DropdownMenuItem
               variant="destructive"
-              onClick={() => void run(async () => onChange(null))}
+              onClick={() =>
+                void askConfirm({ title: "Retirer le logo ?", confirmLabel: "Retirer" }).then((sure) => {
+                  if (sure) void run(async () => onChange(null));
+                })
+              }
             >
               Retirer le logo
             </DropdownMenuItem>

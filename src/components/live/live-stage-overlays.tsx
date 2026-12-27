@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/lib/confirm";
 import type { LiveOverlay } from "@/lib/growth/live-overlays";
 import { cn, formatMoney } from "@/lib/utils";
 import { X } from "lucide-react";
@@ -39,7 +40,8 @@ export function LiveStageOverlays({
     onChange(next);
   }
 
-  function remove(id: string) {
+  async function remove(id: string) {
+    if (!(await askConfirm({ title: "Retirer cet élément ?", confirmLabel: "Retirer" }))) return;
     const next = overlaysRef.current.filter((o) => o.id !== id);
     overlaysRef.current = next;
     onChange(next);

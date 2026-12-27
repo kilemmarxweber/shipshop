@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { History, Rocket, Save, Settings2 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import { formatMoney } from "@/lib/utils";
 import { PageLoader } from "@/components/page-loader";
@@ -178,6 +179,7 @@ export default function BoostAdminPage() {
   }
 
   async function act(boostId: string, action: string, priority?: number) {
+    if (action === "suspend" && !(await askConfirm({ title: "Suspendre cette mise en avant ?", confirmLabel: "Suspendre" }))) return;
     await fetchJson("/api/admin/boost", {
       method: "POST",
       body: JSON.stringify({ boostId, action, priority }),

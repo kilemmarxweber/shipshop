@@ -67,6 +67,31 @@ export const OPERATIONS = {
 
 export type OperationKey = keyof typeof OPERATIONS;
 
+/** Ce que la liste des appareils affiche comme dernière action. */
+export const ACTION_LABELS: Record<OperationKey | "pin.create", string> = {
+  "pin.create": "Code PIN créé",
+  "wallet.transfer": "Transfert",
+  "wallet.withdraw": "Retrait",
+  "wallet.deposit": "Dépôt",
+  "partner.withdraw": "Retrait partenaire",
+  "cart.checkout": "Paiement du panier",
+  "orders.create": "Achat",
+  "order.vendor-cancel": "Annulation d’une commande",
+  "wanted.checkout": "Paiement d’une offre",
+  "shipdeal.checkout": "Achat ShipDeal",
+  "preorder.fee": "Frais de précommande",
+  "preorder.refund": "Remboursement d’une précommande",
+  "shipment.pay": "Paiement d’un transport",
+  "event.tickets": "Achat de billets",
+  "shop.pro": "Abonnement ShipPro",
+  "product.boost": "Mise en avant d’un article",
+  "gift.send": "Cadeau",
+  "live.gift": "Cadeau en direct",
+};
+
+export const actionLabel = (key: string | null) =>
+  key && key in ACTION_LABELS ? ACTION_LABELS[key as keyof typeof ACTION_LABELS] : null;
+
 export function operationOf(key: OperationKey): Operation {
   return OPERATIONS[key];
 }

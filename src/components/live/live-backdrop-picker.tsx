@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { uploadCompressedMedia } from "@/lib/compress-media";
+import { askConfirm } from "@/lib/confirm";
 import {
   LIVE_BACKDROP_PRESETS,
   type LiveBackdropPresetId,
@@ -148,6 +149,7 @@ export function LiveBackdropPicker({
               className="rounded-full text-rose-300 hover:bg-rose-500/15 hover:text-rose-200"
               onClick={() => {
                 void (async () => {
+                  if (!(await askConfirm({ title: "Retirer le fond ?", confirmLabel: "Retirer" }))) return;
                   const ok = await onApply({ preset: null, url: null });
                   if (ok) {
                     toast.message("Fond retiré");

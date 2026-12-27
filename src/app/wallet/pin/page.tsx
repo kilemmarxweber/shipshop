@@ -3,9 +3,11 @@
 /** Code PIN du portefeuille : état, gel et appareils. */
 import { usePageBack } from "@/components/back-nav-context";
 import { PageLoader } from "@/components/page-loader";
+import { Pager } from "@/components/pager";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { PinFlow, pinRequest, type PinFlowKind, type PinStatus } from "@/components/wallet/pin-flow";
+import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import { AlertCircle, ChevronRight, HelpCircle, KeyRound, ShieldCheck, Snowflake, Sun } from "lucide-react";
 import Link from "next/link";
@@ -18,6 +20,8 @@ type Device = {
   current: boolean;
   lastSeenAt: string;
   revokedAt: string | null;
+  lastAction: string | null;
+  lastActionAt: string | null;
 };
 
 const pinDate = (value: string) =>
@@ -27,6 +31,8 @@ export default function WalletPinPage() {
   usePageBack({ fallbackHref: "/wallet" });
   const [status, setStatus] = useState<PinStatus | null>(null);
   const [devices, setDevices] = useState<Device[]>([]);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
   const [failure, setFailure] = useState<{ status: number; message: string } | null>(null);
   const [flow, setFlow] = useState<PinFlowKind | null>(null);
   const [freezing, setFreezing] = useState(false);
@@ -35,7 +41,9 @@ export default function WalletPinPage() {
   const load = useCallback(async () => {
     const [state, list] = await Promise.all([
       fetchJson<PinStatus & { error?: string }>("/api/wallet/pin", { cache: "no-store" }),
-      fetchJson<{ devices?: Device[] }>("/api/wallet/devices", { cache: "no-store" }),
+      fetchJson<{ devices?: Device[]; page?: number; pages?: number }>(`/api/wallet/devices?page=${page}`, {
+        cache: "no-store",
+      }),
     ]);
     if (!state.res.ok || !state.data) {
       setFailure({ status: state.res.status, message: state.data?.error ?? "Impossible de charger pour le moment" });
@@ -44,7 +52,10 @@ export default function WalletPinPage() {
     setFailure(null);
     setStatus(state.data);
     setDevices(list.data?.devices ?? []);
-  }, []);
+    setPages(list.data?.pages ?? 1);
+    // La liste a pu raccourcir : le serveur renvoie alors la dernière page.
+    if (list.data?.page && list.data.page !== page) setPage(list.data.page);
+  }, [page]);
 
   useEffect(() => {
     void Promise.resolve().then(load);
@@ -108,7 +119,13 @@ export default function WalletPinPage() {
             data={status}
             busy={busy}
             onCancelReset={() =>
-              void act("/api/wallet/pin/reset", "DELETE", "Demande annulée : ton code actuel reste valable")
+              void askConfirm({
+                title: "Annuler la demande ?",
+                description: "Le nouveau code ne sera pas activé : ton code actuel reste valable.",
+                confirmLabel: "Annuler la demande",
+              }).then((sure) => {
+                if (sure) void act("/api/wallet/pin/reset", "DELETE", "Demande annulée : ton code actuel reste valable");
+              })
             }
           />
           <div className="rounded-3xl border border-border bg-card px-4 py-1">
@@ -134,7 +151,11 @@ export default function WalletPinPage() {
                       {device.current ? " · cet appareil" : ""}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {device.revokedAt ? "Retiré" : `Vu le ${pinDate(device.lastSeenAt)}`}
+                      {device.revokedAt
+                        ? "Retiré"
+                        : device.lastAction && device.lastActionAt
+                          ? `${device.lastAction} · ${pinDate(device.lastActionAt)}`
+                          : `Vu le ${pinDate(device.lastSeenAt)}`}
                     </p>
                   </div>
                   {device.current ? null : (
@@ -149,6 +170,9 @@ export default function WalletPinPage() {
                   )}
                 </div>
               ))}
+              <div className="py-2">
+                <Pager page={page} pages={pages} onPage={setPage} />
+              </div>
             </div>
           ) : null}
         </>

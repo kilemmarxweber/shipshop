@@ -117,17 +117,64 @@ async function checkPosition(cityId: string, lat?: number | null, lng?: number |
   }
 }
 
-/** GET — transporteurs, routes avec leurs tarifs, partenaires, tarifs généraux (éléments désactivés compris). */
-export async function GET() {
+/** Routes et partenaires par page ; transporteurs, tarifs généraux et sociétés tiennent en une fois. */
+const PAGE_SIZE = 10;
+
+/** Comme la recherche à l'écran : sans accent, majuscule ni ponctuation. */
+const searchKey = (text: string) =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+/** Null : paramètre absent, tout est renvoyé (applications pas encore à jour). */
+function pageParam(value: string | null) {
+  if (value === null) return null;
+  const page = Number(value);
+  return Number.isInteger(page) && page > 0 ? page : 1;
+}
+
+/** La page demandée, ramenée à la dernière si la liste a raccourci. */
+const clampPage = (page: number, total: number) => Math.min(page, Math.max(1, Math.ceil(total / PAGE_SIZE)));
+
+const ROUTE_ORDER = [{ fromCity: { name: "asc" } }, { toCity: { name: "asc" } }] satisfies Prisma.TransportRouteOrderByWithRelationInput[];
+
+/** Les routes de la page demandée ; `search` porte sur les deux noms de ville. */
+async function pickRoutes(wanted: number, search: string) {
+  const all = await prisma.transportRoute.findMany({
+    select: { id: true, fromCity: { select: { name: true } }, toCity: { select: { name: true } } },
+    orderBy: ROUTE_ORDER,
+  });
+  const key = searchKey(search);
+  const found = key ? all.filter((r) => searchKey(`${r.fromCity.name} ${r.toCity.name}`).includes(key)) : all;
+  const page = clampPage(wanted, found.length);
+  return {
+    ids: found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((r) => r.id),
+    page,
+    total: found.length,
+    count: all.length,
+  };
+}
+
+/**
+ * GET — transporteurs, routes avec leurs tarifs, partenaires, tarifs généraux
+ * (éléments désactivés compris). `?routesPage=`, `?partnersPage=` et `?q=` :
+ * une page à la fois.
+ */
+export async function GET(req: Request) {
   const access = await admin();
   if (access.denied) return access.denied;
+  const params = new URL(req.url).searchParams;
+  const routesWanted = pageParam(params.get("routesPage"));
+  const partnersWanted = pageParam(params.get("partnersPage"));
+  const picked = routesWanted ? await withDbRetry(() => pickRoutes(routesWanted, params.get("q") ?? "")) : null;
+  const partnersTotal = partnersWanted ? await withDbRetry(() => prisma.destinationPartner.count()) : 0;
+  const partnersPage = partnersWanted ? clampPage(partnersWanted, partnersTotal) : null;
   const city = { select: { id: true, name: true, countryIso: true, lat: true, lng: true, isActive: true } };
   const [providers, routes, defaults, partners, companies] = await withDbRetry(() =>
     Promise.all([
       prisma.transportProvider.findMany({ orderBy: { name: "asc" } }),
       prisma.transportRoute.findMany({
+        where: picked ? { id: { in: picked.ids } } : undefined,
         include: { fromCity: city, toCity: city, rates: { orderBy: [{ mode: "asc" }, { createdAt: "asc" }] } },
-        orderBy: [{ fromCity: { name: "asc" } }, { toCity: { name: "asc" } }],
+        orderBy: ROUTE_ORDER,
       }),
       prisma.transportModeDefault.findMany({ orderBy: { mode: "asc" } }),
       prisma.destinationPartner.findMany({
@@ -142,6 +189,7 @@ export async function GET() {
           },
         },
         orderBy: [{ city: { name: "asc" } }, { createdAt: "asc" }],
+        ...(partnersPage ? { skip: (partnersPage - 1) * PAGE_SIZE, take: PAGE_SIZE } : {}),
       }),
       prisma.courierCompany.findMany({
         where: { isActive: true, endedAt: null },
@@ -164,6 +212,9 @@ export async function GET() {
       zones: at._count.zones,
     })),
     companies: companies.map(({ legalName, ...company }) => ({ ...company, name: legalName })),
+    pageSize: PAGE_SIZE,
+    ...(picked ? { routesPage: picked.page, routesTotal: picked.total, routesCount: picked.count } : {}),
+    ...(partnersPage ? { partnersPage, partnersTotal } : {}),
   });
 }
 
