@@ -1,4 +1,5 @@
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { OPEN_SHOP } from "@/lib/shop-open";
 
 /** Boutique qui diffuse le live : nom, logo et catalogue montrés aux viewers. */
 export type LiveShop = {
@@ -40,7 +41,7 @@ export async function canHostLive(userId: string) {
 export async function isLiveShopProduct(shopId: string, productId: string) {
   const row = await withDbRetry(() =>
     prisma.product.findFirst({
-      where: { id: productId, shopId, status: "ACTIVE" },
+      where: { id: productId, shopId, shop: OPEN_SHOP, status: "ACTIVE" },
       select: { id: true },
     }),
   );
@@ -60,12 +61,12 @@ export async function resolveLiveShop(live: {
       prisma.product.findUnique({
         where: { id: live.productId! },
         select: {
-          shop: { select: { ...shopSelect, ownerUserId: true } },
+          shop: { select: { ...shopSelect, ownerUserId: true, isActive: true } },
         },
       }),
     );
     const shop = product?.shop;
-    if (shop && shop.ownerUserId === live.userId) {
+    if (shop && shop.isActive && shop.ownerUserId === live.userId) {
       return {
         id: shop.id,
         name: shop.name,
@@ -82,7 +83,7 @@ export async function resolveLiveShop(live: {
 export async function latestShopProductId(shopId: string) {
   const row = await withDbRetry(() =>
     prisma.product.findFirst({
-      where: { shopId, status: "ACTIVE" },
+      where: { shopId, shop: OPEN_SHOP, status: "ACTIVE" },
       orderBy: { updatedAt: "desc" },
       select: { id: true },
     }),

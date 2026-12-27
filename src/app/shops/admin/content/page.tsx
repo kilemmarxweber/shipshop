@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Clapperboard, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { usePageBack } from "@/components/back-nav-context";
@@ -42,6 +42,7 @@ export default function AdminContentPage() {
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [data, setData] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(true);
+  const loadedFor = useRef("");
   const [busy, setBusy] = useState(false);
 
   async function load() {
@@ -61,8 +62,13 @@ export default function AdminContentPage() {
       setLoading(false);
       return;
     }
-    setLoading(true);
-    load().finally(() => setLoading(false));
+    const key = session.user.id;
+    // Retour sur la page : le contenu est déjà là, on le rafraîchit sans l'effacer.
+    if (loadedFor.current !== key) setLoading(true);
+    load().finally(() => {
+      loadedFor.current = key;
+      setLoading(false);
+    });
   }, [session?.user?.id]);
 
   async function save(source: "system" | "sanity", nsfwReview: boolean) {

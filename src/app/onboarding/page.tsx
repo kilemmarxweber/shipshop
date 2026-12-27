@@ -84,6 +84,7 @@ export default function OnboardingPage() {
 
   const { work, loading: workLoading } = useWorkAccount();
   const noShop = noShopReason(work);
+  const closedShop = noShop ? null : (work?.closedShopMessage ?? null);
 
   const nameMissing = shopName.trim().length < 2;
 
@@ -132,11 +133,11 @@ export default function OnboardingPage() {
   }
 
   if (workLoading) return <PageLoader />;
-  if (noShop) {
+  if (noShop || closedShop) {
     return (
       <div className="mx-auto min-h-full w-full max-w-2xl flex-1 px-4 pt-16">
         <BackButton fallbackHref="/" />
-        <NoShopNotice reason={noShop} />
+        <NoShopNotice reason={noShop ?? closedShop!} closed={!noShop} />
       </div>
     );
   }

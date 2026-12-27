@@ -126,6 +126,7 @@ function PublishInner() {
   const mode = searchParams.get("mode");
   const [step, setStep] = useState(1);
   const [shops, setShops] = useState<Shop[]>([]);
+  const [shopsLoaded, setShopsLoaded] = useState(false);
   const linkedShopId = searchParams.get("shopId") ?? "";
   const [shopId, setShopId] = useState(linkedShopId);
   // Next garde la page en mémoire : « Publier » depuis une autre boutique doit
@@ -183,6 +184,7 @@ function PublishInner() {
       const { data } = await fetchJson<{ shops?: Shop[]; mainShopId?: string | null }>("/api/shops?mine=1");
       const list = data?.shops ?? [];
       setShops(list);
+      setShopsLoaded(true);
       const selected =
         list.find((s) => s.id === shopId) ?? list.find((s) => s.id === data?.mainShopId) ?? list[0] ?? null;
       if (selected && selected.id !== shopId) setShopId(selected.id);
@@ -266,6 +268,10 @@ function PublishInner() {
   }
 
   if (noShop) return <NoShopNotice reason={noShop} />;
+  // Attendre la liste : un vendeur peut garder une autre boutique ouverte.
+  if (shopsLoaded && shops.length === 0 && work?.closedShopMessage) {
+    return <NoShopNotice reason={work.closedShopMessage} closed />;
+  }
 
   if (shops.length === 0) {
     return (

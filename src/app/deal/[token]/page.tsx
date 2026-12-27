@@ -20,7 +20,7 @@ import { cn, formatMoney } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { usePartnerAccount } from "@/lib/use-work-account";
 
@@ -85,6 +85,7 @@ export default function ShipDealPayPage() {
   const [deal, setDeal] = useState<ShipDealPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const loadedFor = useRef("");
   const [paying, setPaying] = useState(false);
   const [fulfillmentType, setFulfillmentType] = useState<"PICKUP" | "DELIVERY">(
     "PICKUP",
@@ -94,7 +95,8 @@ export default function ShipDealPayPage() {
 
   const load = useCallback(async () => {
     if (!token) return;
-    setLoading(true);
+    // Retour sur la page : le contenu est déjà là, on le rafraîchit sans l'effacer.
+    if (loadedFor.current !== token) setLoading(true);
     setError(null);
     try {
       const { res, data } = await fetchJson<{
@@ -111,6 +113,7 @@ export default function ShipDealPayPage() {
       setDeal(null);
       setError(cause instanceof Error ? cause.message : "Offre inaccessible");
     } finally {
+      loadedFor.current = token;
       setLoading(false);
     }
   }, [token]);

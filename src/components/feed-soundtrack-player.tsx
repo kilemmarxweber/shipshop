@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { VideoSoundState } from "@/components/video-sound-button";
+import { isFeedAudioHeld } from "@/lib/feed-audio-focus";
 import { useAppConfig } from "@/lib/use-app-config";
 import { usePageMediaLive } from "@/lib/page-media-session";
 import { SOUND_UNLOCK_EVENT, tryPlayMedia } from "@/lib/try-play-media";
@@ -41,6 +42,14 @@ export function FeedSoundtrackPlayer({
     }
   }
 
+  /** Arrête la musique ; elle repart du début, sauf coupure pour un achat. */
+  function stop(audio: HTMLAudioElement) {
+    audio.pause();
+    if (isFeedAudioHeld()) return;
+    wasActiveRef.current = false;
+    seekToStart(audio);
+  }
+
   useEffect(() => {
     const el = rootRef.current?.closest("article") ?? rootRef.current;
     if (!el) return;
@@ -54,9 +63,7 @@ export function FeedSoundtrackPlayer({
           wasActiveRef.current = true;
           void tryPlayMedia(audio, !sound.muted);
         } else {
-          wasActiveRef.current = false;
-          audio.pause();
-          seekToStart(audio);
+          stop(audio);
         }
       },
       { threshold: [0, 0.08, 0.45, 1] },
@@ -89,10 +96,8 @@ export function FeedSoundtrackPlayer({
         void tryPlayMedia(audio, !sound.muted);
       }
     } else if (!audio.paused || !audio.muted || wasActiveRef.current) {
-      wasActiveRef.current = false;
       audio.muted = true;
-      audio.pause();
-      seekToStart(audio);
+      stop(audio);
     }
   }, [canPlay, sound.muted, sound.volume, audioUrl, startSec]);
 

@@ -19,6 +19,7 @@ import { changesContact, needsContactProof } from "@/lib/security/contact-rules"
 import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { CURRENT_TERMS_VERSION, needsTermsAcceptance } from "@/lib/terms";
 import { isPublicUploadPath } from "@/lib/upload-url";
+import { closedSellerMessage } from "@/lib/shop-open";
 import { workAccount } from "@/lib/work-account";
 
 const schema = z.object({
@@ -53,7 +54,7 @@ export async function GET() {
   }
 
   try {
-    const [user, work, contactReview] = await Promise.all([
+    const [user, work, closedShopMessage, contactReview] = await Promise.all([
       withDbRetry(() =>
         prisma.user.findUnique({
           where: { id: session.user.id },
@@ -73,6 +74,7 @@ export async function GET() {
         }),
       ),
       workAccount(session.user.id),
+      closedSellerMessage(session.user.id),
       findReview(session.user.id, "contact"),
     ]);
     // Compte TikTok (sans e-mail) : ne pas afficher l'adresse fictive.
@@ -103,7 +105,7 @@ export async function GET() {
       terms: { current: CURRENT_TERMS_VERSION, accepted: termsVersion ?? null },
       claimProvider: placeholderProvider(user?.email),
       /** Livreur ou partenaire de livraison : profil et droits adaptés. */
-      work,
+      work: { ...work, closedShopMessage },
     });
   } catch (error) {
     const message =

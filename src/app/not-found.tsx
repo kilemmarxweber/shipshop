@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 
@@ -7,6 +8,8 @@ import { USER_LOCALE_COOKIE, normalizeUserLocale } from "@/lib/user-locale";
 import { cn } from "@/lib/utils";
 
 const TITLE = { fr: "Page introuvable", en: "Page not found", pt: "Página não encontrada" };
+
+export const metadata: Metadata = { title: "Page introuvable · ShipShop" };
 
 /** Adresse inconnue ou `notFound()` : écran dans la langue de l'app. */
 export default async function NotFound() {

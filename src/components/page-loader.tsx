@@ -1,6 +1,5 @@
 "use client";
 
-import { FoxEmoji } from "@/components/fox-emoji";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -9,7 +8,7 @@ type Props = {
   fullScreen?: boolean;
 };
 
-/** Loader mascotte centré pour le chargement de page. */
+/** Chargement de page : un petit cercle qui tourne, comme dans l'app. */
 export function PageLoader({
   className,
   label,
@@ -20,7 +19,7 @@ export function PageLoader({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center gap-3 text-muted-foreground",
+        "ss-page-loader flex flex-col items-center justify-center gap-3 text-muted-foreground",
         fullScreen ? "min-h-full flex-1" : "min-h-[12rem] flex-1",
         className,
       )}
@@ -28,7 +27,10 @@ export function PageLoader({
       aria-live="polite"
       aria-label={aria}
     >
-      <FoxEmoji motion="load" className="size-16" alt="" />
+      <span
+        className="size-8 animate-spin rounded-full border-[3px] border-primary/20 border-t-primary [animation-duration:0.7s]"
+        aria-hidden
+      />
       {label ? <p className="text-xs">{label}</p> : null}
     </div>
   );

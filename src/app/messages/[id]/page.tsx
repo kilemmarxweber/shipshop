@@ -80,6 +80,7 @@ function ChatInner() {
   const [sending, setSending] = useState(false);
   const [acting, setActing] = useState(false);
   const [loading, setLoading] = useState(true);
+  const loadedFor = useRef("");
   const threadRef = useRef<HTMLDivElement>(null);
   // Messages déjà affichés sans animation (historique + nos envois confirmés) :
   // seules les bulles qui arrivent ensuite « entrent » (comme l'app).
@@ -114,8 +115,13 @@ function ChatInner() {
       setLoading(false);
       return;
     }
-    setLoading(true);
-    load().finally(() => setLoading(false));
+    const key = `${session.user.id}:${id}`;
+    // Retour sur la page : le contenu est déjà là, on le rafraîchit sans l'effacer.
+    if (loadedFor.current !== key) setLoading(true);
+    load().finally(() => {
+      loadedFor.current = key;
+      setLoading(false);
+    });
   }, [session, isPending, id]);
 
   useEffect(() => {

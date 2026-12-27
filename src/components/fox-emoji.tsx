@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 export const FOX_EMOJI_SRC = "/fox-emoji.jpg";
 
-type Motion = "ok" | "load" | "sad" | "idle";
+type Motion = "sad" | "idle";
 
 type Props = {
   className?: string;
@@ -13,13 +13,11 @@ type Props = {
 };
 
 const MOTION_CLASS: Record<Motion, string> = {
-  ok: "fox-emoji-ok",
-  load: "fox-emoji-load",
   sad: "fox-emoji-sad",
   idle: "",
 };
 
-/** Petit mascotte-renard (toast succès + loader). */
+/** Petit mascotte-renard (bouton central et page d'erreur). */
 export function FoxEmoji({
   className,
   motion = "idle",
@@ -29,8 +27,6 @@ export function FoxEmoji({
     <span
       className={cn(
         "relative inline-flex shrink-0 items-center justify-center overflow-visible",
-        motion === "ok" && "fox-emoji-ok-wrap",
-        motion === "load" && "fox-emoji-load-wrap",
         motion === "sad" && "fox-emoji-sad-wrap",
         className,
       )}

@@ -37,7 +37,7 @@ export async function matchWantedOffer(
     },
     include: { shop: true },
   });
-  if (!offer) throw new Error("OFFER");
+  if (!offer || !offer.shop.isActive) throw new Error("OFFER");
 
   await tx.wantedOffer.updateMany({
     where: { requestId: input.requestId, id: { not: input.offerId } },

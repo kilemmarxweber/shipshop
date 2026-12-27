@@ -166,6 +166,11 @@ export function setFeedSnapAudioFocus(id: string | null) {
   commit();
 }
 
+/** Le son est-il mis de côté par une fenêtre (achat) ? */
+export function isFeedAudioHeld() {
+  return audioHeld;
+}
+
 /** Mute le fil (popup ouvert). Relâche pour redémarrer le son. */
 export function holdFeedAudio(held: boolean) {
   ensurePageMediaBinding();

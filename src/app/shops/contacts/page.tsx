@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Download,
   FileSpreadsheet,
@@ -48,6 +48,7 @@ export default function ShopContactsPage() {
   const [tab, setTab] = useState<Tab>("buyers");
   const [shopId, setShopId] = useState("");
   const [loading, setLoading] = useState(true);
+  const loadedFor = useRef("");
   const [shops, setShops] = useState<{ id: string; name: string }[]>([]);
   const [buyers, setBuyers] = useState<Contact[]>([]);
   const [followers, setFollowers] = useState<Contact[]>([]);
@@ -85,8 +86,13 @@ export default function ShopContactsPage() {
       setLoading(false);
       return;
     }
-    setLoading(true);
-    load().finally(() => setLoading(false));
+    const key = session.user.id;
+    // Retour sur la page : le contenu est déjà là, on le rafraîchit sans l'effacer.
+    if (loadedFor.current !== key) setLoading(true);
+    load().finally(() => {
+      loadedFor.current = key;
+      setLoading(false);
+    });
   }, [session?.user?.id]);
 
   const list = useMemo(() => {

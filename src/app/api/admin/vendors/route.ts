@@ -6,6 +6,7 @@ import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { MEASURES_SELECT } from "@/lib/product-measures.server";
 import { getSession } from "@/lib/session";
+import { closedShopMessage, SHOP_CLOSED_CODE } from "@/lib/shop-open";
 
 /**
  * Liste plateforme :
@@ -306,6 +307,12 @@ export async function PATCH(req: Request) {
         );
       }
 
+      if (body.action === "activate_products" && !shop.isActive) {
+        return NextResponse.json(
+          { error: closedShopMessage(shop), code: SHOP_CLOSED_CODE },
+          { status: 409 },
+        );
+      }
       // Archiver : ACTIVE → HIDDEN. Republier : les ids choisis → ACTIVE
       // (tous les produits de la boutique peuvent être sélectionnés).
       const result = await withDbRetry(() =>

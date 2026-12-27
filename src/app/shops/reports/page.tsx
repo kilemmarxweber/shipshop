@@ -16,7 +16,7 @@ import {
     Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Period = "7d" | "30d" | "90d" | "all";
 
@@ -200,6 +200,7 @@ export default function ReportsPage() {
   const [shopId, setShopId] = useState("");
   const [report, setReport] = useState<Report | null>(null);
   const [loading, setLoading] = useState(true);
+  const loadedFor = useRef("");
   const [tab, setTab] = useState<"overview" | "products" | "attention">(
     "overview",
   );
@@ -227,7 +228,9 @@ export default function ReportsPage() {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    const key = `${session.user.id}:${period}:${shopId}`;
+    // Retour sur la page : le contenu est déjà là, on le rafraîchit sans l'effacer.
+    if (loadedFor.current !== key) setLoading(true);
     const q = new URLSearchParams({ period });
     if (shopId) q.set("shopId", shopId);
     fetchJson<Report & { error?: string }>(`/api/reports?${q}`)
@@ -247,7 +250,10 @@ export default function ReportsPage() {
           setPlatform(null);
         }
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        loadedFor.current = key;
+        setLoading(false);
+      });
   }, [session, period, shopId]);
 
   const weekdayMax = useMemo(

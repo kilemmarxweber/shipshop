@@ -15,6 +15,7 @@ import {
 } from "@/lib/shop-social";
 import { slugify } from "@/lib/utils";
 import { refuseWorkAccountShop } from "@/lib/work-account";
+import { closedSellerMessage, SHOP_CLOSED_CODE } from "@/lib/shop-open";
 
 const schema = z
   .object({
@@ -42,6 +43,10 @@ export async function POST(req: Request) {
   if (work) return work;
   const underage = await refuseUnderageSeller(session.user.id);
   if (underage) return underage;
+  const closed = await closedSellerMessage(session.user.id);
+  if (closed) {
+    return NextResponse.json({ error: closed, code: SHOP_CLOSED_CODE }, { status: 403 });
+  }
 
   try {
     const body = schema.parse(await req.json());

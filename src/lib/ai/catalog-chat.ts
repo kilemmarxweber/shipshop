@@ -1,4 +1,5 @@
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { OPEN_SHOP } from "@/lib/shop-open";
 
 const STOP = new Set([
   "le",
@@ -245,6 +246,7 @@ export async function searchCatalogProducts(message: string, take = 6) {
       where: {
         status: "ACTIVE",
         quantity: { gt: 0 },
+        shop: OPEN_SHOP,
         OR: terms.length
           ? terms.flatMap((term) => [
               { title: { contains: term, mode: "insensitive" as const } },
@@ -299,7 +301,7 @@ export async function searchCatalogProducts(message: string, take = 6) {
     usedFallback = true;
     products = await withDbRetry(() =>
       prisma.product.findMany({
-        where: { status: "ACTIVE", quantity: { gt: 0 } },
+        where: { status: "ACTIVE", quantity: { gt: 0 }, shop: OPEN_SHOP },
         orderBy: { createdAt: "desc" },
         take,
         select: productSelect,

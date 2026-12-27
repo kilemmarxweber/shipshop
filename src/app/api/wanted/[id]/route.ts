@@ -3,6 +3,7 @@ import { getSession } from "@/lib/session";
 import { reopenUnpaidWantedMatches } from "@/lib/wanted-timeout";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { OPEN_SHOP } from "@/lib/shop-open";
 
 const patchSchema = z.object({
   status: z.enum(["CANCELLED"]),
@@ -105,6 +106,7 @@ export async function GET(
         where: {
           status: "ACTIVE",
           wantedRequestId: null,
+          shop: OPEN_SHOP,
           category: request.category,
         },
         select: {

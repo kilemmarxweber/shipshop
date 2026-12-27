@@ -160,6 +160,7 @@ function ShopInner() {
     [shop?.verified, trustCatalog],
   );
   const [loading, setLoading] = useState(true);
+  const loadedFor = useRef("");
   const [q, setQ] = useState("");
   const [category, setCategory] = useState<string | null>(null);
   const [showAddress, setShowAddress] = useState(false);
@@ -249,7 +250,8 @@ function ShopInner() {
 
   useEffect(() => {
     if (!slug) return;
-    setLoading(true);
+    // Retour sur la page : le contenu est déjà là, on le rafraîchit sans l'effacer.
+    if (loadedFor.current !== slug) setLoading(true);
     fetchJson<{ shop?: ShopProfile; error?: string }>(`/api/shops/${slug}`)
       .then(({ res, data }) => {
         if (!res.ok || !data?.shop) {
@@ -258,7 +260,10 @@ function ShopInner() {
         }
         setShop(data.shop);
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        loadedFor.current = slug;
+        setLoading(false);
+      });
   }, [slug]);
 
   useEffect(() => {

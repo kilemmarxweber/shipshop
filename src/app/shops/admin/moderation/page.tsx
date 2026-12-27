@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
@@ -41,6 +41,7 @@ export default function AdminModerationPage() {
   const [disabled, setDisabled] = useState<ModUser[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const loadedFor = useRef("");
   const { confirm, ConfirmDialog } = useConfirmDialog();
 
   async function load() {
@@ -63,8 +64,13 @@ export default function AdminModerationPage() {
       setLoading(false);
       return;
     }
-    setLoading(true);
-    load().finally(() => setLoading(false));
+    const key = session.user.id;
+    // Retour sur la page : le contenu est déjà là, on le rafraîchit sans l'effacer.
+    if (loadedFor.current !== key) setLoading(true);
+    load().finally(() => {
+      loadedFor.current = key;
+      setLoading(false);
+    });
   }, [session?.user?.id]);
 
   async function reactivate(userId: string) {

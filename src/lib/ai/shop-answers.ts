@@ -1,6 +1,7 @@
 import type { AssistLink, AssistProduct } from "@/lib/ai/catalog-chat";
 import { normalizeText } from "@/lib/ai/shipshop-knowledge";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { OPEN_SHOP } from "@/lib/shop-open";
 
 /** Sous-questions sur une boutique précise. */
 const SHOP_ASK = {
@@ -244,7 +245,7 @@ export async function answerProductQuestion(
   if (!PRODUCT_ASK.test(text)) return null;
   const p = await withDbRetry(() =>
     prisma.product.findFirst({
-      where: { id: productId },
+      where: { id: productId, shop: OPEN_SHOP },
       select: {
         id: true,
         title: true,

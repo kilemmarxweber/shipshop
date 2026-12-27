@@ -7,6 +7,7 @@ import { LaunchSplash } from "@/components/launch-splash";
 import { PageLoader } from "@/components/page-loader";
 import { Providers } from "@/components/providers";
 import { getAppName } from "@/lib/app-name";
+import { DEFAULT_SHARE_IMAGE, siteUrl } from "@/lib/seo";
 import { USER_LOCALE_COOKIE, normalizeUserLocale } from "@/lib/user-locale";
 import "./globals.css";
 
@@ -38,9 +39,17 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  // Adresses complètes des aperçus de partage et des liens canoniques.
+  metadataBase: new URL(siteUrl()),
   title: "ShipShop — Marketplace de confiance",
   description:
     "Achetez et vendez en sécurité avec portefeuille Mobile Money prépayé.",
+  openGraph: {
+    siteName: "ShipShop",
+    type: "website",
+    locale: "fr_FR",
+    images: [DEFAULT_SHARE_IMAGE],
+  },
   appleWebApp: {
     capable: true,
     title: "ShipShop",

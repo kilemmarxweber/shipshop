@@ -78,7 +78,7 @@ export async function POST(req: Request) {
   } catch (cause) {
     const code = cause instanceof Error ? cause.message : "IMPORT_FAILED";
     const status =
-      code === "FORBIDDEN" ? 403 : code === "SHOP_NOT_FOUND" ? 404 : 500;
+      code === "FORBIDDEN" ? 403 : code === "SHOP_NOT_FOUND" ? 404 : code === "SHOP_CLOSED" ? 409 : 500;
     return NextResponse.json(
       {
         error:
@@ -86,6 +86,8 @@ export async function POST(req: Request) {
             ? "Boutique non autorisée"
             : code === "SHOP_NOT_FOUND"
               ? "Boutique introuvable"
+              : code === "SHOP_CLOSED"
+                ? "Boutique désactivée ou suspendue : import impossible"
               : "Import impossible",
         code,
       },

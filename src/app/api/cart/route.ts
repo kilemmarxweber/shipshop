@@ -143,9 +143,12 @@ export async function POST(req: Request) {
     } = addSchema.parse(await req.json());
 
     const product = await withDbRetry(() =>
-      prisma.product.findUnique({ where: { id: productId } }),
+      prisma.product.findUnique({
+        where: { id: productId },
+        include: { shop: { select: { isActive: true } } },
+      }),
     );
-    if (!product || product.status !== "ACTIVE") {
+    if (!product || product.status !== "ACTIVE" || !product.shop.isActive) {
       return NextResponse.json(
         { error: "Produit indisponible" },
         { status: 400 },

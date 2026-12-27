@@ -10,6 +10,7 @@ import {
   STORY_TTL_MS,
 } from "@/lib/shop-stories.server";
 import { relativeUploadPathFromUrl } from "@/lib/upload-file.server";
+import { OPEN_SHOP } from "@/lib/shop-open";
 
 const MAX_ACTIVE_PER_SHOP = 30;
 
@@ -54,7 +55,7 @@ export async function GET(req: Request) {
     const rows = await withDbRetry(() =>
       prisma.shopStory.groupBy({
         by: ["shopId"],
-        where: { shopId: { in: ids }, expiresAt: { gt: now } },
+        where: { shopId: { in: ids }, shop: OPEN_SHOP, expiresAt: { gt: now } },
       }),
     );
     return NextResponse.json({ shopIds: rows.map((row) => row.shopId) });
@@ -67,7 +68,7 @@ export async function GET(req: Request) {
   const shop = await withDbRetry(() =>
     prisma.shop.findUnique({
       where: { id: shopId },
-      select: { id: true, name: true, slug: true, logoUrl: true },
+      select: { id: true, name: true, slug: true, logoUrl: true, isActive: true },
     }),
   );
   if (!shop) {
@@ -89,6 +90,9 @@ export async function GET(req: Request) {
       ? assertCanManageShop(session.user.id, shopId)
       : Promise.resolve(null),
   ]);
+  if (!shop.isActive && !access?.ok) {
+    return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
+  }
   return NextResponse.json({
     shop,
     stories,

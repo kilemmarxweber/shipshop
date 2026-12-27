@@ -11,6 +11,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { enforceApiSecurity } from "@/lib/security";
 import { getSession } from "@/lib/session";
 import { NextResponse } from "next/server";
+import { OPEN_SHOP } from "@/lib/shop-open";
 
 type HighlightProduct = {
   id: string;
@@ -153,6 +154,7 @@ export async function GET(req: Request) {
             status: "ACTIVE",
             quantity: { gt: 0 },
             wantedRequestId: null,
+            shop: OPEN_SHOP,
           },
           orderBy: { createdAt: "desc" },
           take: 28,
@@ -239,7 +241,7 @@ export async function GET(req: Request) {
   const liveStoryProducts = storyProductIds.length
     ? await withDbRetry(() =>
         prisma.product.findMany({
-          where: { id: { in: storyProductIds }, status: "ACTIVE" },
+          where: { id: { in: storyProductIds }, status: "ACTIVE", shop: OPEN_SHOP },
           select: { id: true },
         }),
       )

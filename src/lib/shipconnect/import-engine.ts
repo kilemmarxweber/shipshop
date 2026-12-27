@@ -78,6 +78,7 @@ export async function importProductsToShop(input: {
   if (!access.ok || !access.shop) {
     throw new Error(access.status === 404 ? "SHOP_NOT_FOUND" : "FORBIDDEN");
   }
+  if (!access.shop.isActive) throw new Error("SHOP_CLOSED");
 
   const shop = access.shop;
   const ownership = { ...DEFAULT_OWNERSHIP, ...input.fieldOwnership };

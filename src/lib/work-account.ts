@@ -17,6 +17,8 @@ export type WorkAccount = {
   canOpenShop: boolean;
   /** Faux pour un partenaire : il regarde « Découvrir » sans acheter. */
   canBuy: boolean;
+  /** Boutique fermée : pourquoi ce compte n'en ouvre pas une autre. */
+  closedShopMessage?: string | null;
 };
 
 const ORDINARY: WorkAccount = { role: null, courier: false, partner: false, canOpenShop: true, canBuy: true };

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { enforceApiSecurity } from "@/lib/security";
 import { getSession } from "@/lib/session";
+import { OPEN_SHOP } from "@/lib/shop-open";
 
 /** Dernières annonces actives — flash nouveautés (léger). */
 export async function GET(req: Request) {
@@ -15,7 +16,7 @@ export async function GET(req: Request) {
     if (blocked) return blocked;
     const products = await withDbRetry(() =>
       prisma.product.findMany({
-        where: { status: "ACTIVE", quantity: { gt: 0 }, wantedRequestId: null },
+        where: { status: "ACTIVE", quantity: { gt: 0 }, wantedRequestId: null, shop: OPEN_SHOP },
         orderBy: { createdAt: "desc" },
         take: 8,
         select: {

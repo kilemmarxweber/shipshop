@@ -39,7 +39,7 @@ import {
     UserCheck,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 type ShopProduct = ProductMeasures & {
@@ -175,6 +175,7 @@ export default function AdminVendorsPage() {
   const [shown, setShown] = useState(PAGE);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const loadedFor = useRef("");
   const [productsPanel, setProductsPanel] = useState<ProductsPanel | null>(
     null,
   );
@@ -244,12 +245,17 @@ export default function AdminVendorsPage() {
       return;
     }
     let cancelled = false;
+    const key = session.user.id;
     void (async () => {
-      setLoading(true);
+      // Retour sur la page : le contenu est déjà là, on le rafraîchit sans l'effacer.
+      if (loadedFor.current !== key) setLoading(true);
       try {
         await load();
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          loadedFor.current = key;
+          setLoading(false);
+        }
       }
     })();
     return () => {

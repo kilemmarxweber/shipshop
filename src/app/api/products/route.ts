@@ -48,6 +48,7 @@ import { SOLD_ORDER_STATUS_FILTER, soldOrdersCount } from "@/lib/sold-orders";
 import { isAllowedProductMediaUrl } from "@/lib/upload-file.server";
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
+import { closedShopMessage, OPEN_SHOP, SHOP_CLOSED_CODE } from "@/lib/shop-open";
 
 type ZoneBoostRow = {
   productId: string;
@@ -184,6 +185,16 @@ const createSchema = z.object({
   status: z.enum(["DRAFT", "ACTIVE"]).default("DRAFT"),
 });
 
+
+/** Ce que le vendeur lit quand un champ est refusé à la création. */
+const CREATE_FIELD_ERRORS: Record<string, string> = {
+  shopId: "Choisissez la boutique de l’article",
+  title: "Le titre doit faire entre 2 et 120 caractères",
+  description: "La description dépasse 2000 caractères",
+  priceCents: "Le prix minimum est de 1",
+  quantity: "La quantité doit être d’au moins 1",
+  category: "Choisissez une catégorie",
+};
 
 export async function GET(req: Request) {
   try {
@@ -532,6 +543,7 @@ export async function GET(req: Request) {
     }
     if (category) and.push({ category });
     if (shopId && !following) and.push({ shopId });
+    and.push({ shop: OPEN_SHOP });
     if (liked) {
       if (!session) {
         return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
@@ -816,6 +828,7 @@ export async function GET(req: Request) {
                 where: {
                   id: { in: injectIds },
                   status: "ACTIVE",
+                  shop: OPEN_SHOP,
                   quantity: { gt: 0 },
                   wantedRequestId: null,
                 },
@@ -989,6 +1002,13 @@ export async function POST(req: Request) {
     if (!access.ok) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
+    if (!shop.isActive) {
+      console.warn("[products] création refusée : boutique fermée", shop.id);
+      return NextResponse.json(
+        { error: closedShopMessage(shop), code: SHOP_CLOSED_CODE },
+        { status: 409 },
+      );
+    }
 
     const cfg = await getAppConfig();
     const images = body.images
@@ -1155,7 +1175,13 @@ export async function POST(req: Request) {
       { status: 201 },
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Erreur produit";
+    const message =
+      error instanceof z.ZodError
+        ? (CREATE_FIELD_ERRORS[String(error.issues[0]?.path[0])] ?? "Vérifiez les informations de l’article")
+        : error instanceof Error
+          ? error.message
+          : "Erreur produit";
+    console.warn("[products] création refusée :", message);
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }
@@ -1176,7 +1202,24 @@ export async function PATCH(req: Request) {
     const body = bulkSchema.parse(await req.json());
     const nextStatus = body.action === "hide_products" ? "HIDDEN" : "ACTIVE";
 
-    const { where: shopWhere } = await managedShopsWhere(session.user.id);
+    const { where: shopWhere, isPlatform } = await managedShopsWhere(session.user.id);
+    if (nextStatus === "ACTIVE") {
+      const closed = await withDbRetry(() =>
+        prisma.product.findFirst({
+          where: {
+            id: { in: body.productIds },
+            shop: { isActive: false, ...(isPlatform ? {} : { ownerUserId: session.user.id }) },
+          },
+          select: { shop: { select: { suspendedAt: true } } },
+        }),
+      );
+      if (closed) {
+        return NextResponse.json(
+          { error: closedShopMessage(closed.shop), code: SHOP_CLOSED_CODE },
+          { status: 409 },
+        );
+      }
+    }
     const result = await withDbRetry(() =>
       prisma.product.updateMany({
         where: {

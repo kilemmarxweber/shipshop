@@ -2,8 +2,7 @@
 
 import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
-import { InfoIcon } from "lucide-react"
-import { FoxEmoji } from "@/components/fox-emoji"
+import { CircleAlert, CircleCheck, Info, LoaderCircle, TriangleAlert } from "lucide-react"
 import "@/lib/friendly-toast"
 
 const Toaster = ({ ...props }: ToasterProps) => {
@@ -13,22 +12,13 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
+      // Les mêmes symboles que l'app ; la couleur suit le type du message.
       icons={{
-        success: (
-          <FoxEmoji motion="ok" className="size-7" alt="" />
-        ),
-        info: (
-          <InfoIcon className="size-4" />
-        ),
-        warning: (
-          <FoxEmoji motion="sad" className="size-7" alt="" />
-        ),
-        error: (
-          <FoxEmoji motion="sad" className="size-7" alt="" />
-        ),
-        loading: (
-          <FoxEmoji motion="load" className="size-7" alt="" />
-        ),
+        success: <CircleCheck className="size-5" />,
+        info: <Info className="size-5" />,
+        warning: <TriangleAlert className="size-5" />,
+        error: <CircleAlert className="size-5" />,
+        loading: <LoaderCircle className="size-5 animate-spin" />,
       }}
       style={
         {

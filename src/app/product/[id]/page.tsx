@@ -5,8 +5,8 @@ import { usePageBack } from "@/components/back-nav-context";
 import { CurrencyPicker } from "@/components/currency-picker";
 import { FeedSoundtrackPlayer } from "@/components/feed-soundtrack-player";
 import { soundOf } from "@/lib/video-mix/client";
+import { useSilenceWhile } from "@/lib/use-silence-while";
 import { SoundCredit } from "@/components/sound-credit";
-import { FoxDispatchOverlay } from "@/components/fox-dispatch-overlay";
 import { FulfillmentForm, type FulfillmentState } from "@/components/fulfillment-form";
 import { useI18n } from "@/components/i18n-provider";
 import { InsufficientFundsSheet } from "@/components/insufficient-funds-sheet";
@@ -38,6 +38,8 @@ import {
 } from "@/lib/creator-attribution";
 import { toggleFavorite } from "@/lib/favorite-client";
 import { fetchJson } from "@/lib/fetch-json";
+import { errorScreenText, errorText, networkKind, type ErrorKind } from "@/lib/errors";
+import Link from "next/link";
 import { formatMeasures, measuresError, pickMeasures, type ProductMeasures } from "@/lib/product-measures";
 import { parseCurrency } from "@/lib/money";
 import {
@@ -66,7 +68,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { usePartnerAccount } from "@/lib/use-work-account";
 
@@ -122,14 +124,17 @@ function ProductInner() {
   const partner = usePartnerAccount();
   usePageBack({ fallbackHref: "/" });
   const [product, setProduct] = useState<Product | null>(null);
+  /** Échec du chargement de cette fiche : sans lui, la roue tournerait sans fin. */
+  const [failure, setFailure] = useState<{ id: string; kind: ErrorKind } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState<"cart" | "buy" | null>(null);
-  const [foxOpen, setFoxOpen] = useState(false);
-  /** Achat ou ajout au panier lancé : la fiche reste silencieuse ensuite. */
-  const [quiet, setQuiet] = useState(false);
-  const afterPayHref = useRef("/orders");
+  // La page reste en mémoire après la navigation : le bouton redevient actif au retour.
+  useEffect(() => () => setLoading(null), []);
   const [manageBusy, setManageBusy] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [showTopUp, setShowTopUp] = useState(false);
+  // Achat en cours ou recharge ouverte : ce qu'on écoutait s'arrête, puis reprend.
+  useSilenceWhile(loading === "buy" || showTopUp);
   const [needed, setNeeded] = useState(0);
   const [balance, setBalance] = useState(0);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
@@ -168,19 +173,23 @@ function ProductInner() {
         if (cancelled) return;
         if (!res.ok || !data?.product) {
           setProduct(null);
+          setFailure({ id, kind: res.status === 404 ? "notFound" : "unknown" });
           return;
         }
+        setFailure(null);
         setProduct(data.product);
         setSelectedColor(data.product.colors[0] ?? null);
         setSelectedSize(data.product.sizes[0] ?? null);
       })
       .catch(() => {
-        if (!cancelled) setProduct(null);
+        if (cancelled) return;
+        setProduct(null);
+        setFailure({ id, kind: networkKind() });
       });
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, attempt]);
 
   useEffect(() => {
     rememberCreatorAttribution(searchParams.get("via"));
@@ -454,7 +463,6 @@ function ProductInner() {
       toast.error(fulfillment.quoteError);
       return;
     }
-    setQuiet(true);
     setLoading("buy");
     const intent = `order:${id}`;
     const idempotencyKey = paymentIdempotencyKey(intent);
@@ -516,7 +524,8 @@ function ProductInner() {
       );
       return;
     }
-    setLoading(null);
+    // Payé : le bouton reste occupé jusqu'à l'ouverture de la commande (pas de second achat).
+    if (!res.ok) setLoading(null);
 
     if (res.status === 402) {
       toast.error(json?.error ?? t("product.insufficientTitle"));
@@ -534,16 +543,45 @@ function ProductInner() {
     clearPaymentIdempotencyKey(intent);
     notifyWalletUpdated();
     const handoverId = json?.order?.handover?.id ?? json?.order?.handoverId;
-    afterPayHref.current = handoverId
-      ? `/orders/ticket/${handoverId}`
-      : json?.order?.id
-        ? `/orders/${json.order.id}`
-        : "/orders";
-    setFoxOpen(true);
+    // Comme l'app : un message, puis la commande s'ouvre aussitôt.
+    toast.success(
+      fulfillment.fulfillmentType === "PICKUP"
+        ? "Payé — présente le QR en boutique"
+        : fulfillment.trips?.length
+          ? "Payé — la boutique va peser ton colis"
+          : "Payé — suis le colis et le QR de remise",
+    );
+    router.push(
+      handoverId
+        ? `/orders/ticket/${handoverId}`
+        : json?.order?.id
+          ? `/orders/${json.order.id}`
+          : "/orders",
+    );
   }
 
   if (!product) {
-    return <PageLoader />;
+    if (failure?.id !== id) return <PageLoader />;
+    return (
+      <div className="px-5 py-16 text-center">
+        <p className="font-heading text-lg font-bold">{errorText(failure.kind)}</p>
+        {failure.kind === "notFound" ? (
+          <Link href="/" className="mt-4 inline-block text-sm text-primary">
+            {t("shop.backToFeed")}
+          </Link>
+        ) : (
+          <Button
+            className="mt-4"
+            onClick={() => {
+              setFailure(null);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            {errorScreenText().retry}
+          </Button>
+        )}
+      </div>
+    );
   }
   const measures = formatMeasures(product);
 
@@ -688,7 +726,7 @@ function ProductInner() {
               audioUrl={soundOf(product)!}
               startMs={product.soundtrackStartMs}
               sound={DEFAULT_VIDEO_SOUND}
-              active={!quiet}
+              active
             />
           ) : null}
         </div>
@@ -1102,13 +1140,6 @@ function ProductInner() {
         onFunded={() => {
           setShowTopUp(false);
           void buyNow();
-        }}
-      />
-      <FoxDispatchOverlay
-        open={foxOpen}
-        onFinished={() => {
-          setFoxOpen(false);
-          router.push(afterPayHref.current);
         }}
       />
       <ConfirmDialog />

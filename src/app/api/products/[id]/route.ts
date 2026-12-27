@@ -22,6 +22,7 @@ import {
   montageInputSchema,
   storedMontageInput,
 } from "@/lib/product-video/product.server";
+import { closedShopMessage, SHOP_CLOSED_CODE } from "@/lib/shop-open";
 
 const updateSchema = z.object({
   title: z.string().min(2).max(120).optional(),
@@ -91,6 +92,7 @@ export async function GET(
           logoUrl: true,
           organizationId: true,
           ownerUserId: true,
+          isActive: true,
           ...SHOP_HOURS_SELECT,
         },
       }),
@@ -100,8 +102,8 @@ export async function GET(
       return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
     }
 
-    // Brouillons / archivés : réservés au vendeur
-    if (product.status === "DRAFT" || product.status === "HIDDEN") {
+    // Brouillons, archivés et boutiques fermées : réservés au vendeur
+    if (product.status === "DRAFT" || product.status === "HIDDEN" || !shop.isActive) {
       const canEdit = session
         ? await assertCanEdit(session.user.id, product.shopId)
         : null;
@@ -202,6 +204,12 @@ export async function PATCH(
       const quantity = body.quantity;
       if (quantity <= 0 && existing.status === "ACTIVE") status = "SOLD";
       else if (existing.status === "SOLD" && quantity > 0) status = "ACTIVE";
+    }
+    if (status === "ACTIVE" && existing.status !== "ACTIVE" && !shop.isActive) {
+      return NextResponse.json(
+        { error: closedShopMessage(shop), code: SHOP_CLOSED_CODE },
+        { status: 409 },
+      );
     }
 
     const cfg = await getAppConfig();

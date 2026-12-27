@@ -24,7 +24,6 @@ import { notifyWalletUpdated } from "@/lib/wallet-events";
 import { useI18n } from "@/components/i18n-provider";
 import { FulfillmentForm, type FulfillmentState } from "@/components/fulfillment-form";
 import { InsufficientFundsSheet } from "@/components/insufficient-funds-sheet";
-import { FoxDispatchOverlay } from "@/components/fox-dispatch-overlay";
 import { PageLoader } from "@/components/page-loader";
 import { Button } from "@/components/ui/button";
 import { readCreatorAttribution } from "@/lib/creator-attribution";
@@ -66,9 +65,10 @@ export default function CartPage() {
   const [items, setItems] = useState<CartItem[]>([]);
   const [totalCents, setTotalCents] = useState(0);
   const [loading, setLoading] = useState(true);
+  const loadedFor = useRef("");
   const [busy, setBusy] = useState(false);
-  const [foxOpen, setFoxOpen] = useState(false);
-  const afterPayHref = useRef("/orders");
+  // La page reste en mémoire après la navigation : le bouton redevient actif au retour.
+  useEffect(() => () => setBusy(false), []);
   const [showTopUp, setShowTopUp] = useState(false);
   const [needed, setNeeded] = useState(0);
   const [balance, setBalance] = useState(0);
@@ -99,6 +99,20 @@ export default function CartPage() {
     ? single.product.priceCents * Math.max(1, single.quantity ?? 1)
     : totalCents;
   const cartItemIds = single ? [single.id] : undefined;
+  // Le bouton et la confirmation annoncent le même débit, devise par devise.
+  const delivery = fulfillment.fulfillmentType === "DELIVERY";
+  const amounts = cartAmounts(
+    paying.map((item) => ({
+      currency: item.product.currency,
+      priceCents: item.product.priceCents,
+      quantity: item.quantity,
+    })),
+    delivery ? fulfillment.shippingCents : 0,
+    fulfillment.shippingFees,
+  );
+  // Toutes les boutiques dans une autre ville : le transport se paie après la pesée.
+  const allLater =
+    delivery && fulfillment.trips?.length === new Set(paying.map((item) => item.product.shop.id)).size;
 
   async function loadCart() {
     const { res, data } = await fetchJson<CartPayload>("/api/cart");
@@ -117,13 +131,18 @@ export default function CartPage() {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    const key = session.user.id;
+    // Retour sur la page : le contenu est déjà là, on le rafraîchit sans l'effacer.
+    if (loadedFor.current !== key) setLoading(true);
     loadCart()
       .catch(() => {
         setItems([]);
         setTotalCents(0);
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        loadedFor.current = key;
+        setLoading(false);
+      });
     fetchJson<{ user?: { phone?: string | null } }>("/api/profile")
       .then(({ data }) => {
         const phone = data?.user?.phone ?? "";
@@ -241,15 +260,7 @@ export default function CartPage() {
           replayScope: "CHECKOUT",
           pin: {
             title: "Payer ma commande",
-            amounts: cartAmounts(
-              paying.map((item) => ({
-                currency: item.product.currency,
-                priceCents: item.product.priceCents,
-                quantity: item.quantity,
-              })),
-              fulfillment.fulfillmentType === "DELIVERY" ? fulfillment.shippingCents : 0,
-              fulfillment.shippingFees,
-            ),
+            amounts,
           },
           body: JSON.stringify({
             fulfillmentType: fulfillment.fulfillmentType,
@@ -285,7 +296,8 @@ export default function CartPage() {
       );
       return;
     }
-    setBusy(false);
+    // Payé : le bouton reste occupé jusqu'à l'ouverture de la commande (pas de second achat).
+    if (!res.ok) setBusy(false);
 
     if (res.status === 402) {
       toast.error(data?.error ?? t("cart.insufficient"));
@@ -310,7 +322,7 @@ export default function CartPage() {
     const ticket = data?.tickets?.[0]?.id;
     const first = data?.orders?.[0]?.id;
     // Plusieurs boutiques : une seule facture, un seul QR (comme dans l'app).
-    afterPayHref.current =
+    const next =
       data?.checkoutId && (data.tickets?.length ?? 0) > 1
         ? `/orders/checkout/${data.checkoutId}`
         : ticket
@@ -318,7 +330,15 @@ export default function CartPage() {
       : first
         ? `/orders/${first}`
         : "/orders";
-    setFoxOpen(true);
+    // Comme l'app : un message, puis la commande s'ouvre aussitôt.
+    toast.success(
+      fulfillment.fulfillmentType === "PICKUP"
+        ? "Payé — présente le QR en boutique"
+        : allLater
+          ? "Payé — la boutique va peser ton colis"
+          : "Payé — suis le colis et le QR de remise",
+    );
+    router.push(next);
   }
 
   if (isPending || loading) {
@@ -531,9 +551,13 @@ export default function CartPage() {
             <Button
               disabled={busy}
               onClick={confirmPurchase}
-              className="h-12 w-full bg-gradient-to-r from-[#ff5722] to-[#ff7a45] text-base font-bold"
+              className="h-auto min-h-12 w-full whitespace-normal bg-gradient-to-r from-[#ff5722] to-[#ff7a45] py-2 text-base font-bold"
             >
-              {busy ? t("product.processing") : t("cart.payOneClick")}
+              {busy
+                ? t("product.processing")
+                : `${t(!delivery ? "cart.payAtShop" : allLater ? "cart.payItems" : "cart.payWithDelivery")} · ${amounts
+                    .map(({ cents, currency }) => formatMoney(cents, currency))
+                    .join(" + ")}`}
             </Button>
             <Button
               variant="ghost"
@@ -556,13 +580,6 @@ export default function CartPage() {
         onFunded={() => {
           setShowTopUp(false);
           void confirmPurchase();
-        }}
-      />
-      <FoxDispatchOverlay
-        open={foxOpen}
-        onFinished={() => {
-          setFoxOpen(false);
-          router.push(afterPayHref.current);
         }}
       />
     </div>

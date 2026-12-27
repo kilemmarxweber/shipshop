@@ -15,7 +15,7 @@ import { cn, formatMoney } from "@/lib/utils";
 import { Archive, Eye, Pencil, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 type Product = ProductMeasures & {
@@ -60,6 +60,7 @@ function AdminProductsInner() {
   const [editing, setEditing] = useState<Product | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const loadedFor = useRef("");
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -98,8 +99,13 @@ function AdminProductsInner() {
       setLoading(false);
       return;
     }
-    setLoading(true);
-    load().finally(() => setLoading(false));
+    const key = `${session.user.id}:${shopIdFilter}`;
+    // Retour sur la page : le contenu est déjà là, on le rafraîchit sans l'effacer.
+    if (loadedFor.current !== key) setLoading(true);
+    load().finally(() => {
+      loadedFor.current = key;
+      setLoading(false);
+    });
   }, [session?.user?.id, shopIdFilter]);
 
   async function save() {

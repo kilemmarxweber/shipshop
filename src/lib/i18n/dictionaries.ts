@@ -439,7 +439,9 @@ export type Messages = {
     payWholeCart: string;
     payingOnly: string;
     removeAria: string;
-    payOneClick: string;
+    payWithDelivery: string;
+    payAtShop: string;
+    payItems: string;
     perShopQr: string;
     insufficient: string;
   };
@@ -1293,7 +1295,9 @@ const fr: Messages = {
     payWholeCart: "Payer tout le panier",
     payingOnly: "Vous payez un seul article. Les autres restent au panier.",
     removeAria: "Retirer du panier",
-    payOneClick: "Payer en 1 clic",
+    payWithDelivery: "Payer avec livraison",
+    payAtShop: "Payer en boutique",
+    payItems: "Payer les articles",
     perShopQr:
       "Chaque boutique reçoit seulement ses articles — 1 QR à scanner.",
     insufficient: "Solde insuffisant — rechargez votre portefeuille",
@@ -2156,7 +2160,9 @@ const en: Messages = {
     payWholeCart: "Pay for the whole cart",
     payingOnly: "You are paying for one item. The others stay in your cart.",
     removeAria: "Remove from cart",
-    payOneClick: "Pay in 1 tap",
+    payWithDelivery: "Pay with delivery",
+    payAtShop: "Pay for shop pickup",
+    payItems: "Pay for the items",
     perShopQr: "Each shop only gets its items — one QR to scan.",
     insufficient: "Insufficient balance — top up your wallet",
   },
@@ -3015,7 +3021,9 @@ const pt: Messages = {
     payWholeCart: "Pagar o carrinho todo",
     payingOnly: "Está a pagar um só artigo. Os outros ficam no carrinho.",
     removeAria: "Remover do carrinho",
-    payOneClick: "Pagar num toque",
+    payWithDelivery: "Pagar com entrega",
+    payAtShop: "Pagar e levantar na loja",
+    payItems: "Pagar os artigos",
     perShopQr: "Cada loja recebe só os seus artigos — um QR para validar.",
     insufficient: "Saldo insuficiente — recarregue a sua carteira",
   },

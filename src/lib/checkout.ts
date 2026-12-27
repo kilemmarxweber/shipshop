@@ -335,6 +335,9 @@ export async function purchaseProduct(
   if (!product) {
     throw new Error("Produit indisponible");
   }
+  if (!product.shop.isActive) {
+    throw new Error("Cette boutique n’accepte pas d’achat pour le moment");
+  }
 
   if (!fulfillment.contactPhone?.trim()) {
     throw new Error("Numéro de contact obligatoire");

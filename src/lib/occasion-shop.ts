@@ -7,6 +7,7 @@ import { assertUniqueShopName } from "@/lib/shop-name";
 import { ensureMembership } from "@/lib/system-org";
 import { slugify } from "@/lib/utils";
 import { workAccount, workShopMessage } from "@/lib/work-account";
+import { closedSellerMessage, closedShopMessage } from "@/lib/shop-open";
 
 export async function assertKycApproved(userId: string) {
   const kyc = await withDbRetry(() =>
@@ -73,6 +74,7 @@ export async function ensureOccasionShop(
       where: { ownerUserId: userId, isOccasionStall: true },
     }),
   );
+  if (existing && !existing.isActive) throw new Error(closedShopMessage(existing));
 
   const lat = location?.lat ?? existing?.lat ?? -4.305;
   const lng = location?.lng ?? existing?.lng ?? 15.311;
@@ -113,6 +115,9 @@ export async function ensureOccasionShop(
   // Livreur ou partenaire : pas de vitrine non plus (celle d'avant reste).
   const work = await workAccount(userId);
   if (!work.canOpenShop) throw new Error(workShopMessage(work));
+
+  const closed = await closedSellerMessage(userId);
+  if (closed) throw new Error(closed);
 
   const { sellerStatus, sellerMinAge } = await loadSellerAge(userId);
   if (sellerRefused(sellerStatus)) {

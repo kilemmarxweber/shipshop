@@ -15,6 +15,7 @@ import { refuseWorkAccountShop } from "@/lib/work-account";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { accountCountryIso, refuseUnderageSeller } from "@/lib/age.server";
+import { closedSellerMessage, SHOP_CLOSED_CODE } from "@/lib/shop-open";
 
 const createSchema = z
   .object({
@@ -91,6 +92,10 @@ export async function POST(req: Request) {
   if (work) return work;
   const underage = await refuseUnderageSeller(session.user.id);
   if (underage) return underage;
+  const closed = await closedSellerMessage(session.user.id);
+  if (closed) {
+    return NextResponse.json({ error: closed, code: SHOP_CLOSED_CODE }, { status: 403 });
+  }
 
   try {
     const body = createSchema.parse(await req.json());
