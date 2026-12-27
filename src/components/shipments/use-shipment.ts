@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { fetchJson } from "@/lib/fetch-json";
 import { shipmentAction, type ShipmentDetail } from "@/lib/shipments/client";
+import type { PinContext } from "@/lib/wallet-pin/prompt";
 
 /** Charge une expédition et exécute ses actions ; l'écran garde la dernière réponse du serveur. */
 export function useShipment(id: string, onChanged?: () => void) {
@@ -31,10 +32,10 @@ export function useShipment(id: string, onChanged?: () => void) {
     start();
   }, [load]);
 
-  async function run(body: object, done: string) {
+  async function run(body: object, done: string, pin?: PinContext) {
     setBusy(true);
     setError(null);
-    const answer = await shipmentAction(id, body);
+    const answer = await shipmentAction(id, body, pin);
     setBusy(false);
     if (!answer.shipment) {
       setError(answer.error);

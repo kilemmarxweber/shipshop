@@ -219,12 +219,25 @@ export default function ShopsPage() {
     if (!ok) return;
     const intent = `shippro:${shop.id}`;
     setProBusyId(shop.id);
+    // Prix exact dans la devise de la boutique : c'est le plafond confirmé au PIN.
+    const price = await fetchJson<{ currency?: string; priceCents?: number; error?: string }>(
+      `/api/shops/${shop.slug}/pro`,
+    );
+    if (!price.res.ok || !price.data?.currency) {
+      setProBusyId(null);
+      toast.error(price.data?.error ?? "ShipPro impossible");
+      return;
+    }
     const { res, data } = await fetchJson<{
       error?: string;
       proUntil?: string;
     }>(`/api/shops/${shop.slug}/pro`, {
       method: "POST",
       headers: { "Idempotency-Key": paymentIdempotencyKey(intent) },
+      pin: {
+        title: "Payer ShipPro",
+        amounts: [{ currency: price.data.currency, cents: price.data.priceCents ?? 0 }],
+      },
     });
     setProBusyId(null);
     // Réponse reçue : nouvelle clé au prochain achat. Réseau coupé : on garde

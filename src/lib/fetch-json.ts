@@ -1,3 +1,5 @@
+import { withPin, type PinContext } from "@/lib/wallet-pin/prompt";
+
 function isAbortOrNetwork(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const name = "name" in error ? String(error.name) : "";
@@ -8,10 +10,25 @@ function isAbortOrNetwork(error: unknown): boolean {
   );
 }
 
-/** Parse a fetch Response as JSON, tolerating empty bodies and network/abort. */
+/**
+ * Parse a fetch Response as JSON, tolerating empty bodies and network/abort.
+ * `pin` : montant affiché, pour les routes qui dépensent le portefeuille.
+ */
 export async function fetchJson<T = unknown>(
   input: RequestInfo | URL,
-  init?: RequestInit,
+  init?: RequestInit & { pin?: PinContext },
+): Promise<{ res: Response; data: T | null }> {
+  const { pin, ...rest } = init ?? {};
+  return withPin(String(input), rest, pin, (extra) => {
+    const headers = new Headers(rest.headers);
+    for (const [key, value] of Object.entries(extra)) headers.set(key, value);
+    return send<T>(input, { ...rest, headers });
+  });
+}
+
+async function send<T>(
+  input: RequestInfo | URL,
+  init: RequestInit,
 ): Promise<{ res: Response; data: T | null }> {
   let res: Response;
   try {

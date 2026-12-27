@@ -29,7 +29,7 @@ import type { DepositMethod, RailProvider } from "@/lib/payments/provider";
 import { composePhone, isValidContactPhone, splitPhone } from "@/lib/phone";
 import { cn, formatMoney } from "@/lib/utils";
 import { notifyWalletUpdated, WALLET_UPDATED_EVENT } from "@/lib/wallet-events";
-import { ArrowDown, ArrowUp, Wallet } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, KeyRound, Wallet } from "lucide-react";
 import { usePartnerState } from "@/lib/use-work-account";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -410,6 +410,10 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
           {
             method: "POST",
             idempotencyKey: key,
+            pin: {
+              title: picked?.name ? `Envoyer à ${picked.name}` : "Transfert",
+              amounts: [{ currency, cents }],
+            },
             body: JSON.stringify({
               amountCents: cents,
               currency,
@@ -459,6 +463,7 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
         {
           method: "POST",
           idempotencyKey: key,
+          pin: { title: "Recharger le portefeuille", amounts: [{ currency, cents }] },
           body: JSON.stringify({
             action: "initiate",
             provider,
@@ -627,6 +632,14 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
         </Link>
       ) : null}
       <WalletRefundDue />
+      <Link
+        href="/wallet/pin"
+        className="ss-press mb-3 flex min-h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 text-sm font-bold"
+      >
+        <KeyRound className="size-4 text-trust" aria-hidden />
+        <span className="flex-1">Code PIN du portefeuille</span>
+        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+      </Link>
       <div className="rounded-3xl border border-border bg-card p-6">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Wallet className="size-4" />
@@ -862,6 +875,10 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
                 method: "POST",
                 idempotencyKey,
                 replayScope: "WITHDRAW",
+                pin: {
+                  title: `Retrait vers ${phone}`,
+                  amounts: [{ currency: displayCurrency, cents: gross }],
+                },
                 body: JSON.stringify({
                   bucket: withdrawBucket,
                   amountCents: gross,

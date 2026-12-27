@@ -39,6 +39,8 @@ export type FulfillmentState = {
   deliveryLng: number | null;
   contactPhone: string;
   shippingCents: number;
+  /** Transport boutique par boutique, chacune dans sa monnaie (panier). */
+  shippingFees?: { currency: string; feeCents: number }[];
   distanceKm: number | null;
   /** Livraison refusée par le serveur (ville non desservie…) : ne pas payer. */
   quoteError?: string | null;
@@ -228,6 +230,9 @@ export function FulfillmentForm({
       onChange({
         ...latest.current,
         shippingCents: ready?.shippingCents ?? local.reduce((sum, cents) => sum + cents, 0),
+        shippingFees: ready
+          ? [...ready.missions.flatMap((mission) => mission.shops), ...ready.collects]
+          : undefined,
         distanceKm: only?.quote?.distanceKm ?? null,
         quoteError: refused ? (refused.data?.error ?? "Frais de transport indisponibles. Réessayez.") : null,
         trips: found,

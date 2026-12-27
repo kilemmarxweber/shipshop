@@ -1376,6 +1376,10 @@ export default function LiveRoomPage({
                 method: "POST",
                 idempotencyKey,
                 replayScope: "GIFT",
+                pin: {
+                  title: "Envoyer un cadeau",
+                  amounts: [{ currency: "USD", cents: (extra as { amountCents?: number })?.amountCents ?? 0 }],
+                },
                 body: JSON.stringify({ action, ...extra, idempotencyKey }),
               },
             )

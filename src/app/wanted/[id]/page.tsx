@@ -163,6 +163,7 @@ export default function WantedDetailPage() {
             commune: address.commune || null,
             lat: address.lat ?? null,
             lng: address.lng ?? null,
+            currency: request?.currency,
           }),
         },
       ).then(({ res, data }) => {
@@ -179,6 +180,7 @@ export default function WantedDetailPage() {
     address.commune,
     address.lat,
     address.lng,
+    request?.currency,
   ]);
 
   useEffect(() => {
@@ -297,6 +299,15 @@ export default function WantedDetailPage() {
       balance?: number;
     }>(`/api/wanted/${id}/offers/${accepting.id}/checkout`, {
       method: "POST",
+      pin: {
+        title: "Accepter l’offre",
+        amounts: [
+          {
+            currency: request?.currency ?? "USD",
+            cents: accepting.priceCents + (intent === "DELIVERY" ? shipCents : 0),
+          },
+        ],
+      },
       headers: {
         "Content-Type": "application/json",
         "Idempotency-Key": crypto.randomUUID(),
@@ -553,9 +564,9 @@ export default function WantedDetailPage() {
         <div className="space-y-3 rounded-2xl border border-primary/40 p-4">
           <h2 className="font-heading text-sm font-bold">
             Accepter {accepting.seller.name} ·{" "}
-            {formatMoney(accepting.priceCents)}
+            {formatMoney(accepting.priceCents, request.currency)}
             {intent === "DELIVERY" && shipCents > 0
-              ? ` + transport ${formatMoney(shipCents)}`
+              ? ` + transport ${formatMoney(shipCents, request.currency)}`
               : ""}
           </h2>
           {intent === "DELIVERY" && shipError ? (

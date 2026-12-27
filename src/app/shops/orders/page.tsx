@@ -818,6 +818,7 @@ function CancelDialog({
       `/api/orders/${orderId}/vendor-cancel`,
       {
         method: "POST",
+        pin: { title: "Annuler et rembourser le client", amounts: [] },
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason, note: note.trim() || undefined }),
       },

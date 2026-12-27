@@ -5,6 +5,7 @@
  * libellés d'étapes, frise de suivi, appel des actions de précommande.
  */
 import { fetchJson } from "@/lib/fetch-json";
+import type { PinContext } from "@/lib/wallet-pin/prompt";
 import { cn } from "@/lib/utils";
 import { Check } from "lucide-react";
 
@@ -208,10 +209,13 @@ export type ActionResult<T> =
 export async function postPreorder<T = Record<string, unknown>>(
   url: string,
   body: Record<string, unknown>,
+  /** Refus, annulations : l'argent rendu sort du portefeuille du vendeur. */
+  pin: PinContext = { title: "Rembourser le client", amounts: [] },
 ): Promise<ActionResult<T>> {
   try {
     const { res, data } = await fetchJson<T & { error?: string; code?: string }>(url, {
       method: "POST",
+      pin,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });

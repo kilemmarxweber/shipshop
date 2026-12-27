@@ -46,13 +46,14 @@ export function ShipmentCard({ shipment, onChanged }: { shipment: OrderShipment;
     return () => window.clearInterval(timer);
   }, [open]);
 
-  async function run(body: object, done: string, currency = "USD") {
+  async function run(body: object, done: string, currency = "USD", cents?: number) {
     setBusy(true);
     setError(null);
-    const answer = await shipmentAction(shipment.id, body);
+    const pin = cents ? { title: "Payer le transport", amounts: [{ currency, cents }] } : undefined;
+    const answer = await shipmentAction(shipment.id, body, pin);
     setBusy(false);
     if (answer.funds) {
-      setFunds({ ...answer.funds, currency, retry: () => void run(body, done, currency) });
+      setFunds({ ...answer.funds, currency, retry: () => void run(body, done, currency, cents) });
       return;
     }
     if (answer.error) {
@@ -72,6 +73,7 @@ export function ShipmentCard({ shipment, onChanged }: { shipment: OrderShipment;
       { action: "accept", quoteId: quote.id, dueCents: quote.dueCents },
       "Transport payé : la boutique peut expédier",
       quote.currency,
+      quote.dueCents,
     );
 
   const Icon = MODE_ICON[quote?.mode ?? shipment.preferredMode];
@@ -256,6 +258,7 @@ export function ShipmentCard({ shipment, onChanged }: { shipment: OrderShipment;
                 { action: "request_delivery", cents: offer.cents, currency: offer.currency },
                 "Livraison payée : un livreur va être choisi",
                 offer.currency,
+                offer.cents,
               )
             }
           />

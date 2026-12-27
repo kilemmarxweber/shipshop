@@ -474,6 +474,17 @@ function ProductInner() {
         method: "POST",
         idempotencyKey,
         replayScope: "ORDER",
+        pin: {
+          title: "Payer ma commande",
+          amounts: [
+            {
+              currency: product?.currency ?? "USD",
+              cents:
+                (product?.priceCents ?? 0) +
+                (fulfillment.fulfillmentType === "DELIVERY" ? fulfillment.shippingCents : 0),
+            },
+          ],
+        },
         body: JSON.stringify({
           productId: id,
           fulfillmentType: fulfillment.fulfillmentType,

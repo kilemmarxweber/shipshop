@@ -91,6 +91,15 @@ export default function EventPage() {
         method: "POST",
         idempotencyKey: key,
         replayScope: "TICKET",
+        pin: {
+          title: "Acheter le billet",
+          amounts: [
+            {
+              currency: event.currency,
+              cents: event.ticketTypes.find((type) => type.id === typeId)?.priceCents ?? 0,
+            },
+          ],
+        },
         body: JSON.stringify({
           ticketTypeId: typeId,
           qty: 1,

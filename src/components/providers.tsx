@@ -5,6 +5,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { UserPrefsSync } from "@/components/user-prefs-sync";
 import { WelcomeHost } from "@/components/welcome-host";
 import { Toaster } from "@/components/ui/sonner";
+import { PinPromptHost } from "@/components/wallet/pin-prompt-host";
 import { LiveNotificationListener } from "@/components/live-notification-listener";
 import type { UserLocale } from "@/lib/user-locale";
 
@@ -27,6 +28,7 @@ export function Providers({
         <LiveNotificationListener />
         {children}
         <WelcomeHost />
+        <PinPromptHost />
         <Toaster position="top-center" richColors />
       </I18nProvider>
     </ThemeProvider>

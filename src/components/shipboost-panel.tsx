@@ -294,6 +294,7 @@ export function ShipBoostCheckout({
       created?: number;
     }>(`/api/products/${productId}/boost`, {
       method: "POST",
+      pin: { title: "Lancer ShipBoost", amounts: [{ currency, cents: total }] },
       headers: {
         "Content-Type": "application/json",
         "Idempotency-Key": paymentIdempotencyKey(intent),

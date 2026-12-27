@@ -1,6 +1,7 @@
 "use client";
 
 import { fetchJson } from "@/lib/fetch-json";
+import type { PinContext } from "@/lib/wallet-pin/prompt";
 import { notifyOrdersChanged } from "@/lib/order-events";
 import type { TripOption } from "@/lib/shipments/estimate";
 import type { CourierOption, DeliveryOfferView, ShipmentView } from "@/lib/shipments/rules";
@@ -24,7 +25,7 @@ type Answer = {
 };
 
 /** Exécute une action. Le serveur vérifie le droit, l'étape et le montant. */
-export async function shipmentAction(id: string, body: object): Promise<Answer> {
+export async function shipmentAction(id: string, body: object, pin?: PinContext): Promise<Answer> {
   try {
     const { res, data } = await fetchJson<{
       shipment?: ShipmentDetail;
@@ -35,6 +36,7 @@ export async function shipmentAction(id: string, body: object): Promise<Answer> 
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      pin,
     });
     if (res.status === 402) {
       return {

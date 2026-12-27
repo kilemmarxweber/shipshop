@@ -25,6 +25,8 @@ const schema = z.object({
     .array(z.object({ productId: z.string().min(1).max(80), quantity: z.number().int().min(1).max(999) }))
     .max(100)
     .default([]),
+  /** Sans articles (demandes « recherche ») : monnaie qui sera débitée. */
+  currency: z.string().max(8).optional(),
 });
 
 /** Poids connu des articles de cette boutique, quantités comprises. */
@@ -123,8 +125,17 @@ export async function POST(req: Request) {
       }
     }
 
-    // Sans articles (demandes « recherche ») : le prix reste affiché en USD.
-    const item = await pricedItem(body.shopId, body.items);
+    // Sans articles ni monnaie demandée : le prix reste affiché en USD.
+    let item = await pricedItem(body.shopId, body.items);
+    if (!item && body.currency) {
+      const shop = await withDbRetry(() =>
+        prisma.shop.findUnique({
+          where: { id: body.shopId },
+          select: { fxCdfPerUsd: true, fxKwPerUsd: true },
+        }),
+      );
+      if (shop) item = { currency: body.currency, shop };
+    }
     const priced = item
       ? {
           ...quote,

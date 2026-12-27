@@ -73,6 +73,7 @@ export function WalletInlineTopUp({
       paymentUrl?: string | null;
     }>("/api/wallet/deposit", {
       method: "POST",
+      pin: { title: "Recharger le portefeuille", amounts: [{ currency, cents: gap }] },
       headers: {
         "Content-Type": "application/json",
         "Idempotency-Key": idempotencyKey,

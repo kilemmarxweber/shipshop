@@ -544,6 +544,7 @@ function WithdrawSheet({
         method: "POST",
         idempotencyKey: key,
         replayScope: "WITHDRAW",
+        pin: { title: `Retrait vers ${phone}`, amounts: [{ currency, cents }] },
         body: JSON.stringify({
           amountCents: cents,
           currency,

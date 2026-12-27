@@ -1,3 +1,5 @@
+import { withPin, type PinContext } from "@/lib/wallet-pin/prompt";
+
 const STORAGE_PREFIX = "chipshop.pay.idem.";
 
 export function paymentIdempotencyKey(intent: string) {
@@ -15,22 +17,34 @@ export function clearPaymentIdempotencyKey(intent: string) {
   sessionStorage.removeItem(STORAGE_PREFIX + intent);
 }
 
-export async function fetchPaymentJson<T>(
+type PaymentInit = RequestInit & {
+  idempotencyKey: string;
+  replayScope?:
+    | "MOVEMENT"
+    | "WITHDRAW"
+    | "CHECKOUT"
+    | "ORDER"
+    | "GIFT"
+    | "TICKET";
+};
+
+export function fetchPaymentJson<T>(
   url: string,
-  init: RequestInit & {
-    idempotencyKey: string;
-    replayScope?:
-      | "MOVEMENT"
-      | "WITHDRAW"
-      | "CHECKOUT"
-      | "ORDER"
-      | "GIFT"
-      | "TICKET";
-  },
+  init: PaymentInit & { pin?: PinContext },
+): Promise<{ res: Response; data: T }> {
+  const { pin, ...rest } = init;
+  return withPin<T>(url, rest, pin, (extra) => sendPayment<T>(url, rest, extra));
+}
+
+async function sendPayment<T>(
+  url: string,
+  init: PaymentInit,
+  extra: Record<string, string>,
 ): Promise<{ res: Response; data: T }> {
   const headers = new Headers(init.headers);
   headers.set("Content-Type", "application/json");
   headers.set("Idempotency-Key", init.idempotencyKey);
+  for (const [key, value] of Object.entries(extra)) headers.set(key, value);
   const { idempotencyKey, replayScope, ...rest } = init;
   let res: Response;
   try {

@@ -5,6 +5,7 @@
  * choix retrait / livraison quand le colis est prêt, frais de livraison,
  * demande d'annulation.
  */
+import type { PinContext } from "@/lib/wallet-pin/prompt";
 import {
   EMPTY_ADDRESS,
   KinshasaAddressForm,
@@ -87,11 +88,13 @@ export function PreorderBuyerPanel<T extends BuyerPreorderDeal>({
     action: string,
     body: Record<string, unknown>,
     success: string,
+    pin?: PinContext,
   ): Promise<{ orderId?: string | null } | null> {
     setBusy(action);
     const result = await postPreorder<{ deal: T; orderId?: string | null }>(
       `/api/shipdeals/${deal.id}/preorder`,
       { action, ...body },
+      pin,
     );
     setBusy(null);
     if (!result.ok) {
@@ -157,6 +160,7 @@ export function PreorderBuyerPanel<T extends BuyerPreorderDeal>({
       "accept_fee",
       { fulfillmentId: quoted.id, expectedFeeCents: quoted.feeCents },
       "Livraison payée",
+      { title: "Payer la livraison", amounts: [{ currency, cents: quoted.feeCents }] },
     );
     if (data?.orderId) router.push(`/orders/${data.orderId}`);
   }

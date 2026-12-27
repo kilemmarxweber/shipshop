@@ -10,6 +10,7 @@ import { Minus, Plus, ShoppingCart, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
+import { cartAmounts } from "@/lib/wallet-pin/cart-amounts";
 import {
   clearPaymentIdempotencyKey,
   fetchPaymentJson,
@@ -238,6 +239,18 @@ export default function CartPage() {
           method: "POST",
           idempotencyKey,
           replayScope: "CHECKOUT",
+          pin: {
+            title: "Payer ma commande",
+            amounts: cartAmounts(
+              paying.map((item) => ({
+                currency: item.product.currency,
+                priceCents: item.product.priceCents,
+                quantity: item.quantity,
+              })),
+              fulfillment.fulfillmentType === "DELIVERY" ? fulfillment.shippingCents : 0,
+              fulfillment.shippingFees,
+            ),
+          },
           body: JSON.stringify({
             fulfillmentType: fulfillment.fulfillmentType,
             deliveryCityId: fulfillment.deliveryCityId || null,
