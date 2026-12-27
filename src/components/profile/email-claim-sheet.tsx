@@ -98,7 +98,8 @@ export function EmailClaimSheet({
     }
     setBusy(true);
     const { res, data } = await fetchJson<{
-      status?: "updated" | "merged";
+      status?: "updated" | "merged" | "review";
+      message?: string;
       error?: string;
     }>("/api/account/email-claim/confirm", {
       method: "POST",
@@ -121,7 +122,7 @@ export function EmailClaimSheet({
       router.replace(loginHref("/profile"));
       return;
     }
-    toast.success("E-mail vérifié");
+    toast.success(data?.message ?? "E-mail vérifié");
     onDone();
   }
 

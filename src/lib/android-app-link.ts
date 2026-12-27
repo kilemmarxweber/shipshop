@@ -4,7 +4,7 @@ export const ANDROID_PACKAGE = "com.kilemmarxweber.ShipShop";
 
 export const PLAY_STORE_URL = `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}`;
 
-const SHARED_PATH = /^\/(product|shop|live)\/([A-Za-z0-9_-]{1,80})$/;
+const SHARED_PATH = /^\/(product|shop|live|pin-reset)\/([A-Za-z0-9_-]{1,80})$/;
 
 const BOT_UA =
   /bot|spider|crawler|slurp|facebookexternalhit|facebot|googlebot|bingbot|linkedinbot|twitterbot|telegrambot|slackbot|discordbot|google-inspectiontool|headlesschrome|googleassociationservice/i;
@@ -26,9 +26,20 @@ export function isAndroidHandset(userAgent: string) {
   return true;
 }
 
+/**
+ * La fiche Play Store répond 404 tant que l'application n'est pas publiée :
+ * mettre ANDROID_PLAY_PUBLISHED=1 le jour où elle l'est.
+ */
+export function playStorePublished() {
+  return process.env.ANDROID_PLAY_PUBLISHED === "1";
+}
+
+function intentPrefix(path: string) {
+  return `intent://${path.slice(1)}#Intent;scheme=shipshop;package=${ANDROID_PACKAGE};S.browser_fallback_url=`;
+}
+
 export function androidIntentUrl(path: string) {
-  const fallback = encodeURIComponent(PLAY_STORE_URL);
-  return `intent://${path.slice(1)}#Intent;scheme=shipshop;package=${ANDROID_PACKAGE};S.browser_fallback_url=${fallback};end`;
+  return `${intentPrefix(path)}${encodeURIComponent(PLAY_STORE_URL)};end`;
 }
 
 export type ShareVisit = {
@@ -56,9 +67,26 @@ export function androidShareDecision(visit: ShareVisit): ShareDecision {
 }
 
 
-export function installPageHtml(path: string) {
-  const intent = escapeHtml(androidIntentUrl(path));
-  const site = escapeHtml(`${path}?web=1`);
+/** Lien de sécurité : sans l'application, toujours le site, jamais le Play Store. */
+const siteOnly = (path: string) => path.startsWith("/pin-reset/");
+
+export function installPageHtml(path: string, published = playStorePublished() && !siteOnly(path)) {
+  const web = `${path}?web=1`;
+  const site = escapeHtml(web);
+  const text = published
+    ? "Ce lien s’ouvre dans l’application Android. Si ShipShop n’est pas installée, le Play Store te propose de l’installer."
+    : "Ce lien s’ouvre dans l’application Android si elle est installée. Sinon, continue sur le site.";
+  const buttons = published
+    ? `<a class="primary" href="${escapeHtml(androidIntentUrl(path))}">Ouvrir ou installer</a>
+    <a class="secondary" href="${site}">Continuer sur le site</a>`
+    : `<a class="primary" href="${site}">Continuer sur le site</a>
+    <a class="secondary" id="app" href="shipshop://${escapeHtml(path.slice(1))}">Ouvrir dans l’application</a>`;
+  // Non publiée : sans l'application, le téléphone arrive sur la page web, jamais sur le Play Store.
+  const script = published
+    ? `location.replace(${JSON.stringify(androidIntentUrl(path))})`
+    : `var url = ${JSON.stringify(intentPrefix(path))} + encodeURIComponent(location.origin + ${JSON.stringify(web)}) + ";end";
+    document.getElementById("app").href = url;
+    location.replace(url);`;
   return `<!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -101,11 +129,10 @@ export function installPageHtml(path: string) {
 <body>
   <main>
     <h1>Ouvre ShipShop</h1>
-    <p>Ce lien s’ouvre dans l’application Android. Si ShipShop n’est pas installée, le Play Store te propose de l’installer.</p>
-    <a class="primary" href="${intent}">Ouvrir ou installer</a>
-    <a class="secondary" href="${site}">Continuer sur le site</a>
+    <p>${text}</p>
+    ${buttons}
   </main>
-  <script>location.replace(${JSON.stringify(androidIntentUrl(path))})</script>
+  <script>${script}</script>
 </body>
 </html>`;
 }

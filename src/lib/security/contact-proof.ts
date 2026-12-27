@@ -6,6 +6,7 @@
  */
 import { verifyPassword } from "better-auth/crypto";
 import { NextResponse } from "next/server";
+import { hasRealEmail } from "@/lib/email-claim";
 import { sendSecurityCode } from "@/lib/messaging/security-code";
 import {
   expiresAtFromNow,
@@ -18,6 +19,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { reachablePhone } from "@/lib/phone";
 import { takeDistributedRateLimit } from "@/lib/security/rate-limit";
 import { logSecurityEvent } from "@/lib/security/security-events";
+import { maskEmail } from "@/lib/social-link";
 
 const WINDOW_MS = 15 * 60_000;
 /** Codes distincts : un code de coordonnées ne sert pas au PIN, et inversement. */
@@ -114,14 +116,15 @@ export async function sendContactCode(userId: string) {
   return sendCode("contact-change", userId, {
     title: "Modification de vos coordonnées",
     purpose: "modifier ton numéro ou ton e-mail",
-    preferPhone: false,
+    byEmail: false,
   });
 }
 
 async function sendCode(
   scope: Scope,
   userId: string,
-  input: { title: string; purpose: string; preferPhone: boolean },
+  /** `byEmail` : le téléphone ne sert que si l'e-mail manque ou n'est pas parti. */
+  input: { title: string; purpose: string; byEmail: boolean },
 ) {
   const limit = await takeDistributedRateLimit(`${scope}-send:${userId}`, 5, WINDOW_MS);
   if (!limit.allowed) {
@@ -141,24 +144,42 @@ async function sendCode(
       data: { identifier: codeId(scope, userId), value: hashOtp(code), expiresAt: expiresAtFromNow() },
     }),
   ]);
-  const delivery = await sendSecurityCode({
-    phone: user.phone,
-    // Pour le PIN, jamais l'e-mail seul quand un numéro est joignable.
-    email: input.preferPhone && reachablePhone(user.phone) ? null : user.email,
+  const message = {
     subject: "ShipShop — code de vérification",
     title: input.title,
     text:
       `ShipShop — code de vérification\n\nBonjour ${user.name},\nTon code est : ${code}\n` +
       `Il sert à ${input.purpose}. Ne le donne à personne.`,
     code,
+  };
+  const emailOnly = input.byEmail && hasRealEmail(user.email);
+  let delivery = await sendSecurityCode({
+    ...message,
+    phone: emailOnly ? null : user.phone,
+    email: user.email,
   });
+  if (!delivery.sent.length && emailOnly && reachablePhone(user.phone)) {
+    delivery = await sendSecurityCode({ ...message, phone: user.phone, email: null });
+  }
   if (!delivery.sent.length) {
     return refusal(503, "CODE_NOT_SENT", "Le code n'a pas pu être envoyé. Réessayez.", "code");
   }
-  return NextResponse.json({ sent: true });
+  return NextResponse.json({
+    sent: true,
+    /** Affiché à l'écran : adresse masquée, ou null si le code est parti au téléphone. */
+    email: delivery.sent.includes("email") ? maskEmail(user.email) : null,
+  });
 }
 
-/** Code pour le PIN : création sans mot de passe, ou PIN oublié. */
+/** Où part le code du PIN : l'e-mail du compte, sinon son téléphone. */
+export async function pinCodeBy(userId: string) {
+  const user = await withDbRetry(() =>
+    prisma.user.findUnique({ where: { id: userId }, select: { email: true } }),
+  );
+  return hasRealEmail(user?.email) ? ("email" as const) : ("phone" as const);
+}
+
+/** Code pour le PIN, par e-mail : création sans mot de passe, ou PIN oublié. */
 export async function sendPinCode(userId: string, purpose: "create" | "reset") {
   if (purpose === "create" && (await passwordHash(userId))) {
     return refusal(409, "USE_PASSWORD", "Confirmez avec votre mot de passe", "password");
@@ -166,7 +187,7 @@ export async function sendPinCode(userId: string, purpose: "create" | "reset") {
   return sendCode("pin-proof", userId, {
     title: "Code PIN du portefeuille",
     purpose: purpose === "create" ? "créer le code PIN de ton portefeuille" : "réinitialiser ton code PIN",
-    preferPhone: true,
+    byEmail: true,
   });
 }
 

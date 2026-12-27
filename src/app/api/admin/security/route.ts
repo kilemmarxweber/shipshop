@@ -9,6 +9,8 @@ import {
     revokeAllUserSessions,
     revokeSessionById,
 } from "@/lib/security";
+import { listReviews } from "@/lib/security/account-review";
+import { decideReview, ReviewError } from "@/lib/security/account-review-actions";
 import { getSession } from "@/lib/session";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -58,7 +60,7 @@ export async function GET(req: Request) {
     ...(severity ? { severity } : {}),
   };
 
-  const [events, restrictions, counts, rateLimited, honeypotHits] =
+  const [events, restrictions, counts, rateLimited, honeypotHits, reviews] =
     await Promise.all([
       withDbRetry(() =>
         prisma.securityEvent.findMany({
@@ -96,6 +98,7 @@ export async function GET(req: Request) {
           where: { createdAt: { gte: since }, type: "honeypot_hit" },
         }),
       ),
+      listReviews(),
     ]);
 
   return NextResponse.json({
@@ -111,6 +114,7 @@ export async function GET(req: Request) {
     },
     events,
     restrictions,
+    reviews,
   });
 }
 
@@ -141,6 +145,11 @@ const actionSchema = z.discriminatedUnion("action", [
     userId: z.string().min(1),
     reason: z.string().min(3).max(280).default("Révocation admin"),
   }),
+  z.object({
+    action: z.literal("review"),
+    reviewId: z.string().min(1),
+    approve: z.boolean(),
+  }),
 ]);
 
 export async function POST(req: Request) {
@@ -150,6 +159,11 @@ export async function POST(req: Request) {
 
   try {
     const body = actionSchema.parse(await req.json());
+
+    if (body.action === "review") {
+      await decideReview(body.reviewId, body.approve, actorId);
+      return NextResponse.json({ ok: true });
+    }
 
     if (body.action === "lift") {
       const row = await liftRestriction(body.restrictionId);
@@ -219,6 +233,9 @@ export async function POST(req: Request) {
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: "Données invalides" }, { status: 400 });
+    }
+    if (error instanceof ReviewError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
     }
     return NextResponse.json(
       { error: "Action sécurité impossible" },

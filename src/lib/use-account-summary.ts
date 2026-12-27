@@ -29,6 +29,8 @@ export type KycStatus = "NONE" | "DRAFT" | "PENDING" | "APPROVED" | "REJECTED";
 
 export type AccountSummary = {
   user: AccountUser | null;
+  /** Nouvelles coordonnées qui attendent la validation d'un admin. */
+  contactReview: { email?: string; phone?: string | null } | null;
   /** Compte TikTok : l'e-mail passe par la vérification par code. */
   needsEmail: boolean;
   claimProvider: string | null;
@@ -52,6 +54,7 @@ async function readSummary(): Promise<AccountSummary> {
   const [profile, wallet, kyc, growth, shops] = await Promise.all([
     fetchJson<{
       user?: AccountUser;
+      contactReview?: AccountSummary["contactReview"];
       needsEmail?: boolean;
       claimProvider?: string | null;
       work?: WorkAccount;
@@ -77,6 +80,7 @@ async function readSummary(): Promise<AccountSummary> {
   const work = profile.data?.work ?? null;
   return {
     user: profile.data?.user ?? null,
+    contactReview: profile.data?.contactReview ?? null,
     needsEmail: profile.data?.needsEmail === true,
     claimProvider: profile.data?.claimProvider ?? null,
     balance: formatMoney(cents, currency),

@@ -1,6 +1,7 @@
 /**
  * Demande du code PIN au moment de payer, côté navigateur. `fetchJson` et
- * `fetchPaymentJson` l'ouvrent quand le serveur répond PIN_REQUIRED.
+ * `fetchPaymentJson` l'ouvrent quand le serveur répond PIN_REQUIRED, ou
+ * PIN_SETUP_REQUIRED (panier) : le code se crée alors avant de payer.
  */
 export type PinAmount = { currency: string; cents: number };
 
@@ -11,6 +12,8 @@ export type PinResult<T> = { res: Response; data: T };
 
 export type PinAsk = PinContext & {
   id: number;
+  /** Pas encore de code : proposer de le créer. */
+  setup: boolean;
   /** Envoie l'opération avec ce code. */
   submit: (pin: string) => Promise<PinResult<unknown>>;
   done: (result: PinResult<unknown>) => void;
@@ -51,7 +54,8 @@ export async function withPin<T>(
 ): Promise<PinResult<T>> {
   const first = await send({});
   const code = (first.data as { code?: unknown } | null)?.code;
-  if (code !== "PIN_REQUIRED" || init?.method?.toUpperCase() !== "POST" || typeof window === "undefined") {
+  const setup = code === "PIN_SETUP_REQUIRED";
+  if ((code !== "PIN_REQUIRED" && !setup) || init?.method?.toUpperCase() !== "POST" || typeof window === "undefined") {
     return first;
   }
   const path = new URL(url, window.location.origin).pathname;
@@ -62,6 +66,7 @@ export async function withPin<T>(
     serial += 1;
     set({
       id: serial,
+      setup,
       title: pin?.title,
       amounts,
       submit: async (value) => {

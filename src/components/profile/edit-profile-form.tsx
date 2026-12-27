@@ -149,7 +149,7 @@ export function EditProfileForm({
         return;
       }
     }
-    const { res, data } = await fetchJson<{ error?: string; user?: AccountUser }>(
+    const { res, data } = await fetchJson<{ error?: string; user?: AccountUser; review?: string }>(
       "/api/profile",
       {
         method: "PATCH",
@@ -180,7 +180,7 @@ export function EditProfileForm({
       .catch(() => undefined);
     await onSaved().catch(() => undefined);
     setSaving(false);
-    toast.success("Profil mis à jour");
+    toast.success(data.review ?? "Profil mis à jour");
     leave();
   }
 
@@ -270,6 +270,18 @@ export function EditProfileForm({
         <p className="text-[13px] leading-[18px] text-muted-foreground">
           Numéro provisoire : {temporaryPhone}. Il ne permet ni de te connecter
           ni de te joindre. Entre le tien avec l’indicatif.
+        </p>
+      ) : null}
+      {summary.contactReview ? (
+        <p className="text-[13px] leading-[18px] text-muted-foreground">
+          En attente de validation par ShipShop :{" "}
+          {[
+            summary.contactReview.email,
+            summary.contactReview.phone === null ? "numéro retiré" : summary.contactReview.phone,
+          ]
+            .filter(Boolean)
+            .join(", ")}
+          .
         </p>
       ) : null}
       {birthLocked ? (

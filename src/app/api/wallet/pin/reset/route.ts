@@ -2,10 +2,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { needsReview } from "@/lib/security/account-review";
+import { sendPinToReview } from "@/lib/security/account-review-actions";
 import { refuseWithoutPinProof } from "@/lib/security/contact-proof";
 import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { walletSecurityNotice } from "@/lib/security/wallet-pin/notices";
-import { cancelReset, findPin, pinStatus, scheduleReset } from "@/lib/security/wallet-pin/pin";
+import { cancelReset, findPin, pinStatus, resetTime, scheduleReset } from "@/lib/security/wallet-pin/pin";
+import { createCancelLink } from "@/lib/security/wallet-pin/reset-link";
 import { PIN_RE, weakPinReason } from "@/lib/security/wallet-pin/rules";
 
 const schema = z.object({
@@ -19,7 +22,10 @@ const bad = (error: string, code: string, status = 400) =>
   NextResponse.json({ error, code }, { status });
 const unauthorized = () => NextResponse.json({ error: "Non authentifié" }, { status: 401 });
 
-/** POST — PIN oublié : mot de passe ET code, puis le nouveau PIN attend 24 h. */
+/**
+ * POST — PIN oublié : mot de passe ET code, puis le nouveau PIN attend 24 h, et
+ * un admin si les coordonnées ont changé il y a moins de 48 h.
+ */
 export async function POST(req: Request) {
   const session = await getSession();
   if (!session) return unauthorized();
@@ -41,6 +47,10 @@ export async function POST(req: Request) {
   const proof = await refuseWithoutPinProof(userId, parsed.data, { withCode: true });
   if (proof) return proof;
 
+  if (await needsReview(userId, "pin")) {
+    await sendPinToReview(userId, parsed.data.pin, resetTime());
+    return NextResponse.json({ pendingResetAt: null, reviewPending: true }, { status: 202 });
+  }
   const pendingAt = await scheduleReset(userId, parsed.data.pin);
   walletSecurityNotice({
     userId,
@@ -49,6 +59,7 @@ export async function POST(req: Request) {
     title: "Réinitialisation du code PIN demandée",
     body: "Un nouveau code PIN sera actif dans 24 heures. Si ce n'est pas toi, annule la demande dans ton portefeuille et change ton mot de passe.",
     message: true,
+    link: await createCancelLink(userId, pendingAt),
   });
   return NextResponse.json({ pendingResetAt: pendingAt.toISOString() });
 }
@@ -58,13 +69,6 @@ export async function DELETE() {
   const session = await getSession();
   if (!session) return unauthorized();
   const userId = session.user.id;
-  if (await cancelReset(userId)) {
-    walletSecurityNotice({
-      userId,
-      event: "wallet_pin_reset_cancelled",
-      title: "Réinitialisation annulée",
-      body: "La demande de nouveau code PIN est annulée. Ton code actuel reste valable.",
-    });
-  }
+  await cancelReset(userId);
   return NextResponse.json(await pinStatus(userId));
 }

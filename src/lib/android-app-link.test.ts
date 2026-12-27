@@ -18,6 +18,8 @@ const whatsAppAndroid =
 assert.equal(sharedAppPath("/product/clh123abc"), "/product/clh123abc");
 assert.equal(sharedAppPath("/shop/ma-boutique/"), "/shop/ma-boutique");
 assert.equal(sharedAppPath("/live/clive1"), "/live/clive1");
+assert.equal(sharedAppPath("/pin-reset/aB3_x-9"), "/pin-reset/aB3_x-9");
+assert.equal(sharedAppPath("/pin-reset"), null);
 assert.equal(sharedAppPath("/shops/admin"), null);
 assert.equal(sharedAppPath("/product/../admin"), null);
 assert.equal(sharedAppPath("/product/a/b"), null);
@@ -66,9 +68,36 @@ assert.ok(intent.startsWith("intent://product/abc#Intent;scheme=shipshop;"));
 assert.ok(intent.includes(`package=${ANDROID_PACKAGE}`));
 assert.ok(intent.includes(encodeURIComponent(PLAY_STORE_URL)));
 
-const html = installPageHtml("/live/abc");
+const html = installPageHtml("/live/abc", true);
 assert.ok(html.includes("Ouvrir ou installer"));
 assert.ok(html.includes("Continuer sur le site"));
 assert.ok(html.includes("/live/abc?web=1"));
 assert.ok(html.includes("scheme=shipshop"));
 assert.equal(html.includes("<script>location.replace("), true);
+
+// Application non publiée : aucun chemin vers la fiche Play Store (404).
+const unpublished = installPageHtml("/live/abc", false);
+assert.equal(unpublished.includes("play.google.com"), false);
+assert.equal(unpublished.includes("Ouvrir ou installer"), false);
+assert.ok(unpublished.includes('href="/live/abc?web=1"'));
+assert.ok(unpublished.includes("location.origin"));
+assert.ok(unpublished.includes("Ouvrir dans l’application"));
+
+// Le script de repli envoie vers la page web du même site.
+let sent = "";
+const link = { href: "" };
+new Function("location", "document", unpublished.split("<script>")[1]!.split("</script>")[0]!)(
+  { origin: "https://exemple.test", replace: (url: string) => (sent = url) },
+  { getElementById: () => link },
+);
+assert.ok(sent.includes(`S.browser_fallback_url=${encodeURIComponent("https://exemple.test/live/abc?web=1")};end`));
+assert.equal(link.href, sent);
+
+// Annulation d’un PIN : application si elle est là, sinon le site, même une fois publiée.
+process.env.ANDROID_PLAY_PUBLISHED = "1";
+const cancel = installPageHtml("/pin-reset/abc");
+assert.ok(cancel.includes("intent://pin-reset/abc#Intent;scheme=shipshop;"));
+assert.ok(cancel.includes('href="/pin-reset/abc?web=1"'));
+assert.equal(cancel.includes("play.google.com"), false);
+assert.ok(installPageHtml("/live/abc").includes("play.google.com"));
+delete process.env.ANDROID_PLAY_PUBLISHED;

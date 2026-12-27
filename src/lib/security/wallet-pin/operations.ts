@@ -16,6 +16,8 @@ export type Operation = {
   amountOf?: (body: Body) => Amount;
   /** Suspendu 24 h après un changement de numéro ou d'e-mail. */
   hold?: boolean;
+  /** Impossible sans PIN : l'écran propose de le créer avant de payer. */
+  pinRequired?: boolean;
 };
 
 const PREORDER = /^\/api\/shipdeals\/[^/]+\/preorder$/;
@@ -31,7 +33,7 @@ export const OPERATIONS = {
     amountOf: (body) => ({ currency: body.currency ?? "USD", amountCents: Number(body.amountCents) }),
   },
   "partner.withdraw": { path: /^\/api\/partners\/[^/]+\/withdraw$/, hold: true },
-  "cart.checkout": { path: /^\/api\/cart\/checkout$/ },
+  "cart.checkout": { path: /^\/api\/cart\/checkout$/, pinRequired: true },
   "orders.create": { path: /^\/api\/orders$/ },
   "order.vendor-cancel": { path: /^\/api\/orders\/[^/]+\/vendor-cancel$/, consume: "now" },
   "wanted.checkout": {

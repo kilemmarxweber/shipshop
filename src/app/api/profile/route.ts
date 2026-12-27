@@ -12,6 +12,8 @@ import {
 } from "@/lib/phone";
 import { getSession } from "@/lib/session";
 import { runInBackground } from "@/lib/background";
+import { closeReview, findReview, needsReview } from "@/lib/security/account-review";
+import { CONTACT_REVIEW_MESSAGE, sendContactToReview } from "@/lib/security/account-review-actions";
 import { noticeContactChange, refuseWithoutContactProof } from "@/lib/security/contact-proof";
 import { changesContact, needsContactProof } from "@/lib/security/contact-rules";
 import { refusePendingPasswordChange } from "@/lib/security/money-access";
@@ -51,7 +53,7 @@ export async function GET() {
   }
 
   try {
-    const [user, work] = await Promise.all([
+    const [user, work, contactReview] = await Promise.all([
       withDbRetry(() =>
         prisma.user.findUnique({
           where: { id: session.user.id },
@@ -71,6 +73,7 @@ export async function GET() {
         }),
       ),
       workAccount(session.user.id),
+      findReview(session.user.id, "contact"),
     ]);
     // Compte TikTok (sans e-mail) : ne pas afficher l'adresse fictive.
     const needsEmail = isPlaceholderEmail(user?.email);
@@ -91,6 +94,8 @@ export async function GET() {
           }
         : user,
       needsEmail,
+      /** Nouvelles coordonnées qui attendent la validation d'un admin. */
+      contactReview: contactReview && { email: contactReview.email, phone: contactReview.phone },
       /** Question obligatoire à poser (ancien compte, réseau social). */
       needsBirthDate: Boolean(user && !user.birthDate),
       /** CGU à accepter (ancien compte ou nouvelle version publiée). */
@@ -233,18 +238,26 @@ export async function PATCH(req: Request) {
       if (refused) return refused;
     }
     const emailChanged = changesContact(before, { email: body.email });
+    /** PIN changé il y a moins de 48 h : un admin valide, le reste du profil s'enregistre. */
+    const review = contactChanged && (await needsReview(session.user.id, "contact", before));
+    if (review) {
+      await sendContactToReview(session.user.id, {
+        ...(emailChanged ? { email: body.email!.trim().toLowerCase() } : {}),
+        ...(changesContact(before, { phone: nextPhone }) ? { phone: nextPhone } : {}),
+      });
+    }
 
     const user = await withDbRetry(() =>
       prisma.user.update({
         where: { id: session.user.id },
         data: {
           ...(body.name !== undefined ? { name: body.name.trim() } : {}),
-          ...(body.email !== undefined
+          ...(body.email !== undefined && !review
             ? { email: body.email.trim().toLowerCase() }
             : {}),
           // Une nouvelle adresse n'a pas encore été vérifiée.
-          ...(emailChanged ? { emailVerified: false } : {}),
-          ...(nextPhone !== undefined ? { phone: nextPhone } : {}),
+          ...(emailChanged && !review ? { emailVerified: false } : {}),
+          ...(nextPhone !== undefined && !review ? { phone: nextPhone } : {}),
           ...(body.image !== undefined ? { image: body.image } : {}),
           ...(body.locale !== undefined ? { locale: body.locale } : {}),
           ...(body.theme !== undefined ? { theme: body.theme } : {}),
@@ -262,7 +275,8 @@ export async function PATCH(req: Request) {
         },
       }),
     );
-    if (contactChanged) {
+    if (contactChanged && !review) {
+      await closeReview(session.user.id, "contact");
       // Avec un PIN : sorties d'argent suspendues 24 h.
       await holdWithdrawals(session.user.id);
       runInBackground("avis coordonnées", () => noticeContactChange(before));
@@ -277,6 +291,7 @@ export async function PATCH(req: Request) {
       },
       needsEmail,
       claimProvider: placeholderProvider(user.email),
+      ...(review ? { review: CONTACT_REVIEW_MESSAGE } : {}),
     });
   } catch (error) {
     const message =

@@ -20,6 +20,8 @@ import {
   takePasswordResetRate,
 } from "@/lib/password-reset-rate";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { closeReview, needsReview } from "@/lib/security/account-review";
+import { CONTACT_REVIEW_MESSAGE, sendContactToReview } from "@/lib/security/account-review-actions";
 import { logSecurityEvent } from "@/lib/security/security-events";
 import { getSession } from "@/lib/session";
 
@@ -52,7 +54,8 @@ async function hasActivity(userId: string) {
 
 /**
  * Valide le code reçu par e-mail.
- * - E-mail libre : il devient l'e-mail (vérifié) du compte connecté.
+ * - E-mail libre : il devient l'e-mail (vérifié) du compte connecté, après
+ *   validation d'un admin si le code PIN a changé il y a moins de 48 h.
  * - E-mail d'un compte existant : le code prouve qu'il t'appartient ; les
  *   connexions sociales (TikTok…) sont rattachées à ce compte et une session
  *   est ouverte dessus. Le compte social, vide, est supprimé.
@@ -133,7 +136,7 @@ export async function POST(req: Request) {
   const email = gate.email;
 
   const current = await withDbRetry(() =>
-    prisma.user.findUnique({ where: { id: me }, select: { email: true } }),
+    prisma.user.findUnique({ where: { id: me }, select: { email: true, phone: true } }),
   );
   if (!current) return fail(401, "UNAUTHENTICATED", "Non authentifié");
   if (hasRealEmail(current.email)) {
@@ -149,12 +152,17 @@ export async function POST(req: Request) {
 
   // E-mail libre : on l'attache au compte connecté.
   if (!target) {
+    if (await needsReview(me, "contact", current)) {
+      await sendContactToReview(me, { email, emailVerified: true });
+      return NextResponse.json({ status: "review", email, message: CONTACT_REVIEW_MESSAGE });
+    }
     await withDbRetry(() =>
       prisma.user.update({
         where: { id: me },
         data: { email, emailVerified: true },
       }),
     );
+    await closeReview(me, "contact");
     await holdWithdrawals(me);
     return NextResponse.json({ status: "updated", email });
   }

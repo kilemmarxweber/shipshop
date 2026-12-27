@@ -97,5 +97,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/api/:path*", "/product/:path*", "/shop/:path*", "/live/:path*"],
+  matcher: ["/api/:path*", "/product/:path*", "/shop/:path*", "/live/:path*", "/pin-reset/:path*"],
 };

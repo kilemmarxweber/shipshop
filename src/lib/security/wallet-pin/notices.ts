@@ -15,6 +15,8 @@ export function walletSecurityNotice(input: {
   title: string;
   body: string;
   message?: boolean;
+  /** Bouton de l'e-mail. */
+  link?: { href: string; label: string };
 }) {
   const { userId, title, body } = input;
   logSecurityEvent({ type: input.event, severity: input.severity ?? "low", userId });
@@ -32,6 +34,7 @@ export function walletSecurityNotice(input: {
       subject: `ShipShop — ${title}`,
       title,
       text: `Bonjour ${user.name},\n${body}`,
+      cta: input.link,
     });
   });
 }

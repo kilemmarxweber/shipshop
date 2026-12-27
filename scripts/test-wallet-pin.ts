@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { assertChipShopOwner } from "../src/lib/kyc";
 import { hashOtp } from "../src/lib/password-reset";
 import { prisma } from "../src/lib/prisma";
+import { createCancelLink } from "../src/lib/security/wallet-pin/reset-link";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3010";
 if (!/test/.test(new URL(process.env.DATABASE_URL!).pathname)) {
@@ -149,6 +150,40 @@ async function main() {
     assert.equal(await balance(alice.id), 99_000);
     const open = await challenge(alice, TRANSFER, transferBody);
     assert.equal(open.data.code, "PIN_NOT_SET");
+  });
+
+  await check("panier sans PIN : création demandée, rien n'est acheté", async () => {
+    await fund(alice.id, 100_000);
+    await prisma.cartItem.create({ data: { userId: alice.id, productId: hat.id, variantKey: "", quantity: 1 } });
+    const body = { fulfillmentType: "PICKUP", contactPhone: "+243812345678" };
+    const res = await call(alice, "POST", "/api/cart/checkout", body, { "Idempotency-Key": randomUUID() });
+    assert.equal(res.status, 403);
+    assert.equal(res.data.code, "PIN_SETUP_REQUIRED", JSON.stringify(res.data));
+    assert.equal(await balance(alice.id), 100_000);
+    assert.equal(await prisma.order.count({ where: { buyerId: alice.id } }), 0);
+    await prisma.cartItem.deleteMany({ where: { userId: alice.id } });
+  });
+
+  await check("mot de passe vérifié avant de choisir le code : rien n'est créé", async () => {
+    const verify = (currentPassword: string) => call(alice, "POST", "/api/wallet/pin", { check: true, currentPassword });
+    const wrong = await verify("faux-faux");
+    assert.equal(wrong.status, 400);
+    assert.equal(wrong.data.code, "OWNER_PROOF_INVALID");
+    assert.equal((await verify(PASSWORD)).status, 200);
+    assert.equal(await prisma.financialPin.count({ where: { userId: alice.id } }), 0);
+  });
+
+  await check("code du PIN : par e-mail si le compte en a un, sinon au téléphone", async () => {
+    assert.equal((await call(alice, "GET", "/api/wallet/pin")).data.codeBy, "phone");
+    const { email } = await prisma.user.findUniqueOrThrow({ where: { id: carol.id } });
+    await prisma.user.update({ where: { id: carol.id }, data: { email: `carol-${stamp}@test.local` } });
+    assert.equal((await call(carol, "GET", "/api/wallet/pin")).data.codeBy, "email");
+    const sent = await call(carol, "POST", "/api/wallet/pin/code", { purpose: "reset" });
+    assert.equal(sent.status, 200, JSON.stringify(sent.data));
+    assert.equal(sent.data.email, "c•••@test.local");
+    assert.equal(await prisma.verification.count({ where: { identifier: `pin-proof:${carol.id}` } }), 1);
+    await prisma.verification.deleteMany({ where: { identifier: { startsWith: "pin-proof" } } });
+    await prisma.user.update({ where: { id: carol.id }, data: { email } });
   });
 
   await check("création : mot de passe exigé, PIN simples et différents refusés", async () => {
@@ -408,6 +443,24 @@ async function main() {
     assert.equal(cancelled.data.pendingResetAt, null);
     assert.equal((await pinRow(alice.id)).pendingHash, null);
 
+    // Lien de l'e-mail : sans connexion, lire n'annule rien, et seul le dernier lien vaut.
+    await givePinCode(alice.id, "444555");
+    const links = () => prisma.verification.count({ where: { identifier: { startsWith: "pin-reset-cancel:" }, value: alice.id } });
+    assert.equal((await reset(alice, "8642", { currentPassword: PASSWORD, securityCode: "444555" })).status, 200);
+    assert.equal(await links(), 1, "le lien part avec la demande");
+    const { pendingAt } = await pinRow(alice.id);
+    const pathOf = async () => `/api/wallet/pin/reset/${(await createCancelLink(alice.id, pendingAt!))!.href.split("/").pop()}`;
+    const [stale, link] = [await pathOf(), await pathOf()];
+    assert.equal(await links(), 1);
+    assert.equal((await call(null, "DELETE", stale)).data.code, "LINK_EXPIRED");
+    assert.equal((await call(null, "DELETE", "/api/wallet/pin/reset/lien-invente-de-toutes-pieces")).status, 410);
+    assert.equal((await call(null, "GET", link)).data.pendingResetAt, pendingAt!.toISOString());
+    assert.ok((await pinRow(alice.id)).pendingHash, "ouvrir le lien n'annule pas");
+    const stopped = await call(null, "DELETE", link);
+    assert.deepEqual([stopped.status, stopped.data], [200, { pendingResetAt: null, reviewPending: false }]);
+    assert.equal((await pinRow(alice.id)).pendingHash, null);
+    assert.equal((await call(null, "DELETE", link)).status, 200, "deuxième appui sans erreur");
+
     await givePinCode(carol.id, "555666");
     assert.equal((await reset(carol, "7531", { currentPassword: PASSWORD, securityCode: "555666" })).status, 200);
     assert.equal((await challenge(carol, TRANSFER, transferBody)).data.code, "PIN_DISABLED");
@@ -469,6 +522,8 @@ async function main() {
 
   await check("après un changement de numéro : retraits et transferts suspendus 24 h, achats permis", async () => {
     await fund(alice.id, 100_000);
+    // PIN changé plus haut : sans cela, un admin devrait valider (test-account-review.ts).
+    await prisma.verification.deleteMany({ where: { identifier: `recent-change:pin:${alice.id}` } });
     const early = await challenge(alice, TRANSFER, transferBody);
     const moved = await call(alice, "PATCH", "/api/profile", { phone: `+24383${stamp}77`, currentPassword: PASSWORD });
     assert.equal(moved.status, 200, JSON.stringify(moved.data));

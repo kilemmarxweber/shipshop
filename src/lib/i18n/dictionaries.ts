@@ -63,6 +63,7 @@ export type Messages = {
     resetPassword: string;
     resetting: string;
     resendOtp: string;
+    changeIdentifier: string;
     resetDone: string;
     resetRequestFailed: string;
     resetConfirmFailed: string;
@@ -910,6 +911,7 @@ const fr: Messages = {
     resetPassword: "Mettre à jour le mot de passe",
     resetting: "Mise à jour…",
     resendOtp: "Renvoyer un code",
+    changeIdentifier: "Modifier l’e-mail ou le numéro",
     resetDone: "Mot de passe mis à jour — reconnecte-toi",
     resetRequestFailed: "Envoi OTP impossible",
     resetConfirmFailed: "Réinitialisation impossible",
@@ -1773,6 +1775,7 @@ const en: Messages = {
     resetPassword: "Update password",
     resetting: "Updating…",
     resendOtp: "Send again",
+    changeIdentifier: "Change email or phone",
     resetDone: "Password updated — sign in again",
     resetRequestFailed: "Could not send OTP",
     resetConfirmFailed: "Could not reset password",
@@ -2631,6 +2634,7 @@ const pt: Messages = {
     resetPassword: "Atualizar palavra-passe",
     resetting: "A atualizar…",
     resendOtp: "Enviar novamente",
+    changeIdentifier: "Mudar o e-mail ou o número",
     resetDone: "Palavra-passe atualizada — entre novamente",
     resetRequestFailed: "Não foi possível enviar o OTP",
     resetConfirmFailed: "Não foi possível repor a palavra-passe",

@@ -62,6 +62,8 @@ import {
   WandSparkles,
   Banknote,
   Shield,
+  KeyRound,
+  LockKeyhole,
   Pencil,
   type LucideIcon,
   ChartColumn,
@@ -173,6 +175,11 @@ function AccountSection({ summary }: { summary: AccountSummary }) {
       {summary.badges.length > 0 ? <AccountBadges badges={summary.badges} /> : null}
       <SettingsSection title="Informations">
         <SettingsRow icon={Pencil} label="Modifier le profil" href="/profile/settings/edit" />
+        <SettingsRow
+          icon={LockKeyhole}
+          label="Changer mon mot de passe"
+          href={`/auth/forgot-password?identifier=${encodeURIComponent((!summary.needsEmail && email) || user?.phone || "")}`}
+        />
         {summary.workOnly ? null : (
           <SettingsRow
             icon={ShieldCheck}
@@ -184,7 +191,10 @@ function AccountSection({ summary }: { summary: AccountSummary }) {
         {summary.work?.role === "partner" ? (
           <SettingsRow icon={Wallet} label="Portefeuille de la société" href="/wallet" />
         ) : (
-          <SettingsRow icon={Wallet} label="Portefeuille" value={summary.balance} href="/wallet" />
+          <>
+            <SettingsRow icon={Wallet} label="Portefeuille" value={summary.balance} href="/wallet" />
+            <SettingsRow icon={KeyRound} label="Code PIN du portefeuille" href="/wallet/pin" />
+          </>
         )}
       </SettingsSection>
       <DeleteAccountCard />

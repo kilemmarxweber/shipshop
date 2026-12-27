@@ -3,11 +3,13 @@
 /** Fenêtre du code PIN au moment de payer, montée une fois à la racine. */
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { PinFlow, type PinFlowEnd, type PinStatus } from "@/components/wallet/pin-flow";
 import { PIN_LENGTH, PinPad } from "@/components/wallet/pin-pad";
+import { fetchJson } from "@/lib/fetch-json";
 import { formatMoney } from "@/lib/utils";
 import { pinStore, type PinAsk } from "@/lib/wallet-pin/prompt";
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 /** Refus que retaper le code ne changera pas. */
 const BLOCKING = new Set(["PIN_LOCKED", "PIN_DISABLED", "WALLET_FROZEN"]);
@@ -22,12 +24,45 @@ function PinDialog({ ask }: { ask: PinAsk }) {
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Parcours ouvert dans la fenêtre : créer le code, ou le remplacer s'il est oublié. */
+  const [flow, setFlow] = useState<"create" | "reset" | null>(ask.setup ? "create" : null);
+  const [status, setStatus] = useState<PinStatus | null>(null);
   const amount = ask.amounts.map((row) => formatMoney(row.cents, row.currency)).join(" + ");
 
   function cancel() {
     if (busy) return;
     pinStore.close();
     ask.cancel();
+  }
+
+  const failed = useCallback(() => {
+    pinStore.close();
+    const data = { error: "Impossible de charger le code PIN, réessaie" };
+    ask.done({ res: Response.json(data, { status: 503 }), data });
+  }, [ask]);
+
+  useEffect(() => {
+    if (!flow || status) return;
+    let live = true;
+    void fetchJson<PinStatus>("/api/wallet/pin", { cache: "no-store" }).then(({ res, data }) => {
+      if (!live) return;
+      if (res.ok && data) setStatus(data);
+      else failed();
+    });
+    return () => {
+      live = false;
+    };
+  }, [flow, status, failed]);
+
+  function flowDone(end: PinFlowEnd) {
+    // Code créé : le paiement déjà demandé continue avec lui.
+    if (flow === "create" && end.pin) {
+      setFlow(null);
+      return void submit(end.pin);
+    }
+    // Créé entre-temps sur un autre appareil : il suffit de le taper.
+    if (end.code === "PIN_EXISTS") return setFlow(null);
+    cancel();
   }
 
   async function submit(code: string) {
@@ -61,6 +96,32 @@ function PinDialog({ ask }: { ask: PinAsk }) {
     else if (next) setError(null);
   }
 
+  if (flow) {
+    return (
+      <Dialog open onOpenChange={(open) => !open && cancel()}>
+        <DialogContent showCloseButton={false} className="max-h-[92dvh] gap-3 overflow-y-auto text-center">
+          <DialogTitle className="sr-only">Code PIN du portefeuille</DialogTitle>
+          {flow === "create" && amount ? (
+            <p className="font-heading text-2xl font-extrabold">{amount}</p>
+          ) : null}
+          {status ? (
+            <PinFlow
+              key={flow}
+              bare
+              flow={{ type: flow }}
+              status={status}
+              intro={flow === "create" ? "Pour payer, il te faut un code PIN." : undefined}
+              onDone={flowDone}
+              onClose={() => (flow === "reset" ? setFlow(null) : cancel())}
+            />
+          ) : (
+            <p className="grid h-72 place-items-center text-muted-foreground">Chargement…</p>
+          )}
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog open onOpenChange={(open) => !open && cancel()}>
       <DialogContent showCloseButton={false} className="justify-items-center text-center">
@@ -78,9 +139,15 @@ function PinDialog({ ask }: { ask: PinAsk }) {
           <Button variant="ghost" disabled={busy} onClick={cancel}>
             Annuler
           </Button>
-          <Link href="/wallet/pin" className="text-sm font-bold text-primary" onClick={cancel}>
-            {blocked ? "Gérer mon code PIN" : "Code oublié ?"}
-          </Link>
+          {blocked ? (
+            <Link href="/wallet/pin" className="text-sm font-bold text-primary" onClick={cancel}>
+              Gérer mon code PIN
+            </Link>
+          ) : (
+            <Button variant="outline" disabled={busy} onClick={() => setFlow("reset")}>
+              Code oublié ?
+            </Button>
+          )}
         </div>
       </DialogContent>
     </Dialog>

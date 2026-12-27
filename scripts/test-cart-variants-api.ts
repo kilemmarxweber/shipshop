@@ -6,6 +6,7 @@
  *     node --import tsx scripts/test-cart-variants-api.ts
  */
 import assert from "node:assert/strict";
+import { payCart } from "./pay-cart";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3100";
 const dbName = (() => {
@@ -56,6 +57,7 @@ async function main() {
     const wallet = { currency: "USD", balanceCents: cents, usdCents: cents, buyerUsdCents: cents };
     await prisma.wallet.upsert({ where: { userId: user.id }, create: { userId: user.id, ...wallet }, update: wallet });
     const raw = async (method: string, path: string, body?: unknown) => {
+      if (path === "/api/cart/checkout") return payCart(BASE, { cookie }, user.id, body as object);
       const response = await fetch(`${BASE}${path}`, {
         method,
         headers: { cookie, origin: BASE, ...(body ? { "content-type": "application/json" } : {}) },

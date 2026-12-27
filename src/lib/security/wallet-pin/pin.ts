@@ -6,6 +6,7 @@
 import { createHmac } from "node:crypto";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { closeReview, findReview, openReview, previousContacts } from "@/lib/security/account-review";
 import { walletSecurityNotice } from "@/lib/security/wallet-pin/notices";
 import {
   attemptsLeft,
@@ -80,7 +81,7 @@ async function activatePendingPin(userId: string) {
 export const findPin = activatePendingPin;
 
 export async function pinStatus(userId: string) {
-  const row = await findPin(userId);
+  const [row, review] = await Promise.all([findPin(userId), findReview(userId, "pin")]);
   if (!row) return { hasPin: false as const };
   const locked = row.lockedUntil && row.lockedUntil > new Date() ? row.lockedUntil : null;
   const held =
@@ -92,6 +93,8 @@ export async function pinStatus(userId: string) {
     lockedUntil: locked?.toISOString() ?? null,
     attemptsLeft: attemptsLeft(row.failedAttempts),
     pendingResetAt: row.pendingAt?.toISOString() ?? null,
+    /** Un nouveau PIN attend la validation d'un admin. */
+    reviewPending: Boolean(review),
     withdrawHoldUntil: held?.toISOString() ?? null,
   };
 }
@@ -161,23 +164,44 @@ export async function replacePin(userId: string, pin: string) {
     where: { userId },
     data: { hash: await hashPin(userId, pin), pendingHash: null, pendingAt: null },
   });
+  await closeReview(userId, "pin");
 }
 
+/** Nouveau PIN à faire valider : il ne sert pas avant la décision. */
+export async function pinToReview(userId: string, pin: string, activeAt: Date) {
+  return openReview(userId, "pin", {
+    hash: await hashPin(userId, pin),
+    activeAt: activeAt.toISOString(),
+    previous: await previousContacts(userId),
+  });
+}
+
+export const resetTime = () => new Date(Date.now() + RESET_DELAY_MS);
+
 export async function scheduleReset(userId: string, pin: string) {
-  const pendingAt = new Date(Date.now() + RESET_DELAY_MS);
+  const pendingAt = resetTime();
   await prisma.financialPin.update({
     where: { userId },
     data: { pendingHash: await hashPin(userId, pin), pendingAt },
   });
+  await closeReview(userId, "pin");
   return pendingAt;
 }
 
+/** L'ancien PIN reste. Sans demande en cours, ne fait rien. */
 export async function cancelReset(userId: string) {
   const done = await prisma.financialPin.updateMany({
     where: { userId, pendingAt: { gt: new Date() } },
     data: { pendingHash: null, pendingAt: null },
   });
-  return done.count > 0;
+  const reviewed = await closeReview(userId, "pin");
+  if (!done.count && !reviewed) return;
+  walletSecurityNotice({
+    userId,
+    event: "wallet_pin_reset_cancelled",
+    title: "Réinitialisation annulée",
+    body: "La demande de nouveau code PIN est annulée. Ton code actuel reste valable.",
+  });
 }
 
 export async function setFrozen(userId: string, frozen: boolean) {

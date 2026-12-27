@@ -85,7 +85,14 @@ export default function WalletPinPage() {
     <div className="mx-auto grid max-w-lg gap-3 px-4 pb-6">
       <h1 className="text-xl font-extrabold">Code PIN du portefeuille</h1>
       {flow ? (
-        <PinFlow flow={flow} status={status} onDone={done} onClose={() => setFlow(null)} />
+        <PinFlow
+          key={flow.type}
+          flow={flow}
+          status={status}
+          onDone={done}
+          onForgot={() => setFlow({ type: "reset" })}
+          onClose={() => setFlow(null)}
+        />
       ) : !status.hasPin ? (
         <div className="flex flex-col items-center gap-3 rounded-3xl border border-border bg-card p-6 text-center">
           <KeyRound className="size-9" aria-hidden />
@@ -180,14 +187,16 @@ function Overview({ data, busy, onCancelReset }: { data: PinStatus; busy: boolea
     <div className="flex flex-col items-center gap-3 rounded-3xl border border-border bg-card p-6 text-center">
       <Icon className={`size-9 ${tone}`} aria-hidden />
       <h2 className={`text-lg font-extrabold ${tone}`}>{title ?? "Code PIN actif"}</h2>
-      {data.disabled && !data.pendingResetAt ? (
+      {data.disabled && !data.pendingResetAt && !data.reviewPending ? (
         <p className="text-sm text-muted-foreground">Choisis « Code oublié » pour en créer un nouveau.</p>
       ) : null}
-      {data.pendingResetAt ? (
+      {data.pendingResetAt || data.reviewPending ? (
         <>
           <p className="text-sm text-muted-foreground">
-            Un nouveau code sera actif le {pinDate(data.pendingResetAt)}. Si tu n&apos;as rien demandé, annule et change
-            ton mot de passe.
+            {data.reviewPending
+              ? "Ton nouveau code attend la validation de l'équipe ShipShop : tes coordonnées ont changé il y a moins de 48 heures."
+              : `Un nouveau code sera actif le ${pinDate(data.pendingResetAt!)}.`}{" "}
+            Si tu n&apos;as rien demandé, annule et change ton mot de passe.
           </p>
           <Button variant="outline" className="w-full" disabled={busy} onClick={onCancelReset}>
             Annuler la demande

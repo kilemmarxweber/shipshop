@@ -27,6 +27,8 @@ export async function sendSecurityCode(input: {
   text: string;
   /** Affiché en grand dans l'e-mail. */
   code?: string;
+  /** Bouton de l'e-mail (pas dans WhatsApp ni le SMS). */
+  cta?: { href: string; label: string };
 }) {
   const phone =
     input.phone?.trim() && !isTemporaryPhone(input.phone)
@@ -50,6 +52,7 @@ export async function sendSecurityCode(input: {
           title: input.title,
           text: input.text,
           code: input.code,
+          cta: input.cta,
           tone: "warning",
           essential: true,
         }).then(

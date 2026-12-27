@@ -10,6 +10,7 @@ import { PhoneField } from "@/components/phone-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 
 type RequestResponse = {
@@ -17,6 +18,9 @@ type RequestResponse = {
   code?: string;
   expiresInMinutes?: number;
 };
+
+/** Attente avant « Renvoyer un code » : le serveur limite les demandes. */
+const RESEND_S = 45;
 
 type ConfirmResponse = {
   error?: string;
@@ -33,14 +37,21 @@ export default function ForgotPasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [step, setStep] = useState<"request" | "confirm">("request");
   const [busy, setBusy] = useState(false);
+  const [wait, setWait] = useState(0);
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const timer = setTimeout(() => setWait((left) => left - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [wait]);
 
   useEffect(() => {
     const preset = searchParams.get("identifier");
     if (preset) setIdentifier(preset);
   }, [searchParams]);
 
-  async function requestOtp(e: React.FormEvent) {
-    e.preventDefault();
+  async function requestOtp(e?: React.FormEvent) {
+    e?.preventDefault();
     setBusy(true);
     const { res, data } = await fetchJson<RequestResponse>(
       "/api/auth/password-reset/request",
@@ -58,6 +69,7 @@ export default function ForgotPasswordPage() {
     }
 
     toast.success(t("auth.otpSent"));
+    setWait(RESEND_S);
     setStep("confirm");
   }
 
@@ -97,6 +109,8 @@ export default function ForgotPasswordPage() {
       return;
     }
 
+    // Changé depuis le compte : le serveur a fermé toutes les sessions, celle-ci aussi.
+    await authClient.signOut().catch(() => undefined);
     toast.success("Mot de passe mis à jour. Connecte-toi avec le nouveau mot de passe.");
     router.push(`/auth/login?identifier=${encodeURIComponent(identifier.trim())}`);
   }
@@ -177,9 +191,14 @@ export default function ForgotPasswordPage() {
             type="button"
             variant="outline"
             className="h-10 w-full"
-            onClick={() => setStep("request")}
+            disabled={busy || wait > 0}
+            onClick={() => void requestOtp()}
           >
             {t("auth.resendOtp")}
+            {wait > 0 ? ` (${wait} s)` : ""}
+          </Button>
+          <Button type="button" variant="ghost" className="h-10 w-full" onClick={() => setStep("request")}>
+            {t("auth.changeIdentifier")}
           </Button>
         </form>
       )}

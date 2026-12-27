@@ -41,6 +41,22 @@ type Restriction = {
   createdBy: string | null;
 };
 
+type Contacts = { email: string | null; phone: string | null };
+
+/** PIN et coordonnées changés en moins de 48 h : la deuxième demande attend ici. */
+type Review = {
+  id: string;
+  kind: "pin" | "contact";
+  userId: string;
+  name: string;
+  before: Contacts;
+  after: Contacts;
+  accountSince: string;
+  requestedAt: string;
+};
+
+const contactLine = ({ email, phone }: Contacts) => [phone, email].filter(Boolean).join(" · ") || "inconnues";
+
 export default function AdminSecurityPage() {
   const { data: session } = authClient.useSession();
   const [allowed, setAllowed] = useState<boolean | null>(null);
@@ -48,6 +64,7 @@ export default function AdminSecurityPage() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [events, setEvents] = useState<SecurityEvent[]>([]);
   const [restrictions, setRestrictions] = useState<Restriction[]>([]);
+  const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [form, setForm] = useState({
@@ -63,6 +80,7 @@ export default function AdminSecurityPage() {
       summary?: Summary;
       events?: SecurityEvent[];
       restrictions?: Restriction[];
+      reviews?: Review[];
       error?: string;
     }>(`/api/admin/security?hours=${nextHours}`);
     if (res.status === 403) {
@@ -78,6 +96,7 @@ export default function AdminSecurityPage() {
     setSummary(data?.summary ?? null);
     setEvents(data?.events ?? []);
     setRestrictions(data?.restrictions ?? []);
+    setReviews(data?.reviews ?? []);
   }
 
   useEffect(() => {
@@ -97,6 +116,28 @@ export default function AdminSecurityPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload on session / hours only
   }, [session?.user?.id, hours]);
+
+  async function decide(review: Review, approve: boolean) {
+    const what = review.kind === "pin" ? "le nouveau code PIN" : "les nouvelles coordonnées";
+    const ok = await confirm({
+      title: approve ? `Valider ${what} ?` : `Refuser ${what} ?`,
+      description: approve
+        ? `As-tu joint ${review.name} avec ses anciennes coordonnées (${contactLine(review.before)}) ? Un voleur a accès aux nouvelles.`
+        : `Rien ne change sur le compte de ${review.name}.`,
+      confirmLabel: approve ? "Valider" : "Refuser",
+    });
+    if (!ok) return;
+    setBusyId(review.id);
+    const { res, data } = await fetchJson<{ error?: string }>("/api/admin/security", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "review", reviewId: review.id, approve }),
+    });
+    setBusyId(null);
+    if (res.ok) toast.success(approve ? "Demande validée" : "Demande refusée");
+    else toast.error(data?.error ?? "Décision impossible");
+    void load();
+  }
 
   async function lift(id: string) {
     const ok = await confirm({
@@ -237,6 +278,48 @@ export default function AdminSecurityPage() {
           </select>
         </label>
       </div>
+
+      <h2 className="mt-6 font-heading text-sm font-bold">Demandes à valider</h2>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Code PIN et coordonnées changés en moins de 48 heures. Joins le titulaire avant de valider.
+      </p>
+      {reviews.length === 0 ? (
+        <p className="mt-2 text-xs text-muted-foreground">Aucune demande.</p>
+      ) : (
+        <ul className="mt-2 space-y-2">
+          {reviews.map((review) => (
+            <li key={review.id} className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3">
+              <p className="text-sm font-semibold">
+                {review.name} · {review.kind === "pin" ? "nouveau code PIN" : "nouvelles coordonnées"}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Anciennes coordonnées : {contactLine(review.before)}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {review.kind === "pin" ? "Coordonnées actuelles" : "Coordonnées demandées"} :{" "}
+                {contactLine(review.after)}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Demandé le {new Date(review.requestedAt).toLocaleString("fr-FR")} · compte ouvert le{" "}
+                {new Date(review.accountSince).toLocaleDateString("fr-FR")}
+              </p>
+              <div className="mt-2 flex gap-2">
+                <Button size="sm" disabled={busyId === review.id} onClick={() => void decide(review, true)}>
+                  Valider
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busyId === review.id}
+                  onClick={() => void decide(review, false)}
+                >
+                  Refuser
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
         {[

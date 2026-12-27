@@ -1,10 +1,12 @@
 /**
- * Garde des routes d'argent. Sans PIN créé, rien ne change. Avec un PIN, la
- * demande doit porter `X-Payment-Challenge` et `X-Wallet-Pin`.
+ * Garde des routes d'argent. Avec un PIN, la demande doit porter
+ * `X-Payment-Challenge` et `X-Wallet-Pin`. Sans PIN créé, rien ne change, sauf
+ * pour le panier (`pinRequired`) : il faut d'abord le créer.
  */
 import { NextResponse } from "next/server";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { deviceHashFrom, isRevoked, trustDevice } from "@/lib/security/wallet-pin/device";
 import { operationOf, type OperationKey } from "@/lib/security/wallet-pin/operations";
 import { blockedReason, findPin, verifyPin } from "@/lib/security/wallet-pin/pin";
@@ -131,7 +133,18 @@ export function withWalletPin<Args extends unknown[], R extends Response | undef
     const hasPin = await withDbRetry(() =>
       prisma.financialPin.findUnique({ where: { userId }, select: { userId: true } }),
     );
-    if (!hasPin) return handler(req, ...args);
+    if (!hasPin) {
+      if (!keys.some((name) => operationOf(name).pinRequired)) return handler(req, ...args);
+      return (
+        (await refusePendingPasswordChange(userId)) ??
+        walletPinResponse(
+          refused(
+            "PIN_SETUP_REQUIRED",
+            "Créez votre code PIN pour payer (mettez l'application à jour, ou passez par le site)",
+          ),
+        )
+      );
+    }
 
     const body = ((await req.clone().json().catch(() => null)) ?? {}) as Record<string, any>;
     const key = keys.find((name) => operationOf(name).applies?.(body) ?? true);

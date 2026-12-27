@@ -6,6 +6,7 @@
  *     node --import tsx scripts/test-order-privacy-api.ts
  */
 import assert from "node:assert/strict";
+import { paidPath, payCart } from "./pay-cart";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3100";
 const dbName = (() => {
@@ -73,6 +74,11 @@ async function main() {
     const wallet = { currency: "USD", balanceCents: cents, usdCents: cents, buyerUsdCents: cents };
     await prisma.wallet.upsert({ where: { userId: user.id }, create: { userId: user.id, ...wallet }, update: wallet });
     const call = async (method: string, path: string, body?: unknown) => {
+      if (paidPath(method, path)) {
+        const paid = await payCart(BASE, { cookie }, user.id, body as object, path);
+        assert.ok(paid.status < 300, `${path} : ${paid.status} ${paid.data?.error ?? ""}`);
+        return paid.data;
+      }
       const response = await fetch(`${BASE}${path}`, {
         method,
         headers: { cookie, origin: BASE, ...(body ? { "content-type": "application/json" } : {}) },
