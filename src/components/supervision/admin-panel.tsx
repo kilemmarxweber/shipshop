@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackLevel } from "@/components/back-nav-context";
 import { useCallback, useEffect, useState } from "react";
 import { fetchJson } from "@/lib/fetch-json";
 import { button, card, Chips, field, primary, when } from "@/components/supervision/ui";
@@ -146,6 +147,7 @@ function Block({ title, empty, children }: { title: string; empty: boolean; chil
 }
 
 function Dossier({ id, onBack }: { id: string; onBack: () => void }) {
+  useBackLevel(true, onBack);
   const view = useView(`view=dossier&id=${encodeURIComponent(id)}`);
   const [status, setStatus] = useState("");
   const [note, setNote] = useState("");

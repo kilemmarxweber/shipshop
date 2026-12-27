@@ -248,7 +248,7 @@ function ManageCourier({
       run: async () => {
         const { ongoing } = await partnersApi.courierAction(partnerId, id, "remove_from_partner");
         // Cette fiche n'est plus accessible au partenaire.
-        backNav?.goBack(`/partner/${partnerId}`);
+        backNav?.leave(`/partner/${partnerId}`);
         return ongoing > 0
           ? `Livreur retiré · ${ongoing} course(s) en cours conservée(s)`
           : "Livreur retiré du partenaire";

@@ -1,6 +1,7 @@
 "use client";
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { OverlayPopup, OverlayRoot } from "@/components/nav/overlay-back";
 import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
 
@@ -23,9 +24,9 @@ export function FullScreen({
   children: ReactNode;
 }) {
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={(next) => !next && onClose()}>
+    <OverlayRoot open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Popup
+        <OverlayPopup
           aria-label={label}
           className={cn(
             "fixed inset-0 z-[70] flex flex-col overflow-x-hidden overflow-y-auto bg-background px-6 pt-[calc(env(safe-area-inset-top,0px)+1.5rem)] pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] text-foreground outline-none duration-200 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
@@ -33,8 +34,8 @@ export function FullScreen({
           )}
         >
           {children}
-        </DialogPrimitive.Popup>
+        </OverlayPopup>
       </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
+    </OverlayRoot>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { BackButton } from "@/components/back-button";
-import { usePageBack } from "@/components/back-nav-context";
+import { useBackNav, useLeaveGuard, usePageBack } from "@/components/back-nav-context";
 import { useI18n, type MessagePath } from "@/components/i18n-provider";
 import { EMPTY_ADDRESS, type AddressState } from "@/components/kinshasa-address-form";
 import { MediaUploader, type MediaUploaderHandle } from "@/components/media-uploader";
@@ -118,6 +118,7 @@ const CTA =
 
 function PublishInner() {
   const router = useRouter();
+  const nav = useBackNav();
   const searchParams = useSearchParams();
   const { t } = useI18n();
   const appConfig = useAppConfig();
@@ -176,7 +177,11 @@ function PublishInner() {
 
   usePageBack({
     onBack: step > 1 ? () => setStep((s) => s - 1) : undefined,
-    fallbackHref: "/",
+    fallbackHref: mode ? "/publish" : "/",
+  });
+  useLeaveGuard({
+    dirty: Boolean(images.length || title.trim() || price || description.trim()),
+    busy: loading,
   });
 
   useEffect(() => {
@@ -477,7 +482,8 @@ function PublishInner() {
       <BackButton
         inline
         fixed={false}
-        onBack={() => (step > 1 ? setStep(step - 1) : router.push("/publish"))}
+        onBack={step > 1 ? () => setStep(step - 1) : undefined}
+        fallbackHref="/publish"
       />
       <div className="mt-1 mb-4 flex gap-1.5">
         {[1, 2, 3].map((s) => (
@@ -510,7 +516,7 @@ function PublishInner() {
             busy={mediaBusy}
             hasSound={hasMontageSound}
             uploader={uploaderRef}
-            onBack={() => router.push("/publish")}
+            onBack={() => nav?.goBack("/publish")}
             onMontage={() => {
               if (images.length === 0 || mediaBusy) {
                 toast.message(t("montage.needMedia"));

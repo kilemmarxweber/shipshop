@@ -1,11 +1,11 @@
 "use client";
 
 import { BackButton } from "@/components/back-button";
-import { BackNavProvider } from "@/components/back-nav-context";
 import { FoxEmoji } from "@/components/fox-emoji";
 import { FoxScrollAdOverlay } from "@/components/fox-scroll-ad-overlay";
 import { useI18n } from "@/components/i18n-provider";
 import { NewListingFlash } from "@/components/new-listing-flash";
+import { SwipeBack } from "@/components/nav/swipe-back";
 import { NotificationsBell } from "@/components/notifications-bell";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { useInboxUnread } from "@/hooks/use-inbox-unread";
@@ -297,7 +297,6 @@ export function AppShell({
 
   return (
     <TopBarContext.Provider value={{ brand: brand(true), actions }}>
-    <BackNavProvider>
       <div className="app-viewport">
         <div className={cn("app-shell", liveRoom && "app-shell-live")}>
           <PullToRefresh>
@@ -459,7 +458,12 @@ export function AppShell({
           </PullToRefresh>
         </div>
       </div>
-    </BackNavProvider>
+      {/* L'assistant a sa propre flèche Retour : ce n'est pas un onglet. */}
+      <SwipeBack
+        atRoot={
+          (hideBackOn.has(pathname) && pathname !== "/ai-chat") || pathname.startsWith("/studio")
+        }
+      />
     </TopBarContext.Provider>
   );
 }

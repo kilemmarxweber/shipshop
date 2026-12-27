@@ -1,7 +1,7 @@
 "use client";
 
 import { AppearanceSettings } from "@/components/appearance-settings";
-import { usePageBack } from "@/components/back-nav-context";
+import { useBackLevel, usePageBack } from "@/components/back-nav-context";
 import { EventTicketSettings } from "@/components/event-ticket-settings";
 import { AccountBadges } from "@/components/growth/account-badges";
 import { useI18n } from "@/components/i18n-provider";
@@ -142,6 +142,7 @@ function DeleteAccountCard() {
 
 function AccountSection({ summary }: { summary: AccountSummary }) {
   const [zoom, setZoom] = useState(false);
+  useBackLevel(zoom, () => setZoom(false));
   const user = summary.user;
   const name = user?.name || "Utilisateur";
   const { email, phone } = accountContact(summary);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftLevel } from "@/components/back-nav-context";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -61,6 +62,7 @@ export default function MessagingSettingsPage() {
   const [testingSend, setTestingSend] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editTpl, setEditTpl] = useState<Template | null>(null);
+  const closeTemplate = useDraftLevel(editTpl, () => setEditTpl(null), busy);
   const [denied, setDenied] = useState(false);
 
   async function load() {
@@ -613,7 +615,7 @@ export default function MessagingSettingsPage() {
               <Button
                 variant="secondary"
                 className="flex-1"
-                onClick={() => setEditTpl(null)}
+                onClick={closeTemplate}
               >
                 Annuler
               </Button>

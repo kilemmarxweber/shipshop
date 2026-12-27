@@ -1,5 +1,6 @@
 "use client";
 
+import { useChanged, useLeaveGuard } from "@/components/back-nav-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fetchJson } from "@/lib/fetch-json";
@@ -153,6 +154,12 @@ export function EventTicketSettings() {
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
   const [types, setTypes] = useState<TicketType[]>([emptyType()]);
+  const [saves, setSaves] = useState(0);
+  const changed = useChanged(
+    [title, description, imageUrl, venue, city, currency, fxCdf, feeMode, feePct, feeFlat, startsAt, endsAt, types],
+    `${selectedId}:${saves}`,
+  );
+  useLeaveGuard({ dirty: selectedId !== null && changed, busy });
 
   const load = useCallback(async () => {
     const [{ data: ev }, { data: rf }] = await Promise.all([
@@ -320,6 +327,7 @@ export function EventTicketSettings() {
     }
     toast.success("Événement enregistré");
     fill(data.event);
+    setSaves((count) => count + 1);
     await load();
   }
 

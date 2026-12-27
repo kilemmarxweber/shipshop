@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackLevel, useLeaveGuard } from "@/components/back-nav-context";
 import { Bike, QrCode } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
@@ -28,6 +29,8 @@ export function ShipmentCard({ shipment, onChanged }: { shipment: OrderShipment;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState<Step>("main");
+  useBackLevel(step !== "main", () => setStep("main"), { busy });
+  useLeaveGuard({ busy });
   const [note, setNote] = useState("");
   /** Solde insuffisant : de quoi recharger, puis refaire le même paiement. */
   const [funds, setFunds] = useState<{ needed: number; balance: number; currency: string; retry: () => void } | null>(null);

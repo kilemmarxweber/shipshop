@@ -1,7 +1,7 @@
 "use client";
 
 import { AuthInline } from "@/components/auth-inline";
-import { usePageBack } from "@/components/back-nav-context";
+import { useDraftLevel, usePageBack } from "@/components/back-nav-context";
 import { CurrencyPicker } from "@/components/currency-picker";
 import { FeedSoundtrackPlayer } from "@/components/feed-soundtrack-player";
 import { soundOf } from "@/lib/video-mix/client";
@@ -134,6 +134,7 @@ function ProductInner() {
   useEffect(() => () => setLoading(null), []);
   const [manageBusy, setManageBusy] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
+  const closeEditing = useDraftLevel(editing, () => setEditing(null));
   const [showTopUp, setShowTopUp] = useState(false);
   // Achat en cours ou recharge ouverte : ce qu'on écoutait s'arrête, puis reprend.
   useSilenceWhile(loading === "buy" || showTopUp);
@@ -1123,7 +1124,7 @@ function ProductInner() {
               <Button
                 variant="secondary"
                 className="flex-1"
-                onClick={() => setEditing(null)}
+                onClick={closeEditing}
               >
                 {t("product.cancel")}
               </Button>

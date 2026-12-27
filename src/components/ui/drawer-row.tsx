@@ -1,5 +1,6 @@
 "use client";
 
+import { useLeaveGuard } from "@/components/back-nav-context";
 import { cn } from "@/lib/utils";
 import { ChevronDown, CircleAlert, type LucideIcon } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
@@ -107,6 +108,7 @@ export function DrawerActions({
   label: string;
   onCancel: () => void;
 }) {
+  useLeaveGuard({ dirty, busy: saving });
   const button =
     "min-h-[46px] cursor-pointer rounded-xl px-3 text-sm font-extrabold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-45";
   return (

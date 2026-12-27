@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftLevel } from "@/components/back-nav-context";
 import { PageLoader } from "@/components/page-loader";
 import { PhoneField } from "@/components/phone-field";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -182,6 +183,7 @@ export default function AdminUsersPage() {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<EditDraft | null>(null);
+  const closeEditing = useDraftLevel(editing, () => setEditing(null), busy);
   const { confirm, ConfirmDialog } = useConfirmDialog();
   const { prompt, PromptDialog } = usePromptDialog();
   const requestId = useRef(0);
@@ -958,7 +960,7 @@ export default function AdminUsersPage() {
               </div>
             </div>
             <div className="mt-4 flex gap-2">
-              <Button variant="secondary" className="flex-1" onClick={() => setEditing(null)}>
+              <Button variant="secondary" className="flex-1" onClick={closeEditing}>
                 Annuler
               </Button>
               <Button

@@ -1,6 +1,7 @@
 "use client";
 
 /** Parcours du code PIN : preuve du titulaire, code actuel, nouveau code, confirmation. */
+import { useLeaveGuard } from "@/components/back-nav-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PIN_LENGTH, PinPad } from "@/components/wallet/pin-pad";
@@ -96,6 +97,7 @@ export function PinFlow({
   const [again, setAgain] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useLeaveGuard({ busy });
   const [wait, setWait] = useState(0);
   const [sentTo, setSentTo] = useState<string | null>(null);
 

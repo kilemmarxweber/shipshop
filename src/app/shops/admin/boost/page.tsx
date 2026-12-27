@@ -6,7 +6,7 @@ import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { formatMoney } from "@/lib/utils";
 import { PageLoader } from "@/components/page-loader";
-import { usePageBack } from "@/components/back-nav-context";
+import { useLeaveGuard, usePageBack } from "@/components/back-nav-context";
 
 type Config = Record<string, number | boolean>;
 
@@ -157,6 +157,7 @@ export default function BoostAdminPage() {
         : [],
     [draft, data],
   );
+  useLeaveGuard({ dirty: changed.length > 0, busy: saving });
 
   async function save() {
     if (!changed.length) return;

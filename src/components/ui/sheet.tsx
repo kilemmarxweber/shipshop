@@ -2,13 +2,14 @@
 
 import * as React from "react"
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog"
+import { OverlayPopup, OverlayRoot, type OverlayRootProps } from "@/components/nav/overlay-back"
 import { cn } from "@/lib/utils"
 
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
-function Sheet({ ...props }: SheetPrimitive.Root.Props) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+function Sheet({ ...props }: OverlayRootProps) {
+  return <OverlayRoot {...props} />
 }
 
 function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
@@ -49,7 +50,7 @@ function SheetContent({
   return (
     <SheetPortal>
       <SheetOverlay />
-      <SheetPrimitive.Popup
+      <OverlayPopup
         data-slot="sheet-content"
         data-side={side}
         className={cn(
@@ -76,7 +77,7 @@ function SheetContent({
             <span className="sr-only">Close</span>
           </SheetPrimitive.Close>
         )}
-      </SheetPrimitive.Popup>
+      </OverlayPopup>
     </SheetPortal>
   )
 }

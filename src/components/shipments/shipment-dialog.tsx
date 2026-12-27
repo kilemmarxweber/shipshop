@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackLevel } from "@/components/back-nav-context";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Field, controlClass, dialogClass } from "@/components/admin-transport/shared";
@@ -22,6 +23,7 @@ type Panel = "weigh" | "late" | "problem" | "refund" | null;
 export function ShipmentDialog({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
   const { shipment, failed, busy, error, setError, load, run: send } = useShipment(id, onChanged);
   const [panel, setPanel] = useState<Panel>(null);
+  useBackLevel(panel !== null, () => setPanel(null), { busy });
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
   const [labelOrder, setLabelOrder] = useState<ParcelLabelOrder | null>(null);

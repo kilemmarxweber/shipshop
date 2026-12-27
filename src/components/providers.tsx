@@ -1,5 +1,7 @@
 "use client";
 
+import { BackNavProvider } from "@/components/back-nav-context";
+import { ConfirmHost } from "@/components/confirm-host";
 import { I18nProvider } from "@/components/i18n-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { UserPrefsSync } from "@/components/user-prefs-sync";
@@ -24,12 +26,16 @@ export function Providers({
       disableTransitionOnChange
     >
       <I18nProvider initialLocale={initialLocale}>
-        <UserPrefsSync />
-        <LiveNotificationListener />
-        {children}
-        <WelcomeHost />
-        <PinPromptHost />
-        <Toaster position="top-center" richColors />
+        {/* Retour commun : couvre aussi les fenêtres posées à la racine. */}
+        <BackNavProvider>
+          <UserPrefsSync />
+          <LiveNotificationListener />
+          {children}
+          <WelcomeHost />
+          <PinPromptHost />
+          <ConfirmHost />
+          <Toaster position="top-center" richColors />
+        </BackNavProvider>
       </I18nProvider>
     </ThemeProvider>
   );

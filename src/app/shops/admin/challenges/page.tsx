@@ -1,6 +1,6 @@
 "use client";
 
-import { usePageBack } from "@/components/back-nav-context";
+import { useBackLevel, useChanged, useLeaveGuard, usePageBack } from "@/components/back-nav-context";
 import { PageLoader } from "@/components/page-loader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -269,6 +269,9 @@ export default function ChallengesAdminPage() {
   const [challengesEnabled, setChallengesEnabled] = useState(false);
   const [report, setReport] = useState<ChallengeQualityReport | null>(null);
   const [reportBusy, setReportBusy] = useState(false);
+  useBackLevel(Boolean(report), () => setReport(null));
+  const changed = useChanged([title, body, category, city, hours, focus, product, teaser, spotlight], editingId ?? "new");
+  useLeaveGuard({ dirty: changed, busy: busy || uploading });
 
   async function syncSurface() {
     await refreshGrowthSurface();

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftLevel } from "@/components/back-nav-context";
 import { CurrencyPicker } from "@/components/currency-picker";
 import { MediaUploader } from "@/components/media-uploader";
 import { ProductMeasuresFields } from "@/components/product-measures-fields";
@@ -76,6 +77,7 @@ function SellerProductsInner() {
   const tab: Tab = wanted && Object.hasOwn(STATUS_LABEL, wanted) ? (wanted as Tab) : "all";
   const [editing, setEditing] = useState<Product | null>(null);
   const [busy, setBusy] = useState(false);
+  const closeEditing = useDraftLevel(editing, () => setEditing(null), busy);
   const [republishOpen, setRepublishOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const { confirm, ConfirmDialog } = useConfirmDialog();
@@ -630,7 +632,7 @@ function SellerProductsInner() {
               <Button
                 variant="secondary"
                 className="flex-1"
-                onClick={() => setEditing(null)}
+                onClick={closeEditing}
               >
                 Annuler
               </Button>

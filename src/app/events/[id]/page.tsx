@@ -1,7 +1,7 @@
 "use client";
 
 import { AuthInline } from "@/components/auth-inline";
-import { usePageBack } from "@/components/back-nav-context";
+import { useLeaveGuard, usePageBack } from "@/components/back-nav-context";
 import { useI18n } from "@/components/i18n-provider";
 import { PageLoader } from "@/components/page-loader";
 import { Button } from "@/components/ui/button";
@@ -57,6 +57,7 @@ export default function EventPage() {
   const [busy, setBusy] = useState(false);
 
   usePageBack({ fallbackHref: "/discover" });
+  useLeaveGuard({ busy });
 
   useEffect(() => {
     fetchJson<{ event?: EventDetail; error?: string }>(`/api/events/${id}`)

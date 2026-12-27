@@ -1,6 +1,6 @@
 "use client";
 
-import { useBackNav } from "@/components/back-nav-context";
+import { useBackNav, useLeaveGuard } from "@/components/back-nav-context";
 import { useI18n } from "@/components/i18n-provider";
 import { PhoneField } from "@/components/phone-field";
 import {
@@ -81,8 +81,18 @@ export function EditProfileForm({
           ? `Vendeur : ${sellerMin} ans minimum. Les autres ne la voient pas.`
           : "Sert aux règles d’âge. Les autres ne la voient pas.";
 
+  useLeaveGuard({
+    dirty:
+      name !== (user?.name ?? "") ||
+      email !== (user && !isPhoneBackedEmail(user.email) ? user.email : "") ||
+      phone !== (user?.phone ?? "") ||
+      image !== (user?.image ?? null) ||
+      birth !== savedBirth,
+    busy: saving || uploading,
+  });
+
   function leave() {
-    if (nav) nav.goBack("/profile/settings/account");
+    if (nav) nav.leave("/profile/settings/account");
     else router.push("/profile/settings/account");
   }
 
