@@ -19,7 +19,9 @@ import { SettlementLines } from "@/components/settlement-lines";
 import { authClient } from "@/lib/auth-client";
 import type { Settlement } from "@/lib/settlement";
 import { fetchJson } from "@/lib/fetch-json";
-import { ISSUE_TYPE_LABELS, qrImageUrl } from "@/lib/handover";
+import { ISSUE_PHOTOS_MAX, ISSUE_TYPE_LABELS, qrImageUrl } from "@/lib/handover";
+import type { IssueReturn } from "@/lib/issue-return";
+import type { LossView } from "@/lib/loss-view";
 import { formatEstimate, type WeightEstimate } from "@/lib/product-measures";
 import type { OrderShipment } from "@/lib/shipments/client";
 import { SHIPPED } from "@/lib/shipments/rules";
@@ -31,9 +33,14 @@ import {
 } from "@/lib/order-events";
 import { usePageBack } from "@/components/back-nav-context";
 import { useI18n } from "@/components/i18n-provider";
+import { LossCard } from "@/components/loss-card";
 import { PageLoader } from "@/components/page-loader";
-import { handoverState, orderRefreshMs, qrStillNeeded } from "@/lib/order-live";
-import { isTransitStepActive, orderStatusLabel } from "@/lib/order-status-label";
+import { PhotoInput, PhotoRow } from "@/components/photo-input";
+import { IssueRun, type OpenRun } from "@/components/orders/issue-run";
+import { handoverState, orderRefreshMs, othersToHandOver, qrStillNeeded } from "@/lib/order-live";
+import { ISSUE_STATUS_LABELS } from "@/lib/delivery/event-note";
+import { isTransitStepActive, orderStatusLabel, orderStepLabel } from "@/lib/order-status-label";
+import { statusWord } from "@/lib/status-words";
 import { ShopHoursNotice } from "@/components/shop-hours-notice";
 import type { ShopHoursFields } from "@/lib/shop-hours";
 import { Button } from "@/components/ui/button";
@@ -52,6 +59,8 @@ type OrderIssue = {
   status: string;
   conversationId: string | null;
   createdAt: string;
+  photos?: string[];
+  returnState?: IssueReturn;
 };
 
 type OrderDetail = {
@@ -89,6 +98,8 @@ type OrderDetail = {
     lng?: number;
   } & ShopHoursFields;
   courierPickedUpAt?: string | null;
+  deliveryStage?: string | null;
+  courierId?: string | null;
   courier: {
     id: string;
     name: string;
@@ -135,6 +146,8 @@ type OrderDetail = {
     dueDeadline: string | null;
     refundedAt: string | null;
   } | null;
+  /** Colis déclaré perdu ou abîmé par la société de livraison. */
+  loss?: LossView | null;
   /** Colis pour une autre ville : remplace le livreur et le QR. */
   shipment?: OrderShipment | null;
   buyerId?: string;
@@ -155,10 +168,12 @@ function OrderInner() {
   const router = useRouter();
   const { t } = useI18n();
   const { data: session } = authClient.useSession();
+  const [issueRun, setIssueRun] = useState<OpenRun>(null);
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [busy, setBusy] = useState(false);
   const [issueType, setIssueType] = useState("WRONG_SIZE");
   const [issueDesc, setIssueDesc] = useState("");
+  const [issuePhotos, setIssuePhotos] = useState<string[]>([]);
   const [showIssue, setShowIssue] = useState(false);
 
   usePageBack({ fallbackHref: "/orders" });
@@ -240,7 +255,9 @@ function OrderInner() {
   // après le scan, et dès que l'onglet redevient visible.
   const parcel = order?.handover?.orders.length ? order.handover.orders : order ? [order] : [];
   const refreshMs = orderRefreshMs(parcel);
-  const needsQr = qrStillNeeded(parcel);
+  // Cet article est remis : son QR part, même si d'autres du panier attendent.
+  const needsQr = order ? qrStillNeeded([order]) : false;
+  const othersWaiting = order ? othersToHandOver(order.id, order.handover?.orders ?? []) : 0;
 
   useEffect(() => {
     if (!session || !refreshMs) return;
@@ -306,7 +323,7 @@ function OrderInner() {
     }>(`/api/orders/${id}/issues`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: issueType, description: issueDesc }),
+      body: JSON.stringify({ type: issueType, description: issueDesc, photos: issuePhotos }),
     });
     setBusy(false);
     if (!res.ok) {
@@ -316,6 +333,7 @@ function OrderInner() {
     toast.success("Signalement urgent envoyé au vendeur");
     setShowIssue(false);
     setIssueDesc("");
+    setIssuePhotos([]);
     if (data?.conversationId) {
       router.push(`/messages/${data.conversationId}`);
       return;
@@ -349,6 +367,8 @@ function OrderInner() {
   const { shipment } = order;
   const canRefund =
     REFUNDABLE.has(order.status) &&
+    // Colis perdu : remplacé ou remboursé sans que le client le demande.
+    !order.loss &&
     !handedOver &&
     !awaitingConfirm &&
     // Colis en route : le serveur refuse l'annulation.
@@ -378,11 +398,7 @@ function OrderInner() {
             ? t("buy.sellerPaid")
             : awaitingConfirm
               ? orderStatusLabel(t, "AWAITING_CONFIRM")
-              : isTransitStepActive(order)
-              ? order.fulfillmentType === "PICKUP"
-                ? t("buy.readyPickup")
-                : t("buy.onTheWay")
-              : t("buy.held")}
+              : orderStepLabel(t, order)}
         </p>
       </div>
       {order.supportRefund && (
@@ -513,6 +529,8 @@ function OrderInner() {
         </div>
       </div>
 
+      {order.loss ? <LossCard loss={order.loss} side={isBuyer ? "BUYER" : "SHOP"} /> : null}
+
       {receiptAvailable(order) && (
         <OrderReceiptButton order={order} className="mt-4" />
       )}
@@ -546,12 +564,13 @@ function OrderInner() {
         </div>
       )}
 
-      {order.pickupReceipt && !shipment && (
+      {/* Annulé, remboursé, perdu : plus rien à scanner, pas de carte vide. */}
+      {order.pickupReceipt && !shipment && (needsQr || awaitingConfirm || handedOver) && (
         <div className="mt-4 rounded-2xl border border-primary/30 bg-gradient-to-b from-primary/15 to-[#13131a] p-5 text-center">
           <div className="mb-2 flex items-center justify-center gap-2 text-primary">
             <QrCode className="size-4" />
             <p className="text-xs font-bold tracking-wide uppercase">
-              QR de cet article
+              {needsQr ? "QR de cet article" : "Remise de cet article"}
             </p>
           </div>
           <p className={cn("mb-4 text-[11px] text-muted-foreground", !needsQr && "hidden")}>
@@ -621,6 +640,16 @@ function OrderInner() {
               Ouvrir le QR plein écran
             </Link>
           ) : null}
+          {isBuyer && !needsQr && othersWaiting > 0 && order.handover ? (
+            <Link
+              href={`/orders/ticket/${order.handover.id}`}
+              className="mt-4 inline-flex min-h-11 items-center text-xs font-bold text-primary"
+            >
+              {othersWaiting > 1
+                ? `Encore ${othersWaiting} articles à remettre : voir leur QR`
+                : "Encore 1 article à remettre : voir son QR"}
+            </Link>
+          ) : null}
           {order.handover && order.handover.orders.length > 0 ? (
             <ul className="mt-4 space-y-2 text-left">
               {order.handover.orders.map((item) => {
@@ -657,14 +686,32 @@ function OrderInner() {
         <div className="mt-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
           <p className="flex items-center gap-2 text-sm font-bold text-amber-400">
             <AlertTriangle className="size-4" />
-            Signalement {ISSUE_TYPE_LABELS[openIssue.type] ?? openIssue.type}
+            Signalement : {statusWord("issue", openIssue.type)}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             {openIssue.description}
           </p>
-          <p className="mt-2 text-[11px] font-semibold text-amber-300">
-            Statut : {openIssue.status}
+          <PhotoRow photos={openIssue.photos} />
+          <p className={`mt-2 text-[11px] font-semibold text-amber-300 ${issueRun ? "hidden" : ""}`}>
+            Statut :{" "}
+            {openIssue.returnState === "AUTHORIZED"
+              ? isBuyer
+                ? `Retour accepté. Rapportez l’article à ${order.shop.name}, dans son état d’origine, ou faites venir un livreur : la boutique confirmera l’avoir reçu.`
+                : "Retour accepté : l’article doit revenir à la boutique"
+              : openIssue.returnState === "RECEIVED" && openIssue.status !== "CHANGE_CONFIRMED"
+                ? "Article rendu, reçu par la boutique"
+                : (ISSUE_STATUS_LABELS[openIssue.status] ?? "En cours")}
           </p>
+          {isBuyer && openIssue.status !== "CHANGE_CONFIRMED" ? (
+            <IssueRun
+              orderId={order.id}
+              issueId={openIssue.id}
+              viewer="BUYER"
+              onRun={setIssueRun}
+              returnState={openIssue.returnState}
+              onReturnState={() => void load()}
+            />
+          ) : null}
           {openIssue.conversationId && (
             <Link
               href={`/messages/${openIssue.conversationId}`}
@@ -680,7 +727,7 @@ function OrderInner() {
       {(order.fulfillmentType !== "DELIVERY" || order.status === "PENDING") && (
       <div className="mt-6">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="font-heading text-sm font-bold">Timeline</h2>
+          <h2 className="font-heading text-sm font-bold">Parcours du colis</h2>
           {liveTracking && liveEtaText && (
             <span className="rounded-full bg-trust/15 px-2.5 py-0.5 text-[10px] font-semibold text-trust">
               ETA estimée · {liveEtaText}
@@ -794,6 +841,17 @@ function OrderInner() {
                 placeholder="Ex. taille M trop petite, je veux du L…"
                 className="min-h-24 bg-surface-2"
               />
+              <PhotoInput
+                max={ISSUE_PHOTOS_MAX}
+                photos={issuePhotos}
+                onChange={setIssuePhotos}
+                label="Ajouter des photos (facultatif)"
+              />
+              <p className="text-xs text-muted-foreground">
+                Gardez l&apos;article dans son état d&apos;origine et ne le renvoyez pas avant l&apos;accord de la boutique :
+                c&apos;est elle qui vous propose de le rapporter ou non. Si vous faites venir un livreur, chaque trajet est à
+                vos frais.
+              </p>
               <div className="flex gap-2">
                 <Button
                   variant="ghost"

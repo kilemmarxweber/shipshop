@@ -292,29 +292,3 @@ export function courierDistanceKm(
 ) {
   return Math.round(haversineKm(courierLat, courierLng, destLat, destLng) * 10) / 10;
 }
-
-export function formatCourierAssignNote(
-  courier: { name: string; address?: string | null },
-  eta: {
-    distanceKm: number;
-    etaText?: string;
-    etaMinutes?: number;
-    viaShop?: boolean;
-    pickupKm?: number;
-  },
-  reason?: string,
-) {
-  const addr = courier.address?.trim();
-  const etaPart =
-    eta.etaText ??
-    (eta.etaMinutes != null ? `~${eta.etaMinutes} min` : null);
-  return [
-    `Livreur auto: ${courier.name}`,
-    addr ? `base ${addr}` : null,
-    eta.pickupKm != null ? `${eta.pickupKm} km de la boutique` : `${eta.distanceKm} km`,
-    etaPart ? `ETA ${etaPart}` : null,
-    reason ? `(${reason})` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}

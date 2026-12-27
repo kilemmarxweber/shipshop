@@ -9,6 +9,7 @@ import { PageLoader } from "@/components/page-loader";
 import { usePageBack } from "@/components/back-nav-context";
 import { AccountBadges, type BadgeRow } from "@/components/growth/account-badges";
 import { GoLiveCard } from "@/components/live/go-live-card";
+import { statusWord } from "@/lib/status-words";
 
 type Me = {
   badges: BadgeRow[];
@@ -77,7 +78,7 @@ export default function CreatorStudioPage() {
             {gifts.map((g) => (
               <li key={g.id} className="flex justify-between">
                 <span>
-                  {g.from.name} · {g.kind}
+                  {g.from.name} · {statusWord("gift", g.kind)}
                 </span>
                 <span className="text-trust">{formatMoney(g.amountCents)}</span>
               </li>

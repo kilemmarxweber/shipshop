@@ -3,6 +3,8 @@ import {
   getPlatformFeeSettings,
   minCashMoveLabel,
 } from "@/lib/platform-fees";
+import { prisma, withDbRetry } from "@/lib/prisma";
+import { managedShopsWhere } from "@/lib/shop-access";
 
 /**
  * Base de connaissances de l'assistant : ce que l'app ShipShop fait vraiment.
@@ -25,7 +27,8 @@ export type FeeFacts = {
   withdrawPct: number;
   externalPct: number;
   internalPct: number;
-  salePct: number;
+  /** Commission sur les ventes : vendeurs seulement, `null` pour un client. */
+  salePct: number | null;
 };
 
 const route = (id: string, title: string, href: string, subtitle?: string) =>
@@ -146,7 +149,11 @@ export const TOPICS: KnowledgeTopic[] = [
       "1. Crée ta boutique depuis Publier.\n" +
       "2. Ajoute tes produits (photos, vidéo, prix, stock).\n" +
       "3. Vérifie ton identité (KYC) pour obtenir le badge Boutique vérifiée : plus de confiance, plus de ventes.\n" +
-      `Le client paie d’abord ; tu es crédité à la confirmation de réception (commission ${fees.salePct} % par vente). Tes gains arrivent dans Ventes et se retirent sans frais.`,
+      `Le client paie d’abord ; tu es crédité à la confirmation de réception${
+        fees.salePct == null
+          ? ", moins la commission ShipShop affichée dans ton espace vendeur"
+          : ` (commission ${fees.salePct} % par vente)`
+      }. Tes gains arrivent dans Ventes et se retirent sans frais.`,
     links: [
       route("publish", "Publier un produit", "/(tabs)/publish?mode=sell"),
       route("kyc", "Vérifier mon identité", "/kyc"),
@@ -219,7 +226,7 @@ export const TOPICS: KnowledgeTopic[] = [
       "• ShipPro : l’abonnement vendeur optionnel, 10 $US pour 30 jours.\n" +
       "• ShipCreator : la commission d’un créateur qui fait vendre un produit.\n" +
       "• ShipConnect : la connexion de tes comptes Google, TikTok, Facebook ou Instagram.\n" +
-      `• Commission : ${fees.salePct} % par vente au plus, retenue à la réception.\n` +
+      (fees.salePct == null ? "" : `• Commission : ${fees.salePct} % par vente au plus, retenue à la réception.\n`) +
       "Tout est expliqué dans le Lexique.",
     links: [
       route("lexique", "Lexique ShipShop", "/legal/lexique"),
@@ -307,15 +314,20 @@ export const TOPICS: KnowledgeTopic[] = [
 const GREETING = /^(salut|bonjour|bonsoir|hello|hi|coucou|yo|mbote|slt|bjr)\b/;
 const THANKS = /^(merci|thanks|super|top|parfait|ok merci|cool)\b/;
 
-export async function feeFacts(): Promise<FeeFacts> {
-  const s = await getPlatformFeeSettings();
+async function ownsShop(userId: string) {
+  const { where } = await managedShopsWhere(userId);
+  return Boolean(await withDbRetry(() => prisma.shop.findFirst({ where, select: { id: true } })));
+}
+
+export async function feeFacts(userId?: string | null): Promise<FeeFacts> {
+  const [s, seller] = await Promise.all([getPlatformFeeSettings(), userId ? ownsShop(userId) : false]);
   const pct = (bps: number) => Math.round(bps) / 100;
   return {
     depositPct: pct(s.depositFeeBps),
     withdrawPct: pct(s.withdrawFeeBps),
     externalPct: pct(s.transferExternalFeeBps),
     internalPct: pct(s.transferInternalFeeBps),
-    salePct: pct(s.saleFeeBpsDefault),
+    salePct: seller ? pct(s.saleFeeBpsDefault) : null,
   };
 }
 

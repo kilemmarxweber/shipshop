@@ -4,6 +4,7 @@ import { useBackNav } from "@/components/back-nav-context";
 import { useI18n } from "@/components/i18n-provider";
 import { DateFilter } from "@/components/deliveries/date-filter";
 import { DeliveryList, type DeliveryState } from "@/components/deliveries/delivery-list";
+import { PhotoRow } from "@/components/photo-input";
 import { WorkTabs } from "@/components/deliveries/tabs";
 import { ConfirmSheet, CourierForm, type Confirmation } from "@/components/shop-users/forms";
 import { CourierBadges, FleetBadges, OrderBadge } from "@/components/shop-users/rows";
@@ -174,6 +175,7 @@ export function CourierDetail({
                 {incident.note ? `${incident.note} · ` : ""}
                 {formatAgo(incident.createdAt)}
               </Muted>
+              <PhotoRow photos={incident.photoUrl ? [incident.photoUrl] : []} />
               {incident.status === "RESOLVED" ? (
                 <Badge tone="green" label="Résolu" />
               ) : (

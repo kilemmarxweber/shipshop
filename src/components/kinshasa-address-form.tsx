@@ -103,6 +103,41 @@ function matchInList(needle: string, list: string[]) {
   );
 }
 
+/** Lieux du catalogue, à toucher : la liste du navigateur passe inaperçue sur téléphone. */
+function PlaceChips({
+  label,
+  names,
+  text,
+  onPick,
+}: {
+  label: string;
+  names: string[];
+  text: string;
+  onPick: (name: string) => void;
+}) {
+  const typed = placeKey(text);
+  // Lieu déjà choisi : plus rien à proposer.
+  if (names.some((name) => placeKey(name) === typed)) return null;
+  const rows = names.filter((name) => placeKey(name).includes(typed));
+  if (rows.length === 0) return null;
+  return (
+    <div className="flex gap-1.5 overflow-x-auto pt-1 pb-0.5 [scrollbar-width:none]" role="group" aria-label={label}>
+      {rows.map((name) => (
+        <button
+          key={name}
+          type="button"
+          // Le champ garde le focus : pas de fermeture du clavier entre deux choix.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => onPick(name)}
+          className="h-9 shrink-0 cursor-pointer rounded-full border border-border bg-surface-2 px-3 text-xs font-semibold"
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Adresse dans une ville du référentiel (le nom du composant est historique). */
 export function KinshasaAddressForm({
   value,
@@ -347,7 +382,7 @@ export function KinshasaAddressForm({
           <Label htmlFor="addr-commune-c">Commune</Label>
           <Input
             id="addr-commune-c"
-            list="addr-commune-list-c"
+            autoComplete="off"
             value={value.commune}
             onChange={(e) => {
               const commune = e.target.value;
@@ -362,28 +397,30 @@ export function KinshasaAddressForm({
             className="h-11 bg-surface-2"
             onBlur={() => void saveIfNew(value, true)}
           />
-          <datalist id="addr-commune-list-c">
-            {communesForSelect.map((c) => (
-              <option key={c.name} value={c.name} />
-            ))}
-          </datalist>
+          <PlaceChips
+            label="Communes proposées"
+            names={communes.map((c) => c.name)}
+            text={value.commune}
+            onPick={(commune) => patch({ commune, quartier: "", avenue: "" })}
+          />
         </div>
         <div className="space-y-1">
           <Label htmlFor="addr-quartier-c">Quartier</Label>
           <Input
             id="addr-quartier-c"
-            list="addr-quartier-list-c"
+            autoComplete="off"
             value={value.quartier}
             onChange={(e) => patch({ quartier: e.target.value })}
             placeholder="Quartier"
             className="h-11 bg-surface-2"
             onBlur={() => void saveIfNew(value, true)}
           />
-          <datalist id="addr-quartier-list-c">
-            {(selected?.quartiers ?? []).map((q) => (
-              <option key={q} value={q} />
-            ))}
-          </datalist>
+          <PlaceChips
+            label="Quartiers proposés"
+            names={matchCommune(value.commune, communes)?.quartiers ?? []}
+            text={value.quartier}
+            onPick={(quartier) => patch({ quartier })}
+          />
         </div>
         <div className="space-y-1">
           <Label htmlFor="addr-repere-c">Point de repère</Label>

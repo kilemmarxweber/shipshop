@@ -2,6 +2,7 @@
 
 import { Bike, GitMerge } from "lucide-react";
 import type { CartPlanView } from "@/lib/delivery/cart-plan-view";
+import { formatDistanceM } from "@/lib/delivery-tracking-client";
 import { formatMoney } from "@/lib/utils";
 
 /** Qui apporte quoi, à quel prix : montré avant de payer. */
@@ -26,7 +27,7 @@ export function DeliveryPlanSummary({ plan }: { plan: CartPlanView }) {
             ) : null}
           </div>
           <p className="mt-1 text-muted-foreground">
-            {mission.shops.map((shop) => shop.name).join(" → ")} → vous · {mission.distanceKm} km · environ{" "}
+            {mission.shops.map((shop) => shop.name).join(" → ")} → vous · {formatDistanceM(mission.distanceKm * 1000)} à vol d’oiseau · environ{" "}
             {mission.etaMinutes} min
           </p>
           {mission.feeCents == null ? (

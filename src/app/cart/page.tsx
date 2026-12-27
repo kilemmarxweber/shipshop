@@ -35,6 +35,8 @@ type CartItem = {
   optionColor?: string | null;
   optionSize?: string | null;
   variantKey?: string;
+  /** Son propre article : à retirer, le paiement le refuse. */
+  own?: boolean;
   product: {
     id: string;
     title: string;
@@ -113,6 +115,7 @@ export default function CartPage() {
   // Toutes les boutiques dans une autre ville : le transport se paie après la pesée.
   const allLater =
     delivery && fulfillment.trips?.length === new Set(paying.map((item) => item.product.shop.id)).size;
+  const hasOwn = paying.some((item) => item.own);
 
   async function loadCart() {
     const { res, data } = await fetchJson<CartPayload>("/api/cart");
@@ -457,7 +460,10 @@ export default function CartPage() {
                         )}{" "}
                         × {item.quantity ?? 1}
                       </p>
-                      {items.length > 1 ? (
+                      {item.own ? (
+                        <p className="text-[11px] text-destructive">{t("buy.ownItem")}</p>
+                      ) : null}
+                      {items.length > 1 && !item.own ? (
                         <button
                           type="button"
                           disabled={busy}
@@ -549,13 +555,15 @@ export default function CartPage() {
               </p>
             ) : null}
             <Button
-              disabled={busy}
+              disabled={busy || hasOwn}
               onClick={confirmPurchase}
               className="h-auto min-h-12 w-full whitespace-normal bg-gradient-to-r from-[#ff5722] to-[#ff7a45] py-2 text-base font-bold"
             >
               {busy
                 ? t("product.processing")
-                : `${t(!delivery ? "cart.payAtShop" : allLater ? "cart.payItems" : "cart.payWithDelivery")} · ${amounts
+                : hasOwn
+                  ? t("cart.removeOwn")
+                  : `${t(!delivery ? "cart.payAtShop" : allLater ? "cart.payItems" : "cart.payWithDelivery")} · ${amounts
                     .map(({ cents, currency }) => formatMoney(cents, currency))
                     .join(" + ")}`}
             </Button>

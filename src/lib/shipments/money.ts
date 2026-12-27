@@ -23,7 +23,7 @@ import { balanceIn, companyPaidFor, creditCompanyDelivery, reclaimCompanyDeliver
 import { parseCurrency, shopFxRates, walletCents } from "@/lib/money";
 import { scheduleNotice } from "@/lib/notify/order-notices";
 import { lockWallet, writeAudit, type AuditCtx } from "@/lib/payments/ledger";
-import { courierNetCents, getPlatformFeeSettings, shippingFeeCents } from "@/lib/platform-fees";
+import { courierNetCents, loadFeeRates, shippingFeeCents } from "@/lib/platform-fees";
 import { absorbInTreasury, creditTreasury, reverseShippingFee } from "@/lib/platform-ledger";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import {
@@ -456,9 +456,22 @@ export async function dissolveCollect(tx: Tx, missionId: string, actorUserId: st
 // ─── Collecte entre boutiques ────────────────────────────────────
 
 /** Rend les frais d'une collecte qui n'aura pas lieu. Sans effet s'ils sont déjà versés. */
-export async function refundCollectRun(tx: Tx, missionId: string, actorUserId: string | null) {
+export function refundCollectRun(tx: Tx, missionId: string, actorUserId: string | null) {
+  return refundRun(tx, missionId, actorUserId, "COLLECT");
+}
+
+/** Course payée à part de la commande : collecte, ou trajet après un signalement. */
+type PaidRun = "COLLECT" | "RUN";
+const RUN_REF = { COLLECT: "COL", RUN: "RUN" } as const;
+
+export async function refundRun(tx: Tx, missionId: string, actorUserId: string | null, run: PaidRun) {
   const claimed = await tx.deliveryMission.updateMany({
-    where: { id: missionId, kind: "COLLECT", releasedAt: null, refundedAt: null },
+    where: {
+      id: missionId,
+      kind: run === "COLLECT" ? "COLLECT" : { notIn: ["COLLECT", "DELIVERY"] },
+      releasedAt: null,
+      refundedAt: null,
+    },
     data: { refundedAt: new Date() },
   });
   if (claimed.count !== 1) return 0;
@@ -471,15 +484,15 @@ export async function refundCollectRun(tx: Tx, missionId: string, actorUserId: s
       cents: mission.feeCents,
       currency: mission.currency,
       type: "REFUND",
-      reference: `COL-REF-${mission.id}`,
-      metadata: { transport: "COLLECT_REFUNDED", missionId: mission.id },
+      reference: `${RUN_REF[run]}-REF-${mission.id}`,
+      metadata: { transport: `${run}_REFUNDED`, missionId: mission.id },
     },
     "BUYER",
   );
   await writeAudit(tx, {
     actorUserId: actorUserId ?? undefined,
     actorType: actorUserId ? "USER" : "SYSTEM",
-    action: "COLLECT_REFUNDED",
+    action: `${run}_REFUNDED`,
     detail: { missionId: mission.id, cents: mission.feeCents, currency: mission.currency },
   });
   return mission.feeCents;
@@ -501,8 +514,24 @@ export async function releaseCollectRun(tx: Tx, missionId: string, ignoreOrderId
     },
   });
   if (!mission || mission.kind !== "COLLECT" || mission.releasedAt || mission.refundedAt) return false;
-  const { courier, collectOrders } = mission;
+  const { collectOrders } = mission;
   if (!collectOrders.length || collectOrders.some((row) => !row.parcelLabel?.depositedAt)) return false;
+  return releaseRun(tx, mission, "COLLECT");
+}
+
+/** Verse une course finie à son livreur, ou à sa société, moins la part ShipShop. Une seule fois. */
+export async function releaseRun(
+  tx: Tx,
+  mission: {
+    id: string;
+    createdAt: Date;
+    feeCents: number;
+    currency: string;
+    courier: { id: string; userId: string | null; companyId: string | null } | null;
+  },
+  run: PaidRun,
+) {
+  const { courier } = mission;
   if (!courier || (!courier.companyId && !courier.userId)) return false;
   const claimed = await tx.deliveryMission.updateMany({
     where: { id: mission.id, releasedAt: null, refundedAt: null },
@@ -512,7 +541,8 @@ export async function releaseCollectRun(tx: Tx, missionId: string, ignoreOrderId
 
   const currency = parseCurrency(mission.currency);
   const fx = shopFxRates();
-  const settings = await getPlatformFeeSettings();
+  // Taux du jour où la course a été payée.
+  const settings = (await loadFeeRates())(mission.createdAt);
   const fee = shippingFeeCents(mission.feeCents, currency, fx, settings.shippingFeeBps);
   const net = courierNetCents(mission.feeCents, currency, fx, settings.shippingFeeBps);
   if (courier.companyId) {
@@ -535,7 +565,7 @@ export async function releaseCollectRun(tx: Tx, missionId: string, ignoreOrderId
         balanceAfterCents: walletCents(wallet, currency) + net,
         provider: "INTERNAL",
         status: "SUCCESS",
-        reference: `COL-${mission.id.slice(0, 8)}`,
+        reference: run === "COLLECT" ? `COL-${mission.id.slice(0, 8)}` : `RUN-${mission.id}`,
         metadata: { missionId: mission.id, gross: mission.feeCents, fee, net },
       },
     });

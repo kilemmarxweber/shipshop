@@ -23,7 +23,7 @@ export default function AdminLossesPage() {
       <h1 className="font-heading text-lg font-bold">Colis perdus</h1>
       <p className="mb-3 mt-1 max-w-prose text-xs text-muted-foreground">
         Déclarés par les sociétés de livraison. 24 h après, la société est débitée
-        ou facturée, puis l&apos;article est racheté, ou l&apos;acheteur remboursé.
+        ou facturée, puis l&apos;article est racheté au prix de la commande, ou l&apos;acheteur remboursé.
       </p>
       <LossPanel />
     </div>

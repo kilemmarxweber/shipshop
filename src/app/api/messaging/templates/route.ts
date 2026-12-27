@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { currentBrand } from "@/lib/brand";
 import { assertChipShopOwner } from "@/lib/kyc";
 import { ensureMessagingSetup } from "@/lib/messaging/config";
 import { ALL_EVENT_KEYS } from "@/lib/messaging/templates";
@@ -28,7 +29,8 @@ export async function GET() {
   );
 
   return NextResponse.json({
-    templates,
+    // Ce que l'équipe relit est ce qui part vraiment.
+    templates: templates.map((template) => ({ ...template, body: currentBrand(template.body) })),
     eventKeys: ALL_EVENT_KEYS,
   });
 }

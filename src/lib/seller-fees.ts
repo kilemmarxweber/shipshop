@@ -2,11 +2,12 @@ import type { Prisma } from "@/generated/prisma/client";
 import { parseCurrency, shopFxRates } from "@/lib/money";
 import {
   creatorFeeCents,
+  orderRateDate,
   saleFeeBpsForMonthlyGmvUsd,
   saleFeeCents,
   vendorNetCents,
 } from "@/lib/platform-fee-math";
-import { getPlatformFeeSettings } from "@/lib/platform-fees";
+import { getPlatformFeeSettings, loadFeeRates } from "@/lib/platform-fees";
 import { prisma } from "@/lib/prisma";
 import { settlementStatus, type Settlement } from "@/lib/settlement";
 import { activeAdvanceForOrder } from "@/lib/shipdeal-preorder/advance";
@@ -22,44 +23,50 @@ export type FeeOrder = {
   purchaseType: string;
   promoTier: string | null;
   attributedCreatorId: string | null;
+  createdAt: Date;
+  paidAt: Date | null;
   product: { currency: string; creatorCommissionBps: number };
   shop: Parameters<typeof shopFxRates>[0];
 };
 
-/** Taux de la boutique : palier de ses ventes du mois, hors remise de promotion. */
-async function shopRate(tx: Tx, shopId: string) {
-  const settings = await getPlatformFeeSettings();
+/** Ce qui fait baisser le taux de la boutique : ses ventes du mois et ses récompenses. */
+async function shopStanding(tx: Tx, shopId: string) {
   const monthlyGmvUsd = await shopMonthGmvUsdCents(tx, shopId);
-  const volumeBps = saleFeeBpsForMonthlyGmvUsd(monthlyGmvUsd, settings.saleFeeBpsDefault);
   const rewardState = await tx.shopRewardState.findUnique({ where: { shopId } });
-  return { settings, monthlyGmvUsd, volumeBps, rewardState };
+  return { monthlyGmvUsd, rewardState };
 }
 
+/** Taux d'une vente faite aujourd'hui, hors remise de promotion. */
 export async function currentShopFeeBps(shopId: string) {
-  const rate = await shopRate(prisma, shopId);
-  return rewardFeeBps(rate.volumeBps, rate.rewardState, null).feeBps;
+  const settings = await getPlatformFeeSettings();
+  const { monthlyGmvUsd, rewardState } = await shopStanding(prisma, shopId);
+  const volumeBps = saleFeeBpsForMonthlyGmvUsd(monthlyGmvUsd, settings.saleFeeBpsDefault);
+  return rewardFeeBps(volumeBps, rewardState, null).feeBps;
 }
 
 /**
  * Ce que ShipShop et le créateur retiennent sur une vente. Sert au paiement du
  * vendeur ET à ce qu'il voit avant la remise : les deux ne divergent pas.
+ * Taux réglé par l'équipe : celui du jour de la commande.
  */
 export async function quoteSellerFees(
   tx: Tx,
   order: FeeOrder,
-  rates?: Map<string, Awaited<ReturnType<typeof shopRate>>>,
+  standings?: Map<string, Awaited<ReturnType<typeof shopStanding>>>,
 ) {
   // Précommande d'une boutique vérifiée : déjà versée au paiement (avance).
   const advance =
     order.purchaseType === "SHIPDEAL" ? await activeAdvanceForOrder(tx, order.id) : null;
   const currency = parseCurrency(order.product.currency);
   const fx = shopFxRates(order.shop);
-  let rate = rates?.get(order.shopId);
-  if (!rate) {
-    rate = await shopRate(tx, order.shopId);
-    rates?.set(order.shopId, rate);
+  let standing = standings?.get(order.shopId);
+  if (!standing) {
+    standing = await shopStanding(tx, order.shopId);
+    standings?.set(order.shopId, standing);
   }
-  const { settings, monthlyGmvUsd, volumeBps, rewardState } = rate;
+  const { monthlyGmvUsd, rewardState } = standing;
+  const settings = (await loadFeeRates())(orderRateDate(order));
+  const volumeBps = saleFeeBpsForMonthlyGmvUsd(monthlyGmvUsd, settings.saleFeeBpsDefault);
   const reward = rewardFeeBps(volumeBps, rewardState, order.promoTier);
   const feeBps = advance ? advance.feeBps : reward.feeBps;
   const creatorBps =
@@ -102,6 +109,8 @@ export async function withSettlements<T extends { id: string }>(orders: T[]) {
         purchaseType: true,
         promoTier: true,
         attributedCreatorId: true,
+        createdAt: true,
+        paidAt: true,
         escrowReleasedAt: true,
         saleFeeCents: true,
         saleFeeBps: true,
@@ -117,7 +126,7 @@ export async function withSettlements<T extends { id: string }>(orders: T[]) {
   ]);
   const byId = new Map(rows.map((row) => [row.id, row]));
   const refundOf = new Map(refunds.map((refund) => [refund.orderId, refund]));
-  const rates: Parameters<typeof quoteSellerFees>[2] = new Map();
+  const standings: Parameters<typeof quoteSellerFees>[2] = new Map();
 
   const result: (T & { settlement: Settlement | null })[] = [];
   for (const order of orders) {
@@ -133,7 +142,7 @@ export async function withSettlements<T extends { id: string }>(orders: T[]) {
     if (dropped) {
       fees = { ...fees, fee: 0, creator: 0 };
     } else if (!released) {
-      const quote = await quoteSellerFees(prisma, row, rates);
+      const quote = await quoteSellerFees(prisma, row, standings);
       fees = { bps: quote.feeBps, fee: quote.fee, creator: quote.creatorFee, advanced: Boolean(quote.advance) };
     }
     const status = settlementStatus({

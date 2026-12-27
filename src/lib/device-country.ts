@@ -7,7 +7,8 @@
  * 1. Position déjà autorisée (Permissions API : Chrome, Firefox, Safari ≥ 16)
  *    → géocodage inverse ShipShop, valable 6 h. On ne DEMANDE jamais la
  *    position juste pour un champ téléphone.
- * 2. Sinon : fuseau horaire, puis langue du navigateur, puis RDC.
+ * 2. Sinon : fuseau horaire, puis RDC. Pas la langue du navigateur : « en-US »
+ *    est courant à Kinshasa et donnait l'indicatif +1.
  */
 import { useSyncExternalStore } from "react";
 import { DEFAULT_ISO, countryByIso } from "@/lib/phone";
@@ -81,23 +82,12 @@ const TZ_COUNTRY: Record<string, string> = {
 function fromTimezone() {
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    // Windows range toute l'Afrique centrale de l'Ouest, Kinshasa comprise, sous « Lagos ».
+    if (tz === "Africa/Lagos" && /Windows/i.test(navigator.userAgent)) return null;
     return TZ_COUNTRY[tz] ?? null;
   } catch {
     return null;
   }
-}
-
-function fromLocale() {
-  try {
-    const tags = [...(navigator.languages ?? []), navigator.language];
-    for (const tag of tags) {
-      const region = /[-_]([A-Za-z]{2})(?:$|[-_])/.exec(tag ?? "")?.[1];
-      if (region && countryByIso(region)) return region.toUpperCase();
-    }
-  } catch {
-    /* ignore */
-  }
-  return null;
 }
 
 function readCache(): Cached | null {
@@ -125,7 +115,7 @@ const listeners = new Set<() => void>();
 /** Meilleure estimation immédiate (sans réseau ni permission). */
 export function guessCountryIso(): string {
   if (typeof window === "undefined") return DEFAULT_ISO;
-  current ??= readCache()?.iso ?? fromTimezone() ?? fromLocale() ?? DEFAULT_ISO;
+  current ??= readCache()?.iso ?? fromTimezone() ?? DEFAULT_ISO;
   return current;
 }
 

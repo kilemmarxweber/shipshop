@@ -166,6 +166,7 @@ const NO_COURIER = {
   courierArrivedAt: null,
   courierDistanceKm: null,
   returnedAt: null,
+  returnDeclaredAt: null,
   trackingEndedAt: null,
   proximityLevel: 0,
   proximityNotifiedAt: null,

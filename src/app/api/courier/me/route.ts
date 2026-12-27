@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ONGOING_STATUSES, courierGain, coverOf, shippingFeeRate } from "@/lib/delivery/history";
+import { authorizedReturns } from "@/lib/delivery/return-authorization";
 import {
   GPS_ACTIVE_STAGES,
   currentStage,
@@ -13,6 +14,7 @@ import { getBucketCents } from "@/lib/wallet-buckets";
 import { parseCurrency } from "@/lib/money";
 import { collectionsOf } from "@/lib/collect";
 import { courierMissions } from "@/lib/delivery/courier-missions";
+import { courierRuns } from "@/lib/shipments/issue-run";
 
 /**
  * Espace livreur : sa fiche, ses gains et ses courses en cours. Uniquement ce
@@ -45,10 +47,11 @@ export async function GET() {
     return NextResponse.json({ error: "Compte livreur introuvable" }, { status: 404 });
   }
 
-  const [wallet, feeBps, assigned, orders] = await Promise.all([
+  const [wallet, feeRate, assigned, runs, orders] = await Promise.all([
     getOrCreateWallet(session.user.id),
     shippingFeeRate(),
     courierMissions({ id: courier.id, companyId: courier.company?.id ?? null }),
+    courierRuns({ id: courier.id, companyId: courier.company?.id ?? null }),
     withDbRetry(() =>
       prisma.order.findMany({
         where: { courierId: courier.id, status: { in: [...ONGOING_STATUSES] } },
@@ -58,12 +61,15 @@ export async function GET() {
           checkoutId: true,
           status: true,
           deliveryStage: true,
+          courierPickedUpAt: true,
           courierId: true,
           fulfillmentType: true,
           trackingEndedAt: true,
           courierAtStoreAt: true,
           returnDeclaredAt: true,
+          returnedAt: true,
           createdAt: true,
+          paidAt: true,
           etaAt: true,
           quantity: true,
           shippingCents: true,
@@ -87,9 +93,10 @@ export async function GET() {
   ]);
 
   const currency = parseCurrency(wallet.currency);
+  const returnsOk = await authorizedReturns(orders);
   const jobs = orders.map((order) => {
     const stage = currentStage(order);
-    const gain = courierGain(order, feeBps);
+    const gain = courierGain(order, feeRate);
     // Société payée : 0 aussi pour les apps qui calculent le gain elles-mêmes.
     // Livreur de la boutique : le transport est versé à la boutique.
     const paidElsewhere = Boolean(courier.company) || courier.shopId === order.shopId;
@@ -108,6 +115,8 @@ export async function GET() {
         GPS_ACTIVE_STAGES.has(stage),
       courierAtStoreAt: order.courierAtStoreAt,
       returnDeclaredAt: order.returnDeclaredAt,
+      /** La boutique a donné son accord : le colis peut être rapporté. */
+      returnAuthorized: returnsOk.has(order.id),
       createdAt: order.createdAt,
       etaAt: order.etaAt,
       quantity: order.quantity,
@@ -144,7 +153,8 @@ export async function GET() {
       parcel: {
             ready: Boolean(order.parcelLabel?.readyAt),
             readyAt: order.parcelLabel?.readyAt ?? null,
-            scannedAt: order.parcelLabel?.scannedAt ?? null,
+            // Colis déjà pris sans étiquette scannée : la boutique ne le « prépare » plus.
+            scannedAt: order.parcelLabel?.scannedAt ?? order.courierPickedUpAt ?? null,
           },
     };
   });
@@ -167,6 +177,8 @@ export async function GET() {
     missions: assigned.missions,
     offers: assigned.offers,
     collects: assigned.collects,
+    /** Trajets payés après un signalement (article rapporté ou livré à nouveau). */
+    runs,
     transfers: assigned.transfers,
     wallet: { currency, courierCents: getBucketCents(wallet, "COURIER", currency) },
   });

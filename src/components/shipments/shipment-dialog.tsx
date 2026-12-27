@@ -20,7 +20,7 @@ type Panel = "weigh" | "late" | "problem" | "refund" | null;
 
 /** Une expédition, côté boutique et équipe : l'action attendue d'abord. */
 export function ShipmentDialog({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
-  const { shipment, failed, busy, error, setError, run: send } = useShipment(id, onChanged);
+  const { shipment, failed, busy, error, setError, load, run: send } = useShipment(id, onChanged);
   const [panel, setPanel] = useState<Panel>(null);
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
@@ -201,6 +201,10 @@ export function ShipmentDialog({ id, onClose, onChanged }: { id: string; onClose
               shipment={current}
               busy={busy}
               run={(body, done) => void run(body, done)}
+              onChanged={() => {
+                void load();
+                onChanged?.();
+              }}
             />
             {["ARRIVED", "AT_PARTNER", "TO_DELIVER", "DELIVERING"].includes(status) ? (
               <p className="text-sm text-muted-foreground">

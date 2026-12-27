@@ -6,6 +6,7 @@
  */
 import { createHash } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
+import { DeliveryError } from "./error";
 
 type Tx = Prisma.TransactionClient;
 
@@ -157,8 +158,9 @@ export async function handOrdersTo(
 ) {
   for (const order of orders) {
     const status = order.status === "FULFILLING" ? ("FULFILLING" as const) : ("ASSIGNED" as const);
-    await tx.order.update({
-      where: { id: order.id },
+    const handed = await tx.order.updateMany({
+      // Colis scanné au même instant par le premier livreur : rien ne bouge.
+      where: { id: order.id, courierPickedUpAt: null },
       data: {
         courierId: courier.id,
         status,
@@ -169,6 +171,9 @@ export async function handOrdersTo(
         ...eta,
       },
     });
+    if (handed.count !== 1) {
+      throw new DeliveryError("Le livreur vient de récupérer un colis : actualisez, puis demandez un transfert", 409);
+    }
     await tx.deliveryEvent.create({ data: { orderId: order.id, status, note, actorUserId } });
   }
 }

@@ -1,3 +1,5 @@
+import { TRACKED_STAGES, currentStage } from "./delivery/stages";
+
 /**
  * Ce qu'une réponse API ne doit pas montrer hors de la boutique : la part
  * ShipShop et la part créateur sont prises sur l'argent du vendeur. Ni
@@ -37,10 +39,32 @@ const SHOP_PRIVATE_FIELDS = [
   "organizationId",
 ] as const;
 
+/** Livreur : son adresse (`lat`/`lng` = sa base) et ses rattachements. */
+const COURIER_PRIVATE_FIELDS = ["shopId", "companyId", "address", "lat", "lng", "userId"] as const;
+
+/** Où il se trouve : seulement pendant la course (colis récupéré → arrivé). */
+const COURIER_POSITION_FIELDS = ["lastLat", "lastLng", "lastSeenAt"] as const;
+
 type Row = Record<string, unknown>;
 
 function isRow(value: unknown): value is Row {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Course active : même règle que l'écran de suivi. */
+function isTracked(order: Row) {
+  return (
+    typeof order.status === "string" &&
+    !order.trackingEndedAt &&
+    TRACKED_STAGES.has(
+      currentStage({
+        status: order.status,
+        deliveryStage: typeof order.deliveryStage === "string" ? order.deliveryStage : null,
+        // Absent n'est pas « aucun livreur ».
+        courierId: order.courierId as string | null | undefined,
+      }),
+    )
+  );
 }
 
 function strip(order: Row): Row {
@@ -56,11 +80,10 @@ function strip(order: Row): Row {
     for (const field of SHOP_PRIVATE_FIELDS) delete shop[field];
     safe.shop = shop;
   }
-  // Rattachements du livreur : utiles au serveur, pas à l’acheteur.
   if (isRow(safe.courier)) {
     const courier = { ...safe.courier };
-    delete courier.shopId;
-    delete courier.companyId;
+    for (const field of COURIER_PRIVATE_FIELDS) delete courier[field];
+    if (!isTracked(order)) for (const field of COURIER_POSITION_FIELDS) delete courier[field];
     safe.courier = courier;
   }
   // Colis : les autres articles remis avec celui-ci.

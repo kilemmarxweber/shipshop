@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { fetchJson } from "@/lib/fetch-json";
 import { qrSvgMarkup } from "@/lib/qr-svg";
 import { cn, formatMoney } from "@/lib/utils";
@@ -39,6 +40,25 @@ export type CourierCollect = {
   currency: string;
   qrPayload: string | null;
   stops: { shopId: string; name: string; lat: number; lng: number; deposit: boolean; parcels: number; ready: number; collected: number }[];
+  canAccept: boolean;
+  canRefuse: boolean;
+};
+
+type RunPlace = { client: boolean; name: string; address: string | null; lat: number; lng: number; phone: string | null };
+
+/** Article rapporté ou livré à nouveau après un signalement : trajet payé par le client. */
+export type CourierRun = {
+  id: string;
+  reference: string;
+  kind: "ISSUE_BACK" | "ISSUE_AGAIN";
+  product: string;
+  statusLabel: string;
+  picked: boolean;
+  from: RunPlace;
+  to: RunPlace;
+  gainCents: number;
+  currency: string;
+  needsCode: boolean;
   canAccept: boolean;
   canRefuse: boolean;
 };
@@ -224,6 +244,84 @@ export function CollectCard({
           dangerouslySetInnerHTML={{ __html: qrSvgMarkup(collect.qrPayload, "220px") }}
         />
       ) : null}
+    </div>
+  );
+}
+
+export function RunCard({ run, paidToCompany, onDone }: { run: CourierRun; paidToCompany: boolean; onDone: () => void }) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const next = run.picked ? run.to : run.from;
+  async function submit() {
+    if (!code.trim()) return void toast.error(`Demandez le code ${next.client ? "au client" : "à la boutique"}`);
+    setBusy(true);
+    const { res, data } = await fetchJson<{ error?: string; step?: string }>(`/api/courier/missions/${run.id}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "code", code }),
+    });
+    setBusy(false);
+    if (!res.ok) return void toast.error(data?.error ?? "Code non reconnu");
+    toast.success(data?.step === "PICKED" ? "Article pris : en route" : "Article remis : course terminée");
+    setCode("");
+    onDone();
+  }
+  return (
+    <div className={CARD}>
+      <p className="font-heading text-base font-extrabold">
+        {run.kind === "ISSUE_BACK" ? "Article à rapporter" : "Article à livrer à nouveau"}
+      </p>
+      <p className="text-muted-foreground">
+        {run.product} · {run.statusLabel}
+        {paidToCompany ? "" : ` · Gain ${formatMoney(run.gainCents, run.currency)}`}
+      </p>
+      <ol className="space-y-1">
+        {[run.from, run.to].map((stop, index) => (
+          <li key={index} className={cn(index === 0 && run.picked ? "text-trust" : "text-muted-foreground")}>
+            {index === 0 ? (run.picked ? "Pris chez " : "À prendre chez ") : "À remettre chez "}
+            <span className="font-semibold text-foreground">{stop.client ? `${stop.name} (client)` : stop.name}</span>
+            {stop.address ? `, ${stop.address}` : ""}
+          </li>
+        ))}
+      </ol>
+      <Decision id={run.id} canAccept={run.canAccept} canRefuse={run.canRefuse} onDone={onDone} />
+      {run.needsCode ? (
+        <form
+          className="flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          <Input
+            value={code}
+            onChange={(event) => setCode(event.target.value.toUpperCase())}
+            placeholder={`Code ${next.client ? "du client" : "de la boutique"}`}
+            aria-label={`Code ${next.client ? "du client" : "de la boutique"}`}
+            autoCapitalize="characters"
+            autoComplete="off"
+            maxLength={9}
+            className="h-11 min-w-0 flex-1 font-mono tracking-widest"
+          />
+          <Button type="submit" className="min-h-11" disabled={busy}>
+            {run.picked ? "Remis" : "J’ai l’article"}
+          </Button>
+        </form>
+      ) : (
+        <p className="font-bold">
+          Remettez l’article à {run.to.name}, qui confirme la réception dans sa messagerie, devant vous.
+        </p>
+      )}
+      <div className="flex gap-2">
+        <a className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-border font-medium" href={mapUrl(next.lat, next.lng)} target="_blank" rel="noreferrer">
+          Itinéraire
+        </a>
+        {next.phone ? (
+          <a className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-border font-medium" href={`tel:${next.phone}`}>
+            Appeler
+          </a>
+        ) : null}
+      </div>
     </div>
   );
 }

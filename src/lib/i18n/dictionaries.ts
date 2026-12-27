@@ -239,6 +239,7 @@ export type Messages = {
     videoHeading: string;
     budgetHeading: string;
     resultsHeading: string;
+    searchHeading: string;
     emptyResults: string;
     nearMe: string;
     challengeHeading: string;
@@ -423,6 +424,8 @@ export type Messages = {
     pickItem: string;
     goCart: string;
     payUseCart: string;
+    ownItem: string;
+    managedItem: string;
     alreadyInCart: string;
   };
   cart: {
@@ -442,6 +445,7 @@ export type Messages = {
     payWithDelivery: string;
     payAtShop: string;
     payItems: string;
+    removeOwn: string;
     perShopQr: string;
     insufficient: string;
   };
@@ -712,6 +716,12 @@ export type Messages = {
     FAILED: string;
     REFUNDED: string;
     CANCELLED: string;
+    COURIER_TO_SHOP: string;
+    COLLECTED: string;
+    NEAR: string;
+    ARRIVED: string;
+    RETURNED: string;
+    OTHER: string;
   };
   tickets: {
     events: string;
@@ -1094,6 +1104,7 @@ const fr: Messages = {
     videoHeading: "Vidéos et sons",
     budgetHeading: "Petits prix",
     resultsHeading: "Tous les produits",
+    searchHeading: "Résultats",
     emptyResults: "Aucun résultat",
     nearMe: "Près de moi",
     challengeHeading: "Challenge du jour",
@@ -1278,7 +1289,10 @@ const fr: Messages = {
       "Chaque article a son QR. Quand cette boutique l’a remis, son QR se termine et ce produit seul est payé après confirmation.",
     pickItem: "Quel article tu remets ?",
     goCart: "Aller au panier",
-    payUseCart: "Déjà un article au panier — paie tout en 1 clic au panier",
+    payUseCart: "Seul cet article est payé ici : ton panier reste tel quel",
+    ownItem: "C'est ton article : tu ne peux pas l'acheter avec ce compte.",
+    managedItem:
+      "Tu gères cette boutique : cet achat sera une vraie commande, payée avec ton portefeuille.",
     alreadyInCart: "Déjà dans le panier",
   },
   cart: {
@@ -1298,6 +1312,7 @@ const fr: Messages = {
     payWithDelivery: "Payer avec livraison",
     payAtShop: "Payer en boutique",
     payItems: "Payer les articles",
+    removeOwn: "Retire ton propre article pour payer",
     perShopQr:
       "Chaque boutique reçoit seulement ses articles — 1 QR à scanner.",
     insufficient: "Solde insuffisant — rechargez votre portefeuille",
@@ -1574,12 +1589,18 @@ const fr: Messages = {
     FULFILLING: "Préparation",
     OUT_FOR_DELIVERY: "En route",
     READY_FOR_PICKUP: "Prêt au retrait",
-    AWAITING_CONFIRM: "Confirme la réception",
+    AWAITING_CONFIRM: "Réception à confirmer",
     PICKED_UP: "Retiré",
     DELIVERED: "Livré",
     FAILED: "Échoué",
     REFUNDED: "Remboursé",
     CANCELLED: "Annulé",
+    COURIER_TO_SHOP: "Livreur vers la boutique",
+    COLLECTED: "Colis récupéré",
+    NEAR: "Livreur proche",
+    ARRIVED: "Livreur arrivé",
+    RETURNED: "Retourné à la boutique",
+    OTHER: "En cours",
   },
   tickets: {
     events: "Événements",
@@ -1958,6 +1979,7 @@ const en: Messages = {
     videoHeading: "Videos and sound",
     budgetHeading: "Budget picks",
     resultsHeading: "All products",
+    searchHeading: "Results",
     emptyResults: "No results",
     nearMe: "Near me",
     challengeHeading: "Challenge of the day",
@@ -2142,8 +2164,10 @@ const en: Messages = {
       "Each item has its own QR. When this shop hands it over, that QR ends and only that product is paid after confirmation.",
     pickItem: "Which item are you handing over?",
     goCart: "Go to cart",
-    payUseCart:
-      "Cart already has an item — pay everything in 1 tap from the cart",
+    payUseCart: "Only this item is paid here: your cart stays as it is",
+    ownItem: "This is your own item: you can't buy it with this account.",
+    managedItem:
+      "You manage this shop: this will be a real order, paid from your wallet.",
     alreadyInCart: "Already in your cart",
   },
   cart: {
@@ -2163,6 +2187,7 @@ const en: Messages = {
     payWithDelivery: "Pay with delivery",
     payAtShop: "Pay for shop pickup",
     payItems: "Pay for the items",
+    removeOwn: "Remove your own item to pay",
     perShopQr: "Each shop only gets its items — one QR to scan.",
     insufficient: "Insufficient balance — top up your wallet",
   },
@@ -2435,12 +2460,18 @@ const en: Messages = {
     FULFILLING: "Preparing",
     OUT_FOR_DELIVERY: "On the way",
     READY_FOR_PICKUP: "Ready for pickup",
-    AWAITING_CONFIRM: "Confirm receipt",
+    AWAITING_CONFIRM: "Receipt to confirm",
     PICKED_UP: "Picked up",
     DELIVERED: "Delivered",
     FAILED: "Failed",
     REFUNDED: "Refunded",
     CANCELLED: "Cancelled",
+    COURIER_TO_SHOP: "Courier heading to the shop",
+    COLLECTED: "Parcel collected",
+    NEAR: "Courier nearby",
+    ARRIVED: "Courier has arrived",
+    RETURNED: "Returned to the shop",
+    OTHER: "In progress",
   },
   tickets: {
     events: "Events",
@@ -2820,6 +2851,7 @@ const pt: Messages = {
     videoHeading: "Videos e som",
     budgetHeading: "Pequeno preco",
     resultsHeading: "Todos os produtos",
+    searchHeading: "Resultados",
     emptyResults: "Sem resultados",
     nearMe: "Perto de mim",
     challengeHeading: "Desafio do dia",
@@ -3004,7 +3036,10 @@ const pt: Messages = {
       "Cada artigo tem o seu QR. Quando esta loja o entrega, esse QR termina e só esse produto é pago após confirmação.",
     pickItem: "Qual artigo entregas agora?",
     goCart: "Ir ao carrinho",
-    payUseCart: "Já há um artigo no carrinho — paga tudo num toque no carrinho",
+    payUseCart: "Só este artigo é pago aqui: o seu carrinho fica como está",
+    ownItem: "Este artigo é seu: não o pode comprar com esta conta.",
+    managedItem:
+      "Gere esta loja: esta compra será uma encomenda real, paga com a sua carteira.",
     alreadyInCart: "Já no carrinho",
   },
   cart: {
@@ -3024,6 +3059,7 @@ const pt: Messages = {
     payWithDelivery: "Pagar com entrega",
     payAtShop: "Pagar e levantar na loja",
     payItems: "Pagar os artigos",
+    removeOwn: "Remova o seu próprio artigo para pagar",
     perShopQr: "Cada loja recebe só os seus artigos — um QR para validar.",
     insufficient: "Saldo insuficiente — recarregue a sua carteira",
   },
@@ -3297,12 +3333,18 @@ const pt: Messages = {
     FULFILLING: "A preparar",
     OUT_FOR_DELIVERY: "A caminho",
     READY_FOR_PICKUP: "Pronto para retirar",
-    AWAITING_CONFIRM: "Confirma a receção",
+    AWAITING_CONFIRM: "Receção por confirmar",
     PICKED_UP: "Levantado",
     DELIVERED: "Entregue",
     FAILED: "Falhou",
     REFUNDED: "Reembolsado",
     CANCELLED: "Cancelado",
+    COURIER_TO_SHOP: "Estafeta a caminho da loja",
+    COLLECTED: "Encomenda recolhida",
+    NEAR: "Estafeta perto",
+    ARRIVED: "Estafeta chegou",
+    RETURNED: "Devolvido à loja",
+    OTHER: "Em curso",
   },
   tickets: {
     events: "Eventos",

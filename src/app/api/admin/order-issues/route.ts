@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { OrderIssueStatus } from "@/generated/prisma/client";
 import { ISSUE_TYPE_LABELS } from "@/lib/handover";
+import { issueFiles } from "@/lib/issue-return";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { requirePlatformSession } from "@/lib/tickets/auth";
 
@@ -54,9 +55,11 @@ export async function GET(req: Request) {
       },
     }),
   );
+  const files = await issueFiles(issues);
   return NextResponse.json({
     issues: issues.map((issue) => ({
       id: issue.id,
+      ...files.get(issue.id),
       status: issue.status,
       typeLabel: ISSUE_TYPE_LABELS[issue.type] ?? issue.type,
       description: issue.description,

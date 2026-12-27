@@ -145,6 +145,32 @@ async function main() {
   const feeOf = async (orderId: string, kind: "SALE" | "SHIPPING") =>
     (await prisma.platformFee.findUnique({ where: { orderId_kind: { orderId, kind } } }))?.amountCents ?? 0;
 
+  /** Alertes d'un type reçues par cette personne pour cet article, une fois les envois finis. */
+  const told = async (userId: string, eventType: string, title: string, want = 1) => {
+    const read = () => prisma.notificationJob.count({ where: { userId, eventType, body: { contains: title } } });
+    for (let i = 0; i < 25 && (await read()) < want; i += 1) await new Promise((done) => setTimeout(done, 200));
+    return read();
+  };
+
+  type Loss = { type: string; state: string; replacementOrderId: string | null; paid?: boolean };
+  /** Ce que lisent le client (commande et suivi) et la boutique (liste). */
+  const lossSeen = async (orderId: string) => {
+    const [order, tracking, sales] = await Promise.all([
+      buyer.raw("GET", `/api/orders/${orderId}`),
+      buyer.raw("GET", `/api/orders/${orderId}/tracking`),
+      first.owner.raw("GET", `/api/orders?shopId=${first.shop.id}`),
+    ]);
+    assert.equal(order.status, 200);
+    assert.equal(tracking.status, 200);
+    const client = order.data.order.loss as Loss | null;
+    assert.deepEqual(tracking.data.tracking.loss, client, "commande et suivi différents");
+    // Le client ne lit ni le montant, ni la société, ni le règlement à la boutique.
+    if (client) assert.deepEqual(Object.keys(client).sort(), ["replacementOrderId", "state", "type"]);
+    const sale = (sales.data.orders as { id: string; loss: Loss | null }[]).find((row) => row.id === orderId);
+    assert.ok(sale, "vente absente de la liste de la boutique");
+    return { client, shop: sale.loss };
+  };
+
   const item = await mkProduct(first.shop.id, `${tag} montre`, 1000, 3);
   const run1 = await newRun(item.id);
 
@@ -153,8 +179,23 @@ async function main() {
     assert.equal((await declare(run1.id, admin)).status, 403);
     const list = await boss.raw("GET", losses);
     assert.ok(list.data.orders.some((o: { id: string }) => o.id === run1.id), "colis déclarable absent");
+    assert.deepEqual(await lossSeen(run1.id), { client: null, shop: null }, "perte affichée avant la déclaration");
     assert.equal((await declare(run1.id)).status, 200);
+    assert.deepEqual(await lossSeen(run1.id), {
+      client: { type: "LOST", state: "OPEN", replacementOrderId: null },
+      shop: { type: "LOST", state: "OPEN", replacementOrderId: null, paid: false },
+    });
     assert.equal((await declare(run1.id)).status, 409, "deux déclarations");
+    assert.equal(await told(buyer.id, "BUYER_LOSS_DECLARED", item.title), 1, "client");
+    assert.equal(await told(first.owner.id, "SHOP_LOSS_DECLARED", item.title), 1, "boutique");
+    const { id } = await claimOf(run1.id);
+    for (const [who, key] of [
+      [admin.id, `loss-admin:${id}`],
+      [boss.id, `loss-declared:${id}`],
+    ]) {
+      const count = await prisma.notificationJob.count({ where: { userId: who, dedupeKey: { startsWith: key! } } });
+      assert.equal(count, 1, key);
+    }
   });
 
   await step("colis déclaré : l'acheteur et le livreur ne peuvent plus agir", async () => {
@@ -190,6 +231,8 @@ async function main() {
     assert.equal(claim.status, "REPLACED");
     assert.equal(claim.paidBy, "WALLET");
     assert.equal(await balance(companyA.id), 1000);
+    const next = { type: "LOST", state: "REPLACED", replacementOrderId: claim.replacementOrderId };
+    assert.deepEqual(await lossSeen(run1.id), { client: next, shop: { ...next, paid: true } });
   });
 
   await step("boutique payée pour le colis perdu (commission prise), même article renvoyé", async () => {
@@ -207,6 +250,10 @@ async function main() {
     assert.equal((await prisma.product.findUniqueOrThrow({ where: { id: item.id } })).quantity, 2);
     await runLossJob(later());
     assert.equal(await balance(companyA.id), 1000, "débité deux fois");
+    assert.equal(await told(first.owner.id, "SELLER_LOSS_SETTLED", item.title), 1, "boutique payée");
+    assert.equal(await told(first.owner.id, "ORDER_NEW", item.title), 1, "remplacement à préparer");
+    assert.equal(await told(buyer.id, "BUYER_LOSS_REPLACED", item.title), 1, "client");
+    assert.equal(await told(buyer.id, "BUYER_LOSS_REFUNDED", item.title, 0), 0);
     await assert.rejects(prisma.$transaction((tx) => cancelOrder(tx, buyer.id, next.id)), /perdu/);
   });
 
@@ -217,15 +264,34 @@ async function main() {
     const next = (await claimOf(run1.id)).replacementOrder!;
     assert.equal(next.courierId, courierB!.id);
     assert.equal(next.deliveryCompanyId, companyB.id);
+    assert.equal(await told(riderA.id, "COURIER_JOB_REASSIGNED", item.title), 1, "ancien livreur");
     const before = await balance(companyA.id);
     await prisma.$transaction((tx) => releaseEscrowToSeller(tx, next.id));
     assert.equal(await balance(companyB.id), 500 - (await feeOf(next.id, "SHIPPING")));
     assert.equal(await balance(companyA.id), before);
   });
 
-  await step("plus de stock : racheté dans une autre boutique à son prix actuel", async () => {
+  await step("prix changé depuis : racheté au prix de la commande initiale", async () => {
+    const lamp = await mkProduct(first.shop.id, `${tag} lampe`, 1000, 3);
+    const run = await newRun(lamp.id);
+    await prisma.product.update({ where: { id: lamp.id }, data: { priceCents: 1700 } });
+    assert.equal((await declare(run.id)).status, 200);
+    assert.equal((await claimOf(run.id)).amountCents, 1000, "montant annoncé à la société");
+    await fund(1000);
+    const before = await balance(companyA.id);
+    await runLossJob(later());
+    const claim = await claimOf(run.id);
+    assert.equal(claim.status, "REPLACED");
+    assert.equal(claim.replacementOrder!.shopId, first.shop.id);
+    assert.equal(claim.replacementOrder!.productCents, 1000);
+    assert.equal(claim.replacementOrder!.totalCents, 1500);
+    assert.equal(await balance(companyA.id), before - 1000);
+  });
+
+  await step("plus de stock : une autre boutique, jamais plus chère que la commande", async () => {
     const gone = await mkProduct(first.shop.id, `${tag} sac`, 1000, 0);
-    await mkProduct(second.shop.id, `${tag}  SAC`, 1300, 1);
+    const dear = await mkProduct(second.shop.id, `${tag}  SAC`, 1300, 1);
+    const fair = await mkProduct(second.shop.id, `${tag}  Sac`, 900, 1);
     await mkProduct(second.shop.id, `${tag} autre chose`, 100, 5);
     const run = await newRun(gone.id);
     assert.equal((await declare(run.id)).status, 200);
@@ -235,8 +301,13 @@ async function main() {
     const claim = await claimOf(run.id);
     assert.equal(claim.status, "REPLACED");
     assert.equal(claim.replacementOrder!.shopId, second.shop.id);
-    assert.equal(claim.replacementOrder!.productCents, 1300);
-    assert.equal(await balance(companyA.id), before - 1300);
+    assert.equal(claim.replacementOrder!.productId, fair.id);
+    assert.equal(claim.replacementOrder!.productCents, 1000);
+    assert.equal(await balance(companyA.id), before - 1000);
+    assert.equal((await prisma.product.findUniqueOrThrow({ where: { id: dear.id } })).quantity, 1, "vendu à perte");
+    const seen = await lossSeen(run.id);
+    assert.equal(seen.client?.replacementOrderId, claim.replacementOrderId);
+    assert.equal(seen.shop?.replacementOrderId, null, "commande d'une autre boutique montrée");
   });
 
   await step("introuvable partout : acheteur remboursé en entier, part course à la charge de la société", async () => {
@@ -255,6 +326,22 @@ async function main() {
     assert.equal(await wallet(first.owner.id), sellerBefore + 1000 - (await feeOf(run.id, "SALE")));
     await runLossJob(later());
     assert.equal(await wallet(buyer.id), buyerBefore + 1500, "remboursé deux fois");
+    const none = { type: "LOST", state: "REFUNDED", replacementOrderId: null };
+    assert.deepEqual(await lossSeen(run.id), { client: none, shop: { ...none, paid: true } });
+  });
+
+  await step("colis parti : la société ne peut pas proposer un autre livreur, même après un échec", async () => {
+    const [ready, moving, failedRun] = await Promise.all([newRun(item.id), newRun(item.id), newRun(item.id)]);
+    await prisma.order.update({
+      where: { id: ready.id },
+      data: { courierPickedUpAt: null, status: "ASSIGNED", deliveryStage: "ASSIGNED" },
+    });
+    await prisma.order.update({ where: { id: failedRun.id }, data: { deliveryStage: "DELIVERY_FAILED" } });
+    const list = await boss.raw("GET", `/api/partners/${companyA.id}/deliveries?state=ongoing`);
+    assert.equal(list.status, 200);
+    const can = (id: string) =>
+      (list.data.items as { id: string; canChangeCourier: boolean }[]).find((row) => row.id === id)?.canChangeCourier;
+    assert.deepEqual([can(ready.id), can(moving.id), can(failedRun.id)], [true, false, false]);
   });
 
   await step("facture réglée hors application : confirmée par ShipShop seulement", async () => {
@@ -269,6 +356,7 @@ async function main() {
     let claim = await claimOf(run.id);
     assert.equal(claim.status, "INVOICED");
     assert.equal(await wallet(buyer.id), buyerBefore + 1500, "l'acheteur n'attend pas la facture");
+    assert.equal(await told(buyer.id, "BUYER_LOSS_REFUNDED", gone.title), 1, "prévenu dès le remboursement");
     assert.equal((await boss.raw("POST", `/api/admin/losses/${claim.id}`, { reference: "VIR-1" })).status, 403);
     assert.equal((await admin.raw("GET", "/api/admin/losses")).status, 200);
     const paid = await admin.raw("POST", `/api/admin/losses/${claim.id}`, { reference: "VIR-1" });
@@ -277,6 +365,8 @@ async function main() {
     assert.equal(claim.paidBy, "INVOICE");
     assert.equal(await balance(companyA.id), 0, "facture débitée deux fois");
     assert.equal(await wallet(buyer.id), buyerBefore + 1500);
+    assert.equal(await told(first.owner.id, "SELLER_LOSS_SETTLED", gone.title), 1, "boutique payée");
+    assert.equal(await told(buyer.id, "BUYER_LOSS_REFUNDED", gone.title), 1, "client prévenu deux fois");
   });
 
   await step("facture impayée après le délai : ShipShop paie et suspend ; retour avec 50 % d'amende", async () => {

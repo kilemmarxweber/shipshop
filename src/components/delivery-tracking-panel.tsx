@@ -26,6 +26,7 @@ import {
   formatEtaMin,
   isActiveStage,
   isFailedStage,
+  etaTitle,
   riderHeadline,
   trackingRefreshMs,
   type DeliveryStage,
@@ -128,7 +129,7 @@ export function DeliveryTrackingPanel({
   }, [load]);
 
   const stage = view?.stage ?? "PENDING";
-  const headline = riderHeadline(stage);
+  const headline = riderHeadline(stage, view?.order.status, view?.loss);
   const shopPoint =
     view?.shop.location.lat != null && view.shop.location.lng != null
       ? { lat: view.shop.location.lat, lng: view.shop.location.lng }
@@ -221,8 +222,7 @@ export function DeliveryTrackingPanel({
           <div className="min-w-0 flex-1">
             <p className="text-base font-extrabold">{headline.title}</p>
             <p className="truncate text-sm text-[#6B7280] dark:text-muted-foreground">
-              {view?.courier?.name ? `${view.courier.name} · ` : ""}
-              {headline.sub}
+              {[view?.courier?.name, headline.sub].filter(Boolean).join(" · ")}
             </p>
           </div>
           {view?.courier?.phone && (
@@ -321,7 +321,7 @@ function EtaCard({ view }: { view: TrackingView }) {
         <Clock className="size-7 text-[#00855A]" />
         <div>
           <p className="text-xs font-semibold text-[#6B7280]">
-            {active ? "Livraison estimée" : view.stageLabel}
+            {active ? etaTitle(view) : view.stageLabel}
           </p>
           <div className="mt-0.5 flex items-center gap-2.5">
             <span className="text-2xl font-extrabold leading-none">{active && eta ? `${planned ? "≈ " : ""}${eta}` : "—"}</span>
@@ -429,7 +429,7 @@ function History({ view }: { view: TrackingView | null }) {
         <li key={item.id} className="flex items-start gap-2.5">
           <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#00C853]" />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold">{item.label ?? item.note ?? item.status}</p>
+            <p className="text-sm font-bold">{item.label ?? item.note ?? "Commande mise à jour"}</p>
             {item.label && item.note && (
               <p className="text-xs text-[#6B7280] dark:text-muted-foreground">{item.note}</p>
             )}

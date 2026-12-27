@@ -16,8 +16,9 @@ import {
   ORDER_UPDATED_EVENT,
   ORDER_UPDATED_STORAGE_KEY,
 } from "@/lib/order-events";
-import { orderStatusLabel } from "@/lib/order-status-label";
-import { SHIPMENT_SHORT_LABEL, type ShipmentStatus } from "@/lib/shipments/rules";
+import { orderStep } from "@/lib/order-step";
+import { orderStepLabel, shipmentStep } from "@/lib/order-status-label";
+import type { ShipmentStatus } from "@/lib/shipments/rules";
 import { useRequireSession } from "@/lib/use-require-session";
 import { cn, formatMoney } from "@/lib/utils";
 import { notifyWalletUpdated } from "@/lib/wallet-events";
@@ -35,6 +36,9 @@ type Order = {
   currency?: string;
   status: string;
   fulfillmentType?: string;
+  deliveryStage?: string | null;
+  courierId?: string | null;
+  courierPickedUpAt?: string | null;
   createdAt: string;
   product: { title: string; images: string[] };
   shop: { name: string };
@@ -106,17 +110,22 @@ const STATUS_TONE: Record<string, string> = {
   FULFILLING: "bg-primary/15 text-primary",
   OUT_FOR_DELIVERY: "bg-primary/15 text-primary",
   ASSIGNED: "bg-primary/15 text-primary",
+  COURIER_TO_SHOP: "bg-primary/15 text-primary",
+  COLLECTED: "bg-primary/15 text-primary",
+  NEAR: "bg-primary/15 text-primary",
+  ARRIVED: "bg-primary/15 text-primary",
+  OTHER: "bg-primary/15 text-primary",
   FAILED: "bg-destructive/15 text-destructive",
+  RETURNED: "bg-destructive/15 text-destructive",
   REFUNDED: "bg-muted/40 text-muted-foreground",
   CANCELLED: "bg-muted/40 text-muted-foreground",
 };
 
-/** Étape de l'envoi vers une autre ville, tant que la commande est en cours. */
-const shipmentStep = (order: Order) =>
-  ["PAID", "OUT_FOR_DELIVERY"].includes(order.status) ? order.handover?.shipment?.status : undefined;
+const withShipment = (order: Order) => ({ ...order, shipment: order.handover?.shipment });
 
 const needsBuyer = (order: Order) =>
-  order.status === "AWAITING_CONFIRM" || ["QUOTED", "ARRIVED", "AT_PARTNER"].includes(shipmentStep(order) ?? "");
+  order.status === "AWAITING_CONFIRM" ||
+  ["QUOTED", "ARRIVED", "AT_PARTNER"].includes(shipmentStep(withShipment(order)) ?? "");
 
 function readOrders(period: Period, tab: Tab) {
   return fetchJson<{ orders?: Order[]; error?: string }>(
@@ -348,8 +357,9 @@ export default function OrdersPage() {
       ) : (
         <ul className="space-y-2">
           {orders.map((o) => {
-            const canCancel = CANCELLABLE.has(o.status);
-            const step = shipmentStep(o);
+            // Colis chez le livreur : le serveur refuse l'annulation.
+            const canCancel = CANCELLABLE.has(o.status) && !o.courierPickedUpAt;
+            const step = shipmentStep(withShipment(o));
             const total = o.totalCents ?? o.amountCents;
             return (
               <li
@@ -394,10 +404,10 @@ export default function OrdersPage() {
                     href={`/orders/${o.id}`}
                     className={cn(
                       "rounded-lg px-2 py-1 text-[10px] font-bold",
-                      STATUS_TONE[step === "QUOTED" ? "AWAITING_CONFIRM" : o.status],
+                      STATUS_TONE[step ? (step === "QUOTED" ? "AWAITING_CONFIRM" : o.status) : orderStep(o)],
                     )}
                   >
-                    {step ? SHIPMENT_SHORT_LABEL[step] : orderStatusLabel(t, o.status)}
+                    {orderStepLabel(t, withShipment(o))}
                   </Link>
                   {canCancel && tab === "active" ? (
                     <button

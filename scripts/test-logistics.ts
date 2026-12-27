@@ -900,6 +900,58 @@ async function main() {
     assert.ok(!got.includes(outside.courierId) && !got.includes(remote.courierId));
   });
 
+  await step("41. Livraison échouée dans une autre ville : seul le point de retrait reprend le colis", async () => {
+    const { applyCourierAction, authorizeReturn, confirmReturn } = await import("../src/lib/delivery/service");
+    const { assignCourier, requestDelivery } = await import("../src/lib/shipments/last-mile");
+    const zone = { commune: "Lubumbashi", cityId: LUB.id, kind: "CENTER" as const, baseCents: 200, ratePerKmCents: 50, isActive: true };
+    await prisma.deliveryZone.upsert({
+      where: { cityId_commune: { cityId: LUB.id, commune: "Lubumbashi" } },
+      create: { ...zone, name: "Lubumbashi (test logistique)", centerLat: LUB.lat, centerLng: LUB.lng },
+      update: zone,
+    });
+    const rider = await mkUser("livreur-lub");
+    const courier = await prisma.courier.create({
+      data: { userId: rider.id, name: `${tag} livreur-lub`, phone: "+243970000004", companyId: company.id, lat: LUB.lat, lng: LUB.lng, isAvailable: true },
+    });
+    const { order: sent, shipment } = await order(heavy.id, LUB, "PLANE");
+    const id = shipment!.id;
+    await accept(id, (await quoteFor(id, "PLANE", 2000)).quote!);
+    await handOver(id);
+    await partnerReceive(asPartner(id), { note: null });
+    const { offer } = await service.getShipment(buyer.id, id);
+    assert.ok(offer, "livraison à domicile proposée");
+    await requestDelivery(asBuyer(id), { cents: offer.cents, currency: offer.currency });
+    await assignCourier(asPartner(id), { courierId: courier.id });
+    await prisma.parcelLabel.update({ where: { orderId: sent.id }, data: { scannedAt: new Date(), scannedByCourierId: courier.id } });
+    const act = (action: "accept" | "pickup" | "start" | "fail" | "return", incidentType?: string) =>
+      applyCourierAction({ userId: rider.id, orderId: sent.id, action, incidentType });
+    for (const action of ["accept", "pickup", "start"] as const) await act(action);
+    await act("fail", "CUSTOMER_ABSENT");
+    await act("return");
+    const seen = async (userId: string) => (await service.getShipment(userId, id)).comingBack;
+    assert.deepEqual(await seen(owner.id), { orderIds: [sent.id], asked: [sent.id], authorized: false });
+    assert.equal(await seen(buyer.id), null);
+    // La boutique d'origine n'a pas le colis : elle ne peut ni accepter ni confirmer.
+    await assert.rejects(authorizeReturn(seller.id, sent.id), /Accès refusé/);
+    await assert.rejects(confirmReturn(seller.id, sent.id), /Accès refusé/);
+    await Promise.all([1, 2, 3].map(() => authorizeReturn(owner.id, sent.id)));
+    const lines = await prisma.deliveryEvent.count({
+      where: { orderId: sent.id, meta: { path: ["action"], equals: "return_authorized" } },
+    });
+    assert.equal(lines, 1, "un seul accord pour trois appuis");
+    assert.equal((await seen(owner.id))?.authorized, true);
+    assert.equal((await service.getShipment(owner.id, id)).status, "DELIVERING", "rien n'est clos avant la réception");
+    await confirmReturn(owner.id, sent.id);
+    assert.equal(await seen(owner.id), null);
+    assert.equal((await service.getShipment(owner.id, id)).status, "TO_DELIVER", "au point de retrait, à relivrer");
+    const told = (userId: string, key: string) =>
+      prisma.notificationJob.count({ where: { userId, dedupeKey: { startsWith: `${key}:${sent.id}` } } });
+    assert.equal(await told(owner.id, "return-declared"), 1);
+    assert.equal(await told(seller.id, "return-declared"), 0);
+    assert.equal(await told(rider.id, "return-ok"), 1);
+    await prisma.courier.update({ where: { id: courier.id }, data: { isAvailable: false } });
+  });
+
   await step("40. La société annoncée reste la même jusqu'au paiement, puis le tour reprend", async () => {
     const quoted = await quoteShipping({
       shopId: shop.id,

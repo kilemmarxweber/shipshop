@@ -27,6 +27,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ShopPicker } from "@/components/shop-picker";
 import { notifyWantedUpdated } from "@/lib/wanted-list-events";
+import { statusWord } from "@/lib/status-words";
 
 type Offer = {
   id: string;
@@ -376,7 +377,7 @@ export default function WantedDetailPage() {
           {t("wanted.budget")} {formatMoney(request.budgetCents, request.currency)}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          {request.buyer.name} · {request.status}
+          {request.buyer.name} · {statusWord("wanted", request.status)}
         </p>
         {request.description && (
           <p className="mt-3 whitespace-pre-wrap text-sm">{request.description}</p>
@@ -471,7 +472,7 @@ export default function WantedDetailPage() {
                   </p>
                 )}
                 <p className="mt-1 text-[10px] uppercase text-muted-foreground">
-                  {o.status}
+                  {statusWord("wantedOffer", o.status)}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Button
@@ -575,7 +576,7 @@ export default function WantedDetailPage() {
             </p>
           ) : null}
           <p className="text-xs text-muted-foreground">
-            Paiement ShipShop = traces, QR et 5 % à la remise, comme en boutique.
+            Paiement ShipShop = traces, QR et argent bloqué jusqu’à la remise, comme en boutique.
             Sans paiement ShipShop, pas de preuve ni de remboursement.
           </p>
           <div className="flex flex-wrap gap-2">

@@ -134,11 +134,24 @@ async function main() {
   const pending = (missionId: string) => prisma.missionOffer.findFirst({ where: { missionId, status: "PENDING" } });
   const courierOf = async (orderId: string) => (await prisma.order.findUniqueOrThrow({ where: { id: orderId } })).courierId;
 
+  /** Alertes d'un type reçues par cette personne pour ces colis, une fois les envois finis. */
+  const told = async (userId: string, eventType: string, want = 1) => {
+    const read = () => prisma.notificationJob.count({ where: { userId, eventType, body: { contains: product.title } } });
+    for (let i = 0; i < 25 && (await read()) < want; i += 1) await new Promise((done) => setTimeout(done, 200));
+    return read();
+  };
+
   const run = await newRun();
 
   await step("avant une heure : pas de cession", async () => {
     assert.equal((await cede(a, run.mission.id)).status, 409);
     assert.equal(await pending(run.mission.id), null);
+  });
+
+  // La tâche traite 50 courses par passage : celles d'anciens essais prendraient la place.
+  await prisma.missionAssignment.updateMany({
+    where: { endedAt: null, cessionRemindedAt: null, missionId: { not: run.mission.id } },
+    data: { cessionRemindedAt: new Date() },
   });
 
   await step("après une heure : un seul rappel au livreur", async () => {
@@ -225,6 +238,72 @@ async function main() {
     const turn = await prisma.missionAssignment.findFirstOrThrow({ where: { missionId: moved.mission.id, endedAt: null } });
     assert.equal(turn.reason, "Panne de moto");
     assert.equal(turn.actorUserId, seller.id);
+    const mine = { userId: a.id, eventType: "COURIER_JOB_REASSIGNED", dedupeKey: { contains: moved.order.id } };
+    // Les alertes partent après la réponse, l'une après l'autre.
+    const told = { userId: buyer.id, eventType: "DELIVERY_ASSIGNED", dedupeKey: { contains: moved.order.id } };
+    for (let i = 0; i < 25; i += 1) {
+      if ((await prisma.notificationJob.count({ where: mine })) && (await prisma.notificationJob.count({ where: told }))) break;
+      await new Promise((done) => setTimeout(done, 200));
+    }
+    assert.equal(await prisma.notificationJob.count({ where: mine }), 1, "l'ancien livreur est prévenu");
+    assert.ok(await prisma.notificationJob.count({ where: told }), "le client est prévenu");
+    // La motivation est interne : le client voit seulement le nouveau livreur.
+    const seen = JSON.stringify((await buyer.raw("GET", `/api/orders/${moved.order.id}`)).data);
+    assert.ok(!seen.includes("Panne de moto"), "motif montré au client");
+    const list = (await seller.raw("GET", `/api/missions?companyId=${company.id}`)).data;
+    const row = list.missions.find((m: { id: string }) => m.id === moved.mission.id);
+    assert.deepEqual(row.nearest.map((n: { id: string }) => n.id), [ids[0], ids[2]], "du plus proche au plus loin");
+    assert.ok(!/lastLat|"lat"/.test(JSON.stringify(list)), "position d'un livreur envoyée");
+  });
+
+  await step("colis déjà retiré : transfert annoncé aux deux livreurs, rien ne change avant le scan", async () => {
+    const out = await newRun();
+    await prisma.order.update({
+      where: { id: out.order.id },
+      data: { courierPickedUpAt: new Date(), status: "OUT_FOR_DELIVERY", deliveryStage: "IN_TRANSIT" },
+    });
+    const res = await seller.raw("POST", `/api/missions/${out.mission.id}?companyId=${company.id}`, {
+      action: "assign",
+      courierId: ids[1],
+      reason: "Panne de moto",
+    });
+    assert.equal(res.status, 200, res.data.error);
+    assert.equal(await courierOf(out.order.id), holder, "le premier livreur garde le colis jusqu'au scan");
+    assert.equal(await told(a.id, "COURIER_TRANSFER_OUT"), 1);
+    assert.equal(await told(b.id, "COURIER_TRANSFER_IN"), 1);
+  });
+
+  await step("colis retiré au même instant qu'une réattribution : jamais deux livreurs", async () => {
+    // Route déjà compilée : la réattribution lit la commande avant la fin du retrait.
+    await seller.raw("POST", "/api/orders/inconnue/assign-courier", { courierId: ids[1] });
+    // Le retrait tient la commande ; la réattribution arrive avant qu'il soit enregistré.
+    const race = async (send: (missionId: string, orderId: string) => Promise<{ status: number }>) => {
+      const both = await newRun();
+      let answered: Promise<{ status: number }> | null = null;
+      await prisma.$transaction(
+        async (tx) => {
+          await tx.order.update({ where: { id: both.order.id }, data: { courierPickedUpAt: new Date() } });
+          answered = send(both.mission.id, both.order.id);
+          await new Promise((done) => setTimeout(done, 2500));
+        },
+        { timeout: 15_000 },
+      );
+      const { status } = await answered!;
+      assert.equal(await courierOf(both.order.id), holder);
+      const mission = await prisma.deliveryMission.findUniqueOrThrow({ where: { id: both.mission.id } });
+      assert.equal(mission.courierId, holder);
+      return status;
+    };
+    const byCompany = await race((missionId) =>
+      seller.raw("POST", `/api/missions/${missionId}?companyId=${company.id}`, {
+        action: "assign",
+        courierId: ids[1],
+        reason: "Panne de moto",
+      }),
+    );
+    assert.equal(byCompany, 409);
+    const byShop = await race((_, orderId) => seller.raw("POST", `/api/orders/${orderId}/assign-courier`, { courierId: ids[1] }));
+    assert.ok(byShop >= 400 && byShop < 500, `boutique : ${byShop}`);
   });
 
   await prisma.$disconnect();

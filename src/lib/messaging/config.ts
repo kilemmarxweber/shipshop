@@ -1,3 +1,4 @@
+import { BRAND, currentBrand } from "@/lib/brand";
 import { decryptSecret, encryptSecret, maskApiKey } from "@/lib/crypto";
 import {
   DEFAULT_INFOBIP_BASE_URL,
@@ -17,7 +18,7 @@ export async function ensureMessagingSetup() {
       prisma.messagingConfig.create({
         data: {
           organizationId: org.id,
-          brandPrefix: "ShipShop",
+          brandPrefix: BRAND,
           smsBaseUrl: DEFAULT_INFOBIP_BASE_URL,
           smsSender: DEFAULT_INFOBIP_SENDER,
         },
@@ -26,7 +27,14 @@ export async function ensureMessagingSetup() {
   }
 
   await seedTemplatesOnce(org.id);
-  return { org, config };
+  return {
+    org,
+    config: {
+      ...config,
+      brandPrefix: currentBrand(config.brandPrefix),
+      smsSender: currentBrand(config.smsSender),
+    },
+  };
 }
 
 /**

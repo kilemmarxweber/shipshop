@@ -418,8 +418,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     "title": "Conditions générales d’utilisation",
     "label": "Conditions générales (CGU)",
     "intro": "Ces CGU forment un ensemble avec la Politique d’utilisation, la Politique vendeur, la Politique de confidentialité et les Mentions légales. Le Lexique ShipShop explique les noms de nos services ; il n’ajoute aucune obligation. En cas de contradiction, une disposition légale impérative l’emporte toujours sur ces documents.",
-    "version": "1.3",
-    "updatedAt": "2026-12-19",
+    "version": "1.4",
+    "updatedAt": "2026-12-27",
     "sections": [
       {
         "title": "Article 1 – Objet",
@@ -598,7 +598,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "| ShipShop accorde le remboursement après la remise | Prix du produit remboursé en entier. Frais de livraison remboursés seulement si le Livreur n’a jamais récupéré le produit",
           "| Paiement hors ShipShop | Aucun remboursement ni médiation ShipShop",
           "• Délai de remboursement : 3 jours ouvrables après la décision, hors délai propre au Prestataire de paiement.",
-          "• Retours et échanges : le produit est retourné dans son état d’origine. Les frais de retour sont à la charge de la partie fautive. Un Vendeur peut proposer un échange au lieu d’un remboursement si le Client l’accepte.",
+          "• Retours et échanges : le produit est retourné dans son état d’origine. Après la remise et la vérification de l’article, les frais de transport d’un retour ou d’une nouvelle livraison sont à la charge du Client, sauf accord contraire du Vendeur. Un Vendeur peut proposer un échange au lieu d’un remboursement si le Client l’accepte.",
           "• Produits exclus du retour, sauf défaut : denrées périssables, produits d’hygiène ouverts, produits personnalisés, billets (article 20).",
           "• Le remboursement d’une somme déjà versée au Vendeur est repris sur son Portefeuille, avec le ShipCash et les ShipPoints liés à cette vente. Si son Portefeuille ne couvre pas cette somme, le Client est remboursé automatiquement dès qu’elle est disponible. D’ici là, les retraits, les transferts et les nouvelles précommandes du Vendeur sont bloqués. Après 7 jours, ses boutiques sont suspendues jusqu’au remboursement.",
           "• Ces règles ne privent pas le Client des droits que lui donne la loi applicable ; une disposition légale impérative l’emporte."

@@ -4,12 +4,10 @@ import { assertChipShopOwner } from "@/lib/kyc";
 import {
   clampFeeBps,
   DEFAULT_FEE_SETTINGS,
-  ensurePlatformFeeSettings,
   getPlatformFeeSettings,
-  invalidatePlatformFeeSettingsCache,
   publicFeeSettings,
+  updatePlatformFeeSettings,
 } from "@/lib/platform-fees";
-import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
 const bps = z.number().int().min(0).max(5000);
@@ -60,24 +58,17 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Payload invalide" }, { status: 400 });
   }
 
-  await ensurePlatformFeeSettings();
-  const data: Record<string, number> = {};
+  const data: Parameters<typeof updatePlatformFeeSettings>[0] = {};
   for (const [key, value] of Object.entries(body)) {
     if (value == null) continue;
-    data[key] = clampFeeBps(value, 0);
+    data[key as keyof typeof data] = clampFeeBps(value, 0);
   }
   if (Object.keys(data).length === 0) {
     const settings = await getPlatformFeeSettings();
     return NextResponse.json({ settings: publicFeeSettings(settings) });
   }
 
-  const updated = await withDbRetry(() =>
-    prisma.platformFeeSettings.update({
-      where: { id: "default" },
-      data,
-    }),
-  );
-  invalidatePlatformFeeSettingsCache();
+  const updated = await updatePlatformFeeSettings(data, session.user.id);
 
   return NextResponse.json({
     settings: publicFeeSettings(updated),

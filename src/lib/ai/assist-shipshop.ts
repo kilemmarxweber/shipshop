@@ -15,6 +15,8 @@ import {
   smallTalk,
 } from "@/lib/ai/shipshop-knowledge";
 import { answerProductQuestion, answerShopQuestion } from "@/lib/ai/shop-answers";
+import { dictionaries } from "@/lib/i18n/dictionaries";
+import { orderStep } from "@/lib/order-step";
 
 export async function searchEverything(
   message: string,
@@ -155,7 +157,7 @@ export async function searchEverything(
           id: live.id,
           kind: "live",
           title: live.title,
-          subtitle: `${live.user.name} · ${live.status}`,
+          subtitle: `${live.user.name} · ${live.status === "PAUSED" ? "En pause" : "En direct"}`,
           href: `/live/${live.id}`,
           imageUrl: live.product?.images?.[0] ?? null,
         });
@@ -290,6 +292,9 @@ export async function searchEverything(
           id: true,
           totalCents: true,
           status: true,
+          fulfillmentType: true,
+          deliveryStage: true,
+          courierId: true,
           product: { select: { title: true, images: true } },
           shop: { select: { name: true } },
           buyer: { select: { name: true } },
@@ -303,7 +308,7 @@ export async function searchEverything(
           id: order.id,
           kind: "order",
           title: order.product.title,
-          subtitle: `${order.shop.name} · ${order.buyer.name} · ${order.status}`,
+          subtitle: `${order.shop.name} · ${order.buyer.name} · ${dictionaries.fr.orderStatus[orderStep(order)]}`,
           href: `/orders/${order.id}`,
           imageUrl: order.product.images[0] ?? null,
         });
@@ -461,7 +466,7 @@ export async function assistShipShop(
 
   const topic = matchTopic(message);
   if (topic) {
-    const fees = await feeFacts();
+    const fees = await feeFacts(opts.userId);
     return {
       reply: topic.answer(fees),
       products: [] as AssistProduct[],

@@ -123,9 +123,6 @@ function publicCheckoutError(error: unknown) {
     return "Le paiement a pris trop de temps — réessaie";
   }
   const message = error instanceof Error ? error.message.trim() : "";
-  if (message === "Auto-achat interdit") {
-    return "Tu ne peux pas acheter un produit de ta propre boutique";
-  }
   if (/solde du pot insuffisant|solde insuffisant/i.test(message)) {
     return "Solde insuffisant — rechargez votre portefeuille";
   }

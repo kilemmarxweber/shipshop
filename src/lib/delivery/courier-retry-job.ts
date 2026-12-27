@@ -13,10 +13,12 @@
  *   manuelle.
  */
 import { releaseShippingToCourier } from "@/lib/checkout";
-import { findBestCourier, formatCourierAssignNote } from "@/lib/courier-match";
+import { findBestCourier } from "@/lib/courier-match";
+import { courierNote } from "@/lib/delivery/event-note";
 import { notifyCourierJob, notifyOrderEvent } from "@/lib/messaging/notify";
 import { companyRates } from "@/lib/shipping";
 import { notifyCollectRun } from "@/lib/shipments/collect-run";
+import { moveRun, nextRunCourier, RUN_KINDS } from "@/lib/shipments/issue-run";
 import { followCourierChange, setMissionCourier } from "@/lib/delivery/mission";
 import { findMissionCourier, missionCourier, refusedBy } from "@/lib/delivery/mission-actions";
 import { prisma, withDbRetry } from "@/lib/prisma";
@@ -99,7 +101,7 @@ export async function runCourierRetryJob(opts: { limit?: number; now?: Date } = 
         summary.waiting += 1;
         continue;
       }
-      const note = `${formatCourierAssignNote(best.courier, best.eta, best.reason)} · nouvelle recherche automatique`;
+      const note = courierNote(best.courier.name);
       const done = await withDbRetry(() =>
         prisma.$transaction(async (tx) => {
           const status = order.status === "FULFILLING" ? ("FULFILLING" as const) : ("ASSIGNED" as const);
@@ -146,6 +148,7 @@ export async function runCourierRetryJob(opts: { limit?: number; now?: Date } = 
   }
 
   await retryCollectRuns(now);
+  await retryIssueRuns(now);
 
   // Comme l'attribution manuelle : le client est prévenu, le livreur reçoit la course.
   await Promise.allSettled(
@@ -202,6 +205,31 @@ async function retryCollectRuns(now: Date) {
       await notifyCollectRun(mission.id);
     } catch (error) {
       console.error("[collect-retry]", mission.id, error);
+    }
+  }
+}
+
+/** Trajets payés après un signalement, sans livreur : un autre prend la course au même prix. */
+async function retryIssueRuns(now: Date) {
+  const waiting = await withDbRetry(() =>
+    prisma.deliveryMission.findMany({
+      where: {
+        kind: { in: [...RUN_KINDS] },
+        courierId: null,
+        releasedAt: null,
+        refundedAt: null,
+        createdAt: { gte: new Date(now.getTime() - COURIER_RETRY_MAX_AGE_MS) },
+      },
+      select: { id: true, stops: true, cityId: true, assignments: { select: { courierId: true, endReason: true } } },
+      take: 10,
+    }),
+  );
+  for (const run of waiting) {
+    try {
+      const to = await nextRunCourier(run, refusedBy(run.assignments));
+      if (to) await moveRun(run.id, { from: null, to, reason: "REASSIGNED", actorUserId: null });
+    } catch (error) {
+      console.error("[issue-run-retry]", run.id, error);
     }
   }
 }

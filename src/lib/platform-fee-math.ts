@@ -111,7 +111,8 @@ export function railCinetPayBps(settings: PlatformFeeSettingsRow, rail: CashRail
   return 0;
 }
 
-export function publicFeeSettings(settings: PlatformFeeSettingsRow) {
+/** Frais de dépôt, retrait et transfert : tout ce que le portefeuille d'un client affiche. */
+export function walletFeeSettings(settings: PlatformFeeSettingsRow) {
   return {
     depositFeeBps: settings.depositFeeBps,
     depositCinetPayBps: settings.depositCinetPayBps,
@@ -127,11 +128,34 @@ export function publicFeeSettings(settings: PlatformFeeSettingsRow) {
     transferExternalCinetPayPct: bpsToPct(settings.transferExternalCinetPayBps),
     transferInternalFeeBps: settings.transferInternalFeeBps,
     transferInternalFeePct: bpsToPct(settings.transferInternalFeeBps),
+  };
+}
+
+/** Tous les taux, commission comprise : réglages et rapports de l'équipe ShipShop. */
+export function publicFeeSettings(settings: PlatformFeeSettingsRow) {
+  return {
+    ...walletFeeSettings(settings),
     saleFeeBpsDefault: settings.saleFeeBpsDefault,
     saleFeePctDefault: bpsToPct(settings.saleFeeBpsDefault),
     shippingFeeBps: settings.shippingFeeBps,
     shippingFeePct: bpsToPct(settings.shippingFeeBps),
   };
+}
+
+/** Changement de réglage : les taux d'avant, valables jusqu'à `at`. */
+export type FeeChange = { at: Date; before: Partial<PlatformFeeSettingsRow> };
+
+/** Taux en vigueur à une date : ceux d'aujourd'hui, en remontant les changements faits depuis. */
+export function feeRatesOn(date: Date, current: PlatformFeeSettingsRow, changes: FeeChange[]): PlatformFeeSettingsRow {
+  return changes
+    .filter((change) => change.at > date)
+    .sort((a, b) => b.at.getTime() - a.at.getTime())
+    .reduce((rates, change) => ({ ...rates, ...change.before }), current);
+}
+
+/** Jour d'une commande pour ses taux. Précommande : payée bien avant la commande de remise. */
+export function orderRateDate(order: { createdAt: Date; paidAt?: Date | null }) {
+  return order.paidAt && order.paidAt < order.createdAt ? order.paidAt : order.createdAt;
 }
 
 /** Paliers volume mensuel vendeur (GMV USD) — prêts, à A/B tester. */

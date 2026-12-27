@@ -1,7 +1,7 @@
 import { HAS_REAL_MESSAGE, NOT_A_LIKE } from "@/lib/like-messages";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { conversationInboxWhere } from "@/lib/conversation-access";
+import { conversationInboxWhere, conversationMembership } from "@/lib/conversation-access";
 import { scheduleNewMessagePush } from "@/lib/notify/message-push";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
@@ -20,7 +20,10 @@ export async function GET() {
   }
 
   try {
-    const inboxWhere = await conversationInboxWhere(session.user.id);
+    const [inboxWhere, isMine] = await Promise.all([
+      conversationInboxWhere(session.user.id),
+      conversationMembership(session.user.id),
+    ]);
     const conversations = await withDbRetry(() =>
       prisma.conversation.findMany({
         where: { AND: [inboxWhere, HAS_REAL_MESSAGE] },
@@ -69,7 +72,7 @@ export async function GET() {
     );
 
     const enriched = conversations.map((c) => {
-      const unreadCount = c._count.messages;
+      const unreadCount = isMine(c) ? c._count.messages : 0;
       return {
         ...c,
         unreadCount,
@@ -121,6 +124,16 @@ export async function POST(req: Request) {
       buyerId = wanted.buyerId;
     }
 
+    // L'article dont on parle : seulement s'il est bien de cette boutique.
+    const product = body.productId
+      ? await withDbRetry(() =>
+          prisma.product.findFirst({
+            where: { id: body.productId, shopId: shop.id },
+            select: { id: true },
+          }),
+        )
+      : null;
+
     let conversation = await withDbRetry(() =>
       prisma.conversation.findUnique({
         where: {
@@ -138,7 +151,7 @@ export async function POST(req: Request) {
           data: {
             buyerId,
             shopId: body.shopId,
-            productId: body.productId,
+            productId: product?.id,
             wantedRequestId: body.wantedRequestId,
           },
         }),
@@ -148,9 +161,8 @@ export async function POST(req: Request) {
         prisma.conversation.update({
           where: { id: conversation!.id },
           data: {
-            ...(body.productId && !conversation!.productId
-              ? { productId: body.productId }
-              : {}),
+            // Une seule conversation par boutique : elle suit le dernier article demandé.
+            ...(product ? { productId: product.id } : {}),
             ...(body.wantedRequestId && !conversation!.wantedRequestId
               ? { wantedRequestId: body.wantedRequestId }
               : {}),

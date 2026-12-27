@@ -20,6 +20,14 @@ import { SHIPMENT_ORDER_ERROR } from "@/lib/shipments/plan";
 import { canStaffShop } from "@/lib/shop-access";
 import { maybeCompleteShopHandover } from "@/lib/shop-handover";
 
+/** Le mot « clôturée » est lu par les applications déjà installées. */
+const CLOSED_WORD: Record<string, string> = {
+  DELIVERED: "livrée",
+  PICKED_UP: "retirée",
+  CANCELLED: "annulée",
+  REFUNDED: "remboursée",
+};
+
 const schema = z.object({
   orderId: z.string().optional(),
   code: z.string().optional(),
@@ -206,7 +214,7 @@ async function scanOrder(input: {
 
   if (isClosed(order.status)) {
     return NextResponse.json(
-      { error: `Commande déjà clôturée (${order.status})` },
+      { error: `Commande déjà clôturée (${CLOSED_WORD[order.status] ?? "terminée"})` },
       { status: 400 },
     );
   }

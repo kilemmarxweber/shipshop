@@ -7,6 +7,7 @@ import { DEFAULT_FX, formatMoney } from "@/lib/money";
 import { EVENT_POSTERS, eventPosterUrl } from "@/lib/tickets/posters";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { statusWord } from "@/lib/status-words";
 
 type TicketType = {
   id?: string;
@@ -463,7 +464,7 @@ export function EventTicketSettings() {
             variant={selectedId === event.id ? "default" : "outline"}
             onClick={() => fill(event)}
           >
-            {event.title} · {event.status}
+            {event.title} · {statusWord("event", event.status)}
           </Button>
         ))}
       </div>
@@ -837,7 +838,7 @@ export function EventTicketSettings() {
               className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm"
             >
               <p>
-                {row.eventTitle} · {row.buyer.name} · {row.status}
+                {row.eventTitle} · {row.buyer.name} · {statusWord("ticketRefund", row.status)}
                 <span className="block text-xs text-muted-foreground">
                   {row.reason}
                 </span>

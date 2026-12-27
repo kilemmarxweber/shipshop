@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getAppConfig } from "@/lib/content-source";
 import { assertCanManageShop } from "@/lib/shop-access";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { isOwnProduct } from "@/lib/own-product";
 import { loadFavoriteInfo } from "@/lib/product-favorites";
 import { pickMeasures } from "@/lib/product-measures";
 import { measuresShape } from "@/lib/product-measures.server";
@@ -161,6 +162,8 @@ export async function GET(
         soldCount,
         canDelete: _count.orders === 0,
         canManage,
+        /** Sa propre boutique : l'achat est refusé, autant le dire avant. */
+        own: isOwnProduct(shop.ownerUserId, session?.user.id),
       },
     });
   } catch (error) {

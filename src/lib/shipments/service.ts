@@ -18,6 +18,7 @@ import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { estimateWeight } from "@/lib/product-measures";
 import { assertCanManageShop, managedShopsWhere } from "@/lib/shop-access";
+import { authorizedReturns } from "@/lib/delivery/return-authorization";
 import { STAGE_LABEL_FR, currentStage } from "@/lib/delivery/stages";
 import {
   addShipmentEvent,
@@ -82,6 +83,8 @@ const ORDERS = {
     deliveryStage: true,
     courierId: true,
     courierPickedUpAt: true,
+    returnDeclaredAt: true,
+    returnedAt: true,
     courier: { select: { name: true, phone: true } },
     product: { select: { title: true, images: true, weightGrams: true, currency: true } },
     pickupReceipt: { select: { id: true, scannedAt: true, redeemedAt: true } },
@@ -393,20 +396,40 @@ async function offerFor(shipment: Full, shown: ShipmentView) {
   );
 }
 
+/**
+ * Livraison échouée, colis encore chez le livreur : celui qui le reprendra
+ * autorise le retour, puis confirme qu'il l'a en main.
+ */
+async function returnFor(shipment: Full, role: ShipmentRole) {
+  if (role === "BUYER") return null;
+  const orders = openOrders(shipment).filter(
+    (order) =>
+      order.courierId && order.courierPickedUpAt && !order.returnedAt && currentStage(order) === "DELIVERY_FAILED",
+  );
+  if (!orders.length) return null;
+  const authorized = await authorizedReturns(orders);
+  return {
+    orderIds: orders.map((order) => order.id),
+    asked: orders.filter((order) => order.returnDeclaredAt && !authorized.has(order.id)).map((order) => order.id),
+    authorized: orders.every((order) => authorized.has(order.id)),
+  };
+}
+
 /** Détail, avec ce qu'il faut pour l'action attendue : tarifs du jour, livreurs, partenaires. */
 export async function getShipment(userId: string, id: string) {
   const { shipment, role } = await load(userId, id);
   const shown = view(shipment, role);
   const can = (action: ShipmentAction) => shown.actions.includes(action);
-  const [trip, offer, couriers, partners] = await Promise.all([
+  const [trip, offer, couriers, partners, comingBack] = await Promise.all([
     can("quote")
       ? estimateTransport({ fromCityId: shipment.fromCityId, toCityId: shipment.toCityId, parcels: null, onQuote: true })
       : null,
     offerFor(shipment, shown),
     can("assign_courier") ? courierChoices(lastMile(shipment)) : [],
     can("set_partner") ? cityPartners(shipment.toCityId) : [],
+    returnFor(shipment, role),
   ]);
-  return { ...shown, options: trip?.options ?? [], offer, couriers, partners };
+  return { ...shown, options: trip?.options ?? [], offer, couriers, partners, comingBack };
 }
 
 /** Expéditions des boutiques gérées. `scope` : à faire, ou terminées. */

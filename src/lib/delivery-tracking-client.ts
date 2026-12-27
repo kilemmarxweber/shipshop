@@ -3,6 +3,7 @@
  * `GET /api/orders/{id}/tracking` (voir `src/lib/delivery/tracking.ts`).
  * Même logique que l'app mobile (`ShipShop/src/tracking.ts`).
  */
+import { lossTitle, type LossView } from "@/lib/loss-view";
 
 export type DeliveryStage =
   | "PENDING"
@@ -40,6 +41,8 @@ export type TrackingView = {
   };
   stage: DeliveryStage;
   stageLabel: string;
+  /** Colis déclaré perdu ou abîmé (absent : ancien serveur). */
+  loss?: LossView | null;
   live: boolean;
   destination: LatLng | null;
   position:
@@ -47,6 +50,7 @@ export type TrackingView = {
     | null;
   route: { path: LatLng[]; distanceM: number; etaMinutes: number; source: string } | null;
   distanceM: number | null;
+  distanceKind?: "road" | "straight";
   etaMinutes: number | null;
   etaAt: string | null;
   /** live : GPS du livreur ; plan : estimation avant récupération du colis. */
@@ -108,6 +112,12 @@ export function formatDistanceM(meters: number | null | undefined) {
   return `${(meters / 1000).toFixed(1).replace(".", ",")} km`;
 }
 
+/** Ce que mesure la distance : au paiement à vol d'oiseau, au suivi par la route. */
+export function etaTitle(view: Pick<TrackingView, "distanceM" | "distanceKind">) {
+  if (view.distanceM == null || !view.distanceKind) return "Livraison estimée";
+  return view.distanceKind === "road" ? "Livraison estimée, par la route" : "Livraison estimée, à vol d’oiseau";
+}
+
 export function formatEtaMin(minutes: number | null | undefined) {
   if (minutes == null) return null;
   if (minutes < 1) return "< 1 min";
@@ -115,10 +125,14 @@ export function formatEtaMin(minutes: number | null | undefined) {
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
-export function riderHeadline(stage: DeliveryStage) {
+export function riderHeadline(stage: DeliveryStage, status?: string, loss?: LossView | null) {
+  // La boutique n'a personne à rappeler : la société de livraison règle la perte.
+  if (loss) return { title: lossTitle(loss), sub: "" };
   switch (stage) {
     case "PENDING":
-      return { title: "Recherche d’un livreur", sub: "La boutique prépare votre commande" };
+      return status === "FULFILLING"
+        ? { title: "Commande en préparation", sub: "Un livreur sera attribué ensuite" }
+        : { title: "Recherche d’un livreur", sub: "La boutique prépare votre commande" };
     case "ASSIGNED":
       return { title: "Livreur assigné", sub: "Il va récupérer votre colis" };
     case "COURIER_ARRIVING_AT_STORE":

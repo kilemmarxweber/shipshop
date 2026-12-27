@@ -275,10 +275,12 @@ export default function DiscoverPage() {
   const momentAudioKey = momentHighlight
     ? highlightAudioKey(momentHighlight.id)
     : null;
-  const resultRows = useMemo(
-    () => placeChallenges("discover", resultEntries, (entry) => entry.key),
-    [resultEntries, placeChallenges],
-  );
+  /** Une recherche en cours : seuls ses résultats sont montrés, comme dans l'app. */
+  const searching = debouncedQ !== "";
+  const resultRows = useMemo(() => {
+    const rows = placeChallenges("discover", resultEntries, (entry) => entry.key);
+    return searching ? rows.filter((row) => row.kind !== "challenge") : rows;
+  }, [resultEntries, placeChallenges, searching]);
 
   // Entrée en cascade (comme l'app) : 8 premières tuiles, à l'arrivée d'une
   // nouvelle liste seulement (1er chargement, nouvelle recherche / filtre).
@@ -399,6 +401,8 @@ export default function DiscoverPage() {
         />
       </div>
 
+      {searching ? null : (
+      <>
       <GrowthFeedFormats
         variant="discover"
         // Partenaire de livraison : il regarde, sans défi à relever.
@@ -814,11 +818,14 @@ export default function DiscoverPage() {
         </section>
       ) : null}
 
+      </>
+      )}
+
       <h2
         id="discover-results"
         className="mb-3.5 font-heading text-[1.05rem] font-bold tracking-tight"
       >
-        {t("discover.resultsHeading")}
+        {t(searching ? "discover.searchHeading" : "discover.resultsHeading")}
       </h2>
       <div className="discover-results-list">
         {resultRows.map((row) => {

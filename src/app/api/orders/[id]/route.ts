@@ -2,6 +2,8 @@ import { hideSaleFees } from "@/lib/order-privacy";
 import { NextResponse } from "next/server";
 import { withSettlements } from "@/lib/seller-fees";
 import { cancelOrder } from "@/lib/checkout";
+import { buyerNote, cleanEventNote } from "@/lib/delivery/event-note";
+import { lossViews } from "@/lib/delivery/loss-status";
 import { TRACKED_STAGES, currentStage } from "@/lib/delivery/stages";
 import { cartOfOrder } from "@/lib/cart-handover";
 import { hideHandoverSecrets } from "@/lib/handover";
@@ -141,7 +143,16 @@ export async function GET(
       })),
     ),
     supportRefund,
+    /** Colis déclaré perdu ou abîmé (client et boutique) ; null sinon. */
+    loss:
+      order.courierPickedUpAt && !courierOnly
+        ? ((await lossViews([order.id], isBuyer ? "BUYER" : "SHOP")).get(order.id) ?? null)
+        : null,
     courier,
+    deliveryEvents: order.deliveryEvents.map((event) => ({
+      ...event,
+      note: event.note && (isBuyer ? buyerNote : cleanEventNote)(event.note),
+    })),
     /** Colis pour une autre ville (client, boutique, équipe) ; null sinon. */
     shipment: await shipmentOfHandover(session.user.id, order.handoverId),
     buyer: { ...order.buyer, phone: reachablePhone(order.buyer.phone) },

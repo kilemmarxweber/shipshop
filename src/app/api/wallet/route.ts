@@ -10,7 +10,7 @@ import { APP_CURRENCIES, parseCurrency } from "@/lib/money";
 import {
   getPlatformFeeSettings,
   MIN_CASH_MOVE_CENTS,
-  publicFeeSettings,
+  walletFeeSettings,
 } from "@/lib/platform-fees";
 
 export async function GET(req: Request) {
@@ -104,6 +104,6 @@ export async function GET(req: Request) {
       minDepositCents: MIN_CASH_MOVE_CENTS,
       minWithdrawCents: MIN_CASH_MOVE_CENTS,
     },
-    fees: publicFeeSettings(feeSettings),
+    fees: walletFeeSettings(feeSettings),
   });
 }

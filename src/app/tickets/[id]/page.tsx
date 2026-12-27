@@ -11,6 +11,7 @@ import { formatMoney } from "@/lib/money";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { statusWord } from "@/lib/status-words";
 
 type Ticket = {
   id: string;
@@ -94,7 +95,7 @@ export default function TicketPassPage() {
         {ticket.event.venue}, {ticket.event.city}
       </p>
       <p className="mt-1 text-sm">
-        {formatMoney(ticket.purchaseCents, ticket.currency)} · {ticket.status}
+        {formatMoney(ticket.purchaseCents, ticket.currency)} · {statusWord("ticket", ticket.status)}
       </p>
       <div className="mt-4 flex justify-center rounded-2xl bg-white p-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}

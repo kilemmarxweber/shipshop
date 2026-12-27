@@ -78,7 +78,13 @@ export function PartnerShipment({ id }: { id: string }) {
         />
       ) : (
         <div className="space-y-3">
-          <PartnerActions key={`${status}-${partner?.id ?? ""}`} shipment={shipment} busy={busy} run={act} />
+          <PartnerActions
+            key={`${status}-${partner?.id ?? ""}`}
+            shipment={shipment}
+            busy={busy}
+            run={act}
+            onChanged={() => void load()}
+          />
         </div>
       )}
 

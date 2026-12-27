@@ -10,6 +10,7 @@ import { mediaCoverUrl } from "@/lib/media";
  */
 import { useI18n } from "@/components/i18n-provider";
 import { fetchJson } from "@/lib/fetch-json";
+import { orderStep } from "@/lib/order-step";
 import { orderStatusLabel } from "@/lib/order-status-label";
 import { cn, formatMoney } from "@/lib/utils";
 import { ChevronRight, CloudOff, Inbox, ListChecks, Loader2, QrCode, Receipt } from "lucide-react";
@@ -25,6 +26,8 @@ export type ShopOrder = {
   currency?: string | null;
   createdAt?: string;
   fulfillmentType: string;
+  deliveryStage?: string | null;
+  courierId?: string | null;
   deliveryCommune: string | null;
   product: { title: string; images: string[] };
   buyer: { name: string };
@@ -204,7 +207,7 @@ export function ShopOrdersPanel({
                     </span>
                     <span className="flex items-center gap-2">
                       <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-extrabold", tone(order.status))}>
-                        {orderStatusLabel(t, order.status)}
+                        {orderStatusLabel(t, orderStep(order))}
                       </span>
                       <span className="text-[11px] text-muted-foreground">{when(order.createdAt)}</span>
                     </span>

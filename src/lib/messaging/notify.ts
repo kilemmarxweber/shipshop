@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { currentBrand } from "@/lib/brand";
 import { decryptSecret } from "@/lib/crypto";
 import { sendDirectEmail } from "@/lib/messaging/direct";
 import {
@@ -22,7 +23,7 @@ import {
 import { createAppNotice } from "@/lib/app-notice";
 import { formatMoney, shopFxRates } from "@/lib/money";
 import { partnerPickup, PICKUP_HANDOVER } from "@/lib/shipments/pickup";
-import { courierNetCents } from "@/lib/platform-fees";
+import { courierNetCents, loadFeeRates, orderRateDate } from "@/lib/platform-fees";
 import { railLabel, type RailProvider } from "@/lib/payments/provider";
 import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
@@ -89,7 +90,11 @@ export async function buildOrderNotifyVars(orderId: string): Promise<TemplateVar
     product_title: order.product.title,
     courier_name: order.courier?.name ?? "",
     courier_phone: order.courier?.phone ?? "",
-    distance_km: order.courierDistanceKm ?? order.distanceKm ?? "",
+    // Avant le départ, la distance annoncée au paiement ; ensuite, celle qui reste.
+    distance_km:
+      (order.status === "OUT_FOR_DELIVERY"
+        ? (order.courierDistanceKm ?? order.distanceKm)
+        : (order.distanceKm ?? order.courierDistanceKm)) ?? "",
     eta_text: etaText,
     eta_at: order.etaAt ? order.etaAt.toLocaleString("fr-FR") : "",
     pickup_code: order.pickupReceipt?.code ?? "",
@@ -220,7 +225,7 @@ async function notifyContact(input: {
         : (input.phone ?? "").trim();
     if (!to) continue;
 
-    const renderedBody = renderTemplate(tpl.body, input.vars);
+    const renderedBody = renderTemplate(currentBrand(tpl.body), input.vars);
     try {
       const providerResult = await deliverMessage({
         channel,
@@ -332,6 +337,7 @@ export async function notifyCourierJob(orderId: string) {
     order.shippingCents,
     order.product.currency,
     fx,
+    (await loadFeeRates())(orderRateDate(order)).shippingFeeBps,
   );
   const courierUrl = `${appBase()}/courier`;
   const payload = {

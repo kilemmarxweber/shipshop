@@ -627,7 +627,7 @@ export function ProductCommerceTools({
   }
 
   return (
-    <div className="mt-3 space-y-2 border-t border-border pt-3">
+    <div className="space-y-2">
       {canManage ? (
         <>
           <p className="text-[11px] font-semibold">Réduction ShipRewards</p>

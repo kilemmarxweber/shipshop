@@ -1,15 +1,44 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
+import { DeliveryError } from "@/lib/delivery/error";
+import { ISSUE_STATUS_LABELS } from "@/lib/delivery/event-note";
+import { issueFiles, issueReturnMeta } from "@/lib/issue-return";
 import { scheduleNewMessagePush } from "@/lib/notify/message-push";
+import { notifyItemReturn, scheduleNotice } from "@/lib/notify/order-notices";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { closeRuns, hasOpenRun, receiveBackRun } from "@/lib/shipments/issue-run";
 import { canStaffShop } from "@/lib/shop-access";
 
 const patchSchema = z.object({
-  action: z.enum(["confirm_change", "reject", "resolve"]),
+  action: z.enum(["authorize_return", "confirm_return", "confirm_change", "reject", "resolve"]),
   note: z.string().max(500).optional(),
 });
+
+/** Étapes d'un retour : le dossier reste ouvert jusqu'à sa clôture. */
+const RETURN_STEP = {
+  authorize_return: {
+    state: "AUTHORIZED",
+    from: "NONE",
+    refused: "Le retour est déjà autorisé",
+    note: "Retour de l'article autorisé",
+    message:
+      "↩️ Vous pouvez rapporter l'article à la boutique, dans son état d'origine. Si vous ne voulez pas vous déplacer, faites venir un livreur depuis votre commande : la course est à vos frais.",
+  },
+  confirm_return: {
+    state: "RECEIVED",
+    from: "AUTHORIZED",
+    refused: "Autorisez d'abord le retour",
+    note: "Article rendu, reçu par la boutique",
+    message: "📦 La boutique a bien reçu l'article rendu.",
+  },
+} as const;
+
+const OPEN = ["OPEN", "SELLER_REPLIED"] as const;
+
+/** Étape déjà faite ou pas encore permise : rien n'est enregistré. */
+class NotNow extends Error {}
 
 async function ackUrgentMessages(
   tx: Prisma.TransactionClient,
@@ -29,7 +58,8 @@ async function ackUrgentMessages(
 }
 
 /**
- * Vendeur confirme le changement / rejette / clôture le signalement.
+ * Vendeur (ou ShipShop) : autorise le retour, confirme la réception de
+ * l'article, confirme le changement, rejette ou clôture le signalement.
  * → acquitte les messages urgents (plus « non lus »).
  */
 export async function PATCH(
@@ -81,8 +111,10 @@ export async function PATCH(
       );
     }
 
-    const nextStatus =
-      body.action === "confirm_change"
+    const step = body.action === "authorize_return" || body.action === "confirm_return" ? RETURN_STEP[body.action] : null;
+    const nextStatus = step
+      ? "SELLER_REPLIED"
+      : body.action === "confirm_change"
         ? "CHANGE_CONFIRMED"
         : body.action === "reject"
           ? "REJECTED"
@@ -90,20 +122,37 @@ export async function PATCH(
 
     const updated = await withDbRetry(() =>
       prisma.$transaction(async (tx) => {
-        const next = await tx.orderIssue.update({
-          where: { id: issueId },
+        // Deux réponses en même temps : la deuxième attend ici, puis relit l'état.
+        const taken = await tx.orderIssue.updateMany({
+          where: { id: issueId, status: { in: [...OPEN] } },
           data: {
             status: nextStatus,
-            resolvedAt: new Date(),
+            resolvedAt: step ? null : new Date(),
           },
         });
+        if (taken.count !== 1) throw new NotNow("Signalement déjà clôturé");
+        const { returnState } = (await issueFiles([issue], tx)).get(issueId)!;
+        if (step && returnState !== step.from) {
+          throw new NotNow(returnState === "RECEIVED" ? "La boutique a déjà reçu l'article" : step.refused);
+        }
+        // Retour autorisé : rien n'est accordé tant que la boutique n'a pas l'article.
+        if (!step && body.action !== "reject" && returnState === "AUTHORIZED") {
+          throw new NotNow("Retour autorisé : confirmez d'abord que vous avez reçu l'article");
+        }
+        if (body.action === "authorize_return" && (await hasOpenRun(tx, issueId))) {
+          throw new NotNow("Une course est déjà en cours pour cet article");
+        }
+        if (body.action === "confirm_return") await receiveBackRun(tx, issueId);
+        if (!step) await closeRuns(tx, issueId, session.user.id);
+        const next = await tx.orderIssue.findUniqueOrThrow({ where: { id: issueId } });
 
         await ackUrgentMessages(tx, issueId);
 
         let message: { id: string; conversationId: string; body: string } | null = null;
         if (issue.conversationId) {
-          const reply =
-            body.action === "confirm_change"
+          const reply = step
+            ? `${step.message}${body.note ? `\n${body.note}` : ""}`
+            : body.action === "confirm_change"
               ? `✅ Changement confirmé par le vendeur.${body.note ? `\n${body.note}` : ""}`
               : body.action === "reject"
                 ? `❌ Signalement refusé.${body.note ? `\n${body.note}` : ""}`
@@ -129,8 +178,9 @@ export async function PATCH(
           data: {
             orderId,
             status: issue.order.status,
-            note: `Signalement → ${nextStatus}`,
+            note: step?.note ?? `Signalement : ${ISSUE_STATUS_LABELS[nextStatus].toLowerCase()}`,
             actorUserId: session.user.id,
+            ...(step ? { meta: issueReturnMeta(issueId, step.state) } : {}),
           },
         });
 
@@ -138,8 +188,11 @@ export async function PATCH(
       }),
     );
 
-    // Réponse au signalement : même alerte qu'un message de la boutique.
-    if (updated.message) {
+    if (step) {
+      // Le client a quelque chose à faire : sa propre alerte, avec un e-mail.
+      scheduleNotice("item return", () => notifyItemReturn(orderId, issueId, step.state, session.user.id));
+    } else if (updated.message) {
+      // Réponse au signalement : même alerte qu'un message de la boutique.
       scheduleNewMessagePush({
         conversationId: updated.message.conversationId,
         messageId: updated.message.id,
@@ -150,6 +203,10 @@ export async function PATCH(
 
     return NextResponse.json({ issue: updated.issue });
   } catch (error) {
+    if (error instanceof NotNow) return NextResponse.json({ error: error.message }, { status: 409 });
+    if (error instanceof DeliveryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     const message =
       error instanceof Error ? error.message : "Action impossible";
     return NextResponse.json({ error: message }, { status: 400 });

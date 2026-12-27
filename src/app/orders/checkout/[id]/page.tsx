@@ -16,6 +16,7 @@ import { cn, formatMoney } from "@/lib/utils";
 type Line = {
   id: string;
   title: string;
+  image: string | null;
   currency: string;
   status: string;
   shippingCents: number;
@@ -261,8 +262,13 @@ export default function CheckoutTrackingPage() {
               <ul className="mt-1">
                 {shop.orders.map((line) => (
                   <li key={line.id}>
-                    <Link href={`/orders/${line.id}`} className="flex justify-between gap-2 py-1.5">
-                      <span className="min-w-0">
+                    <Link href={`/orders/${line.id}`} className="flex items-center gap-2 py-1.5">
+                      <span
+                        aria-hidden
+                        className="size-11 shrink-0 rounded-xl bg-surface-2 bg-cover bg-center"
+                        style={line.image ? { backgroundImage: `url(${line.image})` } : undefined}
+                      />
+                      <span className="min-w-0 flex-1">
                         <span className="block truncate text-xs font-semibold">{line.title}</span>
                         <span className="block text-[11px] text-muted-foreground">
                           {line.parcel ? `Colis ${line.parcel} · ` : ""}

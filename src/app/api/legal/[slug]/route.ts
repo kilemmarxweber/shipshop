@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 
-import { LEGAL_DOCS, isLegalSlug } from "@/lib/legal/content";
+import { isLegalSlug } from "@/lib/legal/content";
+import { currentLegalDoc } from "@/lib/legal/current";
 
-/** Un document légal ou d'aide complet, public (même forme que dans l'app). */
+/**
+ * Un document légal ou d'aide complet, public (même forme que dans l'app), avec
+ * les taux du moment : réponse gardée une minute au plus.
+ */
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ slug: string }> },
@@ -14,7 +18,7 @@ export async function GET(
       { status: 404 },
     );
   }
-  return NextResponse.json(LEGAL_DOCS[slug], {
-    headers: { "Cache-Control": "public, max-age=300, s-maxage=3600" },
+  return NextResponse.json(await currentLegalDoc(slug), {
+    headers: { "Cache-Control": "public, max-age=60" },
   });
 }

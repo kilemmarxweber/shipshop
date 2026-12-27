@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PackageX, Truck } from "lucide-react";
 import { toast } from "sonner";
+import { PhotoRow } from "@/components/photo-input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { fetchJson } from "@/lib/fetch-json";
+import type { IssueReturn } from "@/lib/issue-return";
 import { cn, formatMoney } from "@/lib/utils";
 
 type Tab = "open" | "refunds" | "closed";
@@ -18,6 +20,8 @@ type Issue = {
   typeLabel: string;
   description: string;
   createdAt: string;
+  photos: string[];
+  returnState: IssueReturn;
   refundable: boolean;
   refund: {
     status: string;
@@ -192,6 +196,8 @@ export function OrderIssuesAdmin() {
               <p className="mt-2 whitespace-pre-wrap rounded-lg bg-surface-2 px-2 py-1.5 text-xs">
                 {issue.description}
               </p>
+              <PhotoRow photos={issue.photos} />
+              <ReturnStep issue={issue} onDone={done} />
               {issue.refund ? <RefundState refund={issue.refund} /> : null}
               {issue.refundable ? (
                 openId === issue.id ? (
@@ -216,6 +222,58 @@ export function OrderIssuesAdmin() {
         </ul>
       )}
     </section>
+  );
+}
+
+const RETURN_LABEL: Record<Exclude<IssueReturn, "NONE">, string> = {
+  AUTHORIZED: "Retour autorisé : l’article n’est pas encore revenu à la boutique",
+  RECEIVED: "Article rendu, reçu par la boutique",
+};
+
+/** Retour de l'article : autorisé par la boutique ou l'équipe, puis reçu. */
+function ReturnStep({ issue, onDone }: { issue: Issue; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const { confirm, ConfirmDialog } = useConfirmDialog();
+  const open = issue.status === "OPEN" || issue.status === "SELLER_REPLIED";
+  const label = issue.returnState === "NONE" ? null : RETURN_LABEL[issue.returnState];
+  if (!open) return label ? <p className="mt-2 text-xs font-semibold">{label}</p> : null;
+
+  async function send(action: "authorize_return" | "confirm_return") {
+    const receiving = action === "confirm_return";
+    const ok = await confirm({
+      title: receiving ? "Article revenu à la boutique ?" : "Autoriser le retour ?",
+      description: receiving
+        ? "Confirmez seulement si la boutique a l’article en main."
+        : "Le client est invité à rapporter l’article. Aucun remboursement tant que la boutique ne l’a pas reçu.",
+      confirmLabel: receiving ? "Article reçu" : "Autoriser",
+    });
+    if (!ok) return;
+    setBusy(true);
+    const { res, data } = await fetchJson<{ error?: string }>(`/api/orders/${issue.order.id}/issues/${issue.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    setBusy(false);
+    if (!res.ok) toast.error(data?.error ?? "Action impossible");
+    onDone();
+  }
+
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      {label ? <p className="text-xs font-semibold">{label}</p> : null}
+      {issue.returnState === "RECEIVED" ? null : (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => void send(issue.returnState === "NONE" ? "authorize_return" : "confirm_return")}
+        >
+          {issue.returnState === "NONE" ? "Autoriser le retour" : "Article reçu par la boutique"}
+        </Button>
+      )}
+      <ConfirmDialog />
+    </div>
   );
 }
 

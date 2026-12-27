@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { dictionaries } from "@/lib/i18n/dictionaries";
 import { categoryFromHref } from "@/lib/notify/routing";
+import { orderStep } from "@/lib/order-step";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { SHIPMENT_SHORT_LABEL } from "@/lib/shipments/rules";
 
 const PAGE = 30;
 
@@ -62,6 +65,7 @@ export async function GET(req: Request) {
           include: {
             product: { select: { title: true, images: true } },
             shop: { select: { name: true } },
+            handover: { select: { shipment: { select: { status: true } } } },
           },
           orderBy: { createdAt: "desc" },
           take: 20,
@@ -70,14 +74,14 @@ export async function GET(req: Request) {
 
   const pendingNotices = pending.map((order) => ({
     id: `order-${order.id}`,
+    // Mêmes mots que la liste et la page : `status` seul disait « Livreur en
+    // route » pour une livraison échouée.
     title:
       order.status === "AWAITING_CONFIRM"
         ? "Confirmer la réception"
-        : order.status === "OUT_FOR_DELIVERY"
-          ? "Livreur en route"
-          : order.status === "READY_FOR_PICKUP"
-            ? "Prêt au retrait"
-            : "Colis en cours",
+        : order.handover?.shipment && ["PAID", "OUT_FOR_DELIVERY"].includes(order.status)
+          ? SHIPMENT_SHORT_LABEL[order.handover.shipment.status]
+          : dictionaries.fr.orderStatus[orderStep(order)],
     body: `${order.shop.name} · ${order.product.title}`,
     href: `/orders/${order.id}`,
     readAt: null as Date | null,

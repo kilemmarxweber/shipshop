@@ -9,6 +9,9 @@ import { enqueueNotificationSafe } from "@/lib/notify/engine";
 import {
   notifyDeliveryIncident,
   notifyPartner,
+  notifyPlatformParcelIncident,
+  notifyReturnStep,
+  notifyShopCourierArrived,
   notifySellerSalePaid,
   type PartnerNotice,
 } from "@/lib/notify/order-notices";
@@ -19,7 +22,9 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { recordCourierStep } from "@/lib/shipments/courier-step";
 import { lockShipment } from "@/lib/shipments/money";
 import { partnerPickup, PICKUP_HANDOVER } from "@/lib/shipments/pickup";
-import { canStaffShop } from "@/lib/shop-access";
+import { assertCanManageShop, canStaffShop } from "@/lib/shop-access";
+import { DeliveryError } from "./error";
+import { authorizedReturns, RETURN_AUTHORIZED } from "./return-authorization";
 import { GPS_LIMITS, metersBetweenPoints, validateGpsPoint, type GpsPoint } from "./gps";
 import {
   INCIDENT_LABEL_FR,
@@ -35,6 +40,7 @@ import { routeBetween } from "./route";
 import {
   COURIER_RULES,
   GPS_ACTIVE_STAGES,
+  STAGE_LABEL_FR,
   canMarkNear,
   canTransition,
   currentStage,
@@ -42,17 +48,7 @@ import {
   type DeliveryStage,
 } from "./stages";
 
-export class DeliveryError extends Error {
-  constructor(
-    message: string,
-    public readonly status: number,
-    /** Code stable pour l'app (ex. PARCEL_SCAN_REQUIRED). */
-    public readonly code?: string,
-    public readonly details?: Record<string, unknown>,
-  ) {
-    super(message);
-  }
-}
+export { DeliveryError };
 
 const ACTIVE_STATUSES = ["ASSIGNED", "FULFILLING", "OUT_FOR_DELIVERY"] as const;
 
@@ -324,7 +320,7 @@ export async function applyCourierAction(input: CourierActionInput) {
   const from = currentStage(order);
   if (!canTransition(from, input.action)) {
     throw new DeliveryError(
-      `Action « ${input.action} » impossible à l'étape ${from}`,
+      `Action impossible : la course est à l'étape « ${STAGE_LABEL_FR[from]} »`,
       409,
     );
   }
@@ -496,7 +492,7 @@ export async function applyCourierAction(input: CourierActionInput) {
           fromStage: from,
           note:
             input.note?.slice(0, 500) ||
-            (declaringReturn ? "Retour annoncé par le livreur, à confirmer par la boutique" : null),
+            (declaringReturn ? "Retour demandé par le livreur, à autoriser par la boutique" : null),
           actorUserId: input.userId,
           lat: position?.lat ?? null,
           lng: position?.lng ?? null,
@@ -568,7 +564,7 @@ export async function applyCourierAction(input: CourierActionInput) {
   // Notifications (après commit)
   const fresh = (await loadOrder(order.id)) ?? order;
   if (declaringReturn) {
-    await notifyReturnDeclared(fresh).catch((error) => console.error("[notify] return", error));
+    await notifyReturnStep(order.id, "requested", now).catch((error) => console.error("[notify] return", error));
     return { stage: to, from };
   }
   const partnerNotice = PARTNER_STEP[input.action];
@@ -580,6 +576,10 @@ export async function applyCourierAction(input: CourierActionInput) {
   switch (input.action) {
     case "arrive_store":
       await notifyDelivery(fresh, "DELIVERY_COURIER_AT_STORE", { push: false });
+      // Colis venu d'une autre ville : le livreur est chez le partenaire.
+      if (!partnerPickup(fresh.handover)) {
+        await notifyShopCourierArrived(order.id).catch((error) => console.error("[notify] at shop", error));
+      }
       break;
     case "pickup":
       await notifyDelivery(fresh, "DELIVERY_PICKED_UP", { notifyShop: true });
@@ -599,41 +599,28 @@ export async function applyCourierAction(input: CourierActionInput) {
         incidentType: input.incidentType as string,
         notifyShop: true,
       });
+      await notifyPlatformParcelIncident(order.id, input.incidentType as string).catch((error) =>
+        console.error("[notify] incident team", error),
+      );
       break;
-    case "return":
-      await notifyDelivery(fresh, "DELIVERY_RETURNED", { notifyShop: true });
+    case "return": {
+      // Relivré puis rapporté une seconde fois : une nouvelle alerte.
+      const asked = fresh.returnDeclaredAt ?? now;
+      await notifyDelivery(fresh, "DELIVERY_RETURNED", { notifyShop: true, suffix: String(asked.getTime()) });
+      await notifyReturnStep(order.id, "confirmed", asked).catch((error) => console.error("[notify] return", error));
       break;
+    }
     default:
       break;
   }
   return { stage: to, from };
 }
 
-async function notifyReturnDeclared(order: DeliveryOrder) {
-  if (!order.shop.ownerUserId) return;
-  await enqueueNotificationSafe({
-    userId: order.shop.ownerUserId,
-    eventType: "ORDER_RETURN_DECLARED",
-    category: "orders",
-    priority: "high",
-    title: "Retour à confirmer",
-    body: `${courierDisplayName(order)} rapporte « ${order.product.title} ». Confirmez quand vous avez le colis.`,
-    href: "/shops/orders",
-    data: { orderId: order.id },
-    dedupeKey: `return-declared:${order.id}`,
-    groupKey: "shop-orders",
-  });
-}
-
-/**
- * Réception physique d'un colis rapporté. L'appelant vérifie que la personne
- * détient bien le colis (boutique, ShipShop ou point de retrait partenaire).
- */
-export async function confirmReturn(userId: string, orderId: string) {
-  const order = await loadOrder(orderId);
-  if (!order) throw new DeliveryError("Commande introuvable", 404);
+/** Qui reprend le colis, et donc autorise son retour : boutique, ShipShop, ou point de retrait partenaire. */
+async function takesBack(userId: string, order: DeliveryOrder) {
+  const access = await assertCanManageShop(userId, order.shopId);
+  if (access.ok && access.isPlatform) return true;
   const shipmentId = order.handover?.shipment?.id;
-  // Entre villes, c'est le partenaire de destination qui reprend le colis.
   const companyId = shipmentId
     ? (
         await withDbRetry(() =>
@@ -644,28 +631,84 @@ export async function confirmReturn(userId: string, orderId: string) {
         )
       )?.partner?.companyId
     : null;
-  const holds =
-    (await canStaffShop(userId, order.shopId)) ||
-    (companyId
-      ? Boolean(
-          await withDbRetry(() =>
-            prisma.courierCompanyMember.findUnique({
-              where: { companyId_userId: { companyId, userId } },
-              select: { id: true },
-            }),
-          ),
-        )
-      : false);
-  if (!holds) throw new DeliveryError("Accès refusé", 403);
-  if (!order.courierId || !order.courierPickedUpAt || order.returnedAt || currentStage(order) !== "DELIVERY_FAILED") {
-    throw new DeliveryError("Aucun retour à confirmer pour ce colis", 409);
+  // Entre villes, la boutique ne peut pas avoir le colis en main : c'est le
+  // partenaire de destination qui le reprend.
+  if (!companyId) return access.ok;
+  return Boolean(
+    await withDbRetry(() =>
+      prisma.courierCompanyMember.findUnique({
+        where: { companyId_userId: { companyId, userId } },
+        select: { id: true },
+      }),
+    ),
+  );
+}
+
+const keeperName = (order: DeliveryOrder) => (partnerPickup(order.handover) ? "le point de retrait" : "la boutique");
+
+const atCourier = (order: DeliveryOrder) =>
+  Boolean(order.courierId && order.courierPickedUpAt && !order.returnedAt) && currentStage(order) === "DELIVERY_FAILED";
+
+/**
+ * Un colis collecté ne revient pas librement : après l'échec motivé, le livreur
+ * demande, et celui qui reprendra le colis donne son accord.
+ */
+export async function authorizeReturn(userId: string, orderId: string) {
+  const order = await loadOrder(orderId);
+  if (!order) throw new DeliveryError("Commande introuvable", 404);
+  if (!(await takesBack(userId, order))) throw new DeliveryError("Accès refusé", 403);
+  if (!atCourier(order) || !order.returnDeclaredAt) {
+    throw new DeliveryError("Aucun retour à autoriser pour ce colis", 409);
   }
+  if (await withDbRetry(() => prisma.lossClaim.count({ where: { orderId } }))) {
+    throw new DeliveryError("Colis déclaré perdu ou abîmé : la course est close", 409);
+  }
+  const now = new Date();
+  await withDbRetry(() =>
+    prisma.$transaction(async (tx) => {
+      const locked = await tx.order.updateMany({
+        where: { id: orderId, returnDeclaredAt: order.returnDeclaredAt, returnedAt: null },
+        data: { updatedAt: now },
+      });
+      if (locked.count !== 1) throw new DeliveryError("La course a changé, réessayez", 409);
+      // Second appui, même au même instant : déjà fait.
+      if ((await authorizedReturns([order], tx)).has(orderId)) return;
+      await tx.deliveryEvent.create({
+        data: {
+          orderId,
+          status: order.status,
+          stage: "DELIVERY_FAILED",
+          fromStage: "DELIVERY_FAILED",
+          note: `Retour autorisé par ${keeperName(order)}`,
+          actorUserId: userId,
+          meta: { action: RETURN_AUTHORIZED },
+          createdAt: now,
+        },
+      });
+    }),
+  );
+  await notifyReturnStep(orderId, "authorized", order.returnDeclaredAt).catch((error) =>
+    console.error("[notify] return", error),
+  );
+  return { authorized: true };
+}
+
+/**
+ * Réception physique d'un colis rapporté : seule la personne qui le reprend la
+ * confirme. Avoir le colis en main vaut accord s'il n'a pas été donné avant.
+ */
+export async function confirmReturn(userId: string, orderId: string) {
+  const order = await loadOrder(orderId);
+  if (!order) throw new DeliveryError("Commande introuvable", 404);
+  if (!(await takesBack(userId, order))) throw new DeliveryError("Accès refusé", 403);
+  if (!atCourier(order)) throw new DeliveryError("Aucun retour à confirmer pour ce colis", 409);
+  const authorized = (await authorizedReturns([order])).has(order.id);
   return applyCourierAction({
     userId,
     orderId,
     action: "return",
-    onBehalfOf: order.courierId,
-    note: "Colis reçu par la boutique",
+    onBehalfOf: order.courierId!,
+    note: `${authorized ? "Colis reçu" : "Retour autorisé et colis reçu"} par ${keeperName(order)}`,
   });
 }
 

@@ -16,6 +16,7 @@
  */
 import { after } from "next/server";
 import type { Prisma } from "@/generated/prisma/client";
+import { LIKE_KIND_PREFIX } from "@/lib/like-messages";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import {
   EXPO_BATCH_SIZE,
@@ -358,6 +359,7 @@ export async function unreadBadges(userIds: string[]) {
       FROM "message" m JOIN "conversation" c ON c."id" = m."conversationId"
       WHERE m."readAt" IS NULL AND m."senderId" <> c."buyerId"
         AND c."buyerDeletedAt" IS NULL AND c."buyerId" = ANY(${userIds})
+        AND (m."kind" IS NULL OR m."kind" NOT LIKE ${`${LIKE_KIND_PREFIX}%`})
       GROUP BY 1
       UNION ALL
       SELECT s."ownerUserId" AS "userId", COUNT(DISTINCT c."id")::int AS n
@@ -366,6 +368,7 @@ export async function unreadBadges(userIds: string[]) {
       JOIN "shop" s ON s."id" = c."shopId"
       WHERE m."readAt" IS NULL AND m."senderId" = c."buyerId"
         AND c."sellerDeletedAt" IS NULL AND s."ownerUserId" = ANY(${userIds})
+        AND (m."kind" IS NULL OR m."kind" NOT LIKE ${`${LIKE_KIND_PREFIX}%`})
       GROUP BY 1
     `,
   ).catch(() => [] as { userId: string; n: number }[]);

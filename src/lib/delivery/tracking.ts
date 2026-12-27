@@ -3,8 +3,11 @@
  * La position du livreur n'est exposée que pendant la course active
  * (colis récupéré → arrivé) ; jamais avant, jamais après.
  */
+import { mediaCoverUrl } from "@/lib/media";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { partnerPickup, PICKUP_HANDOVER } from "@/lib/shipments/pickup";
+import { STATUS_NOTE_FR, buyerNote, cleanEventNote } from "./event-note";
+import { lossViews } from "./loss-status";
 import { routeBetween } from "./route";
 import {
   STAGE_LABEL_FR,
@@ -132,7 +135,7 @@ export async function buildTrackingView(order: TrackingOrder, role: TrackingRole
 
   // Avant la récupération : estimation recalculée à chaque lecture (elle
   // descend avec le temps), et jamais « livreur → client » en ligne droite.
-  let plan: { etaMinutes: number; distanceM: number } | null = null;
+  let plan: { etaMinutes: number; distanceM: number; source: string } | null = null;
   if (
     !route &&
     destination &&
@@ -159,6 +162,7 @@ export async function buildTrackingView(order: TrackingOrder, role: TrackingRole
     plan = {
       etaMinutes: toShop + HANDOVER_MIN + toBuyer.etaMinutes,
       distanceM: toBuyer.distanceM,
+      source: toBuyer.source,
     };
   }
   const etaMinutes = route?.etaMinutes ?? plan?.etaMinutes ?? order.etaMinutes ?? null;
@@ -191,7 +195,7 @@ export async function buildTrackingView(order: TrackingOrder, role: TrackingRole
       status: order.status,
       fulfillmentType: order.fulfillmentType,
       createdAt: order.createdAt,
-      product: { title: order.product.title, image: order.product.images[0] ?? null },
+      product: { title: order.product.title, image: mediaCoverUrl(order.product.images) },
       deliveryAddress: role === "courier" || role === "buyer" || role === "shop" || role === "admin"
         ? order.deliveryAddress
         : null,
@@ -207,14 +211,20 @@ export async function buildTrackingView(order: TrackingOrder, role: TrackingRole
     /** Qui regarde : l'acheteur peut écrire au livreur. */
     viewer: role,
     stageLabel: stageLabel(stage, Boolean(pickup)),
+    /** Colis déclaré perdu ou abîmé : la course est close. */
+    loss:
+      order.courierPickedUpAt && role !== "courier"
+        ? ((await lossViews([order.id], role === "buyer" ? "BUYER" : "SHOP")).get(order.id) ?? null)
+        : null,
     live: tracked && Boolean(position) && !position?.stale,
     destination,
     position,
     route,
-    distanceM:
-      route?.distanceM ??
-      plan?.distanceM ??
-      (order.courierDistanceKm != null ? Math.round(order.courierDistanceKm * 1000) : null),
+    // Jamais `courierDistanceKm` : avant le départ, c'est le trajet du livreur
+    // depuis chez lui, pas la distance entre la boutique et le client.
+    distanceM: route?.distanceM ?? plan?.distanceM ?? null,
+    /** road : par la route ; straight : à vol d'oiseau (service d'itinéraire muet). */
+    distanceKind: (route ?? plan)?.source === "osrm" ? ("road" as const) : ("straight" as const),
     etaMinutes,
     etaAt: plan || route ? new Date(now + (etaMinutes ?? 0) * 60_000) : order.etaAt,
     /** live : position GPS du livreur ; plan : estimation avant récupération. */
@@ -236,8 +246,10 @@ export async function buildTrackingView(order: TrackingOrder, role: TrackingRole
       status: event.status,
       label: event.stage && event.stage in STAGE_LABEL_FR
         ? stageLabel(event.stage as DeliveryStage, Boolean(pickup))
-        : null,
-      note: event.note,
+        : event.note
+          ? null
+          : (STATUS_NOTE_FR[event.status] ?? "Commande mise à jour"),
+      note: event.note && (role === "buyer" ? buyerNote : cleanEventNote)(event.note),
       at: event.createdAt,
     })),
     proofs: stage === "DELIVERED" || role !== "buyer" ? order.deliveryProofs : [],

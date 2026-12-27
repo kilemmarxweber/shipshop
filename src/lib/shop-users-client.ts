@@ -132,6 +132,7 @@ export type CourierDetail = Courier & {
     id: string;
     type: string;
     note: string | null;
+    photoUrl: string | null;
     status: string;
     createdAt: string;
   }[];

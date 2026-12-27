@@ -39,17 +39,23 @@ export function parseAddressLine(
   };
 }
 
+/** « 45 », « 12 bis », « 7/B », « n° 45 » : un numéro. « Église Saint-Paul » : un repère. */
+const PARCEL_NUMBER = /^(?:n\s*[°o]\s*)?(\d+\s*(?:[a-z]|bis|ter)?(?:\s*[/-]\s*[\da-z]+)?)$/i;
+
 export function composeAddress(parts: AddressParts): string {
   const city = parts.city.trim();
   const chunks: string[] = [];
 
   const avenue = parts.avenue?.trim();
+  // Le même champ reçoit un numéro de parcelle ou un point de repère.
   const parcelle = parts.parcelle?.trim();
+  const number = parcelle ? PARCEL_NUMBER.exec(parcelle)?.[1] : undefined;
   if (avenue) {
-    chunks.push(parcelle ? `Av. ${avenue} n° ${parcelle}` : `Av. ${avenue}`);
-  } else if (parcelle) {
-    chunks.push(`Parcelle n° ${parcelle}`);
+    chunks.push(number ? `Av. ${avenue} n° ${number}` : `Av. ${avenue}`);
+  } else if (number) {
+    chunks.push(`Parcelle n° ${number}`);
   }
+  if (parcelle && !number) chunks.push(parcelle);
 
   const quartier = parts.quartier?.trim();
   if (quartier) chunks.push(`Q. ${quartier}`);

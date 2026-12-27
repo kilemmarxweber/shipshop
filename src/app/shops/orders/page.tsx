@@ -21,12 +21,14 @@ import { FullScreen } from "@/components/ui/full-screen";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { fetchJson } from "@/lib/fetch-json";
+import { lossText, lossTitle, type LossView } from "@/lib/loss-view";
 import { CANCEL_REASONS, isOrderCancellable, type CancelReasonCode } from "@/lib/order-cancel";
 import {
   ORDER_UPDATED_EVENT,
   ORDER_UPDATED_STORAGE_KEY,
   notifyOrdersChanged,
 } from "@/lib/order-events";
+import { orderStep } from "@/lib/order-step";
 import { orderStatusLabel } from "@/lib/order-status-label";
 import { SHIPMENT_STATUS_LABEL, type ShipmentStatus } from "@/lib/shipments/rules";
 import type { ShopHoursFields } from "@/lib/shop-hours";
@@ -52,11 +54,15 @@ type Order = {
   saleFeeBps?: number;
   settlement?: Settlement | null;
   fulfillmentType: string;
+  courierId?: string | null;
   courierPickedUpAt?: string | null;
   /** Collecte entre boutiques : un livreur porte ce colis à la boutique qui expédie. */
   collectMissionId?: string | null;
   returnedAt?: string | null;
   returnDeclaredAt?: string | null;
+  returnAuthorized?: boolean;
+  /** Colis déclaré perdu ou abîmé par la société de livraison. */
+  loss?: LossView | null;
   deliveryStage?: string | null;
   deliveryCommune: string | null;
   deliveryAddress: string | null;
@@ -315,6 +321,19 @@ function VendorOrders({ scan }: { scan: boolean }) {
     void loadOrders();
   }
 
+  /** Le livreur ne rapporte pas un colis sans l'accord de la boutique. */
+  async function authorizeReturn(orderId: string) {
+    const { res, data } = await fetchJson<{ error?: string }>(`/api/orders/${orderId}/authorize-return`, {
+      method: "POST",
+    });
+    if (!res.ok) {
+      toast.error(data?.error ?? "Autorisation impossible");
+      return;
+    }
+    toast.success("Retour autorisé : le livreur est prévenu");
+    void loadOrders();
+  }
+
   async function confirmReturn(orderId: string) {
     if (!window.confirm("Vous avez bien le colis en main ?")) return;
     const { res, data } = await fetchJson<{ error?: string }>(`/api/orders/${orderId}/confirm-return`, {
@@ -343,8 +362,10 @@ function VendorOrders({ scan }: { scan: boolean }) {
     );
     const closed = !OPEN_STATUSES.has(o.status) && o.status !== "FAILED";
     const shipment = o.handover?.shipment;
+    const failed = withCourier && o.deliveryStage === "DELIVERY_FAILED";
+    const askedBack = failed && !shipment && Boolean(o.returnDeclaredAt) && !o.returnAuthorized;
     const delivering =
-      o.fulfillmentType === "DELIVERY" && !redeemed && !awaitingClient && !closed && !shipment;
+      o.fulfillmentType === "DELIVERY" && !redeemed && !awaitingClient && !closed && !shipment && !o.loss;
     return (
       <article key={o.id} className="flex flex-col gap-2.5 rounded-2xl border border-border bg-card p-3">
         <div className="flex gap-2.5">
@@ -367,7 +388,7 @@ function VendorOrders({ scan }: { scan: boolean }) {
                   OPEN_STATUSES.has(o.status) ? "bg-primary/15 text-primary" : "bg-muted",
                 )}
               >
-                {orderStatusLabel(t, o.status)}
+                {orderStatusLabel(t, orderStep(o))}
               </span>
             </div>
             {variantLabel(o) ? (
@@ -409,7 +430,9 @@ function VendorOrders({ scan }: { scan: boolean }) {
                     {o.courier.phone ? ` · ${o.courier.phone}` : ""}
                   </p>
                   {o.courier.company ? <p>{o.courier.company.legalName}</p> : null}
-                  <p className="text-muted-foreground">Vérification facultative : seul le scan du QR libère le colis.</p>
+                  {o.loss ? null : (
+                    <p className="text-muted-foreground">Vérification facultative : seul le scan du QR libère le colis.</p>
+                  )}
                 </div>
               </div>
             ) : null}
@@ -419,18 +442,41 @@ function VendorOrders({ scan }: { scan: boolean }) {
               </p>
             ) : null}
             {redeemed ? <p className="font-semibold text-trust">Livré, confirmé par le client</p> : null}
-            {withCourier && o.returnDeclaredAt ? (
+            {o.loss ? (
               <p className="font-semibold text-amber-600 dark:text-amber-400">
-                Le livreur rapporte le colis : confirmez quand vous l&apos;avez
+                {lossTitle(o.loss)}. {lossText(o.loss, "SHOP")}
+              </p>
+            ) : null}
+            {failed ? (
+              <p className="font-semibold text-amber-600 dark:text-amber-400">
+                {shipment
+                  ? "Livraison échouée : le colis revient au point de retrait, qui confirmera l'avoir reçu"
+                  : askedBack
+                    ? "Le livreur demande à rapporter le colis"
+                    : o.returnAuthorized
+                      ? "Retour autorisé : confirmez quand vous avez le colis en main"
+                      : "Livraison échouée : le livreur a encore le colis"}
               </p>
             ) : null}
           </div>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {withCourier && o.deliveryStage === "DELIVERY_FAILED" ? (
+          {askedBack ? (
             <button
               type="button"
               className={cn(CHIP, "border-transparent bg-primary text-primary-foreground")}
+              onClick={() => void authorizeReturn(o.id)}
+            >
+              Autoriser le retour
+            </button>
+          ) : null}
+          {failed && !shipment ? (
+            <button
+              type="button"
+              className={cn(
+                CHIP,
+                askedBack ? "border-border hover:bg-muted" : "border-transparent bg-primary text-primary-foreground",
+              )}
               onClick={() => void confirmReturn(o.id)}
             >
               J&apos;ai reçu le retour
@@ -491,22 +537,27 @@ function VendorOrders({ scan }: { scan: boolean }) {
               >
                 Étiquette colis
               </button>
-              <button
-                type="button"
-                onClick={() => void assignCourier(o.id)}
-                className={cn(CHIP, "border-transparent bg-muted")}
-              >
-                Auto-livreur
-              </button>
-              {/* Livreurs proches classés par le serveur, avec la distance. */}
-              <button
-                type="button"
-                onClick={() => setChanging({ id: o.id, title: o.product.title })}
-                className={cn(CHIP, "gap-1.5 border-border hover:bg-muted")}
-              >
-                <ArrowLeftRight className="size-3.5" />
-                {o.courier ? "Changer de livreur" : "Choisir le livreur"}
-              </button>
+              {/* Colis chez le livreur : seule une remise en main propre le fait changer de mains. */}
+              {withCourier ? null : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void assignCourier(o.id)}
+                    className={cn(CHIP, "border-transparent bg-muted")}
+                  >
+                    Auto-livreur
+                  </button>
+                  {/* Livreurs proches classés par le serveur, avec la distance. */}
+                  <button
+                    type="button"
+                    onClick={() => setChanging({ id: o.id, title: o.product.title })}
+                    className={cn(CHIP, "gap-1.5 border-border hover:bg-muted")}
+                  >
+                    <ArrowLeftRight className="size-3.5" />
+                    {o.courier ? "Changer de livreur" : "Choisir le livreur"}
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => void setStatus(o.id, "FAILED")}

@@ -36,9 +36,11 @@ import {
 import {
   CollectCard,
   MissionCard,
+  RunCard,
   TransferCard,
   type CourierCollect,
   type CourierMission,
+  type CourierRun,
   type CourierTransfer, OfferCard, type CourierOffer } from "@/components/courier/missions";
 import { ParcelScan } from "@/components/courier/parcel-scan";
 import { DateFilter } from "@/components/deliveries/date-filter";
@@ -49,6 +51,7 @@ import {
 } from "@/components/deliveries/delivery-list";
 import { WorkTabs } from "@/components/deliveries/tabs";
 import { PageLoader } from "@/components/page-loader";
+import { PhotoInput } from "@/components/photo-input";
 import { Badge, EmptyState, ErrorState, Hero } from "@/components/shop-users/ui";
 import { QrScanCamera } from "@/components/qr-scan-camera";
 import { readHandoverProof } from "@/lib/handover-client";
@@ -87,6 +90,8 @@ type Job = {
   gpsActive: boolean;
   courierAtStoreAt?: string | null;
   returnDeclaredAt?: string | null;
+  /** La boutique accepte que le colis revienne. */
+  returnAuthorized?: boolean;
   createdAt: string;
   quantity: number;
   /** Ce que touche le livreur, part ShipShop déduite. */
@@ -173,8 +178,8 @@ function primaryActions(job: Job): { action: Exclude<Action, "fail">; label: str
     case "ARRIVED":
       return [{ action: "deliver", label: "Confirmer la livraison" }];
     case "DELIVERY_FAILED":
-      // Annoncé : la suite appartient à la boutique.
-      return job.returnDeclaredAt ? [] : [{ action: "return", label: `Je rapporte le colis ${place}` }];
+      // Demandé : la suite appartient à celui qui reprend le colis.
+      return job.returnDeclaredAt ? [] : [{ action: "return", label: `Demander le retour ${place}` }];
     default:
       return [];
   }
@@ -216,8 +221,9 @@ export function CourierSpace() {
     missions: CourierMission[];
     offers: CourierOffer[];
     collects: CourierCollect[];
+    runs: CourierRun[];
     transfers: CourierTransfer[];
-  }>({ missions: [], offers: [], collects: [], transfers: [] });
+  }>({ missions: [], offers: [], collects: [], runs: [], transfers: [] });
   const [wallet, setWallet] = useState<{ currency: string; courierCents: number } | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -235,6 +241,7 @@ export function CourierSpace() {
       missions?: CourierMission[];
       offers?: CourierOffer[];
       collects?: CourierCollect[];
+      runs?: CourierRun[];
       transfers?: CourierTransfer[];
       wallet?: { currency: string; courierCents: number };
     }>("/api/courier/me", { cache: "no-store" });
@@ -247,7 +254,7 @@ export function CourierSpace() {
     setError(null);
     setCourier(data?.courier ?? null);
     setJobs(data?.jobs ?? []);
-    setAssigned({ missions: data?.missions ?? [], offers: data?.offers ?? [], collects: data?.collects ?? [], transfers: data?.transfers ?? [] });
+    setAssigned({ missions: data?.missions ?? [], offers: data?.offers ?? [], collects: data?.collects ?? [], runs: data?.runs ?? [], transfers: data?.transfers ?? [] });
     setWallet(data?.wallet ?? null);
   }, []);
 
@@ -426,6 +433,9 @@ export function CourierSpace() {
           onDone={() => void load()}
         />
       ))}
+      {assigned.runs.map((run) => (
+        <RunCard key={run.id} run={run} paidToCompany={Boolean(courier.paidToCompany)} onDone={() => void load()} />
+      ))}
       {assigned.offers.map((offer) => (
         <OfferCard key={offer.id} offer={offer} paidToCompany={Boolean(courier.paidToCompany)} onDone={() => void load()} />
       ))}
@@ -547,8 +557,10 @@ export function CourierSpace() {
               </button>
 
               {job.stage === "DELIVERY_FAILED" && job.returnDeclaredAt ? (
-                <p className="mt-2 text-xs font-bold text-amber-600 dark:text-amber-400">
-                  Retour annoncé : en attente de la confirmation de la boutique
+                <p role="status" className="mt-2 text-xs font-bold text-amber-600 dark:text-amber-400">
+                  {job.returnAuthorized
+                    ? `Retour autorisé : rapportez le colis ${job.shop.partner ? "au point de retrait" : "à la boutique"}. Il reste sous votre responsabilité jusqu’à la confirmation de sa réception.`
+                    : `Retour demandé : gardez le colis en attendant l’accord ${job.shop.partner ? "du point de retrait" : "de la boutique"}.`}
                 </p>
               ) : null}
 
@@ -654,9 +666,9 @@ export function CourierSpace() {
         key={incidentJob?.id ?? "incident"}
         job={incidentJob}
         onClose={() => setIncidentJob(null)}
-        onSubmit={async (job, type, note, stop) => {
+        onSubmit={async (job, type, note, photo, stop) => {
           if (stop) {
-            const ok = await run(job, "fail", { incidentType: type, note: note || null });
+            const ok = await run(job, "fail", { incidentType: type, note: note || null, proofUrl: photo });
             if (ok) setIncidentJob(null);
             return;
           }
@@ -665,7 +677,7 @@ export function CourierSpace() {
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ type, note: note || null }),
+              body: JSON.stringify({ type, note: note || null, photoUrl: photo }),
             },
           );
           if (!res.ok) {
@@ -774,10 +786,11 @@ function IncidentDialog({
 }: {
   job: Job | null;
   onClose: () => void;
-  onSubmit: (job: Job, type: string, note: string, stop: boolean) => Promise<void>;
+  onSubmit: (job: Job, type: string, note: string, photo: string | null, stop: boolean) => Promise<void>;
 }) {
   const [type, setType] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [photos, setPhotos] = useState<string[]>([]);
   const [stop, setStop] = useState(false);
   const [sending, setSending] = useState(false);
 
@@ -813,6 +826,7 @@ function IncidentDialog({
           maxLength={1000}
           rows={3}
         />
+        <PhotoInput camera photos={photos} onChange={setPhotos} label="Ajouter une photo (facultatif)" />
         <label className="flex cursor-pointer items-start gap-2 text-xs">
           <input
             type="checkbox"
@@ -823,7 +837,7 @@ function IncidentDialog({
           <span>
             <span className="font-semibold">Arrêter la livraison</span>
             <span className="block text-muted-foreground">
-              La course passe en « échec » ; vous rapporterez ensuite le colis{" "}
+              La course passe en « échec ». Gardez le colis : vous demanderez ensuite son retour{" "}
               {job?.shop.partner ? "au point de retrait" : "à la boutique"}.
             </span>
           </span>
@@ -834,7 +848,7 @@ function IncidentDialog({
           onClick={async () => {
             if (!job || !type) return;
             setSending(true);
-            await onSubmit(job, type, note.trim(), stop);
+            await onSubmit(job, type, note.trim(), photos[0] ?? null, stop);
             setSending(false);
           }}
         >

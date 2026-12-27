@@ -35,6 +35,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { statusWord, walletEntryWord } from "@/lib/status-words";
 
 const PROVIDERS: {
   id: RailProvider;
@@ -111,6 +112,8 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
   const { t } = useI18n();
   usePageBack({ fallbackHref: "/profile" });
   const [balance, setBalance] = useState(0);
+  /** Frais de retrait des réglages admin, en %. */
+  const [withdrawPct, setWithdrawPct] = useState<number | null>(null);
   /** Comme l'app : « Déposer » ou « Retirer », jamais les deux à la fois. */
   const [walletMode, setWalletMode] = useState<"deposit" | "withdraw">("deposit");
   // Partenaire : ce solde ne se recharge plus, il se retire seulement.
@@ -183,6 +186,7 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
         COURIER: potRow.COURIER ?? 0,
       });
     }
+    if (typeof json.fees?.withdrawFeePct === "number") setWithdrawPct(json.fees.withdrawFeePct);
     setTxns(json.transactions ?? []);
     const next: Record<RailProvider, string> = {
       MPESA: "",
@@ -565,6 +569,8 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
     }
     if (transport === "DELIVERY_PAID") return "Livraison à domicile payée";
     if (transport === "DELIVERY_REFUNDED") return "Livraison à domicile remboursée";
+    if (transport === "RUN_PAID") return "Course de l’article signalé";
+    if (transport === "RUN_REFUNDED") return "Course remboursée";
     if (row.type === "REFUND") return t("wallet.txnRefund");
     if (row.type === "PURCHASE") return t("wallet.txnPurchase");
     if (row.type === "ADJUSTMENT" && row.metadata?.preorderAdvanceReclaim) {
@@ -592,11 +598,7 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
       const where = dest ? ` vers ${dest}` : "";
       return pot ? `Retrait ${pot}${where}` : `Retrait${where}`;
     }
-    if (row.type === "ESCROW_RELEASE" && row.metadata?.preorderAdvance) {
-      return "Précommande encaissée";
-    }
-    if (row.type === "ESCROW_RELEASE") return "Vente encaissée";
-    return row.type;
+    return walletEntryWord(row);
   }
 
   function txnOutgoing(row: Txn) {
@@ -676,7 +678,9 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
             <p className="font-bold">
               {formatMoney(pots.BUYER, displayCurrency)}
             </p>
-            <p className="text-[10px] text-amber-300">retrait 5 %</p>
+            <p className="text-[10px] text-amber-300">
+              {withdrawPct == null ? "retrait" : `retrait ${String(withdrawPct).replace(".", ",")} %`}
+            </p>
           </button>
           <button
             type="button"
@@ -708,7 +712,9 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
             <p className="font-bold">
               {formatMoney(pots.COURIER, displayCurrency)}
             </p>
-            <p className="text-[10px] text-amber-300">retrait 5 %</p>
+            <p className="text-[10px] text-amber-300">
+              {withdrawPct == null ? "retrait" : `retrait ${String(withdrawPct).replace(".", ",")} %`}
+            </p>
           </button>
         </div>
       </div>
@@ -1208,7 +1214,7 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
                           ? "En attente — solde inchangé"
                           : row.type === "WITHDRAWAL"
                             ? "Sortie"
-                            : row.status}{" "}
+                            : statusWord("wallet", row.status)}{" "}
                     · {new Date(row.createdAt).toLocaleString("fr-FR")}
                     {!pending && !failed && row.balanceAfterCents != null
                       ? ` · ${formatMoney(row.balanceAfterCents, row.currency)}`

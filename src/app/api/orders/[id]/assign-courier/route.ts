@@ -2,12 +2,9 @@ import { canStaffShop } from "@/lib/shop-access";
 import { ORDER_COURIER_SELECT, hideSaleFees } from "@/lib/order-privacy";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import {
-  findBestCourier,
-  formatCourierAssignNote,
-  proposeCouriers,
-} from "@/lib/courier-match";
+import { findBestCourier, proposeCouriers } from "@/lib/courier-match";
 import { releaseShippingToCourier } from "@/lib/checkout";
+import { courierNote } from "@/lib/delivery/event-note";
 import { followCourierChange } from "@/lib/delivery/mission";
 import {
   assignActor,
@@ -216,7 +213,7 @@ export async function POST(
       }
       courierId = best.courier.id;
       eta = best.eta;
-      assignNote = formatCourierAssignNote(best.courier, best.eta, best.reason);
+      assignNote = courierNote(best.courier.name);
     } else {
       const courier = await withDbRetry(() =>
         prisma.courier.findUnique({
@@ -240,10 +237,7 @@ export async function POST(
         { lat: order.deliveryLat, lng: order.deliveryLng },
         { remoteZone: order.zone?.kind === "REMOTE" },
       );
-      assignNote = formatCourierAssignNote(
-        { name: courier.name, address: courier.address },
-        eta,
-      );
+      assignNote = courierNote(courier.name);
     }
 
     if (actor.kind === "staff") {
@@ -258,6 +252,12 @@ export async function POST(
     let moved: string[] = [];
     const updated = await withDbRetry(() =>
       prisma.$transaction(async (tx) => {
+        // Colis scanné ou livreur changé au même instant : on s'arrête là.
+        const free = await tx.order.updateMany({
+          where: { id, courierId: order.courierId, courierPickedUpAt: null },
+          data: { updatedAt: new Date() },
+        });
+        if (free.count !== 1) throw new Error(COURIER_LOCKED_ERROR);
         const next = await tx.order.update({
           where: { id },
           data: {

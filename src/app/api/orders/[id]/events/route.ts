@@ -2,11 +2,8 @@ import { ORDER_COURIER_SELECT } from "@/lib/order-privacy";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { OrderStatus } from "@/generated/prisma/client";
-import {
-  findBestCourier,
-  formatCourierAssignNote,
-  type CourierProposal,
-} from "@/lib/courier-match";
+import { findBestCourier, type CourierProposal } from "@/lib/courier-match";
+import { courierNote, STATUS_NOTE_FR } from "@/lib/delivery/event-note";
 import { notifyOrderEvent } from "@/lib/messaging/notify";
 import type { DeliveryEventKey } from "@/lib/messaging/templates";
 import { prisma, withDbRetry } from "@/lib/prisma";
@@ -202,14 +199,8 @@ export async function POST(
         }
 
         const noteParts = [
-          body.note ?? `Statut → ${body.status}`,
-          autoCourier
-            ? formatCourierAssignNote(
-                autoCourier.courier,
-                autoCourier.eta,
-                autoCourier.reason,
-              )
-            : null,
+          body.note ?? STATUS_NOTE_FR[body.status],
+          autoCourier ? courierNote(autoCourier.courier.name) : null,
         ].filter(Boolean);
 
         await tx.deliveryEvent.create({

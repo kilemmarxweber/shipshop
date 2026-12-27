@@ -7,6 +7,7 @@ import { fetchJson } from "@/lib/fetch-json";
 import { formatMoney } from "@/lib/money";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { statusWord } from "@/lib/status-words";
 
 type TicketRow = {
   id: string;
@@ -54,7 +55,7 @@ export default function TicketsPage() {
               >
                 <p className="font-medium">{ticket.event.title}</p>
                 <p className="text-xs text-muted-foreground">
-                  {ticket.type.name} · {ticket.status} ·{" "}
+                  {ticket.type.name} · {statusWord("ticket", ticket.status)} ·{" "}
                   {formatMoney(ticket.purchaseCents, ticket.currency)}
                 </p>
               </Link>

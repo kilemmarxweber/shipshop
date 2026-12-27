@@ -6,6 +6,7 @@
  * notification native, puis l'accuse au passage suivant (FETCHED). Accusé
  * perdu : la même livraison revient et l'app l'ignore (SQLite, par jobId).
  */
+import { suppressTracing } from "@sentry/nextjs";
 import { deviceData, loadPreferences, unreadBadges } from "@/lib/notify/engine";
 import { selectPullBatch } from "@/lib/notify/pull-batch";
 import {
@@ -65,6 +66,7 @@ async function setStatus(ids: string[], deviceId: string, status: "FETCHED" | "E
   );
 }
 
+/** `deviceId` : téléphone vérifié pour ce compte, à surveiller ensuite ; null s'il doit se réenregistrer. */
 export async function pullInbox(input: { userId: string; token: string; ack: string[] }) {
   const device = await withDbRetry(() =>
     prisma.pushDevice.findUnique({
@@ -79,7 +81,7 @@ export async function pullInbox(input: { userId: string; token: string; ack: str
     !device.enabled ||
     device.transport !== "pull"
   ) {
-    return { registered: false as const };
+    return { deviceId: null, body: { registered: false as const } };
   }
   await setStatus(input.ack, device.id, "FETCHED");
   await withDbRetry(() =>
@@ -141,7 +143,7 @@ export async function pullInbox(input: { userId: string; token: string; ack: str
   const batch = selectPullBatch(ready);
   await setStatus([...expired, ...batch.drop], device.id, "EXPIRED");
 
-  return {
+  const body = {
     registered: true as const,
     badge: badgeOf(input.userId),
     hasMore: batch.hasMore,
@@ -169,24 +171,59 @@ export async function pullInbox(input: { userId: string; token: string; ack: str
       createdAt: row.job.createdAt.toISOString(),
     })),
   };
+  return { deviceId: device.id, body };
 }
 
 /** Pas de l'attente : assez court pour paraître immédiat, léger pour la base. */
 const WAIT_STEP_MS = 1_200;
 
-function pause(ms: number, signal?: AbortSignal) {
-  return new Promise<void>((resolve) => {
-    if (signal?.aborted) return resolve();
-    const timer = setTimeout(resolve, ms);
-    signal?.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true },
-    );
-  });
+type Waiter = {
+  deviceId: string;
+  userId: string;
+  since: Date;
+  done: (arrived: boolean) => void;
+};
+
+/** Téléphones en attente dans ce processus. */
+const waiters = new Set<Waiter>();
+let watching = false;
+
+/** Une seule lecture par tour, pour tous les téléphones en attente (avant : une par téléphone). */
+async function watchWaiters() {
+  watching = true;
+  try {
+    while (waiters.size) {
+      await new Promise((resolve) => setTimeout(resolve, WAIT_STEP_MS));
+      const asked = [...waiters];
+      if (!asked.length) break;
+      const rows = await withDbRetry(() =>
+        prisma.pushDelivery.findMany({
+          where: {
+            deviceId: { in: [...new Set(asked.map((row) => row.deviceId))] },
+            status: "WAITING",
+            createdAt: { gt: new Date(Math.min(...asked.map((row) => row.since.getTime()))) },
+          },
+          select: { deviceId: true, createdAt: true, job: { select: { userId: true } } },
+        }),
+      );
+      for (const waiter of asked) {
+        const arrived = rows.some(
+          (row) =>
+            row.deviceId === waiter.deviceId &&
+            // Téléphone passé d'un compte à l'autre : jamais les alertes du premier.
+            row.job.userId === waiter.userId &&
+            row.createdAt > waiter.since,
+        );
+        if (arrived) waiter.done(true);
+      }
+    }
+  } catch (error) {
+    // Base indisponible : les demandes répondent « rien de neuf », l'app redemande.
+    console.error("[push inbox] attente interrompue", error);
+    for (const waiter of [...waiters]) waiter.done(false);
+  } finally {
+    watching = false;
+  }
 }
 
 /** Heure de la base : les livraisons sont datées par elle (pas d'écart d'horloge). */
@@ -201,36 +238,31 @@ export async function databaseNow() {
  * demande. L'alerte s'affiche alors en une ou deux secondes au lieu
  * d'attendre le passage suivant.
  */
-export async function waitForDelivery(input: {
+export function waitForDelivery(input: {
   userId: string;
-  token: string;
+  deviceId: string;
   since: Date;
   maxMs: number;
   signal?: AbortSignal;
 }) {
-  const device = await withDbRetry(() =>
-    prisma.pushDevice.findUnique({
-      where: { token: input.token },
-      select: { id: true, userId: true },
-    }),
-  );
-  if (!device || device.userId !== input.userId) return false;
-  const end = Date.now() + input.maxMs;
-  while (!input.signal?.aborted && Date.now() < end) {
-    await pause(Math.min(WAIT_STEP_MS, Math.max(0, end - Date.now())), input.signal);
-    if (input.signal?.aborted) return false;
-    const row = await withDbRetry(() =>
-      prisma.pushDelivery.findFirst({
-        where: {
-          deviceId: device.id,
-          status: "WAITING",
-          createdAt: { gt: input.since },
-          job: { userId: input.userId },
-        },
-        select: { id: true },
-      }),
-    );
-    if (row) return true;
-  }
-  return false;
+  return new Promise<boolean>((resolve) => {
+    if (input.signal?.aborted) return resolve(false);
+    const stop = () => waiter.done(false);
+    const timer = setTimeout(stop, input.maxMs);
+    const waiter: Waiter = {
+      deviceId: input.deviceId,
+      userId: input.userId,
+      since: input.since,
+      done(arrived) {
+        waiters.delete(waiter);
+        clearTimeout(timer);
+        input.signal?.removeEventListener("abort", stop);
+        resolve(arrived);
+      },
+    };
+    input.signal?.addEventListener("abort", stop, { once: true });
+    waiters.add(waiter);
+    // La boucle sert tous les téléphones : elle n'appartient à la trace d'aucune demande.
+    if (!watching) void suppressTracing(watchWaiters);
+  });
 }

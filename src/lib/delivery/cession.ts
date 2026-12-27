@@ -11,7 +11,7 @@ import { notifyCourierJob, notifyOrderEvent } from "@/lib/messaging/notify";
 import { parseCurrency, shopFxRates } from "@/lib/money";
 import { enqueueNotificationSafe } from "@/lib/notify/engine";
 import { notifyCourierRemoved, scheduleNotice } from "@/lib/notify/order-notices";
-import { courierNetCents, getPlatformFeeSettings } from "@/lib/platform-fees";
+import { courierNetCents, loadFeeRates, orderRateDate } from "@/lib/platform-fees";
 import { prisma, withDbRetry } from "@/lib/prisma";
 
 const missionInclude = {
@@ -250,11 +250,11 @@ export async function runCessionJob(now = new Date()) {
 /** Espace livreur : courses qu'on lui propose, et les siennes qu'il peut céder. */
 export async function courierCessions(courier: { id: string; companyId: string | null }) {
   const now = new Date();
-  const [offers, turns, pending, settings] = await Promise.all([
+  const [offers, turns, pending, rates] = await Promise.all([
     withDbRetry(() =>
       prisma.missionOffer.findMany({
         where: { toCourierId: courier.id, status: "PENDING", expiresAt: { gt: now } },
-        include: { mission: { include: { orders: { select: { deliveryCommune: true, status: true } } } } },
+        include: { mission: { include: { orders: { select: { deliveryCommune: true, status: true, createdAt: true, paidAt: true } } } } },
         orderBy: { createdAt: "asc" },
       }),
     ),
@@ -267,7 +267,7 @@ export async function courierCessions(courier: { id: string; companyId: string |
     withDbRetry(() =>
       prisma.missionOffer.findMany({ where: { fromCourierId: courier.id, status: "PENDING" }, select: { missionId: true } }),
     ),
-    getPlatformFeeSettings(),
+    loadFeeRates(),
   ]);
   return {
     lateMissionIds: new Set(turns.map((turn) => turn.missionId)),
@@ -281,7 +281,7 @@ export async function courierCessions(courier: { id: string; companyId: string |
       etaMinutes: offer.mission.etaMinutes,
       gainCents: courier.companyId
         ? 0
-        : courierNetCents(offer.mission.feeCents, parseCurrency(offer.mission.currency), shopFxRates(), settings.shippingFeeBps),
+        : courierNetCents(offer.mission.feeCents, parseCurrency(offer.mission.currency), shopFxRates(), rates(orderRateDate(offer.mission.orders[0] ?? offer.mission)).shippingFeeBps),
       currency: parseCurrency(offer.mission.currency),
       expiresAt: offer.expiresAt.toISOString(),
     })),

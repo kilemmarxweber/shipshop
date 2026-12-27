@@ -133,6 +133,50 @@ async function main() {
     );
   });
 
+  await step("pastille de l'icône : un ancien like non lu ne compte pas", async () => {
+    const { unreadBadges } = await import("../src/lib/notify/engine");
+    const badge = async () => (await unreadBadges([seller.id]))(seller.id);
+    // Le vrai message a été lu à l'étape précédente ; il ne reste que l'ancien like.
+    await prisma.message.updateMany({
+      where: { conversationId: thread.id, kind: { startsWith: "product_like:" } },
+      data: { readAt: null },
+    });
+    assert.equal(await badge(), 0);
+    await old.call("POST", `/api/conversations/${thread.id}`, { body: "Et en rouge ?" });
+    assert.equal(await badge(), 1);
+  });
+
+  await step("lecture par l'équipe ShipShop : toujours non lu pour la boutique", async () => {
+    const { ensureSystemOrganization } = await import("../src/lib/system-org");
+    const system = await ensureSystemOrganization();
+    const team = await mkUser("team");
+    await prisma.member.deleteMany({ where: { userId: team.id, organizationId: system.id } });
+    await prisma.member.create({
+      data: { id: `${tag}-m`, userId: team.id, organizationId: system.id, role: "admin", createdAt: new Date() },
+    });
+    assert.equal((await threads(team))[0]?.unreadCount, 0, "pas adressé à l'équipe");
+    await team.call("GET", `/api/conversations/${thread.id}`);
+    assert.equal((await threads(seller))[0]?.unreadCount, 1, "la boutique doit encore le voir non lu");
+    await seller.call("GET", `/api/conversations/${thread.id}`);
+    assert.equal((await threads(seller))[0]?.unreadCount, 0);
+  });
+
+  await step("la conversation suit le dernier article demandé à la boutique", async () => {
+    const robe = await prisma.product.create({
+      data: { shopId: shop.id, title: `${tag} robe`, priceCents: 900, category: "mode", images: [] },
+    });
+    const titleOf = async () =>
+      ((await old.call("GET", "/api/conversations")).conversations as { id: string; product: { title: string } | null }[])
+        .find((c) => c.id === thread.id)?.product?.title;
+    await old.call("POST", "/api/conversations", { shopId: shop.id, productId: product.id, message: "Le sac ?" });
+    assert.equal(await titleOf(), product.title);
+    await old.call("POST", "/api/conversations", { shopId: shop.id, productId: robe.id, message: "La robe ?" });
+    assert.equal(await titleOf(), robe.title);
+    // Article d'une autre boutique ou inconnu : ignoré, la conversation s'ouvre quand même.
+    await old.call("POST", "/api/conversations", { shopId: shop.id, productId: "inconnu", message: "Bonjour" });
+    assert.equal(await titleOf(), robe.title);
+  });
+
   await step("une conversation ouverte sans message reste visible", async () => {
     await fan.call("POST", "/api/conversations", { shopId: shop.id });
     assert.equal((await threads(fan)).length, 1);

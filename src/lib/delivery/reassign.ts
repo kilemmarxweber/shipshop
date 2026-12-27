@@ -25,7 +25,8 @@ export function canChangeCourier(order: {
   status: string;
   deliveryStage?: string | null;
   courierId?: string | null;
-  courierPickedUpAt?: Date | null;
+  /** Obligatoire : un oubli laisserait changer le livreur d'un colis déjà parti. */
+  courierPickedUpAt: Date | null;
 }) {
   // Échec après le retrait : le colis est encore chez ce livreur.
   if (order.courierPickedUpAt) return false;

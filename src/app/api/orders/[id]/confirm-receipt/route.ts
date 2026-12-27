@@ -67,7 +67,12 @@ export async function POST(
       order.status === "FAILED"
     ) {
       return NextResponse.json(
-        { error: `Commande non confirmable (${order.status})` },
+        {
+          error:
+            order.status === "FAILED"
+              ? "Livraison échouée : rien à confirmer. Contactez la boutique."
+              : `Commande ${order.status === "CANCELLED" ? "annulée" : "remboursée"} : rien à confirmer.`,
+        },
         { status: 400 },
       );
     }

@@ -103,7 +103,11 @@ export function currentStage(order: {
   deliveryStage?: string | null;
   courierId?: string | null;
 }): DeliveryStage {
-  const legacy = stageFromStatus(order.status);
+  // La boutique prépare, mais personne n'est encore attribué.
+  const legacy =
+    order.status === "FULFILLING" && order.courierId === null
+      ? "PENDING"
+      : stageFromStatus(order.status);
   if (legacy === "CANCELLED") return "CANCELLED";
   if (legacy === "DELIVERED") return "DELIVERED";
   const stored = isDeliveryStage(order.deliveryStage)
