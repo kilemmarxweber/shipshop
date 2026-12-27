@@ -20,6 +20,8 @@ import {
   fingerprintPayload,
   isUniqueConflict,
 } from "@/lib/payments/idempotent-op";
+import { lossViews } from "@/lib/delivery/loss-status";
+import { authorizedReturns } from "@/lib/delivery/return-authorization";
 import { SHOP_HOURS_SELECT } from "@/lib/shop-hours";
 import { assertCanManageShop } from "@/lib/shop-access";
 import { TRANSPORT_MODES } from "@/lib/transport/rules";
@@ -65,18 +67,12 @@ const HISTORY = ["DELIVERED", "PICKED_UP", "CANCELLED", "REFUNDED"];
 /** À traiter par la boutique (un échec n'attend plus rien d'elle). */
 const OPEN = ACTIVE.filter((status) => status !== "FAILED");
 
-/** Jamais les pièces d'identité ni l'adresse du livreur. */
+/** Jamais les pièces d'identité, l'adresse ni la position du livreur (voir /tracking). */
 const LIST_COURIER = {
   id: true,
   name: true,
   firstName: true,
   phone: true,
-  userId: true,
-  lat: true,
-  lng: true,
-  lastLat: true,
-  lastLng: true,
-  lastSeenAt: true,
 } satisfies Prisma.CourierSelect;
 
 /** Commande vue par la boutique : article, livreur, client (sans le code de remise). */
@@ -103,6 +99,21 @@ const VENDOR_INCLUDE = {
   },
   buyer: { select: { id: true, name: true, phone: true, email: true } },
 } satisfies Prisma.OrderInclude;
+
+/** Règlement, accord de retour, colis perdu et téléphone joignable ; jamais le code de remise. */
+async function vendorView(orders: Prisma.OrderGetPayload<{ include: typeof VENDOR_INCLUDE }>[]) {
+  const [settled, returnsOk, losses] = await Promise.all([
+    withSettlements(orders),
+    authorizedReturns(orders),
+    lossViews(orders.filter((order) => order.courierPickedUpAt).map((order) => order.id), "SHOP"),
+  ]);
+  return settled.map((order) => ({
+    ...hideHandoverSecrets(order),
+    returnAuthorized: returnsOk.has(order.id),
+    loss: losses.get(order.id) ?? null,
+    buyer: { ...order.buyer, phone: reachablePhone(order.buyer.phone) },
+  }));
+}
 
 export async function GET(req: Request) {
   const session = await getSession();
@@ -159,13 +170,7 @@ export async function GET(req: Request) {
         ),
         shopOrderCounts(where, OPEN),
       ]);
-      return NextResponse.json({
-        orders: (await withSettlements(orders)).map((order) => ({
-          ...hideHandoverSecrets(order),
-          buyer: { ...order.buyer, phone: reachablePhone(order.buyer.phone) },
-        })),
-        shopCounts,
-      });
+      return NextResponse.json({ orders: await vendorView(orders), shopCounts });
     }
 
     // Vendor shop filter
@@ -193,12 +198,7 @@ export async function GET(req: Request) {
           take: 80,
         }),
       );
-      return NextResponse.json({
-        orders: (await withSettlements(orders)).map((order) => ({
-          ...hideHandoverSecrets(order),
-          buyer: { ...order.buyer, phone: reachablePhone(order.buyer.phone) },
-        })),
-      });
+      return NextResponse.json({ orders: await vendorView(orders) });
     }
 
     const orders = await withDbRetry(() =>

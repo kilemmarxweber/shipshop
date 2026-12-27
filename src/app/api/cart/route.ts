@@ -1,4 +1,5 @@
 import { cartVariant, cartVariantKey } from "@/lib/cart-variant";
+import { isOwnProduct, OWN_PRODUCT_MESSAGE } from "@/lib/own-product";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { productStock } from "@/lib/product-stock";
 import { getSession } from "@/lib/session";
@@ -18,13 +19,17 @@ const addSchema = z.object({
   optionSize: z.string().max(20).optional().nullable(),
 });
 
-function publicCartItems(items: Awaited<ReturnType<typeof loadCart>>) {
+function publicCartItems(items: Awaited<ReturnType<typeof loadCart>>, userId: string) {
   return items.map((item) => {
-    const { _count, ...product } = item.product;
+    const { _count, shop, ...product } = item.product;
+    const { ownerUserId, ...publicShop } = shop;
     return {
       ...item,
+      /** Son propre article : à retirer, le paiement le refuse. */
+      own: isOwnProduct(ownerUserId, userId),
       product: {
         ...product,
+        shop: publicShop,
         soldCount: _count.orders,
         quantity: product.quantity,
         stockRemaining: Math.max(0, product.quantity),
@@ -67,7 +72,7 @@ async function loadCart(userId: string) {
             quantity: true,
             location: true,
             _count: { select: { orders: soldOrdersCount } },
-            shop: { select: { id: true, name: true, slug: true } },
+            shop: { select: { id: true, name: true, slug: true, ownerUserId: true } },
           },
         },
       },
@@ -113,7 +118,7 @@ export async function GET() {
 
   try {
     const items = await syncCartToStock(session.user.id);
-    const visible = publicCartItems(items);
+    const visible = publicCartItems(items, session.user.id);
     return NextResponse.json({ items: visible, ...cartTotals(visible) });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erreur panier";
@@ -143,11 +148,20 @@ export async function POST(req: Request) {
     } = addSchema.parse(await req.json());
 
     const product = await withDbRetry(() =>
-      prisma.product.findUnique({ where: { id: productId } }),
+      prisma.product.findUnique({
+        where: { id: productId },
+        include: { shop: { select: { ownerUserId: true } } },
+      }),
     );
     if (!product || product.status !== "ACTIVE") {
       return NextResponse.json(
         { error: "Produit indisponible" },
+        { status: 400 },
+      );
+    }
+    if (isOwnProduct(product.shop.ownerUserId, session.user.id)) {
+      return NextResponse.json(
+        { error: OWN_PRODUCT_MESSAGE, code: "OWN_PRODUCT" },
         { status: 400 },
       );
     }
@@ -210,7 +224,7 @@ export async function POST(req: Request) {
     );
 
     const items = await syncCartToStock(session.user.id);
-    const visible = publicCartItems(items);
+    const visible = publicCartItems(items, session.user.id);
     return NextResponse.json(
       { items: visible, ...cartTotals(visible) },
       { status: existing ? 200 : 201 },
@@ -257,7 +271,7 @@ export async function DELETE(req: Request) {
     }
 
     const items = await syncCartToStock(session.user.id);
-    const visible = publicCartItems(items);
+    const visible = publicCartItems(items, session.user.id);
     return NextResponse.json({ items: visible, ...cartTotals(visible) });
   } catch (error) {
     const message =

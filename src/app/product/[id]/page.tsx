@@ -100,6 +100,8 @@ type Product = ProductMeasures & {
   favoritesCount?: number;
   canDelete?: boolean;
   canManage?: boolean;
+  /** Article de sa propre boutique : le serveur en refuse l'achat. */
+  own?: boolean;
   creatorCommissionBps?: number;
   soundtrackStartMs?: number;
   soundtrack?: { id: string; audioUrl: string } | null;
@@ -761,29 +763,8 @@ function ProductInner() {
                 {t("product.delete")}
               </Button>
             </div>
-            <ProductCommerceTools
-              productId={product.id}
-              creatorCommissionBps={product.creatorCommissionBps ?? 0}
-              canManage
-              canClaimCreator={false}
-              priceCents={product.priceCents}
-              currency={product.currency}
-              compareAtCents={product.compareAtCents}
-              promoPercent={product.promoPercent}
-            />
           </div>
         )}
-
-        {!isOwner && !partner && (product.creatorCommissionBps ?? 0) > 0 ? (
-          <div className="rounded-2xl border border-border bg-surface p-3">
-            <ProductCommerceTools
-              productId={product.id}
-              creatorCommissionBps={product.creatorCommissionBps ?? 0}
-              canManage={false}
-              canClaimCreator={Boolean(session)}
-            />
-          </div>
-        ) : null}
 
         {(product.colors.length > 0 || product.sizes.length > 0) && (
           <section className="rounded-2xl border border-border bg-surface p-4">
@@ -802,6 +783,8 @@ function ProductInner() {
                       key={c}
                       type="button"
                       title={c}
+                      aria-label={c}
+                      aria-pressed={selectedColor === c}
                       onClick={() => setSelectedColor(c)}
                       className={cn(
                         "size-8 shrink-0 cursor-pointer rounded-full border-2 transition",
@@ -820,12 +803,14 @@ function ProductInner() {
               <div>
                 <p className="mb-2 text-xs font-semibold text-muted-foreground">
                   {t("product.size")}
+                  {selectedSize ? ` · ${selectedSize}` : ""}
                 </p>
                 <div className="h-scroll gap-2">
                   {product.sizes.map((s) => (
                     <button
                       key={s}
                       type="button"
+                      aria-pressed={selectedSize === s}
                       onClick={() => setSelectedSize(s)}
                       className={cn(
                         "min-w-10 shrink-0 cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold whitespace-nowrap",
@@ -878,8 +863,17 @@ function ProductInner() {
             <div className="space-y-3">
               {!session ? (
                 <AuthInline />
-              ) : partner ? null : (
+              ) : partner ? null : product.own ? (
+                <p className="rounded-xl bg-surface-2 px-3 py-3 text-center text-sm text-muted-foreground">
+                  {t("buy.ownItem")}
+                </p>
+              ) : (
                 <>
+                  {isOwner ? (
+                    <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-600 dark:text-amber-400">
+                      {t("buy.managedItem")}
+                    </p>
+                  ) : null}
                   <FulfillmentForm
                     compact
                     parcels={[{ shopId: product.shop.id, items: [{ productId: product.id, quantity: 1 }] }]}
@@ -891,7 +885,7 @@ function ProductInner() {
                   />
                   <Button
                     onClick={buyNow}
-                    disabled={loading !== null || cartHasItems}
+                    disabled={loading !== null}
                     className="h-12 w-full cursor-pointer text-base font-bold"
                   >
                     {loading === "buy"
@@ -924,6 +918,31 @@ function ProductInner() {
             </div>
           </section>
         )}
+
+        {/* Outils de vente (promo, ShipBoost, ShipCreator) : après l'achat, pas au milieu de la fiche. */}
+        {isOwner ? (
+          <div className="rounded-2xl border border-border bg-surface p-3">
+            <ProductCommerceTools
+              productId={product.id}
+              creatorCommissionBps={product.creatorCommissionBps ?? 0}
+              canManage
+              canClaimCreator={false}
+              priceCents={product.priceCents}
+              currency={product.currency}
+              compareAtCents={product.compareAtCents}
+              promoPercent={product.promoPercent}
+            />
+          </div>
+        ) : !partner && (product.creatorCommissionBps ?? 0) > 0 ? (
+          <div className="rounded-2xl border border-border bg-surface p-3">
+            <ProductCommerceTools
+              productId={product.id}
+              creatorCommissionBps={product.creatorCommissionBps ?? 0}
+              canManage={false}
+              canClaimCreator={Boolean(session)}
+            />
+          </div>
+        ) : null}
 
         {product.shop?.id && product.shop.slug ? (
           <ShopNovelties

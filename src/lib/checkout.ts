@@ -5,10 +5,12 @@ import { quoteSellerFees } from "@/lib/seller-fees";
 import { composeAddress } from "@/lib/address";
 import { creditCompanyDelivery } from "@/lib/company-wallet/ledger";
 import { recordFunnelEvent } from "@/lib/commerce-funnel";
-import { findBestCourier, formatCourierAssignNote } from "@/lib/courier-match";
+import { findBestCourier } from "@/lib/courier-match";
+import { courierNote } from "@/lib/delivery/event-note";
 import { attachOrderToMission, type MissionStop } from "@/lib/delivery/mission";
 import type { MissionOption } from "@/lib/delivery/mission-plan";
 import { buildHandoverQrPayload } from "@/lib/handover";
+import { isOwnProduct, OWN_PRODUCT_MESSAGE } from "@/lib/own-product";
 import {
     APP_CURRENCIES,
     fromUsdCents,
@@ -31,7 +33,8 @@ import { lockWallet } from "@/lib/payments/ledger";
 import { PURCHASE_PROVIDER } from "@/lib/payments/rails";
 import {
     courierNetCents,
-    getPlatformFeeSettings,
+    loadFeeRates,
+    orderRateDate,
     refundProductCents,
     shippingFeeCents,
     shouldRefundShipping,
@@ -342,8 +345,8 @@ export async function purchaseProduct(
   if (product.quantity < buyQty || product.status !== "ACTIVE") {
     throw new Error("Produit indisponible");
   }
-  if (product.shop.ownerUserId && product.shop.ownerUserId === buyerId) {
-    throw new Error("Auto-achat interdit");
+  if (isOwnProduct(product.shop.ownerUserId, buyerId)) {
+    throw new Error(OWN_PRODUCT_MESSAGE);
   }
   if (
     opts?.productCentsOverride != null &&
@@ -456,11 +459,7 @@ export async function purchaseProduct(
         etaMinutes = proposal.eta.etaMinutes;
         etaAt = proposal.eta.etaAt;
         initialStatus = "ASSIGNED";
-        autoCourierNote = formatCourierAssignNote(
-          proposal.courier,
-          proposal.eta,
-          proposal.reason,
-        );
+        autoCourierNote = courierNote(proposal.courier.name);
       }
       mission = opts?.mission
         ? opts.mission
@@ -1019,6 +1018,11 @@ export async function cancelOrderByVendor(
         productId: order.productId,
       },
     });
+  } else {
+    await tx.conversation.update({
+      where: { id: conversation.id },
+      data: { productId: order.productId, buyerDeletedAt: null, sellerDeletedAt: null },
+    });
   }
 
   const body = buildVendorCancelMessage({
@@ -1086,7 +1090,7 @@ export async function releaseShippingToCourier(tx: Tx, orderId: string) {
 
   const currency = parseCurrency(order.product.currency);
   const fx = shopFxRates(order.shop);
-  const feeSettings = await getPlatformFeeSettings();
+  const feeSettings = (await loadFeeRates())(orderRateDate(order));
   const fee = shippingFeeCents(
     order.shippingCents,
     currency,

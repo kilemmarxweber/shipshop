@@ -14,6 +14,16 @@ export type ShipmentDetail = OrderShipment & {
   options: TripOption[];
   couriers: CourierOption[];
   partners: { id: string; name: string; address: string }[];
+  comingBack: ComingBack | null;
+};
+
+/** Livraison échouée, colis encore chez le livreur. */
+export type ComingBack = {
+  /** Articles à reprendre. */
+  orderIds: string[];
+  /** Ceux dont le livreur attend l'accord. */
+  asked: string[];
+  authorized: boolean;
 };
 
 type Answer = {

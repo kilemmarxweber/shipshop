@@ -35,6 +35,8 @@ type CartItem = {
   optionColor?: string | null;
   optionSize?: string | null;
   variantKey?: string;
+  /** Son propre article : à retirer, le paiement le refuse. */
+  own?: boolean;
   product: {
     id: string;
     title: string;
@@ -98,6 +100,7 @@ export default function CartPage() {
     ? single.product.priceCents * Math.max(1, single.quantity ?? 1)
     : totalCents;
   const cartItemIds = single ? [single.id] : undefined;
+  const hasOwn = paying.some((item) => item.own);
 
   async function loadCart() {
     const { res, data } = await fetchJson<CartPayload>("/api/cart");
@@ -424,7 +427,10 @@ export default function CartPage() {
                         )}{" "}
                         × {item.quantity ?? 1}
                       </p>
-                      {items.length > 1 ? (
+                      {item.own ? (
+                        <p className="text-[11px] text-destructive">{t("buy.ownItem")}</p>
+                      ) : null}
+                      {items.length > 1 && !item.own ? (
                         <button
                           type="button"
                           disabled={busy}
@@ -516,11 +522,11 @@ export default function CartPage() {
               </p>
             ) : null}
             <Button
-              disabled={busy}
+              disabled={busy || hasOwn}
               onClick={confirmPurchase}
               className="h-12 w-full bg-gradient-to-r from-[#ff5722] to-[#ff7a45] text-base font-bold"
             >
-              {busy ? t("product.processing") : t("cart.payOneClick")}
+              {busy ? t("product.processing") : hasOwn ? t("cart.removeOwn") : t("cart.payOneClick")}
             </Button>
             <Button
               variant="ghost"

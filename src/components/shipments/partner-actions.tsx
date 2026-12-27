@@ -4,6 +4,7 @@ import { Bike } from "lucide-react";
 import { useState } from "react";
 import { controlClass, Field } from "@/components/admin-transport/shared";
 import { ShipButton } from "@/components/ship-button";
+import { ParcelBack } from "@/components/shipments/parcel-back";
 import { CallLink } from "@/components/shipments/parts";
 import type { ShipmentDetail } from "@/lib/shipments/client";
 import type { CourierOption } from "@/lib/shipments/rules";
@@ -17,7 +18,17 @@ const load = (courier: CourierOption) =>
     : `${courier.activeOrders} course${courier.activeOrders > 1 ? "s" : ""} en cours`;
 
 /** Derniers kilomètres : ce que fait le partenaire de destination (ou l'équipe à sa place). */
-export function PartnerActions({ shipment, busy, run }: { shipment: ShipmentDetail; busy: boolean; run: Run }) {
+export function PartnerActions({
+  shipment,
+  busy,
+  run,
+  onChanged,
+}: {
+  shipment: ShipmentDetail;
+  busy: boolean;
+  run: Run;
+  onChanged: () => void;
+}) {
   const { partner, delivery, status, couriers, partners } = shipment;
   const can = (action: ShipmentDetail["actions"][number]) => shipment.actions.includes(action);
   const [picked, setPicked] = useState<string | null>(null);
@@ -107,6 +118,14 @@ export function PartnerActions({ shipment, busy, run }: { shipment: ShipmentDeta
           </div>
           {delivery.courier.phone ? <CallLink phone={delivery.courier.phone} name={delivery.courier.name} /> : null}
         </div>
+      ) : null}
+      {shipment.comingBack && shipment.role !== "SHOP" ? (
+        <ParcelBack
+          back={shipment.comingBack}
+          courier={delivery.courier?.name ?? "Le livreur"}
+          disabled={busy}
+          onChanged={onChanged}
+        />
       ) : null}
       {can("assign_courier") && status === "DELIVERING" ? (
         <ShipButton

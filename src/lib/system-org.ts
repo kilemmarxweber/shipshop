@@ -1,7 +1,7 @@
 import { prisma, withDbRetry } from "@/lib/prisma";
 
 export const SYSTEM_ORG_SLUG = "chipshop";
-export const SYSTEM_ORG_NAME = "Chip Shop";
+export const SYSTEM_ORG_NAME = "ShipShop";
 
 /** Organisation plateforme unique — tous les comptes (acheteurs et vendeurs) y sont membres. */
 export async function ensureSystemOrganization(ownerUserId?: string) {
@@ -11,13 +11,19 @@ export async function ensureSystemOrganization(ownerUserId?: string) {
     });
 
     if (!org) {
-      org = await prisma.organization.create({
-        data: {
-          name: SYSTEM_ORG_NAME,
-          slug: SYSTEM_ORG_SLUG,
-          metadata: JSON.stringify({ system: true }),
-        },
-      });
+      org = await prisma.organization
+        .create({
+          data: {
+            name: SYSTEM_ORG_NAME,
+            slug: SYSTEM_ORG_SLUG,
+            metadata: JSON.stringify({ system: true }),
+          },
+        })
+        .catch(async (error: unknown) => {
+          // Base neuve, deux premières inscriptions en même temps : l'autre l'a créée.
+          if ((error as { code?: string }).code !== "P2002") throw error;
+          return prisma.organization.findUniqueOrThrow({ where: { slug: SYSTEM_ORG_SLUG } });
+        });
     }
 
     if (ownerUserId) {

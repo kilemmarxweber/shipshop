@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { statusWord } from "@/lib/status-words";
 
 type DealRow = {
   id: string;
@@ -203,7 +204,7 @@ function SellerShipDeals() {
                     STATUS_STYLE[deal.status] ?? "bg-zinc-100 text-zinc-600",
                   )}
                 >
-                  {deal.status}
+                  {statusWord("shipdeal", deal.status)}
                 </span>
               </div>
               <div className="mt-3 flex flex-wrap items-end gap-4 text-sm">

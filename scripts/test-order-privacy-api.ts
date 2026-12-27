@@ -41,6 +41,27 @@ function assertClean(body: unknown, where: string) {
   assert.deepEqual(found, [], `${where} : ${found.join(", ")}`);
 }
 
+/** Livreur joint à une commande sans course en cours : son nom et son téléphone, rien d'autre. */
+function assertCourierPrivate(body: unknown, where: string) {
+  let seen = 0;
+  const walk = (value: unknown) => {
+    if (Array.isArray(value)) return value.forEach(walk);
+    if (!value || typeof value !== "object") return;
+    for (const [key, child] of Object.entries(value)) {
+      if (key === "courier" && child && typeof child === "object") {
+        seen += 1;
+        const extra = Object.entries(child).filter(
+          ([field, data]) => !["id", "name", "firstName", "phone"].includes(field) && data != null,
+        );
+        assert.deepEqual(extra.map(([field]) => field), [], `${where} : livreur trop détaillé`);
+      }
+      walk(child);
+    }
+  };
+  walk(body);
+  assert.ok(seen > 0, `${where} : aucun livreur dans la réponse, cas non vérifié`);
+}
+
 async function main() {
   const { prisma } = await import("../src/lib/prisma");
   const tag = `opa-${Date.now().toString(36)}`;
@@ -134,6 +155,7 @@ async function main() {
       shopId: shop.id,
       isAvailable: true,
       idFrontUrl: "/secret/id-front.jpg",
+      address: "12 avenue Privée, Limete",
       lastSeenAt: new Date(),
       lastLat: kin.lat,
       lastLng: kin.lng,
@@ -206,8 +228,45 @@ async function main() {
     });
     assertClean(placed, "POST livraison");
     assert.equal(placed.order.courierId, courier.id, "aucun livreur attribué : réponse non vérifiée");
-    assertClean(await buyer.call("GET", `/api/orders/${placed.order.id}`), "détail acheteur");
+    assertCourierPrivate(placed, "POST livraison");
+    assertCourierPrivate(await buyer.call("GET", "/api/orders"), "liste acheteur");
+    const detail = await buyer.call("GET", `/api/orders/${placed.order.id}`);
+    assertClean(detail, "détail acheteur");
+    assertCourierPrivate(detail, "détail acheteur");
+    const tracking = await buyer.call("GET", `/api/orders/${placed.order.id}/tracking`);
+    for (const [where, body] of Object.entries({ paiement: placed, détail: detail, suivi: tracking })) {
+      const text = JSON.stringify(body);
+      assert.ok(!text.includes("avenue Privée"), `${where} : adresse du livreur visible`);
+      assert.ok(!/\((FREE|SAME_AREA|NEAREST_BUSY)\)/.test(text), `${where} : code interne visible`);
+    }
     assertClean(await rider.call("GET", `/api/orders/${placed.order.id}`), "détail livreur");
+  });
+
+  await step("devis de transport sans compte : ni nom, ni téléphone, ni position du livreur", async () => {
+    const res = await fetch(`${BASE}/api/shipping/quote`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: BASE },
+      body: JSON.stringify({ shopId: shop.id, cityId: KIN, city: "Kinshasa", commune: "Gombe", lat: -4.31, lng: 15.3 }),
+    });
+    const body = (await res.json()) as { quote: { shippingCents: number }; courier: object | null };
+    assert.equal(res.status, 200);
+    assert.ok(body.quote.shippingCents > 0);
+    assert.ok(body.courier, "aucun livreur proposé : cas non vérifié");
+    assert.deepEqual(Object.keys(body.courier).sort(), ["etaMinutes", "etaText"]);
+  });
+
+  await step("portefeuille et assistant : taux de commission jamais donné à un client", async () => {
+    for (const who of [buyer, seller]) {
+      const { fees } = await who.call("GET", "/api/wallet");
+      assert.ok(fees.depositFeePct >= 0);
+      assert.deepEqual(Object.keys(fees).filter((key) => /^(sale|shipping)/.test(key)), []);
+    }
+    for (const message of ["Comment vendre sur ShipShop ?", "Que veut dire ShipBoost ?", "Quelle commission ?"]) {
+      const { reply } = await buyer.call("POST", "/api/ai/chat", { message });
+      assert.ok(!/commission\s*:?\s*\d/i.test(reply), `client « ${message} » : ${reply}`);
+    }
+    const { reply } = await seller.call("POST", "/api/ai/chat", { message: "Quelle commission ?" });
+    assert.match(reply, /commission \d/i);
   });
 
   await step("QR du panier : retiré dès que l'article est scanné", async () => {

@@ -44,10 +44,22 @@ export const PRISMA_FEATURES = {
   eventTickets: HAS_EVENT_TICKETS,
 } as const;
 
+/**
+ * Empreinte du client généré : tous ses modèles et tous leurs champs. Le serveur
+ * de développement garde un client d'un rechargement à l'autre ; quand le numéro
+ * ci-dessus était oublié, l'ancien client restait en place après une
+ * régénération (« reading 'updateMany' » sur un nouveau modèle, champ inconnu).
+ */
+const PRISMA_SCHEMA_KEY = JSON.stringify([
+  PRISMA_SCHEMA_REV,
+  Prisma.ModelName,
+  Object.entries(Prisma).filter(([name]) => name.endsWith("ScalarFieldEnum")),
+]);
+
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
   pgPool: Pool | undefined;
-  prismaSchemaRev: number | undefined;
+  prismaSchemaKey: string | undefined;
 };
 
 function createPrismaClient() {
@@ -75,7 +87,7 @@ function getPrismaClient() {
   // Recreate if HMR kept a client generated before schema changes.
   if (
     existing &&
-    globalForPrisma.prismaSchemaRev === PRISMA_SCHEMA_REV &&
+    globalForPrisma.prismaSchemaKey === PRISMA_SCHEMA_KEY &&
     typeof existing.cartItem?.findMany === "function" &&
     typeof existing.sellerKyc?.findMany === "function" &&
     typeof existing.mediaModerationEvent?.findMany === "function" &&
@@ -130,7 +142,7 @@ function getPrismaClient() {
   const client = createPrismaClient();
   if (process.env.NODE_ENV !== "production") {
     globalForPrisma.prisma = client;
-    globalForPrisma.prismaSchemaRev = PRISMA_SCHEMA_REV;
+    globalForPrisma.prismaSchemaKey = PRISMA_SCHEMA_KEY;
   }
   return client;
 }

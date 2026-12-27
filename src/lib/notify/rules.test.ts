@@ -15,6 +15,7 @@ import { isPullToken } from "./pull-token";
 import {
   ORDER_NOTICES,
   cancelReasonLabel,
+  lossLabel,
   renderOrderNotice,
 } from "./order-notice-text";
 
@@ -191,6 +192,7 @@ const noon = new Date(Date.UTC(2026, 11, 2, 11, 0));
       assert.doesNotMatch(text.title + text.body, /[{}]|undefined/, `${locale}/${key}`);
     }
     assert.ok(cancelReasonLabel("OTHER", locale));
+    assert.notEqual(lossLabel("LOST", locale), lossLabel("DAMAGED", locale));
   }
 }
 

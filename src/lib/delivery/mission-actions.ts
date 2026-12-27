@@ -12,10 +12,16 @@ import {
 import { applyCourierAction, courierForUser, DeliveryError } from "@/lib/delivery/service";
 import { currentStage, type DeliveryStage } from "@/lib/delivery/stages";
 import { notifyCourierJob, notifyOrderEvent } from "@/lib/messaging/notify";
-import { notifyCourierRemoved, scheduleNotice } from "@/lib/notify/order-notices";
+import {
+  notifyCourierRemoved,
+  notifyShopCourierChanged,
+  notifyTransferRequested,
+  scheduleNotice,
+} from "@/lib/notify/order-notices";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { companyRates } from "@/lib/shipping";
 import { notifyCollectRun } from "@/lib/shipments/collect-run";
+import { inHand, isIssueRun, moveRun, nextRunCourier } from "@/lib/shipments/issue-run";
 
 const missionOrder = {
   id: true,
@@ -149,6 +155,13 @@ export async function acceptMission(userId: string, missionId: string) {
  */
 export async function refuseMission(userId: string, missionId: string) {
   const { courier, mission } = await ownMission(userId, missionId);
+  if (isIssueRun(mission.kind)) {
+    if (mission.releasedAt || mission.refundedAt) throw new DeliveryError("Cette course est déjà terminée", 409);
+    if (inHand(mission)) throw new DeliveryError("Vous avez déjà l'article : allez jusqu'au bout de la course", 409);
+    const to = await nextRunCourier(mission, [...refusedBy(mission.assignments), courier.id]);
+    await moveRun(mission.id, { from: courier.id, to, reason: "REFUSED", actorUserId: userId });
+    return { reassigned: Boolean(to) };
+  }
   const orders = openOrdersOf(mission);
   const held =
     mission.kind === "COLLECT"
@@ -211,11 +224,26 @@ export async function refuseMission(userId: string, missionId: string) {
     await setMissionCourier(tx, mission.id, next, "REFUSED", userId);
   });
   if (next && mission.kind === "DELIVERY") {
-    void Promise.allSettled(orders.flatMap((order) => [notifyCourierJob(order.id), notifyOrderEvent(order.id, "COURIER_ASSIGNED")]));
+    // Celui qui refuse le sait déjà.
+    announceCourierChange(orders.map((order) => order.id), null);
   } else if (next) {
     scheduleNotice("collect run", () => notifyCollectRun(mission.id));
   }
   return { reassigned: Boolean(next) };
+}
+
+/** Nouveau livreur avant retrait : lui, l'ancien, le client, la boutique et leurs sociétés le savent. */
+export function announceCourierChange(orderIds: string[], previousCourierId: string | null) {
+  for (const id of orderIds) {
+    scheduleNotice("courier changed", () =>
+      Promise.allSettled([
+        ...(previousCourierId ? [notifyCourierRemoved(id, previousCourierId, "reassigned")] : []),
+        notifyCourierJob(id),
+        notifyOrderEvent(id, "COURIER_ASSIGNED"),
+        notifyShopCourierChanged(id),
+      ]),
+    );
+  }
 }
 
 /** Colis en route, qu'un autre livreur peut reprendre en le scannant. */
@@ -257,8 +285,21 @@ export async function transferMission(input: {
   if (input.companyId && target.companyId !== input.companyId) {
     throw new DeliveryError("Ce livreur ne fait pas partie de votre société", 403);
   }
-  if (mission.kind === "COLLECT" && !target.userId) {
-    throw new DeliveryError("Une collecte se scanne avec l'application : ce livreur n'a pas de compte", 409);
+  if (mission.kind !== "DELIVERY" && !target.userId) {
+    throw new DeliveryError("Cette course se valide avec l'application : ce livreur n'a pas de compte", 409);
+  }
+  if (isIssueRun(mission.kind)) {
+    if (mission.releasedAt || mission.refundedAt || inHand(mission)) {
+      throw new DeliveryError("Plus rien à confier sur cette course", 409);
+    }
+    await moveRun(mission.id, {
+      from: mission.courierId,
+      to: target,
+      reason: "REASSIGNED",
+      actorUserId: input.actorUserId,
+      note: input.reason,
+    });
+    return { waiting: 1, moving: 0 };
   }
 
   const orders = openOrdersOf(mission);
@@ -303,12 +344,21 @@ export async function transferMission(input: {
   });
 
   const previous = mission.courierId;
-  if (previous) {
-    for (const order of waiting) {
-      scheduleNotice("mission moved", () => notifyCourierRemoved(order.id, previous, "reassigned"));
+  if (collect) {
+    if (previous) {
+      for (const order of waiting) {
+        scheduleNotice("mission moved", () => notifyCourierRemoved(order.id, previous, "reassigned"));
+      }
+    }
+    scheduleNotice("collect run", () => notifyCollectRun(mission.id));
+  } else {
+    announceCourierChange(waiting.map((order) => order.id), previous);
+    // Colis en route : chacun sait ce qu'il a à faire avant le scan.
+    for (const order of moving) {
+      if (!order.courierId) continue;
+      const move = { fromCourierId: order.courierId, toCourierId: target.id, turn: mission.assignments.length };
+      scheduleNotice("transfer asked", () => notifyTransferRequested(order.id, move));
     }
   }
-  if (collect) scheduleNotice("collect run", () => notifyCollectRun(mission.id));
-  else void Promise.allSettled(waiting.map((order) => notifyCourierJob(order.id)));
   return { waiting: waiting.length, moving: moving.length };
 }

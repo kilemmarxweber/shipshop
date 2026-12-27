@@ -8,7 +8,7 @@ export class InfobipSmsError extends Error {
 }
 
 export const DEFAULT_INFOBIP_BASE_URL = "https://l2gerd.api.infobip.com";
-export const DEFAULT_INFOBIP_SENDER = "ChipShop";
+export const DEFAULT_INFOBIP_SENDER = "ShipShop";
 
 export function infobipDestination(phone: string) {
   const digits = phone.replace(/\D/g, "");

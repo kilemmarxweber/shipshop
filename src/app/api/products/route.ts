@@ -604,6 +604,7 @@ export async function GET(req: Request) {
       .slice(0, 100);
     let products: Awaited<ReturnType<typeof loadFeedProducts>>;
     let nextCursor: string | null;
+    let taste: Awaited<ReturnType<typeof loadBuyerTaste>> | null = null;
     function loadFeedProducts(where: object, take: number) {
       return withDbRetry(() =>
         prisma.product.findMany({
@@ -617,7 +618,7 @@ export async function GET(req: Request) {
     if (forYou) {
       const fy = parseForYouCursor(cursorRaw, searchParams.get("seed"));
       // Goûts d'abord : ils élargissent le vivier (catégories / boutiques aimées).
-      const taste = session
+      taste = session
         ? await loadBuyerTaste(session.user.id).catch(() => null)
         : null;
       const pool = await loadForYouPool({ base: forYouBase, near, taste });
@@ -698,10 +699,8 @@ export async function GET(req: Request) {
       nextCursor = sliced.nextCursor;
     }
 
-    const taste =
-      session && !following && !mine
-        ? await loadBuyerTaste(session.user.id)
-        : null;
+    // Déjà lus pour « Pour toi ».
+    if (!taste && session && !following && !mine) taste = await loadBuyerTaste(session.user.id);
 
     const activeBoosts = await loadActiveBoosts(products.map((p) => p.id));
     const boostedIds = new Set(

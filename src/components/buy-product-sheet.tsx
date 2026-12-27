@@ -32,6 +32,7 @@ import { holdFeedAudio } from "@/lib/feed-audio-focus";
 import { ShopHoursNotice } from "@/components/shop-hours-notice";
 import { VendorNetLine } from "@/components/vendor-net-line";
 import type { ShopHoursFields } from "@/lib/shop-hours";
+import { isOwnProduct } from "@/lib/own-product";
 import { usePartnerAccount } from "@/lib/use-work-account";
 
 export type BuyProductTarget = {
@@ -293,6 +294,7 @@ function BuyProductSheetBody({
   }
 
   const soldOut = product?.quantity != null && remaining <= 0;
+  const own = Boolean(session && isOwnProduct(product?.shop.ownerUserId, session.user.id));
   const busy = buying || reserving || chatBusy;
 
   return (
@@ -357,7 +359,7 @@ function BuyProductSheetBody({
                     promoPercent={product.promoPercent}
                   />
                   {/* « Vous encaissez… » : pour le vendeur seulement, jamais l'acheteur. */}
-                  {session && product.shop.ownerUserId === session.user.id ? (
+                  {own ? (
                     <VendorNetLine
                       shopId={product.shop.id}
                       priceCents={product.priceCents}
@@ -389,6 +391,7 @@ function BuyProductSheetBody({
                       <div>
                         <p className="mb-2 text-xs font-semibold">
                           {t("product.color")}
+                          {color ? ` · ${color}` : ""}
                         </p>
                         <div className="flex flex-wrap gap-2">
                           {product.colors.map((c) => (
@@ -404,6 +407,7 @@ function BuyProductSheetBody({
                               )}
                               style={{ backgroundColor: colorHex(c) }}
                               aria-label={c}
+                              aria-pressed={color === c}
                             />
                           ))}
                         </div>
@@ -413,12 +417,14 @@ function BuyProductSheetBody({
                       <div>
                         <p className="mb-2 text-xs font-semibold">
                           {t("product.size")}
+                          {size ? ` · ${size}` : ""}
                         </p>
                         <div className="flex flex-wrap gap-2">
                           {product.sizes.map((s) => (
                             <button
                               key={s}
                               type="button"
+                              aria-pressed={size === s}
                               onClick={() => setSize(s)}
                               className={cn(
                                 "min-h-11 min-w-11 rounded-xl border px-3 py-2 text-xs font-bold",
@@ -439,7 +445,11 @@ function BuyProductSheetBody({
                 </div>
               </div>
             </div>
-            {session ? (
+            {own ? (
+              <p className="shrink-0 border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-sm text-muted-foreground">
+                {t("buy.ownItem")}
+              </p>
+            ) : session ? (
               <SheetFooter className="flex shrink-0 flex-col gap-2 border-t border-border bg-background/92 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:flex-col">
                 <div className="grid w-full grid-cols-2 gap-2">
                   <Button

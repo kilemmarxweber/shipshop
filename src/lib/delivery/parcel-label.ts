@@ -9,11 +9,13 @@
  */
 
 import { Prisma } from "@/generated/prisma/client";
+import { mediaCoverUrl } from "@/lib/media";
 import { notifyOrderEvent } from "@/lib/messaging/notify";
 import { enqueueNotificationSafe } from "@/lib/notify/engine";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { collectScan } from "@/lib/shipments/collect-run";
 import { normalizeUserLocale } from "@/lib/user-locale";
+import { cleanEventNote } from "./event-note";
 import { TRANSFERABLE } from "./mission-actions";
 import { renderDeliveryMessage } from "./messages";
 import {
@@ -249,7 +251,7 @@ export async function parcelContents(order: OrderForLabel) {
       options: [row.optionColor, row.optionSize].filter(Boolean).join(" · ") || null,
       inParcel: inParcel.has(row.id),
     })),
-    history,
+    history: history.map((event) => ({ ...event, note: event.note && cleanEventNote(event.note) })),
   };
 }
 
@@ -454,7 +456,7 @@ export async function scanParcel(input: {
     reference: order.id.slice(-8).toUpperCase(),
     parcelCode: label.code,
     shopName: order.shop.name,
-    product: { title: order.product.title, image: order.product.images[0] ?? null },
+    product: { title: order.product.title, image: mediaCoverUrl(order.product.images) },
     quantity: pending.reduce((sum, row) => sum + row.order.quantity, 0),
     items: pending.map((row) => ({ title: row.order.product.title, quantity: row.order.quantity })),
     destination:
@@ -545,7 +547,7 @@ async function takeOver(input: {
     reference: order.id.slice(-8).toUpperCase(),
     parcelCode: label.code,
     shopName: order.shop.name,
-    product: { title: order.product.title, image: order.product.images[0] ?? null },
+    product: { title: order.product.title, image: mediaCoverUrl(order.product.images) },
     quantity: moving.reduce((sum, row) => sum + row.order.quantity, 0),
     items: moving.map((row) => ({ title: row.order.product.title, quantity: row.order.quantity })),
     destination:

@@ -36,6 +36,21 @@ assert.equal(safe.handover.orders.length, 2);
 assert.equal(order.saleFeeCents, 100);
 assert.equal(order.handover.orders[0].product.creatorCommissionBps, 200);
 
+// Livreur : sa base et son adresse jamais ; sa position seulement pendant la course.
+const rider = {
+  id: "c1", name: "Jo", phone: "+243", address: "12 av. X", userId: "u1",
+  lat: -4.3, lng: 15.3, lastLat: -4.31, lastLng: 15.31, lastSeenAt: "2026-12-26",
+};
+const seen = (row: object) => Object.keys((hideSaleFees({ ...row, courier: rider }) as { courier: object }).courier).sort();
+const identity = ["id", "name", "phone"];
+assert.deepEqual(seen({ status: "OUT_FOR_DELIVERY", courierId: "c1", deliveryStage: "IN_TRANSIT" }), [
+  "id", "lastLat", "lastLng", "lastSeenAt", "name", "phone",
+]);
+assert.deepEqual(seen({ status: "ASSIGNED", courierId: "c1", deliveryStage: "ASSIGNED" }), identity);
+assert.deepEqual(seen({ status: "DELIVERED", courierId: "c1", deliveryStage: "ARRIVED" }), identity);
+assert.deepEqual(seen({ status: "OUT_FOR_DELIVERY", courierId: "c1", trackingEndedAt: new Date() }), identity);
+assert.deepEqual(seen({}), identity);
+
 const body = hideBodySaleFees({ order: item, balanceCents: 10 });
 assert.ok(!("saleFeeCents" in body.order));
 assert.equal(body.balanceCents, 10);

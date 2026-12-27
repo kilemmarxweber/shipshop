@@ -447,6 +447,14 @@
   animation: tab-fab-skin 3.34s ease-in-out infinite;
 }
 
+/* Panier, commande, billet, fiche : le bouton tient dans la barre (QR et total restent lisibles). */
+.app-tabbar-fab-flat {
+  width: 44px;
+  height: 44px;
+  margin-top: 8px;
+  box-shadow: none;
+}
+
 .app-tabbar-fab-layer {
   position: absolute;
   inset: 0;

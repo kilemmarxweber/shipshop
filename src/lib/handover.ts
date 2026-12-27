@@ -1,4 +1,6 @@
 import { qrSvgMarkup } from "@/lib/qr-svg";
+import { STATUS_WORDS } from "@/lib/status-words";
+
 /** Payload QR Chip Shop pour remise commande (retrait / livraison). */
 
 export type HandoverQrPayload = {
@@ -117,13 +119,10 @@ export function qrImageUrl(data: string, size = 240) {
 /** Fenêtre pour signaler un souci après remise (48 h). */
 export const ISSUE_WINDOW_MS = 48 * 60 * 60 * 1000;
 
-export const ISSUE_TYPE_LABELS: Record<string, string> = {
-  WRONG_SIZE: "Mauvaise taille",
-  WRONG_COLOR: "Mauvaise couleur",
-  DEFECT: "Produit défectueux",
-  WRONG_PRODUCT: "Mauvais produit",
-  OTHER: "Autre problème",
-};
+export const ISSUE_TYPE_LABELS: Record<string, string> = STATUS_WORDS.issue;
+
+/** Photos jointes à un signalement. */
+export const ISSUE_PHOTOS_MAX = 4;
 
 export const HANDOVER_CLOSED_STATUSES = [
   "DELIVERED",

@@ -4,11 +4,12 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState } from "react";
-import { Bike, MapPin, MessageCircle, Package } from "lucide-react";
+import { Bike, MessageCircle, Package } from "lucide-react";
 import { fetchJson } from "@/lib/fetch-json";
 import { composeAddress } from "@/lib/address";
 import type { CartPlanView } from "@/lib/delivery/cart-plan-view";
 import { DeliveryPlanSummary } from "@/components/delivery-plan-summary";
+import { formatDistanceM } from "@/lib/delivery-tracking-client";
 import { formatMoney, cn } from "@/lib/utils";
 import { tripModes, type Trip } from "@/lib/shipments/estimate";
 import type { TransportMode } from "@/lib/transport/rules";
@@ -58,17 +59,8 @@ export type FulfillmentState = {
 /** Articles d'une boutique, envoyés ensemble. */
 export type ParcelItems = { shopId: string; items: { productId: string; quantity: number }[] };
 
-type CourierPreview = {
-  id: string;
-  name: string;
-  phone: string;
-  address: string | null;
-  lat: number;
-  lng: number;
-  distanceKm: number;
-  etaMinutes: number;
-  etaText: string;
-};
+/** Livreur disponible au moment du devis ; il n'est attribué qu'au paiement. */
+type CourierPreview = { etaMinutes: number; etaText: string };
 
 type Props = {
   /** Un colis par boutique : chacun a son propre transport. */
@@ -411,7 +403,7 @@ export function FulfillmentForm({
                 ? "Calcul du transport…"
                 : `Transport ≈ ${formatMoney(value.shippingCents, currency)}${
                     value.distanceKm != null
-                      ? ` · ${value.distanceKm} km`
+                      ? ` · ${formatDistanceM(value.distanceKm * 1000)} à vol d’oiseau`
                       : ""
                   }`}
             </p>
@@ -452,20 +444,10 @@ export function FulfillmentForm({
                     Recherche livreur…
                   </p>
                 ) : courier ? (
-                  <>
-                    <p className="flex items-center justify-end gap-1 text-[11px] font-semibold text-trust">
-                      <Bike className="size-3 shrink-0" />
-                      <span className="truncate">{courier.name}</span>
-                    </p>
-                    <p className="flex items-start justify-end gap-1 text-[10px] text-muted-foreground">
-                      <MapPin className="mt-0.5 size-3 shrink-0" />
-                      <span className="line-clamp-2">
-                        {courier.address?.trim() ||
-                          `${courier.lat.toFixed(4)}, ${courier.lng.toFixed(4)}`}
-                        {` · ${courier.distanceKm} km · ETA ${courier.etaText}`}
-                      </span>
-                    </p>
-                  </>
+                  <p className="flex items-center justify-end gap-1 text-[11px] font-semibold text-trust">
+                    <Bike className="size-3 shrink-0" />
+                    <span>Livreur disponible · chez toi dans ≈ {courier.etaText}</span>
+                  </p>
                 ) : (
                   <p className="text-[11px] text-amber-500/90">
                     Aucun livreur dispo à proximité

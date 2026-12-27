@@ -12,6 +12,7 @@ import { Clock, Loader2, Tag } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { statusWord } from "@/lib/status-words";
 
 export type ShipDealSnippet = {
   id: string;
@@ -35,17 +36,6 @@ export type ShipDealSnippet = {
   orderId?: string | null;
 };
 
-const STATUS_LABEL: Record<string, string> = {
-  PENDING: "En attente",
-  COUNTERED: "Contre-proposition",
-  ACCEPTED: "Acceptée",
-  PAID: "Payée",
-  EXPIRED: "Expirée",
-  CANCELLED: "Annulée",
-  REJECTED: "Refusée",
-  DRAFT: "Brouillon",
-};
-
 export function ShipDealMessageCard({
   deal,
   isBuyer,
@@ -65,7 +55,7 @@ export function ShipDealMessageCard({
   const badge =
     preorder && paid && deal.stage
       ? preorderStageLabel(deal.stage)
-      : (STATUS_LABEL[deal.status] ?? deal.status);
+      : statusWord("shipdeal", deal.status);
   const accent = preorder ? "#FF6600" : "#00C853";
 
   async function cancelOffer() {

@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { QrCode } from "lucide-react";
 import { fetchJson } from "@/lib/fetch-json";
 import { qrImageUrl } from "@/lib/handover";
+import { orderStatusLabel } from "@/lib/order-status-label";
 import { formatMoney } from "@/lib/utils";
 import { usePageBack } from "@/components/back-nav-context";
 import { PageLoader } from "@/components/page-loader";
@@ -118,11 +119,11 @@ export default function ShopTicketPage() {
         ) : null}
         <ul className="mt-4 space-y-3 text-left">
           {ticket.orders.map((item) => {
+            const cancelled = ["CANCELLED", "REFUNDED"].includes(item.status);
             const done =
+              cancelled ||
               Boolean(item.pickupReceipt?.redeemedAt) ||
-              ["DELIVERED", "PICKED_UP", "CANCELLED", "REFUNDED"].includes(
-                item.status,
-              );
+              ["DELIVERED", "PICKED_UP"].includes(item.status);
             const scanned = Boolean(item.pickupReceipt?.scannedAt);
             const payload = item.pickupReceipt?.qrPayload ?? ticket.qrPayload;
             return (
@@ -147,8 +148,10 @@ export default function ShopTicketPage() {
                     <span className="shrink-0 text-[10px] text-muted-foreground">{variantLabel(item)}</span>
                   ) : null}
                   <span className="text-[10px] text-muted-foreground">
-                    {done
-                      ? "Payé"
+                    {cancelled
+                      ? orderStatusLabel(t, item.status)
+                      : done
+                      ? "Remis"
                       : scanned
                         ? "À confirmer"
                         : "À remettre"}

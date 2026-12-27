@@ -4,7 +4,8 @@
  * - la société valide la perte, ShipShop est informé ; 24 h plus tard son
  *   portefeuille est débité, ou une facture lui est adressée s'il est vide ;
  * - la boutique est payée pour le colis perdu ; le même article est racheté
- *   à la même boutique, sinon à une autre, à son prix actuel ;
+ *   au prix de la commande initiale : à la même boutique, sinon à une autre
+ *   qui ne le vend pas plus cher (elle n'a pas à vendre à perte) ;
  * - la société garde les frais de livraison et livre elle-même le
  *   remplacement, ou les laisse à la société à qui elle cède la course ;
  * - article introuvable : l'acheteur est remboursé de tout, la société paie,
@@ -20,15 +21,22 @@ import { findBestCourier } from "@/lib/courier-match";
 import { attachOrderToMission, followCourierChange } from "@/lib/delivery/mission";
 import { buildHandoverQrPayload } from "@/lib/handover";
 import { assertChipShopOwner } from "@/lib/kyc";
+import { notifyCourierJob, notifyOrderEvent } from "@/lib/messaging/notify";
 import { formatMoney, parseCurrency, shopFxRates, walletCents } from "@/lib/money";
-import { enqueueNotificationSafe } from "@/lib/notify/engine";
+import {
+  notifyCourierRemoved,
+  notifyLossBuyer,
+  notifyLossDeclared,
+  notifyLossSeller,
+  platformUserIds,
+  sendImportant,
+} from "@/lib/notify/order-notices";
 import { lockWallet } from "@/lib/payments/ledger";
-import { getPlatformFeeSettings, shippingFeeCents } from "@/lib/platform-fees";
+import { loadFeeRates, orderRateDate, shippingFeeCents } from "@/lib/platform-fees";
 import { creditTreasury, debitTreasury, ensureTreasury } from "@/lib/platform-ledger";
 import { PeopleError } from "@/lib/people/partners";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { createShopHandover, maybeCompleteShopHandover } from "@/lib/shop-handover";
-import { SYSTEM_ORG_SLUG } from "@/lib/system-org";
 import { applyBucketDelta } from "@/lib/wallet-buckets";
 
 type Tx = Prisma.TransactionClient;
@@ -96,7 +104,8 @@ const normalize = (value: string) =>
 /**
  * Article de remplacement : le même produit s'il reste du stock, sinon le
  * moins cher de même titre et de même catégorie dans une autre boutique de la
- * ville, avec la même couleur, la même taille et la même monnaie.
+ * ville, avec la même couleur, la même taille et la même monnaie, et sans
+ * dépasser le prix de la commande initiale.
  */
 async function findReplacement(tx: Tx, order: LossOrder) {
   const quantity = Math.max(1, order.quantity);
@@ -111,6 +120,7 @@ async function findReplacement(tx: Tx, order: LossOrder) {
       shop: { isActive: true, cityId: order.shop.cityId, NOT: { ownerUserId: order.buyerId } },
       category: order.product.category,
       currency: order.product.currency,
+      priceCents: { lte: Math.floor(order.productCents / quantity) },
     },
     include: { shop: true },
     orderBy: [{ priceCents: "asc" }, { createdAt: "asc" }],
@@ -129,26 +139,20 @@ async function findReplacement(tx: Tx, order: LossOrder) {
   );
 }
 
+/** À la charge de la société : le prix payé par le client, plus la part ShipShop sur la course si tout est remboursé. */
+const lossCost = (order: { productCents: number }, replaced: boolean, runFeeCents: number) =>
+  order.productCents + (replaced ? 0 : runFeeCents);
+
 /** Part ShipShop sur la course, due même quand tout est remboursé. */
 async function runFee(order: LossOrder) {
   if (order.shippingCents <= 0) return 0;
-  const settings = await getPlatformFeeSettings();
+  const settings = (await loadFeeRates())(orderRateDate(order));
   return shippingFeeCents(
     order.shippingCents,
     parseCurrency(order.product.currency),
     shopFxRates(order.shop),
     settings.shippingFeeBps,
   );
-}
-
-async function platformUserIds() {
-  const members = await withDbRetry(() =>
-    prisma.member.findMany({
-      where: { organization: { slug: SYSTEM_ORG_SLUG }, role: { in: ["owner", "admin"] } },
-      select: { userId: true },
-    }),
-  );
-  return members.map((member) => member.userId);
 }
 
 async function companyUserIds(companyId: string) {
@@ -158,23 +162,29 @@ async function companyUserIds(companyId: string) {
   return members.map((member) => member.userId);
 }
 
-async function notify(userIds: string[], key: string, title: string, body: string, href: string) {
-  await Promise.all(
-    [...new Set(userIds)].map((userId) =>
-      enqueueNotificationSafe({
-        userId,
-        eventType: "DELIVERY_LOSS",
-        category: "delivery",
-        priority: "high",
-        title,
-        body,
-        href,
-        dedupeKey: `${key}:${userId}`,
-        groupKey: "delivery-loss",
-      }),
-    ),
-  );
+/** Société et équipe ShipShop : cloche, push et e-mail, une fois par événement. */
+const notify = (userIds: string[], key: string, title: string, body: string, href: string) =>
+  sendImportant(userIds, {
+    eventType: "DELIVERY_LOSS",
+    category: "delivery",
+    priority: "high",
+    title,
+    body,
+    href,
+    dedupeKey: key,
+    groupKey: "delivery-loss",
+  });
+
+/** Course de remplacement : mêmes alertes qu'une commande payée. */
+async function announceRun(orderId: string) {
+  const order = await withDbRetry(() => prisma.order.findUnique({ where: { id: orderId }, select: { courierId: true } }));
+  // Sans livreur, la relance automatique préviendra quand elle en trouve un.
+  if (!order?.courierId) return;
+  await Promise.allSettled([notifyCourierJob(orderId), notifyOrderEvent(orderId, "COURIER_ASSIGNED")]);
 }
+
+/** Une alerte ratée n'annule pas un dossier déjà enregistré. */
+const quiet = (label: string, work: Promise<unknown>) => work.catch((error) => console.error("[loss]", label, error));
 
 export async function declareLoss(input: {
   userId: string;
@@ -191,7 +201,7 @@ export async function declareLoss(input: {
     }),
   );
   if (!member) throw new LossError("Seule la société de livraison peut déclarer la perte", 403);
-  const fee = await withDbRetry(() => getPlatformFeeSettings());
+  const rates = await loadFeeRates();
 
   const claim = await withDbRetry(() =>
     prisma.$transaction(async (tx) => {
@@ -206,10 +216,11 @@ export async function declareLoss(input: {
       }
       const currency = parseCurrency(order.product.currency);
       const replacement = await findReplacement(tx, order);
-      const amountCents = replacement
-        ? replacement.priceCents * Math.max(1, order.quantity)
-        : order.productCents +
-          shippingFeeCents(order.shippingCents, currency, shopFxRates(order.shop), fee.shippingFeeBps);
+      const amountCents = lossCost(
+        order,
+        Boolean(replacement),
+        shippingFeeCents(order.shippingCents, currency, shopFxRates(order.shop), rates(orderRateDate(order)).shippingFeeBps),
+      );
       const created = await tx.lossClaim.create({
         data: {
           orderId: order.id,
@@ -254,6 +265,7 @@ export async function declareLoss(input: {
     `Une société déclare un colis ${claim.type === "LOST" ? "perdu" : "abîmé"} (${amount}).`,
     "/shops/admin/losses",
   );
+  await quiet("declared", notifyLossDeclared(claim.orderId, claim));
   return claim;
 }
 
@@ -300,7 +312,8 @@ async function createReplacementOrder(
   deliveryCompanyId: string | null,
 ) {
   const quantity = Math.max(1, order.quantity);
-  const productCents = product.priceCents * quantity;
+  // Prix de la commande initiale, même si la boutique a changé le sien depuis.
+  const { productCents } = order;
   const sameShop = product.shopId === order.shopId;
   const taken = await tx.product.updateMany({
     where: { id: product.id, status: "ACTIVE", quantity: { gte: quantity } },
@@ -431,7 +444,7 @@ export async function settleLoss(
       const currency = parseCurrency(claim.currency);
       // Un acheteur déjà remboursé le reste : on ne rachète plus.
       const replacement = claim.buyerRefundedAt ? null : await findReplacement(tx, order);
-      const cost = replacement ? replacement.priceCents * Math.max(1, order.quantity) : order.productCents + fee;
+      const cost = lossCost(order, Boolean(replacement), fee);
       // Article introuvable : l'acheteur n'attend pas le paiement de la société.
       let buyerRefundedAt = claim.buyerRefundedAt;
       if (!replacement && !buyerRefundedAt) {
@@ -439,7 +452,7 @@ export async function settleLoss(
         buyerRefundedAt = new Date();
       }
 
-      // Facture payée hors application : son montant doit couvrir le coût actuel.
+      // Facture payée hors application : l'article a pu devenir introuvable depuis.
       const invoiceCovers = Boolean(invoicePayment) && claim.status === "INVOICED" && cost <= claim.amountCents;
       const fromWallet = !invoiceCovers && (await balanceIn(tx, claim.companyId, currency)) >= cost;
       const byPlatform = advance && !fromWallet;
@@ -455,7 +468,9 @@ export async function settleLoss(
             invoiceNumber: claim.invoiceNumber ?? `PERTE-${claim.id.slice(-8).toUpperCase()}`,
           },
         });
-        return { result: "INVOICED" as const, cost, newInvoice, order, claim };
+        // Remboursé sans attendre la société : il doit le savoir tout de suite.
+        const refundedNow = Boolean(buyerRefundedAt && !claim.buyerRefundedAt);
+        return { result: "INVOICED" as const, cost, newInvoice, refundedNow, replacementOrderId: null, order, claim };
       }
       if (fromWallet) {
         await tx.courierCompanyEntry.create({
@@ -522,7 +537,7 @@ export async function settleLoss(
           settledAt: new Date(),
         },
       });
-      return { result, cost, newInvoice: false, byPlatform, order, claim };
+      return { result, cost, newInvoice: false, refundedNow: false, byPlatform, replacementOrderId, order, claim };
     }),
   );
   if (!outcome) return "SKIPPED";
@@ -549,6 +564,7 @@ export async function settleLoss(
         "/partner",
       );
     }
+    if (outcome.refundedNow) await quiet("refunded", notifyLossBuyer(outcome.order.id, outcome.claim, null));
   } else {
     await notify(
       [...company, ...admins],
@@ -557,15 +573,15 @@ export async function settleLoss(
       `${amount} à la charge de la société.`,
       "/partner",
     );
-    await notify(
-      [outcome.order.buyerId],
-      `loss-buyer:${claimId}`,
-      outcome.result === "REPLACED" ? "Votre article est renvoyé" : "Commande remboursée",
-      outcome.result === "REPLACED"
-        ? `« ${outcome.order.product.title} » a été perdu. Un nouvel article part, sans rien à payer.`
-        : `« ${outcome.order.product.title} » a été perdu et n'est plus disponible. Vous êtes remboursé en entier.`,
-      "/orders",
-    );
+    const { order, claim, replacementOrderId } = outcome;
+    await quiet("buyer", notifyLossBuyer(order.id, claim, replacementOrderId));
+    await quiet("seller", notifyLossSeller(order.id, claim));
+    if (replacementOrderId) {
+      // Le vendeur prépare le nouvel article, le livreur vient le chercher.
+      const { notifyShopNewOrder } = await import("@/lib/delivery/service");
+      await quiet("replacement shop", notifyShopNewOrder(replacementOrderId));
+      await quiet("replacement run", announceRun(replacementOrderId));
+    }
   }
   return outcome.result;
 }
@@ -674,6 +690,8 @@ export async function cedeReplacement(input: {
     "Une société vous cède la livraison d'un colis de remplacement. Les frais de livraison sont pour vous.",
     "/partner",
   );
+  if (order.courierId) await quiet("ceded", notifyCourierRemoved(order.id, order.courierId, "reassigned"));
+  await quiet("ceded run", announceRun(order.id));
 }
 
 const CLAIM_SELECT = {

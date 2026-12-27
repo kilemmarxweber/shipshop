@@ -24,7 +24,7 @@ function add(map: Map<AppCurrency, number>, currency: string | null, cents: numb
 
 /** Courses attribuées dont l'argent n'est pas encore versé à la société. */
 async function pendingGains(companyId: string) {
-  const [orders, feeBps] = await Promise.all([
+  const [orders, feeRate] = await Promise.all([
     withDbRetry(() =>
       prisma.order.findMany({
         where: {
@@ -37,6 +37,8 @@ async function pendingGains(companyId: string) {
         select: {
           shippingCents: true,
           shippingFeeCents: true,
+          createdAt: true,
+          paidAt: true,
           product: { select: { currency: true } },
           supportRefund: { select: { shippingRefundCents: true } },
         },
@@ -47,7 +49,7 @@ async function pendingGains(companyId: string) {
   ]);
   const sums = new Map<AppCurrency, number>();
   for (const order of orders) {
-    const gain = courierGain(order, feeBps);
+    const gain = courierGain(order, feeRate);
     add(sums, gain.currency, gain.gainCents);
   }
   return moneyList(sums);

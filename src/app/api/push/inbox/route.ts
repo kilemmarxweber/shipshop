@@ -1,3 +1,4 @@
+import { startSpan } from "@sentry/nextjs";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { databaseNow, pullInbox, waitForDelivery } from "@/lib/notify/pull";
@@ -36,17 +37,21 @@ export async function POST(req: Request) {
   const { token, ack, wait } = parsed.data;
   // 2 s de marge : une alerte écrite pendant le premier retrait n'est pas perdue.
   const since = wait ? new Date((await databaseNow()).getTime() - 2_000) : null;
-  let result = await pullInbox({ userId: session.user.id, token, ack });
-  if (since && result.registered && result.notifications.length === 0) {
-    const arrived = await waitForDelivery({
-      userId: session.user.id,
-      token,
-      since,
-      maxMs: wait * 1000,
-      signal: req.signal,
-    });
+  const { deviceId, body } = await pullInbox({ userId: session.user.id, token, ack });
+  let result = body;
+  if (since && deviceId && result.registered && result.notifications.length === 0) {
+    // Attente voulue, à part dans la trace : la durée de la route n'est pas du travail.
+    const arrived = await startSpan({ name: "attente d'une alerte", op: "queue.receive" }, () =>
+      waitForDelivery({
+        userId: session.user.id,
+        deviceId,
+        since,
+        maxMs: wait * 1000,
+        signal: req.signal,
+      }),
+    );
     if (arrived && !req.signal.aborted) {
-      result = await pullInbox({ userId: session.user.id, token, ack: [] });
+      result = (await pullInbox({ userId: session.user.id, token, ack: [] })).body;
     }
   }
   // `longPoll` : l'app sait que ce serveur attend (sinon elle garde son rythme).

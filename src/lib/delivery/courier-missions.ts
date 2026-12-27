@@ -10,14 +10,14 @@ import { TRANSFERABLE } from "@/lib/delivery/mission-actions";
 import { currentStage } from "@/lib/delivery/stages";
 import { parseCurrency, shopFxRates } from "@/lib/money";
 import { reachablePhone } from "@/lib/phone";
-import { courierNetCents, getPlatformFeeSettings } from "@/lib/platform-fees";
+import { courierNetCents, loadFeeRates } from "@/lib/platform-fees";
 import { prisma, withDbRetry } from "@/lib/prisma";
 
 const OPEN = { status: { notIn: ["CANCELLED" as const, "REFUNDED" as const] } };
 
 export async function courierMissions(courier: { id: string; companyId: string | null }) {
   const cessions = await courierCessions(courier);
-  const [rows, transfers, settings] = await Promise.all([
+  const [rows, transfers, rates] = await Promise.all([
     withDbRetry(() =>
       prisma.deliveryMission.findMany({
         where: {
@@ -35,6 +35,7 @@ export async function courierMissions(courier: { id: string; companyId: string |
           checkoutId: true,
           courierId: true,
           acceptedAt: true,
+          createdAt: true,
           feeCents: true,
           currency: true,
           stops: true,
@@ -77,7 +78,7 @@ export async function courierMissions(courier: { id: string; companyId: string |
         },
       }),
     ),
-    getPlatformFeeSettings(),
+    loadFeeRates(),
   ]);
 
   const missions = rows.flatMap((row) => {
@@ -119,7 +120,7 @@ export async function courierMissions(courier: { id: string; companyId: string |
         status,
         statusLabel: MISSION_STATUS_LABEL[status],
         /** 0 : la somme est versée à sa société. */
-        gainCents: courier.companyId ? 0 : courierNetCents(row.feeCents, currency, shopFxRates(), settings.shippingFeeBps),
+        gainCents: courier.companyId ? 0 : courierNetCents(row.feeCents, currency, shopFxRates(), rates(row.createdAt).shippingFeeBps),
         currency,
         /** À montrer à chaque boutique à collecter, pour prouver qui il est. */
         qrPayload: row.checkoutId ? collectPayload(row.checkoutId, courier.id) : null,

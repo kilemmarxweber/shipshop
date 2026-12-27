@@ -23,6 +23,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { usePartnerAccount } from "@/lib/use-work-account";
+import { statusWord } from "@/lib/status-words";
 
 type ShipDealPayload = {
   id: string;
@@ -291,7 +292,7 @@ export default function ShipDealPayPage() {
               <p className="mt-0.5 text-xs text-zinc-600">{variant}</p>
             ) : null}
             <p className="mt-1 text-xs text-zinc-500">
-              Statut · {deal.status}
+              Statut · {statusWord("shipdeal", deal.status)}
               {deal.expiresAt && deal.status !== "PAID"
                 ? ` · expire ${new Date(deal.expiresAt).toLocaleString("fr-FR")}`
                 : ""}

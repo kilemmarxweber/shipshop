@@ -3,12 +3,16 @@
  * livraison (ses missions, entre ses livreurs).
  */
 import { collectAsOrders, MISSION_STATUS_LABEL, missionReference, missionStatus, splitMission, mergeMissions, type MissionStop } from "@/lib/delivery/mission";
-import { transferMission } from "@/lib/delivery/mission-actions";
+import { announceCourierChange, transferMission } from "@/lib/delivery/mission-actions";
 import { DeliveryError } from "@/lib/delivery/service";
+import { courierDistanceKm } from "@/lib/courier-match";
 import { checkoutReference } from "@/lib/checkout-record";
-import { notifyCourierJob } from "@/lib/messaging/notify";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { cancelRunByTeam, inHand, isIssueRun, RUN_KINDS, runStatus, runStops } from "@/lib/shipments/issue-run";
 import { dissolveCollect } from "@/lib/shipments/money";
+
+/** Livreurs classés par distance pour chaque mission ; les autres suivent par nom. */
+const NEAREST = 12;
 
 const OPEN_ORDERS = ["PAID", "ASSIGNED", "FULFILLING", "OUT_FOR_DELIVERY", "AWAITING_CONFIRM", "FAILED"] as const;
 
@@ -19,13 +23,13 @@ export async function listMissions(input: { companyId?: string }) {
         ...(input.companyId ? { courier: { companyId: input.companyId } } : {}),
         OR: [
           { kind: "DELIVERY", orders: { some: { status: { in: [...OPEN_ORDERS] } } } },
-          { kind: "COLLECT", releasedAt: null, refundedAt: null },
+          { kind: { in: ["COLLECT", ...RUN_KINDS] }, releasedAt: null, refundedAt: null },
         ],
       },
       orderBy: { createdAt: "desc" },
       take: 100,
       include: {
-        courier: { select: { id: true, name: true, phone: true } },
+        courier: { select: { id: true, name: true, phone: true, lastLat: true, lastLng: true } },
         assignments: { orderBy: { startedAt: "asc" } },
         orders: { include: { product: { select: { title: true } } } },
         collectOrders: { include: { product: { select: { title: true } }, parcelLabel: { select: { collectedAt: true, depositedAt: true } } } },
@@ -44,16 +48,57 @@ export async function listMissions(input: { companyId?: string }) {
       },
       orderBy: { name: "asc" },
       take: 300,
-      select: { id: true, name: true, shop: { select: { name: true } }, company: { select: { legalName: true } } },
+      select: {
+        id: true,
+        name: true,
+        lat: true,
+        lng: true,
+        lastLat: true,
+        lastLng: true,
+        shop: { select: { name: true } },
+        company: { select: { legalName: true } },
+      },
     }),
   );
+  const running = await withDbRetry(() =>
+    prisma.order.groupBy({
+      by: ["courierId"],
+      where: {
+        courierId: { in: couriers.map((courier) => courier.id) },
+        fulfillmentType: "DELIVERY",
+        status: { in: ["ASSIGNED", "FULFILLING", "OUT_FOR_DELIVERY"] },
+      },
+      _count: { _all: true },
+    }),
+  );
+  const busy = new Map(running.map((row) => [row.courierId, row._count._all]));
+  /** Du point de retrait, ou du livreur actuel s'il a déjà le colis. Les positions ne sortent pas du serveur. */
+  const nearest = (row: (typeof rows)[number], pickedUp: boolean) => {
+    const stop = (row.stops as MissionStop[])[0];
+    const from =
+      pickedUp && row.courier?.lastLat != null && row.courier.lastLng != null
+        ? { lat: row.courier.lastLat, lng: row.courier.lastLng }
+        : stop;
+    if (from?.lat == null || from.lng == null) return [];
+    return couriers
+      .filter((courier) => courier.id !== row.courierId)
+      .map((courier) => ({
+        id: courier.id,
+        km: courierDistanceKm(courier.lastLat ?? courier.lat, courier.lastLng ?? courier.lng, from.lat, from.lng),
+      }))
+      .sort((a, b) => a.km - b.km)
+      .slice(0, NEAREST);
+  };
   const cities = await withDbRetry(() =>
     prisma.city.findMany({ where: { id: { in: cityIds } }, select: { id: true, name: true } }),
   );
   return {
     missions: rows.map((row) => {
       const orders = row.kind === "COLLECT" ? row.collectOrders : row.orders;
-      const status = missionStatus(row, row.kind === "COLLECT" ? collectAsOrders(row.collectOrders) : row.orders);
+      const run = isIssueRun(row.kind) ? row : null;
+      const status = run
+        ? runStatus(run)
+        : missionStatus(row, row.kind === "COLLECT" ? collectAsOrders(row.collectOrders) : row.orders);
       return {
         id: row.id,
         reference: missionReference(row.id),
@@ -62,12 +107,13 @@ export async function listMissions(input: { companyId?: string }) {
         status,
         statusLabel: MISSION_STATUS_LABEL[status],
         city: cities.find((city) => city.id === row.cityId)?.name ?? null,
-        courier: row.courier,
+        courier: row.courier && { id: row.courier.id, name: row.courier.name, phone: row.courier.phone },
+        nearest: nearest(row, run ? inHand(run) : orders.some((order) => order.courierPickedUpAt && !order.returnedAt)),
         feeCents: row.feeCents,
         currency: row.currency,
         createdAt: row.createdAt.toISOString(),
         shops: (row.stops as MissionStop[]).map((stop) => ({ id: stop.shopId, name: stop.name })),
-        parcels: orders
+        parcels: run ? [{ id: run.id, title: runStops(run)[0].product, shopId: "", pickedUp: inHand(run) }] : orders
           .filter((order) => !["CANCELLED", "REFUNDED"].includes(order.status))
           .map((order) => ({ id: order.id, title: order.product.title, shopId: order.shopId, pickedUp: Boolean(order.courierPickedUpAt) })),
         history: row.assignments.map((turn) => ({
@@ -83,6 +129,8 @@ export async function listMissions(input: { companyId?: string }) {
       id: courier.id,
       name: courier.name,
       team: courier.company?.legalName ?? courier.shop?.name ?? "ShipShop",
+      /** Courses en cours. */
+      busy: busy.get(courier.id) ?? 0,
     })),
   };
 }
@@ -113,7 +161,7 @@ export async function runMissionAction(missionId: string, input: MissionAction, 
       splitMission(tx, { missionId, shopId: input.shopId, courier, actorUserId: userId, reason: input.reason }),
     );
     if (!split) throw new DeliveryError("Ces colis sont déjà partis : utilisez le transfert", 409);
-    void Promise.allSettled(split.orders.map((order) => notifyCourierJob(order.id)));
+    announceCourierChange(split.orders.map((order) => order.id), mission.courierId);
     return { missionId: split.missionId };
   }
   // Regrouper ou annuler change ce que le client a payé : équipe seulement.
@@ -123,11 +171,15 @@ export async function runMissionAction(missionId: string, input: MissionAction, 
       const moved = await prisma.$transaction((tx) =>
         mergeMissions(tx, { intoId: input.intoId, fromId: missionId, actorUserId: userId }),
       );
-      void Promise.allSettled(moved.map((id) => notifyCourierJob(id)));
+      announceCourierChange(moved, mission.courierId);
       return { missionId: input.intoId };
     } catch (error) {
       throw new DeliveryError(error instanceof Error ? error.message : "Regroupement impossible", 409);
     }
+  }
+  if (isIssueRun(mission.kind)) {
+    await cancelRunByTeam(missionId, userId);
+    return { missionId };
   }
   if (mission.kind !== "COLLECT") throw new DeliveryError("Seule une collecte s'annule ici", 409);
   const done = await prisma.$transaction((tx) => dissolveCollect(tx, missionId, userId));

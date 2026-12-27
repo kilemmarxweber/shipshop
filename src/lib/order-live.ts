@@ -21,6 +21,14 @@ export function qrStillNeeded(items: LiveOrder[]) {
   return items.some((item) => handoverState(item) === "waiting");
 }
 
+/**
+ * Page d'un article : combien d'autres articles du même QR restent à remettre.
+ * Le QR quitte la page dès que cet article est scanné ; les autres le gardent.
+ */
+export function othersToHandOver(orderId: string, items: (LiveOrder & { id: string })[]) {
+  return items.filter((item) => item.id !== orderId && handoverState(item) === "waiting").length;
+}
+
 /** Millisecondes avant de relire, ou `false` quand plus rien ne peut changer. */
 export function orderRefreshMs(items: LiveOrder[]): number | false {
   const open = items.filter((item) => handoverState(item) !== "done");

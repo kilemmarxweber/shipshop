@@ -25,8 +25,10 @@ import type {
 } from "@/generated/prisma/client";
 import { composeAddress } from "@/lib/address";
 import { debitBuyerWallet } from "@/lib/checkout";
+import { OWN_PRODUCT_MESSAGE } from "@/lib/own-product";
 import { recordFunnelEvent } from "@/lib/commerce-funnel";
-import { findBestCourier, formatCourierAssignNote } from "@/lib/courier-match";
+import { findBestCourier } from "@/lib/courier-match";
+import { courierNote as courierAssignNote } from "@/lib/delivery/event-note";
 import { buildHandoverQrPayload } from "@/lib/handover";
 import { deliveryCents, formatMoney, parseCurrency, shopFxRates, walletCents } from "@/lib/money";
 import { lockWallet } from "@/lib/payments/ledger";
@@ -139,7 +141,7 @@ export async function payPreorder(
     );
   }
   if (shop.ownerUserId && shop.ownerUserId === buyerId) {
-    throw preorderError("Auto-achat interdit", "SELF_PURCHASE", 403);
+    throw preorderError(OWN_PRODUCT_MESSAGE, "SELF_PURCHASE", 403);
   }
   // Vendeur qui doit encore rendre une avance : pas de nouvelle avance.
   await assertNoRefundDue(tx, shop.ownerUserId, "buyer");
@@ -421,7 +423,7 @@ export async function updateSupply(
   if (input.status) {
     if (!SUPPLY_NEXT[supply.status]?.includes(input.status)) {
       throw preorderError(
-        `Statut du lot ${supply.status} → ${input.status} interdit`,
+        "Ce lot ne peut pas passer à cette étape : actualisez la page",
         "INVALID_SUPPLY_STATUS",
         409,
       );
@@ -1139,7 +1141,7 @@ async function createHandoverOrder(
       etaMinutes = proposal.eta.etaMinutes;
       etaAt = proposal.eta.etaAt;
       status = "ASSIGNED";
-      courierNote = formatCourierAssignNote(proposal.courier, proposal.eta, proposal.reason);
+      courierNote = courierAssignNote(proposal.courier.name);
     }
   }
   const order = await tx.order.create({

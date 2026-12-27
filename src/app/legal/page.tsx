@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
 
 import {
   HELP_SLUGS,
@@ -8,12 +10,19 @@ import {
   formatLegalDate,
   type LegalSlug,
 } from "@/lib/legal/content";
+import { currentLegalDoc } from "@/lib/legal/current";
 
 export const metadata: Metadata = {
   title: "Conditions et politiques · ShipShop",
   description:
     "CGU, politique d’utilisation, confidentialité, politique vendeur, mentions légales et lexique de ShipShop.",
 };
+
+/** Un taux changé dans les réglages change aussi la date du document. */
+async function UpdatedAt({ slug }: { slug: LegalSlug }) {
+  await connection();
+  return formatLegalDate((await currentLegalDoc(slug)).updatedAt);
+}
 
 function DocList({ title, slugs }: { title: string; slugs: LegalSlug[] }) {
   return (
@@ -30,7 +39,10 @@ function DocList({ title, slugs }: { title: string; slugs: LegalSlug[] }) {
               >
                 <span className="text-sm font-semibold">{doc.label}</span>
                 <span className="text-xs text-muted-foreground">
-                  Mis à jour le {formatLegalDate(doc.updatedAt)}
+                  Mis à jour le{" "}
+                  <Suspense fallback={formatLegalDate(doc.updatedAt)}>
+                    <UpdatedAt slug={slug} />
+                  </Suspense>
                 </span>
               </Link>
             </li>

@@ -62,15 +62,19 @@ function partnerBlocked(pathname: string) {
   );
 }
 
+/** Pages avec un QR ou un total en bas d'écran : le bouton central reste dans la barre. */
+function needsFlatFab(pathname: string) {
+  return pathname === "/cart" || ["/orders/", "/tickets/", "/product/"].some((path) => pathname.startsWith(path));
+}
 
-function PublishFab() {
+function PublishFab({ flat }: { flat: boolean }) {
   return (
-    <span className="app-tabbar-fab" aria-hidden>
+    <span className={cn("app-tabbar-fab", flat && "app-tabbar-fab-flat")} aria-hidden>
       <span className="app-tabbar-fab-layer app-tabbar-fab-fox">
-        <FoxEmoji className="size-[52px]" alt="" />
+        <FoxEmoji className={flat ? "size-10" : "size-[52px]"} alt="" />
       </span>
       <span className="app-tabbar-fab-layer app-tabbar-fab-plus">
-        <Plus className="size-[30px] text-white" strokeWidth={2.6} />
+        <Plus className={cn("text-white", flat ? "size-6" : "size-[30px]")} strokeWidth={2.6} />
       </span>
     </span>
   );
@@ -115,6 +119,7 @@ export function AppShell({
   const router = useRouter();
   const partner = usePartnerAccount();
   const blocked = partner && partnerBlocked(pathname);
+  const flatFab = needsFlatFab(pathname);
   useBindPageMediaSession();
   const { t } = useI18n();
   const { data: session, isPending: sessionPending } = authClient.useSession();
@@ -276,7 +281,7 @@ export function AppShell({
                       className="grid size-9 place-items-center overflow-hidden rounded-full border border-border bg-muted/50"
                       aria-label={t("nav.profile")}
                     >
-                      {session?.user.image ? (
+                      {session?.user?.image ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={session.user.image}
@@ -355,8 +360,8 @@ export function AppShell({
               >
                 <div
                   className="app-tabbar-shape"
-                  // Partenaire : pas de bouton central, donc pas d'encoche.
-                  style={partner ? { maskImage: "none", WebkitMaskImage: "none" } : undefined}
+                  // Pas de bouton central (partenaire) ou bouton dans la barre : pas d'encoche.
+                  style={partner || flatFab ? { maskImage: "none", WebkitMaskImage: "none" } : undefined}
                   aria-hidden
                 />
                 <div className="app-tabbar-safe" aria-hidden />
@@ -397,7 +402,7 @@ export function AppShell({
                         )}
                       >
                         {isPublish ? (
-                          <PublishFab />
+                          <PublishFab flat={flatFab} />
                         ) : (
                           <span className="relative">
                             <Icon

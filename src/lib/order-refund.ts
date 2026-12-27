@@ -24,6 +24,8 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { createAppNotice } from "@/lib/app-notice";
 import { companyPaidFor, reclaimCompanyDelivery } from "@/lib/company-wallet/ledger";
+import { DeliveryError } from "@/lib/delivery/error";
+import { issueFiles } from "@/lib/issue-return";
 import { formatMoney, parseCurrency, walletCents } from "@/lib/money";
 import { lockWallet } from "@/lib/payments/ledger";
 import {
@@ -41,6 +43,7 @@ import {
   refundDueDeadlineFrom,
   suspendSellerShops,
 } from "@/lib/shipdeal-preorder/refund-due";
+import { closeRuns } from "@/lib/shipments/issue-run";
 import { onShipDealSupportRefunded } from "@/lib/shipdeal-preorder/settle";
 import {
   recordShipRewardsClawback,
@@ -307,6 +310,19 @@ export async function decideOrderRefund(
   // Deux décisions en même temps sur la commande : la deuxième attend ici,
   // puis voit le remboursement déjà créé.
   await lockOrder(tx, issue.orderId);
+  if ((await issueFiles([issue], tx)).get(issue.id)?.returnState === "AUTHORIZED") {
+    throw new OrderRefundError(
+      "Retour autorisé : confirmez d'abord que la boutique a reçu l'article.",
+      "RETURN_PENDING",
+      409,
+    );
+  }
+  // Nouvelle livraison payée et pas commencée : son prix est rendu au client.
+  await tx.orderIssue.updateMany({ where: { id: issue.id }, data: { updatedAt: now } });
+  await closeRuns(tx, issue.id, input.supportUserId).catch((error) => {
+    if (error instanceof DeliveryError) throw new OrderRefundError(error.message, error.code ?? "RUN_OPEN", error.status);
+    throw error;
+  });
   const plan = await planOrderRefund(tx, issue.orderId);
   if (plan.refundCents <= 0) {
     throw new OrderRefundError(

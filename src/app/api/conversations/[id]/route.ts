@@ -4,8 +4,10 @@ import { z } from "zod";
 import {
   canAccessConversation,
   conversationAccessRole,
+  conversationMembership,
 } from "@/lib/conversation-access";
 import { scheduleNewMessagePush } from "@/lib/notify/message-push";
+import { issueFiles } from "@/lib/issue-return";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import {
@@ -46,17 +48,21 @@ export async function GET(
     );
   }
 
-  await withDbRetry(() =>
-    prisma.message.updateMany({
-      where: {
-        conversationId: id,
-        senderId: { not: session.user.id },
-        readAt: null,
-        NOT: { isUrgent: true, requiresAck: true },
-      },
-      data: { readAt: new Date() },
-    }),
-  );
+  // Lecture par l'équipe ShipShop : le message reste « non lu » pour son destinataire.
+  const isMine = await conversationMembership(session.user.id);
+  if (isMine(conversation)) {
+    await withDbRetry(() =>
+      prisma.message.updateMany({
+        where: {
+          conversationId: id,
+          senderId: { not: session.user.id },
+          readAt: null,
+          NOT: { isUrgent: true, requiresAck: true },
+        },
+        data: { readAt: new Date() },
+      }),
+    );
+  }
 
   const [messages, openIssues] = await Promise.all([
     withDbRetry(() =>
@@ -113,6 +119,7 @@ export async function GET(
       }),
     ),
   ]);
+  const files = await issueFiles(openIssues);
 
   return NextResponse.json({
     conversation,
@@ -127,7 +134,7 @@ export async function GET(
           }
         : null,
     })),
-    openIssues,
+    openIssues: openIssues.map((issue) => ({ ...issue, ...files.get(issue.id) })),
     // Côté vendeur : options du formulaire ShipDeal (variantes, précommande).
     offerOptions:
       role === "buyer" ? null : await loadOfferOptions(conversation),

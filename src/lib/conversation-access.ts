@@ -46,6 +46,17 @@ async function shopOwnerIdsForStaff(userId: string): Promise<string[]> {
   return [...ids];
 }
 
+/**
+ * Conversations où ce compte est l'acheteur ou la boutique. L'équipe ShipShop
+ * voit toutes les autres, mais elles ne lui sont pas adressées : ses lectures
+ * ne comptent pas et rien n'y est « non lu » pour elle.
+ */
+export async function conversationMembership(userId: string) {
+  const ownerIds = await shopOwnerIdsForStaff(userId);
+  return (row: { buyerId: string; shop: { ownerUserId: string | null } }) =>
+    row.buyerId === userId || (row.shop.ownerUserId != null && ownerIds.includes(row.shop.ownerUserId));
+}
+
 export async function conversationInboxWhere(userId: string) {
   const { isOwner } = await assertChipShopOwner(userId);
   if (isOwner) {

@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { ISSUE_TYPE_LABELS, ISSUE_WINDOW_MS } from "@/lib/handover";
+import { ISSUE_PHOTOS_MAX, ISSUE_TYPE_LABELS, ISSUE_WINDOW_MS } from "@/lib/handover";
+import { issueFiles, issueOpenedMeta } from "@/lib/issue-return";
 import { scheduleNewMessagePush } from "@/lib/notify/message-push";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { canStaffShop } from "@/lib/shop-access";
+import { isPublicUploadPath } from "@/lib/upload-url";
 
 const createSchema = z.object({
   type: z.enum([
@@ -15,6 +17,8 @@ const createSchema = z.object({
     "OTHER",
   ]),
   description: z.string().min(10).max(1000),
+  /** Photos du problème, déjà envoyées par /api/upload. */
+  photos: z.array(z.string().max(500)).max(ISSUE_PHOTOS_MAX).optional().default([]),
 });
 
 /**
@@ -33,6 +37,9 @@ export async function POST(
   try {
     const { id: orderId } = await params;
     const body = createSchema.parse(await req.json());
+    if (!body.photos.every(isPublicUploadPath)) {
+      return NextResponse.json({ error: "Photo : fichier non reconnu" }, { status: 400 });
+    }
 
     const order = await withDbRetry(() =>
       prisma.order.findUnique({
@@ -94,13 +101,14 @@ export async function POST(
       "🚨 SIGNALEMENT URGENT — ShipShop",
       "",
       `Type : ${typeLabel}`,
-      `Commande : ${order.id}`,
+      `Commande : #${order.id.slice(-6).toUpperCase()}`,
       `Produit : ${order.product.title}`,
       `Boutique : ${order.shop.name}`,
       `Client : ${session.user.name ?? "Client"}`,
       "",
       "Description :",
       body.description.trim(),
+      ...(body.photos.length ? ["", `Photos jointes : ${body.photos.length} (voir le signalement)`] : []),
       "",
       "⚠️ Ce message reste non lu jusqu'à votre réponse ou la confirmation du changement.",
     ].join("\n");
@@ -124,10 +132,10 @@ export async function POST(
               productId: order.productId,
             },
           });
-        } else if (!conversation.productId) {
+        } else {
           conversation = await tx.conversation.update({
             where: { id: conversation.id },
-            data: { productId: order.productId },
+            data: { productId: order.productId, buyerDeletedAt: null, sellerDeletedAt: null },
           });
         }
 
@@ -166,6 +174,7 @@ export async function POST(
             status: order.status,
             note: `Signalement client: ${typeLabel}`,
             actorUserId: session.user.id,
+            meta: issueOpenedMeta(issue.id, body.photos),
           },
         });
 
@@ -224,5 +233,6 @@ export async function GET(
     }),
   );
 
-  return NextResponse.json({ issues });
+  const files = await issueFiles(issues);
+  return NextResponse.json({ issues: issues.map((issue) => ({ ...issue, ...files.get(issue.id) })) });
 }

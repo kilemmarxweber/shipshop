@@ -8,8 +8,8 @@ import { canChangeCourier } from "@/lib/delivery/reassign";
 import { STAGE_LABEL_FR, currentStage } from "@/lib/delivery/stages";
 import { isVideoUrl, videoPosterUrl } from "@/lib/media";
 import { parseCurrency } from "@/lib/money";
-import { SHIPPING_FEE_BPS_DEFAULT, shippingFeeCents } from "@/lib/platform-fee-math";
-import { getPlatformFeeSettings } from "@/lib/platform-fees";
+import { orderRateDate, SHIPPING_FEE_BPS_DEFAULT, shippingFeeCents } from "@/lib/platform-fee-math";
+import { loadFeeRates } from "@/lib/platform-fees";
 import { prisma, withDbRetry } from "@/lib/prisma";
 
 export type DeliveryState = "ongoing" | "delivered";
@@ -51,15 +51,17 @@ function dateWhere({ state, from, to }: DeliveryParams): Prisma.OrderWhereInput 
   return { OR: [{ deliveredAt: range }, { deliveredAt: null, createdAt: range }] };
 }
 
-/** Part ShipShop sur la livraison, au taux réglé par l'équipe. */
+type Dated = Parameters<typeof orderRateDate>[0];
+
+/** Part ShipShop sur la livraison, au taux en vigueur le jour de la commande. */
 export async function shippingFeeRate() {
-  const settings = await getPlatformFeeSettings().catch(() => null);
-  return settings?.shippingFeeBps ?? SHIPPING_FEE_BPS_DEFAULT;
+  const rates = await loadFeeRates().catch(() => null);
+  return (order: Dated) => rates?.(orderRateDate(order)).shippingFeeBps ?? SHIPPING_FEE_BPS_DEFAULT;
 }
 
 /**
  * Ce que touche le livreur, même calcul que le versement (checkout) : frais
- * retenus au versement s'il a eu lieu, sinon au taux du moment. Rien si le
+ * retenus au versement s'il a eu lieu, sinon au taux du jour de la commande. Rien si le
  * support a rendu le transport à l'acheteur.
  */
 export function courierGain(
@@ -68,10 +70,10 @@ export function courierGain(
     shippingFeeCents: number;
     product: { currency: string };
     supportRefund?: { shippingRefundCents: number } | null;
-  },
-  feeBps: number,
+  } & Dated,
+  feeRate: (order: Dated) => number,
 ) {
-  const fee = order.shippingFeeCents || shippingFeeCents(order.shippingCents, null, undefined, feeBps);
+  const fee = order.shippingFeeCents || shippingFeeCents(order.shippingCents, null, undefined, feeRate(order));
   const refunded = (order.supportRefund?.shippingRefundCents ?? 0) > 0;
   return {
     feeCents: fee,
@@ -91,12 +93,15 @@ const rowSelect = {
   status: true,
   deliveryStage: true,
   courierId: true,
+  // Sans elle, un colis échoué mais encore chez le livreur semblait réattribuable.
+  courierPickedUpAt: true,
   quantity: true,
   deliveryCommune: true,
   shippingCents: true,
   shippingFeeCents: true,
   etaAt: true,
   createdAt: true,
+  paidAt: true,
   deliveredAt: true,
   product: { select: { title: true, images: true, currency: true } },
   supportRefund: { select: { shippingRefundCents: true } },
@@ -106,10 +111,10 @@ const rowSelect = {
 
 type Row = Prisma.OrderGetPayload<{ select: typeof rowSelect }>;
 
-/** `feeBps` : avec le gain du livreur ; null : sans (la société est payée). */
-function deliveryRow(order: Row, feeBps: number | null, withCourier: boolean) {
+/** `feeRate` : avec le gain du livreur ; null : sans (la société est payée). */
+function deliveryRow(order: Row, feeRate: Awaited<ReturnType<typeof shippingFeeRate>> | null, withCourier: boolean) {
   const stage = currentStage(order);
-  const gain = feeBps === null ? null : courierGain(order, feeBps);
+  const gain = feeRate === null ? null : courierGain(order, feeRate);
   return {
     id: order.id,
     title: order.product.title,
@@ -152,7 +157,7 @@ async function deliveryPage(
       dateWhere(params),
     ],
   };
-  const [rows, total, feeBps] = await Promise.all([
+  const [rows, total, feeRate] = await Promise.all([
     withDbRetry(() =>
       prisma.order.findMany({
         where,
@@ -169,7 +174,7 @@ async function deliveryPage(
     view.gain ? shippingFeeRate() : Promise.resolve(null),
   ]);
   return {
-    items: rows.map((row) => deliveryRow(row, feeBps, view.courier)),
+    items: rows.map((row) => deliveryRow(row, feeRate, view.courier)),
     page: params.page,
     total,
     hasMore: params.page * PAGE_SIZE < total,

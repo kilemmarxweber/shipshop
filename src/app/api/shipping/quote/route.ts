@@ -80,17 +80,9 @@ export async function POST(req: Request) {
     }
     const quote = plan.local;
 
-    let courier: {
-      id: string;
-      name: string;
-      phone: string;
-      address: string | null;
-      lat: number;
-      lng: number;
-      distanceKm: number;
-      etaMinutes: number;
-      etaText: string;
-    } | null = null;
+    // Route ouverte sans compte : un livreur est disponible, et dans combien de
+    // temps. Son nom, son téléphone et sa position restent côté serveur.
+    let courier: { etaMinutes: number; etaText: string } | null = null;
 
     if (
       typeof quote.destLat === "number" &&
@@ -109,17 +101,7 @@ export async function POST(req: Request) {
         shopOnly: quote.provider === "SHOP",
       });
       if (best) {
-        courier = {
-          id: best.courier.id,
-          name: best.courier.name,
-          phone: best.courier.phone,
-          address: best.courier.address,
-          lat: best.courier.lat,
-          lng: best.courier.lng,
-          distanceKm: best.eta.distanceKm,
-          etaMinutes: best.eta.etaMinutes,
-          etaText: best.eta.etaText,
-        };
+        courier = { etaMinutes: best.eta.etaMinutes, etaText: best.eta.etaText };
       }
     }
 

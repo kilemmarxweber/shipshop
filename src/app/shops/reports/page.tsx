@@ -7,6 +7,7 @@ import { ShopPicker } from "@/components/shop-picker";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { orderStatusLabel } from "@/lib/order-status-label";
+import { statusWord } from "@/lib/status-words";
 import { cn, formatMoney } from "@/lib/utils";
 import {
     AlertTriangle,
@@ -413,7 +414,7 @@ export default function ReportsPage() {
               <ul className="mt-3 max-h-40 space-y-1 overflow-auto text-[11px] text-muted-foreground">
                 {platform.fees.slice(0, 20).map((f) => (
                   <li key={f.id}>
-                    {f.kind} · {formatMoney(f.amountUsdCents, "USD")} ·{" "}
+                    {statusWord("fee", f.kind)} · {formatMoney(f.amountUsdCents, "USD")} ·{" "}
                     {f.shopName ?? f.courierName ?? "—"}
                   </li>
                 ))}
@@ -704,7 +705,7 @@ export default function ReportsPage() {
                     className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5"
                   >
                     <p className="text-xs font-bold text-amber-400">
-                      {i.type} · {i.order.shop.name}
+                      {statusWord("issue", i.type)} · {i.order.shop.name}
                     </p>
                     <p className="truncate text-[11px] text-muted-foreground">
                       {i.order.product.title} — {i.order.buyer.name}

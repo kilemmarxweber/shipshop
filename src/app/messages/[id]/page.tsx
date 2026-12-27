@@ -8,10 +8,13 @@ import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { notifyInboxSeen, notifyInboxUpdated } from "@/lib/inbox-events";
-import { ISSUE_TYPE_LABELS } from "@/lib/handover";
+import type { IssueReturn } from "@/lib/issue-return";
+import { statusWord } from "@/lib/status-words";
 import { useI18n } from "@/components/i18n-provider";
 import { usePageBack } from "@/components/back-nav-context";
 import { PageLoader } from "@/components/page-loader";
+import { PhotoRow } from "@/components/photo-input";
+import { IssueRun, type OpenRun } from "@/components/orders/issue-run";
 import { Skeleton } from "@/components/motion/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,6 +49,8 @@ type OpenIssue = {
   description: string;
   status: string;
   createdAt: string;
+  photos?: string[];
+  returnState?: IssueReturn;
 };
 
 type Conversation = {
@@ -78,6 +83,7 @@ function ChatInner() {
   const [offerOpen, setOfferOpen] = useState(false);
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
+  const [runs, setRuns] = useState<Record<string, OpenRun>>({});
   const [acting, setActing] = useState(false);
   const [loading, setLoading] = useState(true);
   const threadRef = useRef<HTMLDivElement>(null);
@@ -165,7 +171,7 @@ function ChatInner() {
 
   async function resolveIssue(
     issue: OpenIssue,
-    action: "confirm_change" | "reject" | "resolve",
+    action: "authorize_return" | "confirm_return" | "confirm_change" | "reject" | "resolve",
   ) {
     setActing(true);
     const { res, data } = await fetchJson<{ error?: string }>(
@@ -182,11 +188,13 @@ function ChatInner() {
       return;
     }
     toast.success(
-      action === "confirm_change"
-        ? "Changement confirmé"
-        : action === "reject"
-          ? "Signalement refusé"
-          : "Signalement clôturé",
+      {
+        authorize_return: "Proposé : le client est prévenu",
+        confirm_return: "Article reçu : le client est prévenu",
+        confirm_change: "Changement confirmé",
+        reject: "Signalement refusé",
+        resolve: "Signalement clôturé",
+      }[action],
     );
     await load();
   }
@@ -256,43 +264,79 @@ function ChatInner() {
       </div>
 
       {!isBuyer && openIssues.length > 0 && (
-        <div className="shrink-0 space-y-2 border-b border-amber-500/30 bg-amber-500/10 px-3 py-3">
+        <div className="max-h-[50%] shrink-0 space-y-2 overflow-y-auto border-b border-amber-500/30 bg-amber-500/10 px-3 py-3">
           {openIssues.map((issue) => (
             <div key={issue.id} className="rounded-xl border border-amber-500/40 bg-surface p-3">
               <p className="flex items-center gap-1.5 text-xs font-bold text-amber-400">
                 <AlertTriangle className="size-3.5" />
-                {ISSUE_TYPE_LABELS[issue.type] ?? issue.type}
+                {statusWord("issue", issue.type)}
               </p>
               <p className="mt-1 text-[11px] text-muted-foreground">
                 {issue.description}
               </p>
+              <PhotoRow photos={issue.photos} />
+              {issue.returnState && issue.returnState !== "NONE" && !runs[issue.id] ? (
+                <p className="mt-1.5 text-[11px] font-semibold">
+                  {issue.returnState === "AUTHORIZED"
+                    ? "Le client peut rapporter l’article : confirmez quand vous l’avez en main."
+                    : "Article rendu : faites-le livrer à nouveau, confirmez le changement, ou clôturez."}
+                </p>
+              ) : null}
               <div className="mt-2 flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  disabled={acting}
-                  className="h-8 cursor-pointer bg-amber-500 text-black hover:bg-amber-400"
-                  onClick={() => resolveIssue(issue, "confirm_change")}
-                >
-                  Confirmer le changement
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={acting}
-                  className="h-8 cursor-pointer"
-                  onClick={() => resolveIssue(issue, "resolve")}
-                >
-                  Clôturer
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={acting}
-                  className="h-8 cursor-pointer border-destructive/40 text-destructive"
-                  onClick={() => resolveIssue(issue, "reject")}
-                >
-                  Refuser
-                </Button>
+                {issue.returnState === "AUTHORIZED" ? (
+                  runs[issue.id] === "BACK" ? null : (
+                    <Button
+                      size="sm"
+                      disabled={acting}
+                      className="h-8 cursor-pointer bg-amber-500 text-black hover:bg-amber-400"
+                      onClick={() => resolveIssue(issue, "confirm_return")}
+                    >
+                      J&apos;ai reçu l&apos;article
+                    </Button>
+                  )
+                ) : runs[issue.id] ? null : (
+                  <>
+                    <Button
+                      size="sm"
+                      disabled={acting}
+                      className="h-8 cursor-pointer bg-amber-500 text-black hover:bg-amber-400"
+                      onClick={() => resolveIssue(issue, "confirm_change")}
+                    >
+                      Confirmer le changement
+                    </Button>
+                    {issue.returnState === "NONE" ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={acting}
+                        className="h-8 cursor-pointer"
+                        onClick={() => resolveIssue(issue, "authorize_return")}
+                      >
+                        Proposer de rapporter l’article
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={acting}
+                      className="h-8 cursor-pointer"
+                      onClick={() => resolveIssue(issue, "resolve")}
+                    >
+                      Clôturer
+                    </Button>
+                  </>
+                )}
+                {runs[issue.id]?.endsWith("MOVING") ? null : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={acting}
+                    className="h-8 cursor-pointer border-destructive/40 text-destructive"
+                    onClick={() => resolveIssue(issue, "reject")}
+                  >
+                    Refuser
+                  </Button>
+                )}
                 <Link
                   href={`/orders/${issue.orderId}`}
                   className="inline-flex h-8 items-center text-[11px] font-semibold text-primary"
@@ -300,6 +344,14 @@ function ChatInner() {
                   Voir commande →
                 </Link>
               </div>
+              <IssueRun
+                orderId={issue.orderId}
+                issueId={issue.id}
+                viewer="SHOP"
+                onRun={(run) => setRuns((all) => (all[issue.id] === run ? all : { ...all, [issue.id]: run }))}
+                returnState={issue.returnState}
+                onReturnState={() => void load()}
+              />
             </div>
           ))}
         </div>
