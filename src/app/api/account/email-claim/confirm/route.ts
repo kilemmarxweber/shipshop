@@ -1,3 +1,4 @@
+import { holdWithdrawals } from "@/lib/security/wallet-pin/pin";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -154,6 +155,7 @@ export async function POST(req: Request) {
         data: { email, emailVerified: true },
       }),
     );
+    await holdWithdrawals(me);
     return NextResponse.json({ status: "updated", email });
   }
 

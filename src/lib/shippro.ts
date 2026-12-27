@@ -11,6 +11,7 @@
  * - avec une clé d'idempotence, la même demande rejouée ne débite qu'une fois ;
  * - un refus ou une erreur annule toute la transaction : aucun débit partiel.
  */
+import { authorizeSpend } from "@/lib/security/wallet-pin/spend";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { lockWallet } from "@/lib/payments/ledger";
@@ -141,6 +142,8 @@ async function chargeShipPro(
     );
   }
 
+  // PIN de la personne qui agit : un gérant ne peut pas saisir celui du propriétaire.
+  await authorizeSpend(tx, input.actorUserId, currency, priceCents);
   const before = materializedBuckets(locked, currency);
   const patch = drainBucketsData(locked, currency, priceCents, [
     "VENDOR",

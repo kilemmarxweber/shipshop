@@ -1,3 +1,5 @@
+import { authorizeSpend } from "@/lib/security/wallet-pin/spend";
+import { withWalletPin } from "@/lib/security/wallet-pin/guard";
 import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -259,7 +261,7 @@ export async function GET(
   });
 }
 
-export async function POST(
+async function handlePOST(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -373,6 +375,7 @@ export async function POST(
       if (walletCents(locked, currency) < totalCents) {
         throw new Error("Solde vendeur insuffisant pour ShipBoost");
       }
+      await authorizeSpend(tx, session.user.id, currency, totalCents);
       const next = walletCents(locked, currency) - totalCents;
       await tx.wallet.update({
         where: { id: locked.id },
@@ -499,3 +502,5 @@ export async function POST(
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const POST = withWalletPin(["product.boost"], handlePOST);

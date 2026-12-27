@@ -1,3 +1,5 @@
+import { authorizeSpend } from "@/lib/security/wallet-pin/spend";
+import { withWalletPin } from "@/lib/security/wallet-pin/guard";
 import { parseCurrency, walletCents } from "@/lib/money";
 import { CinetPayPayoutUnknownError, isCinetPayConfigured } from "@/lib/payments/cinetpay";
 import { assertPaymentRail } from "@/lib/payments/rail-guard";
@@ -41,7 +43,7 @@ const schema = z.object({
   idempotencyKey: z.string().min(8).max(128).optional(),
 });
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
@@ -165,6 +167,7 @@ export async function POST(req: Request) {
       if (getBucketCents(locked, body.bucket, currency) < body.amountCents) {
         throw new Error("Solde de ce pot insuffisant");
       }
+      await authorizeSpend(tx, session.user.id, currency, body.amountCents);
       await tx.wallet.update({
         where: { id: locked.id },
         data: applyBucketDelta(
@@ -324,3 +327,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: message }, { status });
   }
 }
+
+export const POST = withWalletPin(["wallet.withdraw"], handlePOST);

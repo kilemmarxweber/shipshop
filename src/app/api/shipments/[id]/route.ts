@@ -1,3 +1,4 @@
+import { withWalletPin } from "@/lib/security/wallet-pin/guard";
 import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -109,7 +110,7 @@ export async function GET(_req: Request, { params }: Params) {
 }
 
 /** POST { action, … } — le droit et l'étape sont vérifiés par action (lib/shipments). */
-export async function POST(req: Request, { params }: Params) {
+async function handlePOST(req: Request, { params }: Params) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   const who = { id: (await params).id, userId: session.user.id, audit: auditFromRequest(req, session.user.id) };
@@ -157,3 +158,5 @@ export async function POST(req: Request, { params }: Params) {
     return failure(error);
   }
 }
+
+export const POST = withWalletPin(["shipment.pay"], handlePOST);

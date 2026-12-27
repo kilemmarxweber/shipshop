@@ -7,6 +7,7 @@
  *
  * Les notifications partent après validation de la transaction.
  */
+import { withWalletPin } from "@/lib/security/wallet-pin/guard";
 import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -88,7 +89,7 @@ const BUYER_ACTIONS = new Set<Body["action"]>([
 
 type Followup = { orderId: string; type: "PICKUP" | "DELIVERY"; courierAssigned: boolean };
 
-export async function POST(
+async function handlePOST(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -282,3 +283,5 @@ async function notifyHandoverOrder(followup: Followup) {
     console.error("[shipdeal-preorder] handover notify", error);
   }
 }
+
+export const POST = withWalletPin(["preorder.fee", "preorder.refund"], handlePOST);

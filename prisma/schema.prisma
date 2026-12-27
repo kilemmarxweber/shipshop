@@ -111,6 +111,9 @@ model User {
   importJobs             ImportJob[]
   syncJobs               SyncJob[]
   pushDevices            PushDevice[]
+  financialPin           FinancialPin?
+  paymentChallenges      PaymentChallenge[]
+  trustedDevices         TrustedDevice[]
   notificationJobs       NotificationJob[]
   notificationPreference NotificationPreference?
   deletionRequest        AccountDeletionRequest?
@@ -4557,4 +4560,69 @@ model LossClaim {
   @@index([companyId, status])
   @@index([status, dueAt])
   @@map("loss_claim")
+}
+
+/// Code PIN à 4 chiffres du portefeuille, distinct du mot de passe de connexion.
+model FinancialPin {
+  userId            String    @id
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// scrypt du PIN combiné au secret serveur WALLET_PIN_PEPPER : jamais le PIN.
+  hash              String
+  /// Essais comptés depuis le dernier PIN juste, écrits avant la vérification.
+  failedAttempts    Int       @default(0)
+  lockedUntil       DateTime?
+  /// Trop d'essais : réinitialisation obligatoire.
+  disabledAt        DateTime?
+  /// Portefeuille gelé par le titulaire (téléphone perdu).
+  frozenAt          DateTime?
+  /// PIN oublié : le nouveau ne sert qu'à partir de pendingAt.
+  pendingHash       String?
+  pendingAt         DateTime?
+  /// Sorties d'argent suspendues après un changement de numéro ou d'e-mail.
+  withdrawHoldUntil DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@map("financial_pin")
+}
+
+/// Validation d'une opération précise : courte, à usage unique.
+model PaymentChallenge {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId   String
+  deviceHash  String?
+  /// Clé de la table des opérations protégées (lib/security/wallet-pin).
+  operation   String
+  /// Empreinte de la méthode, du chemin et du corps autorisés.
+  requestHash String
+  /// [{ currency, amountCents }] : le débit ne peut pas dépasser ces montants.
+  amounts     Json
+  expiresAt   DateTime
+  usedAt      DateTime?
+  /// Clé d'idempotence de l'opération payée : seul son rejeu reste permis.
+  usedKey     String?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@map("payment_challenge")
+}
+
+/// Appareil qui a déjà validé avec le PIN.
+model TrustedDevice {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Empreinte de l'identifiant d'installation (application) ou du cookie (web).
+  deviceHash String
+  label      String?
+  /// Sessions vues sur cet appareil, fermées s'il est révoqué.
+  sessionIds String[]
+  lastSeenAt DateTime  @default(now())
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@unique([userId, deviceHash])
+  @@map("trusted_device")
 }

@@ -1,3 +1,4 @@
+import { withWalletPin } from "@/lib/security/wallet-pin/guard";
 import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -37,7 +38,7 @@ export async function GET() {
   return NextResponse.json({ catalog: GIFT_CATALOG, received });
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
@@ -62,3 +63,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }
+
+export const POST = withWalletPin(["gift.send"], handlePOST);

@@ -1,3 +1,4 @@
+import { authorizeSpend } from "@/lib/security/wallet-pin/spend";
 import type { Prisma } from "@/generated/prisma/client";
 import {
   APP_CURRENCIES,
@@ -42,6 +43,7 @@ export async function debitWalletWithFx(
   if (totalCents <= 0) {
     throw new Error("Montant invalide");
   }
+  await authorizeSpend(tx, userId, currency, totalCents);
 
   const walletRow = await tx.wallet.findUnique({ where: { userId } });
   if (!walletRow) throw new Error("Portefeuille introuvable");

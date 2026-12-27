@@ -38,7 +38,7 @@ function corsHeaders(origin: string) {
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Methods": "GET,POST,PATCH,DELETE,OPTIONS",
     "Access-Control-Allow-Headers":
-      "Authorization, Content-Type, Idempotency-Key, X-Idempotency-Key, Accept, Origin, X-ShipShop-Client, X-ShipShop-Install-Id",
+      "Authorization, Content-Type, Idempotency-Key, X-Idempotency-Key, Accept, Origin, X-ShipShop-Client, X-ShipShop-Install-Id, X-Wallet-Pin, X-Payment-Challenge",
     "Access-Control-Expose-Headers": "set-auth-token, Retry-After",
     Vary: "Origin",
   };

@@ -387,6 +387,9 @@ async function anonymize(
   await tx.externalConnection.deleteMany(mine);
   await tx.importJob.deleteMany(mine);
   await tx.pushDevice.deleteMany(mine);
+  await tx.financialPin.deleteMany(mine);
+  await tx.paymentChallenge.deleteMany(mine);
+  await tx.trustedDevice.deleteMany(mine);
   await tx.notificationJob.deleteMany(mine);
   await tx.notificationPreference.deleteMany(mine);
   await tx.appNotice.deleteMany(mine);

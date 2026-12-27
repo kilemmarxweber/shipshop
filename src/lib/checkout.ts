@@ -1,3 +1,4 @@
+import { authorizeSpend } from "@/lib/security/wallet-pin/spend";
 import { ORDER_COURIER_SELECT } from "@/lib/order-privacy";
 import type { FulfillmentType, Prisma, TransportMode } from "@/generated/prisma/client";
 import { randomUUID } from "node:crypto";
@@ -137,6 +138,7 @@ export async function debitBuyerWallet(
   },
 ) {
   const { buyerId, currency, shopFx, totalCents } = input;
+  if (totalCents > 0) await authorizeSpend(tx, buyerId, currency, totalCents);
   const walletRow = await tx.wallet.findUnique({
     where: { userId: buyerId },
   });

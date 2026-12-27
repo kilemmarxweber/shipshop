@@ -1,0 +1,37 @@
+import { createAppNotice } from "@/lib/app-notice";
+import { runInBackground } from "@/lib/background";
+import { sendSecurityCode } from "@/lib/messaging/security-code";
+import { prisma } from "@/lib/prisma";
+import { logSecurityEvent, type SecuritySeverity } from "@/lib/security/security-events";
+
+/**
+ * Historique et alerte d'un changement de sécurité du portefeuille.
+ * `message` : aussi par WhatsApp / e-mail, pour ce qui ne doit pas passer inaperçu.
+ */
+export function walletSecurityNotice(input: {
+  userId: string;
+  event: string;
+  severity?: SecuritySeverity;
+  title: string;
+  body: string;
+  message?: boolean;
+}) {
+  const { userId, title, body } = input;
+  logSecurityEvent({ type: input.event, severity: input.severity ?? "low", userId });
+  runInBackground("alerte portefeuille", async () => {
+    await createAppNotice({ userId, title, body, href: "/wallet" });
+    if (!input.message) return;
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { name: true, email: true, phone: true },
+    });
+    if (!user) return;
+    await sendSecurityCode({
+      phone: user.phone,
+      email: user.email,
+      subject: `ShipShop — ${title}`,
+      title,
+      text: `Bonjour ${user.name},\n${body}`,
+    });
+  });
+}

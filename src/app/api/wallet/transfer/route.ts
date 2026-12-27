@@ -1,3 +1,4 @@
+import { withWalletPin } from "@/lib/security/wallet-pin/guard";
 import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { APP_CURRENCIES } from "@/lib/money";
 import { auditFromRequest, idempotencyFrom } from "@/lib/payments/ledger";
@@ -19,7 +20,7 @@ const schema = z.object({
   idempotencyKey: z.string().optional(),
 });
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
@@ -57,3 +58,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }
+
+export const POST = withWalletPin(["wallet.transfer"], handlePOST);

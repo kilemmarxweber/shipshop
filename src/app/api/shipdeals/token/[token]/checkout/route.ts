@@ -1,3 +1,4 @@
+import { withWalletPin } from "@/lib/security/wallet-pin/guard";
 import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { isInsufficientFunds } from "@/lib/checkout";
 import { formatMoney, parseCurrency } from "@/lib/money";
@@ -52,7 +53,7 @@ const schema = z.object({
   idempotencyKey: z.string().min(8).max(128).optional(),
 });
 
-export async function POST(
+async function handlePOST(
   req: Request,
   { params }: { params: Promise<{ token: string }> },
 ) {
@@ -208,3 +209,5 @@ export async function POST(
     return NextResponse.json({ error: "Paiement impossible" }, { status: 500 });
   }
 }
+
+export const POST = withWalletPin(["shipdeal.checkout"], handlePOST);

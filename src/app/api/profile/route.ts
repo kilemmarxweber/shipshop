@@ -1,3 +1,4 @@
+import { holdWithdrawals } from "@/lib/security/wallet-pin/pin";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma, withDbRetry } from "@/lib/prisma";
@@ -261,7 +262,11 @@ export async function PATCH(req: Request) {
         },
       }),
     );
-    if (contactChanged) runInBackground("avis coordonnées", () => noticeContactChange(before));
+    if (contactChanged) {
+      // Avec un PIN : sorties d'argent suspendues 24 h.
+      await holdWithdrawals(session.user.id);
+      runInBackground("avis coordonnées", () => noticeContactChange(before));
+    }
     const needsEmail = isPlaceholderEmail(user.email);
     return NextResponse.json({
       user: {

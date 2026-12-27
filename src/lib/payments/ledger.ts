@@ -1,3 +1,4 @@
+import { authorizeSpend } from "@/lib/security/wallet-pin/spend";
 import type { Prisma } from "@/generated/prisma/client";
 import type { WalletNotifyInput } from "@/lib/messaging/notify";
 import { parseCurrency, walletCents, type AppCurrency } from "@/lib/money";
@@ -287,6 +288,7 @@ export async function debitWalletLocked(
   currency: AppCurrency,
   amountCents: number,
 ) {
+  await authorizeSpend(tx, userId, currency, amountCents);
   const wallet = await tx.wallet.findUnique({ where: { userId } });
   if (!wallet) throw new Error("Portefeuille introuvable");
   await lockWallet(tx, wallet.id);

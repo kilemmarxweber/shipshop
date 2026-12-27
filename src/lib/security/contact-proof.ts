@@ -15,14 +15,19 @@ import {
   registerOtpFailure,
 } from "@/lib/password-reset";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { reachablePhone } from "@/lib/phone";
 import { takeDistributedRateLimit } from "@/lib/security/rate-limit";
 import { logSecurityEvent } from "@/lib/security/security-events";
 
 const WINDOW_MS = 15 * 60_000;
-const codeId = (userId: string) => `contact-change:${userId}`;
-const attemptsId = (userId: string) => `contact-change-attempts:${userId}`;
+/** Codes distincts : un code de coordonnées ne sert pas au PIN, et inversement. */
+type Scope = "contact-change" | "pin-proof";
+const codeId = (scope: Scope, userId: string) => `${scope}:${userId}`;
+const attemptsId = (scope: Scope, userId: string) => `${scope}-attempts:${userId}`;
 
 export type ContactProof = { currentPassword?: unknown; securityCode?: unknown };
+
+export const hasPassword = async (userId: string) => Boolean(await passwordHash(userId));
 
 async function passwordHash(userId: string) {
   const account = await withDbRetry(() =>
@@ -59,7 +64,7 @@ export async function refuseWithoutContactProof(userId: string, proof: ContactPr
   }
   const ok = hash
     ? await verifyPassword({ hash, password: given })
-    : await takeCode(userId, given.trim());
+    : await takeCode("contact-change", userId, given.trim());
   if (ok) return null;
   logSecurityEvent({ type: "contact_proof_failed", severity: "moderate", userId });
   return refusal(
@@ -71,29 +76,29 @@ export async function refuseWithoutContactProof(userId: string, proof: ContactPr
 }
 
 /** Vérifie et consomme le code ; détruit après trop d'essais. */
-async function takeCode(userId: string, code: string) {
+async function takeCode(scope: Scope, userId: string, code: string) {
   return withDbRetry(() =>
     prisma.$transaction(async (tx) => {
       const row = await tx.verification.findFirst({
-        where: { identifier: codeId(userId) },
+        where: { identifier: codeId(scope, userId) },
         orderBy: { createdAt: "desc" },
       });
       if (!row || row.expiresAt.getTime() < Date.now()) return false;
-      const both = { identifier: { in: [codeId(userId), attemptsId(userId)] } };
+      const both = { identifier: { in: [codeId(scope, userId), attemptsId(scope, userId)] } };
       if (row.value === hashOtp(code)) {
         // Un seul gagnant si deux demandes arrivent ensemble.
         const used = await tx.verification.deleteMany({ where: { id: row.id } });
         await tx.verification.deleteMany({ where: both });
         return used.count === 1;
       }
-      const tries = await tx.verification.findFirst({ where: { identifier: attemptsId(userId) } });
+      const tries = await tx.verification.findFirst({ where: { identifier: attemptsId(scope, userId) } });
       const next = registerOtpFailure(parseAttemptCount(tries?.value));
       if (next.invalidate) await tx.verification.deleteMany({ where: both });
       else if (tries) {
         await tx.verification.update({ where: { id: tries.id }, data: { value: String(next.attempts) } });
       } else {
         await tx.verification.create({
-          data: { identifier: attemptsId(userId), value: String(next.attempts), expiresAt: row.expiresAt },
+          data: { identifier: attemptsId(scope, userId), value: String(next.attempts), expiresAt: row.expiresAt },
         });
       }
       return false;
@@ -106,7 +111,19 @@ export async function sendContactCode(userId: string) {
   if (await passwordHash(userId)) {
     return refusal(409, "USE_PASSWORD", "Confirmez avec votre mot de passe", "password");
   }
-  const limit = await takeDistributedRateLimit(`contact-code:${userId}`, 5, WINDOW_MS);
+  return sendCode("contact-change", userId, {
+    title: "Modification de vos coordonnées",
+    purpose: "modifier ton numéro ou ton e-mail",
+    preferPhone: false,
+  });
+}
+
+async function sendCode(
+  scope: Scope,
+  userId: string,
+  input: { title: string; purpose: string; preferPhone: boolean },
+) {
+  const limit = await takeDistributedRateLimit(`${scope}-send:${userId}`, 5, WINDOW_MS);
   if (!limit.allowed) {
     return refusal(429, "RATE_LIMITED", "Trop de demandes. Réessayez plus tard.", "code");
   }
@@ -118,26 +135,74 @@ export async function sendContactCode(userId: string) {
   const code = generateOtpCode();
   await prisma.$transaction([
     prisma.verification.deleteMany({
-      where: { identifier: { in: [codeId(userId), attemptsId(userId)] } },
+      where: { identifier: { in: [codeId(scope, userId), attemptsId(scope, userId)] } },
     }),
     prisma.verification.create({
-      data: { identifier: codeId(userId), value: hashOtp(code), expiresAt: expiresAtFromNow() },
+      data: { identifier: codeId(scope, userId), value: hashOtp(code), expiresAt: expiresAtFromNow() },
     }),
   ]);
   const delivery = await sendSecurityCode({
     phone: user.phone,
-    email: user.email,
+    // Pour le PIN, jamais l'e-mail seul quand un numéro est joignable.
+    email: input.preferPhone && reachablePhone(user.phone) ? null : user.email,
     subject: "ShipShop — code de vérification",
-    title: "Modification de vos coordonnées",
+    title: input.title,
     text:
       `ShipShop — code de vérification\n\nBonjour ${user.name},\nTon code est : ${code}\n` +
-      `Il sert à modifier ton numéro ou ton e-mail. Ne le donne à personne.`,
+      `Il sert à ${input.purpose}. Ne le donne à personne.`,
     code,
   });
   if (!delivery.sent.length) {
     return refusal(503, "CODE_NOT_SENT", "Le code n'a pas pu être envoyé. Réessayez.", "code");
   }
   return NextResponse.json({ sent: true });
+}
+
+/** Code pour le PIN : création sans mot de passe, ou PIN oublié. */
+export async function sendPinCode(userId: string, purpose: "create" | "reset") {
+  if (purpose === "create" && (await passwordHash(userId))) {
+    return refusal(409, "USE_PASSWORD", "Confirmez avec votre mot de passe", "password");
+  }
+  return sendCode("pin-proof", userId, {
+    title: "Code PIN du portefeuille",
+    purpose: purpose === "create" ? "créer le code PIN de ton portefeuille" : "réinitialiser ton code PIN",
+    preferPhone: true,
+  });
+}
+
+/**
+ * Preuve du titulaire avant de poser un PIN. Création : mot de passe, ou code
+ * pour un compte sans mot de passe. PIN oublié (`withCode`) : les deux.
+ */
+export async function refuseWithoutPinProof(
+  userId: string,
+  proof: ContactProof,
+  { withCode }: { withCode: boolean },
+) {
+  const hash = await passwordHash(userId);
+  const needCode = withCode || !hash;
+  const password = typeof proof.currentPassword === "string" ? proof.currentPassword : "";
+  const code = typeof proof.securityCode === "string" ? proof.securityCode.trim() : "";
+  if (hash && !password) {
+    return refusal(403, "OWNER_PROOF_REQUIRED", "Confirmez votre mot de passe", "password");
+  }
+  if (needCode && !code) {
+    return refusal(403, "OWNER_PROOF_REQUIRED", "Entrez le code de vérification reçu", "code");
+  }
+  const limit = await takeDistributedRateLimit(`pin-proof:${userId}`, 10, WINDOW_MS);
+  if (!limit.allowed) {
+    return refusal(429, "RATE_LIMITED", "Trop d'essais. Réessayez plus tard.", hash ? "password" : "code");
+  }
+  // Le mot de passe d'abord : un mauvais mot de passe ne consomme pas le code.
+  if (hash && !(await verifyPassword({ hash, password }))) {
+    logSecurityEvent({ type: "pin_proof_failed", severity: "moderate", userId });
+    return refusal(400, "OWNER_PROOF_INVALID", "Mot de passe incorrect", "password");
+  }
+  if (needCode && !(await takeCode("pin-proof", userId, code))) {
+    logSecurityEvent({ type: "pin_proof_failed", severity: "moderate", userId });
+    return refusal(400, "OWNER_PROOF_INVALID", "Code incorrect ou expiré", "code");
+  }
+  return null;
 }
 
 /** Prévient l'ancienne adresse et l'ancien numéro : seul moyen de s'en apercevoir. */

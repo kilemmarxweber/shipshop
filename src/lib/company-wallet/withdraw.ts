@@ -1,4 +1,5 @@
 /** Retrait du portefeuille d'un partenaire vers Mobile Money. */
+import { authorizeSpend } from "@/lib/security/wallet-pin/spend";
 import { balanceIn, lockCompany } from "@/lib/company-wallet/ledger";
 import { lossReserved } from "@/lib/delivery/loss";
 import type { AppCurrency } from "@/lib/money";
@@ -75,6 +76,7 @@ export async function withdrawFromCompany(input: CompanyWithdrawInput) {
     const done = await prisma.$transaction(async (tx) => {
       const began = await beginIdempotentInTx(tx, { userId, scope: "WITHDRAW", key, requestHash });
       if (began.replayed) return { replay: began.replay };
+      await authorizeSpend(tx, userId, currency, amountCents);
       await lockCompany(tx, companyId);
       // L'argent dû sur un colis perdu ne peut pas être retiré avant le débit.
       if ((await balanceIn(tx, companyId, currency)) - (await lossReserved(tx, companyId, currency)) < amountCents) {

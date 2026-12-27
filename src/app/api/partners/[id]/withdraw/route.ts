@@ -1,3 +1,4 @@
+import { withWalletPin } from "@/lib/security/wallet-pin/guard";
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { withdrawFromCompany } from "@/lib/company-wallet/withdraw";
@@ -22,7 +23,7 @@ const schema = z.object({
 });
 
 /** POST — retrait vers Mobile Money, par le responsable principal seulement. */
-export function POST(req: Request, ctx: Ctx) {
+function handlePOST(req: Request, ctx: Ctx) {
   return peopleRoute("write", async (userId) => {
     const pending = await refusePendingPasswordChange(userId);
     if (pending) return pending;
@@ -56,3 +57,5 @@ export function POST(req: Request, ctx: Ctx) {
     return NextResponse.json(result.body, { status: result.status });
   });
 }
+
+export const POST = withWalletPin(["partner.withdraw"], handlePOST);

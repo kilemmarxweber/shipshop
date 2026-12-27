@@ -1,3 +1,4 @@
+import { withWalletPin } from "@/lib/security/wallet-pin/guard";
 import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -24,7 +25,7 @@ const schema = z.object({
  * Annulation vendeur : rembourse le client + message d'excuse avec motif.
  * Interdit si déjà livré / remis (QR).
  */
-export async function POST(
+async function handlePOST(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -81,3 +82,5 @@ export async function POST(
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }
+
+export const POST = withWalletPin(["order.vendor-cancel"], handlePOST);

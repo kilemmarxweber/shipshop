@@ -1,7 +1,7 @@
 import { shouldDropSentryEvent } from "@/lib/monitoring/sentry-noise";
 
 const SENSITIVE_KEY =
-  /(password|authorization|cookie|otp|secret|api[-_]?key|set-auth-token|token|^code$)/i;
+  /(password|authorization|cookie|otp|secret|api[-_]?key|set-auth-token|token|^code$|^(current|confirm|new)?pin$|x-wallet-pin|pepper)/i;
 
 export function scrubString(value: string) {
   return value

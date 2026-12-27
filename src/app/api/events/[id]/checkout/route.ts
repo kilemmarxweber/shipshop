@@ -1,3 +1,4 @@
+import { withWalletPin } from "@/lib/security/wallet-pin/guard";
 import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import {
     findIdempotentOp,
@@ -20,7 +21,7 @@ const schema = z.object({
 
 type Ctx = { params: Promise<{ id: string }> };
 
-export async function POST(req: Request, ctx: Ctx) {
+async function handlePOST(req: Request, ctx: Ctx) {
   const auth = await requireBuyerSession();
   if (auth.error) return auth.error;
   const pending = await refusePendingPasswordChange(auth.session.user.id);
@@ -89,3 +90,5 @@ export async function POST(req: Request, ctx: Ctx) {
     return ticketHttp(error);
   }
 }
+
+export const POST = withWalletPin(["event.tickets"], handlePOST);

@@ -1,0 +1,197 @@
+/**
+ * PIN financier : haché avec un secret serveur (10 000 combinaisons seulement,
+ * le hachage seul ne protégerait rien si la base fuyait), essais comptés avant
+ * vérification, et jamais journalisé.
+ */
+import { createHmac } from "node:crypto";
+import { hashPassword, verifyPassword } from "better-auth/crypto";
+import { prisma, withDbRetry } from "@/lib/prisma";
+import { walletSecurityNotice } from "@/lib/security/wallet-pin/notices";
+import {
+  attemptsLeft,
+  HOLD_MS,
+  lockFor,
+  PIN_RE,
+  RESET_DELAY_MS,
+} from "@/lib/security/wallet-pin/rules";
+import { WalletPinError } from "@/lib/security/wallet-pin/spend";
+
+function peppered(userId: string, pin: string) {
+  const pepper = process.env.WALLET_PIN_PEPPER?.trim() ?? "";
+  if (pepper.length < 32) {
+    console.error("[wallet-pin] WALLET_PIN_PEPPER manquant ou trop court (32 caractères au moins)");
+    throw new WalletPinError("Code PIN momentanément indisponible", "PIN_UNAVAILABLE", 503);
+  }
+  return createHmac("sha256", pepper).update(`${userId}:${pin}`).digest("base64");
+}
+
+const hashPin = (userId: string, pin: string) => hashPassword(peppered(userId, pin));
+
+type PinRow = {
+  lockedUntil: Date | null;
+  disabledAt: Date | null;
+  frozenAt: Date | null;
+};
+
+const disabledError = () =>
+  new WalletPinError("Code PIN désactivé après trop d'essais : réinitialisez-le", "PIN_DISABLED", 423);
+const lockedError = (until: Date) =>
+  new WalletPinError("Trop d'essais : paiements bloqués pour le moment", "PIN_LOCKED", 423, {
+    lockedUntil: until.toISOString(),
+  });
+
+/** Pourquoi le portefeuille refuse toute validation ; null s'il l'accepte. */
+export function blockedReason(row: PinRow) {
+  if (row.frozenAt) {
+    return new WalletPinError("Portefeuille gelé : dégelez-le avec votre code PIN", "WALLET_FROZEN", 423);
+  }
+  if (row.disabledAt) return disabledError();
+  if (row.lockedUntil && row.lockedUntil > new Date()) return lockedError(row.lockedUntil);
+  return null;
+}
+
+/** Le nouveau PIN d'un oubli prend la place de l'ancien une fois le délai passé. */
+async function activatePendingPin(userId: string) {
+  const row = await withDbRetry(() => prisma.financialPin.findUnique({ where: { userId } }));
+  if (!row?.pendingHash || !row.pendingAt || row.pendingAt > new Date()) return row;
+  const done = await prisma.financialPin.updateMany({
+    where: { userId, pendingAt: row.pendingAt },
+    data: {
+      hash: row.pendingHash,
+      pendingHash: null,
+      pendingAt: null,
+      failedAttempts: 0,
+      lockedUntil: null,
+      disabledAt: null,
+    },
+  });
+  if (done.count) {
+    walletSecurityNotice({
+      userId,
+      event: "wallet_pin_reset_applied",
+      severity: "moderate",
+      title: "Nouveau code PIN actif",
+      body: "Le nouveau code PIN de ton portefeuille est actif.",
+    });
+  }
+  return prisma.financialPin.findUnique({ where: { userId } });
+}
+
+export const findPin = activatePendingPin;
+
+export async function pinStatus(userId: string) {
+  const row = await findPin(userId);
+  if (!row) return { hasPin: false as const };
+  const locked = row.lockedUntil && row.lockedUntil > new Date() ? row.lockedUntil : null;
+  const held =
+    row.withdrawHoldUntil && row.withdrawHoldUntil > new Date() ? row.withdrawHoldUntil : null;
+  return {
+    hasPin: true as const,
+    disabled: Boolean(row.disabledAt),
+    frozen: Boolean(row.frozenAt),
+    lockedUntil: locked?.toISOString() ?? null,
+    attemptsLeft: attemptsLeft(row.failedAttempts),
+    pendingResetAt: row.pendingAt?.toISOString() ?? null,
+    withdrawHoldUntil: held?.toISOString() ?? null,
+  };
+}
+
+/**
+ * Lève une erreur si le PIN est faux ou bloqué. L'essai est compté dans sa
+ * propre transaction AVANT la vérification : des essais parallèles se suivent,
+ * et l'annulation d'un paiement ne l'efface pas.
+ */
+export async function verifyPin(userId: string, pin: string) {
+  await activatePendingPin(userId);
+  if (!PIN_RE.test(pin)) throw new WalletPinError("Code PIN incorrect", "PIN_INVALID", 403);
+
+  const claim = await prisma.$transaction(async (tx) => {
+    // L'écriture verrouille la ligne jusqu'à la fin.
+    const found = await tx.financialPin.updateMany({ where: { userId }, data: { updatedAt: new Date() } });
+    if (!found.count) return null;
+    const row = await tx.financialPin.findUniqueOrThrow({ where: { userId } });
+    if (row.disabledAt) throw disabledError();
+    if (row.lockedUntil && row.lockedUntil > new Date()) throw lockedError(row.lockedUntil);
+    const attempt = row.failedAttempts + 1;
+    const next = lockFor(attempt, new Date());
+    await tx.financialPin.update({
+      where: { userId },
+      data: {
+        failedAttempts: attempt,
+        lockedUntil: next.lockedUntil,
+        disabledAt: next.disabled ? new Date() : null,
+      },
+    });
+    return { hash: row.hash, attempt, ...next };
+  });
+  if (!claim) throw new WalletPinError("Créez d'abord votre code PIN", "PIN_NOT_SET", 409);
+
+  if (await verifyPassword({ hash: claim.hash, password: peppered(userId, pin) })) {
+    await prisma.financialPin.updateMany({
+      where: { userId, hash: claim.hash },
+      data: { failedAttempts: 0, lockedUntil: null, disabledAt: null },
+    });
+    return;
+  }
+  if (claim.disabled || claim.lockedUntil) {
+    walletSecurityNotice({
+      userId,
+      event: claim.disabled ? "wallet_pin_disabled" : "wallet_pin_locked",
+      severity: claim.disabled ? "high" : "moderate",
+      title: claim.disabled ? "Code PIN désactivé" : "Code PIN bloqué",
+      body: "Plusieurs codes PIN faux ont été essayés sur ton portefeuille. Si ce n'est pas toi, gèle-le et contacte le support.",
+      message: true,
+    });
+    if (claim.disabled) throw disabledError();
+    throw lockedError(claim.lockedUntil!);
+  }
+  throw new WalletPinError("Code PIN incorrect", "PIN_INVALID", 403, {
+    attemptsLeft: attemptsLeft(claim.attempt),
+  });
+}
+
+export async function createPin(userId: string, pin: string) {
+  const hash = await hashPin(userId, pin);
+  const done = await prisma.financialPin.createMany({ data: [{ userId, hash }], skipDuplicates: true });
+  if (!done.count) throw new WalletPinError("Vous avez déjà un code PIN", "PIN_EXISTS", 409);
+}
+
+export async function replacePin(userId: string, pin: string) {
+  await prisma.financialPin.update({
+    where: { userId },
+    data: { hash: await hashPin(userId, pin), pendingHash: null, pendingAt: null },
+  });
+}
+
+export async function scheduleReset(userId: string, pin: string) {
+  const pendingAt = new Date(Date.now() + RESET_DELAY_MS);
+  await prisma.financialPin.update({
+    where: { userId },
+    data: { pendingHash: await hashPin(userId, pin), pendingAt },
+  });
+  return pendingAt;
+}
+
+export async function cancelReset(userId: string) {
+  const done = await prisma.financialPin.updateMany({
+    where: { userId, pendingAt: { gt: new Date() } },
+    data: { pendingHash: null, pendingAt: null },
+  });
+  return done.count > 0;
+}
+
+export async function setFrozen(userId: string, frozen: boolean) {
+  const done = await prisma.financialPin.updateMany({
+    where: { userId },
+    data: { frozenAt: frozen ? new Date() : null },
+  });
+  if (!done.count) throw new WalletPinError("Créez d'abord votre code PIN", "PIN_NOT_SET", 409);
+}
+
+/** Après un changement de numéro ou d'e-mail : le titulaire a le temps de réagir. */
+export async function holdWithdrawals(userId: string) {
+  await prisma.financialPin.updateMany({
+    where: { userId },
+    data: { withdrawHoldUntil: new Date(Date.now() + HOLD_MS) },
+  });
+}

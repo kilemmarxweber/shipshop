@@ -1,3 +1,4 @@
+import { asSystemSpend } from "@/lib/security/wallet-pin/spend";
 import type { Prisma } from "@/generated/prisma/client";
 import {
     creditWalletLocked,
@@ -299,12 +300,13 @@ export async function refundTicket(input: {
 
     if (ticket.settledAt) {
       try {
-        await debitWalletLocked(
+        // Décidé par l'équipe ShipShop : pas de PIN de l'organisateur.
+        await asSystemSpend(() => debitWalletLocked(
           tx,
           ticket.event.organizerUserId,
           currency,
           ticket.organizerCents,
-        );
+        ));
       } catch {
         await tx.ticket.update({
           where: { id: ticket.id },

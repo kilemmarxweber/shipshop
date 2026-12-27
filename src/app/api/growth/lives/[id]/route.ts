@@ -1,3 +1,4 @@
+import { withWalletPin } from "@/lib/security/wallet-pin/guard";
 import { Prisma } from "@/generated/prisma/client";
 import { createAppNotice } from "@/lib/app-notice";
 import { type GiftKind } from "@/lib/growth/constants";
@@ -384,7 +385,7 @@ export async function GET(
   });
 }
 
-export async function POST(
+async function handlePOST(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -1897,3 +1898,5 @@ export async function POST(
 
   return NextResponse.json({ error: "Action inconnue" }, { status: 400 });
 }
+
+export const POST = withWalletPin(["live.gift"], handlePOST);

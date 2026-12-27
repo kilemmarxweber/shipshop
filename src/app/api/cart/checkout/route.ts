@@ -1,3 +1,4 @@
+import { withWalletPin } from "@/lib/security/wallet-pin/guard";
 import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { isInsufficientFunds, purchaseProduct } from "@/lib/checkout";
 import { recordCheckout } from "@/lib/checkout-record";
@@ -152,7 +153,7 @@ function asPayload(value: unknown): CheckoutPayload | null {
 }
 
 /** Achats : solde ShipShop uniquement. CinetPay = dépôt / retrait. */
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
@@ -489,3 +490,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }
+
+export const POST = withWalletPin(["cart.checkout"], handlePOST);
