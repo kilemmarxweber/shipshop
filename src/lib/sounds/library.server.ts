@@ -5,6 +5,7 @@
  */
 import { createHash, randomUUID } from "crypto";
 
+import { PRODUCT_CLIP_MOOD } from "@/lib/montage";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { downloadSource, prepareFullTrack, prepareLibrarySound } from "@/lib/sounds/audio.server";
 import { genreEnergy, guessGenre, isSoundMood, type SoundGenre } from "@/lib/sounds/genres";
@@ -19,6 +20,8 @@ export const LIBRARY_SOURCES = ["SHIPSHOP", "FREE"] as const;
 /** Bibliothèque rapide : extraits courts seulement (les morceaux entiers servent à l'éditeur vidéo). */
 const LIBRARY_MAX_MS = 65_000;
 const TREND_DAYS = 14;
+/** En dessous, le son automatique tournerait en rond : le catalogue du site complète. */
+const LIBRARY_MIN = 12;
 
 /**
  * Son libre intégrable : licence relue chez l'hébergeur, jamais retiré.
@@ -121,10 +124,48 @@ export function invalidateLibraryCache() {
   cached = null;
 }
 
+const sameSound = (row: { title: string; artist: string }) => `${row.title}|${row.artist}`.trim().toLowerCase();
+
+/**
+ * Catalogue ShipShop d'origine (celui de GET /api/soundtracks, sans les trois
+ * jingles de 10 s). Un son refusé ou retiré dans la bibliothèque n'y revient
+ * pas par sa copie du catalogue.
+ */
+async function siteCatalog(known: { title: string; artist: string }[]) {
+  const [rows, refused] = await withDbRetry(() =>
+    Promise.all([
+      prisma.soundtrack.findMany({
+        where: {
+          isActive: true,
+          source: "LEGACY",
+          userId: null,
+          mood: { not: PRODUCT_CLIP_MOOD },
+          durationMs: { lte: LIBRARY_MAX_MS },
+          verification: { notIn: ["BLOCKED", "REJECTED"] },
+        },
+        select: { ...trackSelect, mood: true },
+        orderBy: { createdAt: "asc" },
+        take: 100,
+      }),
+      prisma.soundtrack.findMany({
+        where: { verification: { in: ["BLOCKED", "REJECTED"] } },
+        select: { title: true, artist: true },
+      }),
+    ]),
+  );
+  const skip = new Set([...known, ...refused].map(sameSound));
+  return rows
+    .filter((row) => !skip.has(sameSound(row)))
+    .map(({ mood, ...row }) => ({
+      ...row,
+      genre: row.genre ?? guessGenre(`${mood} ${row.title}`) ?? (/\bafro\b/i.test(mood) ? "afrobeats" : null),
+    }));
+}
+
 /** Catalogue complet (≈ 100 sons), mis en cache 5 min, avec une version. */
 export async function listLibrary(): Promise<{ version: string; tracks: LibraryTrack[] }> {
   if (cached && Date.now() - cached.at < CACHE_MS) return cached;
-  const rows = await withDbRetry(() =>
+  const verified = await withDbRetry(() =>
     prisma.soundtrack.findMany({
       where: {
         isActive: true,
@@ -139,6 +180,7 @@ export async function listLibrary(): Promise<{ version: string; tracks: LibraryT
       take: 400,
     }),
   );
+  const rows = verified.length < LIBRARY_MIN ? [...verified, ...(await siteCatalog(verified))] : verified;
   const uses = await recentShopUses(rows.map((row) => row.id));
   const tracks = rows
     .map((row): LibraryTrack => ({
