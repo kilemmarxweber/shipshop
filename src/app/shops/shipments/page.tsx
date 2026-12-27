@@ -12,7 +12,7 @@ import { ShipmentDialog } from "@/components/shipments/shipment-dialog";
 import type { ShopPickerShop } from "@/components/shop-picker";
 import { fetchJson } from "@/lib/fetch-json";
 import { formatEstimate, formatWeight } from "@/lib/product-measures";
-import { SHIPMENT_STATUS_LABEL, type ShipmentStatus, type ShipmentView } from "@/lib/shipments/rules";
+import { OWN_PURCHASE, SHIPMENT_STATUS_LABEL, type ShipmentStatus, type ShipmentView } from "@/lib/shipments/rules";
 import { MODE_LABEL } from "@/lib/transport/rules";
 import { useRequireSession } from "@/lib/use-require-session";
 import { cn, formatMoney } from "@/lib/utils";
@@ -182,7 +182,9 @@ function Row({ row, showShop, onOpen }: { row: ShipmentView; showShop: boolean; 
   const { quote, orders, status } = row;
   const Icon = MODE_ICON[quote?.mode ?? row.preferredMode];
   const weight = quote ? formatWeight(quote.weightGrams) : formatEstimate(row.estimatedWeight);
-  const next = NEXT[status];
+  /** Son propre achat : c'est la boutique, ou un autre admin, qui s'en occupe. */
+  const mine = row.role === "BUYER";
+  const next = mine ? undefined : NEXT[status];
   const image = orders.find((order) => order.image)?.image;
   return (
     <article className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-card p-3">
@@ -211,25 +213,28 @@ function Row({ row, showShop, onOpen }: { row: ShipmentView; showShop: boolean; 
             {quote ? ` · ${formatMoney(quote.amountCents, quote.currency)}` : ""}
           </p>
           <p className={cn("font-bold", next ? "text-primary" : "text-foreground")}>{SHIPMENT_STATUS_LABEL[status]}</p>
+          {mine ? <p>{OWN_PURCHASE}</p> : null}
         </div>
       </div>
       <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={onOpen}
-          className={cn(
-            "ss-press min-h-10 flex-1 cursor-pointer rounded-[10px] px-3 text-sm font-bold",
-            next ? "bg-primary text-primary-foreground" : "border border-border hover:bg-muted",
-          )}
-        >
-          {next ?? "Voir le détail"}
-        </button>
+        {mine ? null : (
+          <button
+            type="button"
+            onClick={onOpen}
+            className={cn(
+              "ss-press min-h-10 flex-1 cursor-pointer rounded-[10px] px-3 text-sm font-bold",
+              next ? "bg-primary text-primary-foreground" : "border border-border hover:bg-muted",
+            )}
+          >
+            {next ?? "Voir le détail"}
+          </button>
+        )}
         {orders[0] ? (
           <Link
             href={`/orders/${orders[0].id}`}
             className="inline-flex min-h-10 items-center rounded-[10px] border border-border px-3 text-sm font-bold no-underline hover:bg-muted"
           >
-            Commande
+            {mine ? "Voir ma commande" : "Commande"}
           </Link>
         ) : null}
       </div>

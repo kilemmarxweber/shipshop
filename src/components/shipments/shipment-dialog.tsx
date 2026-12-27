@@ -13,7 +13,7 @@ import { WeighForm } from "@/components/shipments/weigh-form";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import type { ShipmentDetail } from "@/lib/shipments/client";
-import { SHIPMENT_STATUS_LABEL } from "@/lib/shipments/rules";
+import { OWN_PURCHASE, SHIPMENT_STATUS_LABEL } from "@/lib/shipments/rules";
 import { formatMoney } from "@/lib/utils";
 
 type Panel = "weigh" | "late" | "problem" | "refund" | null;
@@ -109,7 +109,12 @@ export function ShipmentDialog({ id, onClose, onChanged }: { id: string; onClose
           </p>
         ) : null}
 
-        {weighing ? (
+        {current.role === "BUYER" ? (
+          <>
+            <p className="text-sm">{OWN_PURCHASE}</p>
+            {current.orders[0] ? <ShipButton label="Voir ma commande" href={`/orders/${current.orders[0].id}`} /> : null}
+          </>
+        ) : weighing ? (
           <>
             {status === "DECLINED" ? (
               <p className="text-sm">

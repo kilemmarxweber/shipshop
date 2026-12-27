@@ -447,8 +447,9 @@ export async function listShipments(userId: string, input: { shopIds: string[]; 
       take: 100,
     }),
   );
-  // `SHOP` suffit pour une liste : les actions se décident sur le détail.
-  return rows.map((row) => view(row, "SHOP"));
+  // `SHOP` suffit pour une liste : les actions se décident sur le détail. Son
+  // propre achat reste celui d'un client, comme sur le détail : il ne le pèse pas.
+  return rows.map((row) => view(row, row.buyerId === userId ? "BUYER" : "SHOP"));
 }
 
 const PARTNER_SCOPES = {

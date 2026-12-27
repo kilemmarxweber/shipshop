@@ -18,6 +18,10 @@ import type { DeliveryKind, Parcel, TransportMode } from "@/lib/transport/rules"
 
 export type { ShipmentQuoteStatus, ShipmentStatus };
 
+/** Un admin n'est que le client de ses propres achats : il ne pèse pas son colis, il ne fixe pas son prix. */
+export const OWN_PURCHASE =
+  "C’est ton achat : la boutique pèse le colis et fixe le prix du transport. Tu suis tout dans ta commande.";
+
 export const SHIPMENT_STATUS_LABEL: Record<ShipmentStatus, string> = {
   TO_WEIGH: "À peser",
   QUOTED: "Accord du client attendu",
