@@ -15,6 +15,8 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { collectScan } from "@/lib/shipments/collect-run";
 import { normalizeUserLocale } from "@/lib/user-locale";
 import { TRANSFERABLE } from "./mission-actions";
+import { tell } from "@/lib/supervision/notify";
+import { recordAction } from "@/lib/supervision/service";
 import { renderDeliveryMessage } from "./messages";
 import {
   newParcelCode,
@@ -581,8 +583,50 @@ async function takeOver(input: {
       });
     }
   });
+  await recordTransfer(moving.map((row) => ({ orderId: row.order.id, from: row.order.courierId })), courier, userId).catch(
+    (error) => console.error("[supervision] transfer", error),
+  );
   for (const row of moving) void notifyOrderEvent(row.order.id, "COURIER_ASSIGNED").catch(console.error);
   return { step: "confirmed" as const, parcel: summary };
+}
+
+/** Preuve du passage de main : qui, à qui, où et quand. */
+async function recordTransfer(
+  rows: { orderId: string; from: string | null }[],
+  courier: { id: string; name: string },
+  userId: string,
+) {
+  const [to, previous] = await Promise.all([
+    prisma.courier.findUnique({ where: { id: courier.id }, select: { lastLat: true, lastLng: true, companyId: true } }),
+    prisma.courier.findMany({
+      where: { id: { in: rows.flatMap((row) => row.from ?? []) } },
+      select: { id: true, name: true, userId: true },
+    }),
+  ]);
+  for (const row of rows) {
+    const from = previous.find((item) => item.id === row.from);
+    const note = `Colis remis par ${from?.name ?? "l'ancien livreur"} à ${courier.name} (étiquette scannée et confirmée)`;
+    await prisma.deliveryProof.create({
+      data: { orderId: row.orderId, kind: "TRANSFER", note, lat: to?.lastLat, lng: to?.lastLng, createdByUserId: userId },
+    });
+    await recordAction({
+      kind: "TRANSFER",
+      reason: note,
+      actorUserId: userId,
+      orderId: row.orderId,
+      courierId: courier.id,
+      companyId: to?.companyId,
+      details: { from: from?.name ?? null, to: courier.name },
+    });
+  }
+  // L'ancien livreur est déchargé : il doit le savoir.
+  await tell(
+    previous.flatMap((item) => item.userId ?? []),
+    `transfer-done:${rows[0]!.orderId}:${courier.id}`,
+    "Colis repris",
+    `${courier.name} a scanné le colis : vous n'en êtes plus responsable.`,
+    "/courier",
+  );
 }
 
 // ─── Livreur sans l'application ──────────────────────────────────

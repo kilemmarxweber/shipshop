@@ -23,6 +23,7 @@ import { purgeOldLocations } from "../src/lib/delivery/service";
 import { checkPushReceipts, processDueJobs } from "../src/lib/notify/engine";
 import { runRefundDueJob } from "../src/lib/shipdeal-preorder/refund-due-job";
 import { runBoostJob } from "../src/lib/boost/job";
+import { runSupervisionJob } from "../src/lib/supervision/job";
 import { reconcilePendingWithdrawals } from "../src/lib/payments/settle-withdrawal";
 
 const JOB_INTERVAL_MS = 3_000;
@@ -67,6 +68,10 @@ async function tick() {
     if (cession.reminded || cession.expired) console.log("[notify-worker] cession", JSON.stringify(cession));
     const losses = await runLossJob();
     if (losses.replaced || losses.refunded || losses.invoiced) console.log("[notify-worker] losses", JSON.stringify(losses));
+    const supervision = await runSupervisionJob();
+    if (supervision.late || supervision.escalated || supervision.transfers) {
+      console.log("[notify-worker] supervision", JSON.stringify(supervision));
+    }
     const retry = await runCourierRetryJob();
     if (retry.checked) console.log("[notify-worker] courier retry", JSON.stringify(retry));
     const withdrawals = await reconcilePendingWithdrawals();

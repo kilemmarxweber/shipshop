@@ -40,6 +40,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { DeliveryTrackingPanel } from "@/components/delivery-tracking-panel";
 import { ShipmentCard } from "@/components/shipments/shipment-card";
+import { ComplaintBlock } from "@/components/supervision/complaint-block";
 import { OrderReceiptButton } from "@/components/order-receipt-button";
 import { receiptAvailable } from "@/lib/receipt";
 
@@ -523,6 +524,11 @@ function OrderInner() {
         >
           Suivi complet de la commande
         </Link>
+      ) : null}
+      {isBuyer && order.fulfillmentType === "DELIVERY" ? (
+        <div className="mt-4">
+          <ComplaintBlock orderId={order.id} />
+        </div>
       ) : null}
       {shipment ? <ShipmentCard shipment={shipment} onChanged={reloadOrder} /> : null}
 

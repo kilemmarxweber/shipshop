@@ -969,7 +969,13 @@ export function gpsRetentionDays() {
 export async function purgeOldLocations() {
   const before = new Date(Date.now() - gpsRetentionDays() * 24 * 3600_000);
   const result = await withDbRetry(() =>
-    prisma.deliveryLocation.deleteMany({ where: { receivedAt: { lt: before } } }),
+    prisma.deliveryLocation.deleteMany({
+      where: {
+        receivedAt: { lt: before },
+        // Positions d'une commande contestée : gardées tant que la plainte est ouverte.
+        OR: [{ orderId: null }, { order: { complaints: { none: { closedAt: null } } } }],
+      },
+    }),
   );
   return result.count;
 }

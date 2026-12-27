@@ -20,6 +20,7 @@ import {
   SectionTitle,
 } from "@/components/shop-users/ui";
 import { usePeopleAction } from "@/components/shop-users/use-people-action";
+import { PartnerSupervision } from "@/components/supervision/partner-panel";
 import { PartnerParcels } from "@/components/shipments/partner-parcels";
 import { ALL_DAYS, type DayFilter } from "@/lib/day-filter";
 import { partnersApi, plural, type PartnerDetail } from "@/lib/shop-users-client";
@@ -33,6 +34,7 @@ const TABS = [
   { key: "missions", label: "Missions" },
   { key: "couriers", label: "Livreurs" },
   { key: "rates", label: "Tarifs" },
+  { key: "supervision", label: "Suivi" },
   { key: "company", label: "Société" },
 ] as const;
 
@@ -94,6 +96,8 @@ export function PartnerWorkspace({
       {tab === "parcels" ? <PartnerParcels companyId={partner.id} /> : null}
 
       {tab === "missions" ? <MissionsPanel companyId={partner.id} /> : null}
+
+      {tab === "supervision" ? <PartnerSupervision companyId={partner.id} /> : null}
 
       {tab === "couriers" ? (
         <>

@@ -2050,6 +2050,13 @@ model Order {
   collectMissionId String?
   collectMission   DeliveryMission? @relation("OrderCollect", fields: [collectMissionId], references: [id], onDelete: SetNull)
 
+  /// Échéance figée et niveau d'alerte de retard (écrits par la base et la supervision).
+  deliveryDueAt       DateTime?
+  delayAlertLevel     Int                   @default(0)
+  assignmentLog       DeliveryAssignment[]
+  etaLog              DeliveryEtaLog[]
+  complaints          DeliveryComplaint[]
+
   @@index([missionId])
   @@index([collectMissionId])
   @@index([buyerId, createdAt])
@@ -4560,6 +4567,100 @@ model LossClaim {
   @@index([companyId, status])
   @@index([status, dueAt])
   @@map("loss_claim")
+}
+
+model DeliverySupervisionSetting {
+  id                       String   @id @default("default")
+  graceMinutes             Int      @default(60)
+  lateAlertMinutes         Int      @default(15)
+  majorLateMinutes         Int      @default(60)
+  complaintEscalationHours Int      @default(24)
+  transferAlertMinutes     Int      @default(30)
+  updatedAt                DateTime @default(now()) @updatedAt
+
+  @@map("delivery_supervision_setting")
+}
+
+/// Une ligne par livreur et par commande : écrite par un déclencheur de la base.
+model DeliveryAssignment {
+  id          String    @id @default(cuid())
+  orderId     String
+  order       Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  courierId   String
+  courierName String
+  companyId   String?
+  startedAt   DateTime
+  acceptedAt  DateTime?
+  pickedUpAt  DateTime?
+  deliveredAt DateTime?
+  failedAt    DateTime?
+  endedAt     DateTime?
+  endReason   String?
+
+  @@index([orderId])
+  @@index([companyId, startedAt])
+  @@map("delivery_assignment")
+}
+
+model DeliveryEtaLog {
+  id            String    @id @default(cuid())
+  orderId       String
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  etaAt         DateTime
+  previousEtaAt DateTime?
+  courierId     String?
+  reason        String
+  createdAt     DateTime
+
+  @@index([orderId, createdAt])
+  @@map("delivery_eta_log")
+}
+
+model DeliveryComplaint {
+  id           String    @id @default(cuid())
+  orderId      String
+  order        Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  buyerId      String
+  companyId    String?
+  courierId    String?
+  reason       String
+  description  String
+  status       String    @default("NEW")
+  partnerReply String?
+  resolution   String?
+  escalatedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  closedAt     DateTime?
+
+  @@index([orderId])
+  @@index([status, createdAt])
+  @@index([companyId])
+  @@map("delivery_complaint")
+}
+
+model SupervisionAction {
+  id              String    @id @default(cuid())
+  kind            String
+  companyId       String?
+  courierId       String?
+  orderId         String?
+  complaintId     String?
+  incidentId      String?
+  reason          String
+  actorUserId     String?
+  actorName       String
+  details         Json?
+  response        String?
+  respondedAt     DateTime?
+  contest         String?
+  contestedAt     DateTime?
+  contestDecision String?
+  createdAt       DateTime  @default(now())
+
+  @@index([companyId, createdAt])
+  @@index([orderId])
+  @@map("supervision_action")
 }
 
 /// Code PIN à 4 chiffres du portefeuille, distinct du mot de passe de connexion.

@@ -26,6 +26,7 @@ import { enqueueNotificationSafe } from "@/lib/notify/engine";
 import { canTransition, partnerStatus, type PartnerAction } from "@/lib/people/partner-status";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { recordAction } from "@/lib/supervision/service";
 import { logSecurityEvent } from "@/lib/security/security-events";
 import { isPublicUploadPath } from "@/lib/upload-url";
 
@@ -296,6 +297,12 @@ export async function setPartnerStatus(
     return tx.courierCompany.findUniqueOrThrow({ where: { id: companyId } });
   });
   audit(`partner.${input.action}`, actorId, { companyId, reason: input.reason ?? null });
+  await recordAction({
+    kind: input.action === "suspend" ? "SUSPENSION" : input.action === "end" ? "PARTNERSHIP_END" : "REACTIVATION",
+    reason: input.reason ?? "Motif non précisé",
+    actorUserId: actorId,
+    companyId,
+  }).catch((error) => console.error("[supervision] partner", error));
 
   // Responsables et livreurs ayant un compte sont prévenus.
   const [members, couriers] = await Promise.all([
@@ -688,6 +695,17 @@ export async function setCourierSuspension(
     );
   }
   audit(`courier.${action}`, actorId, { courierId, reason });
+  const owner = await withDbRetry(() =>
+    prisma.courier.findUnique({ where: { id: courierId }, select: { companyId: true, name: true } }),
+  );
+  await recordAction({
+    kind: action === "suspend" ? "SUSPENSION" : "REACTIVATION",
+    reason: reason ?? "Motif non précisé",
+    actorUserId: actorId,
+    courierId,
+    companyId: owner?.companyId,
+    details: { courier: owner?.name ?? null },
+  }).catch((error) => console.error("[supervision] courier", error));
   const courier = await withDbRetry(() =>
     prisma.courier.findUnique({ where: { id: courierId }, select: { userId: true } }),
   );

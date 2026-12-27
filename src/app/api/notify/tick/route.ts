@@ -7,6 +7,7 @@ import { purgeOldLocations } from "@/lib/delivery/service";
 import { checkPushReceipts, processDueJobs } from "@/lib/notify/engine";
 import { runRefundDueJob } from "@/lib/shipdeal-preorder/refund-due-job";
 import { runBoostJob } from "@/lib/boost/job";
+import { runSupervisionJob } from "@/lib/supervision/job";
 import { reconcilePendingWithdrawals } from "@/lib/payments/settle-withdrawal";
 
 function authorized(req: Request) {
@@ -44,6 +45,10 @@ export async function POST(req: Request) {
   const losses = await runLossJob().catch((error) => ({
     error: error instanceof Error ? error.message : "losses",
   }));
+  // Supervision : retards, plaintes sans réponse, transferts jamais scannés
+  const supervision = await runSupervisionJob().catch((error) => ({
+    error: error instanceof Error ? error.message : "supervision",
+  }));
   // Commandes payées toujours sans livreur : nouvelle recherche
   const courierRetry = await runCourierRetryJob().catch((error) => ({
     error: error instanceof Error ? error.message : "courier_retry",
@@ -56,5 +61,5 @@ export async function POST(req: Request) {
   const withdrawals = await reconcilePendingWithdrawals().catch((error) => ({
     error: error instanceof Error ? error.message : "withdrawals",
   }));
-  return NextResponse.json({ jobs, receipts, purged, refundsDue, cession, losses, courierRetry, boost, withdrawals });
+  return NextResponse.json({ jobs, receipts, purged, refundsDue, cession, losses, supervision, courierRetry, boost, withdrawals });
 }

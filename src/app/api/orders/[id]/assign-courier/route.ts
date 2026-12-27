@@ -24,11 +24,14 @@ import { notifyCourierRemoved, scheduleNotice } from "@/lib/notify/order-notices
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { hasShipment, SHIPMENT_ORDER_ERROR } from "@/lib/shipments/plan";
+import { recordAction } from "@/lib/supervision/service";
 
 const schema = z.object({
   courierId: z.string().min(1).optional(),
   /** Si true, recalcule la meilleure proposition */
   auto: z.boolean().optional(),
+  /** Motif du changement, gardé dans le journal de supervision. */
+  reason: z.string().trim().max(300).optional(),
 });
 
 export async function GET(
@@ -299,6 +302,23 @@ export async function POST(
         return next;
       }),
     );
+
+    if (order.courierId && order.courierId !== updated.courierId) {
+      await recordAction({
+        kind: "REASSIGNMENT",
+        reason: body.reason || "Motif non précisé",
+        actorUserId: session.user.id,
+        orderId: id,
+        companyId: updated.courier?.companyId ?? order.courier?.companyId,
+        courierId: updated.courierId,
+        details: {
+          from: order.courier?.name ?? null,
+          to: updated.courier?.name ?? null,
+          fromCompanyId: order.courier?.companyId ?? null,
+          notified: ["ancien livreur", "nouveau livreur", "client"],
+        },
+      }).catch((error) => console.error("[supervision] reassign", error));
+    }
 
     // L'ancien livreur ne doit plus se déplacer pour ce colis.
     const previous = order.courierId;
