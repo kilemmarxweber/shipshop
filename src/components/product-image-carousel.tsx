@@ -680,6 +680,57 @@ export function ProductImageCarousel({
     setManualHold(true);
   }
 
+  // Sur le mur, le texte et la carte d'achat sont posés par-dessus les photos :
+  // un glissement gauche-droite parti d'eux les fait défiler aussi.
+  const overlaySwipe = list.length > 1 && !montageSpec;
+  useEffect(() => {
+    const root = rootRef.current;
+    const card = root?.closest<HTMLElement>(".feed-snap-item");
+    if (!root || !card || !overlaySwipe) return;
+    let start: { x: number; y: number; id: number } | null = null;
+    let swiped = false;
+    const down = (event: PointerEvent) => {
+      swiped = false;
+      // Sur la photo elle-même, le carrousel gère déjà le geste.
+      start =
+        event.button === 0 && !root.contains(event.target as Node)
+          ? { x: event.clientX, y: event.clientY, id: event.pointerId }
+          : null;
+    };
+    const up = (event: PointerEvent) => {
+      if (!start || start.id !== event.pointerId) return;
+      const dx = event.clientX - start.x;
+      const dy = event.clientY - start.y;
+      start = null;
+      if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) <= Math.abs(dy)) return;
+      swiped = true;
+      setIndex((current) => (current + (dx < 0 ? 1 : -1) + list.length) % list.length);
+      setManualHold(true);
+    };
+    // Un glissement à la souris n'ouvre ni la boutique ni l'article.
+    const click = (event: Event) => {
+      if (!swiped) return;
+      swiped = false;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    const dragStart = (event: Event) => event.preventDefault();
+    // Le haut-bas reste au navigateur ; le gauche-droite nous arrive.
+    const touchAction = card.style.touchAction;
+    card.style.touchAction = "pan-y";
+    card.addEventListener("pointerdown", down);
+    card.addEventListener("pointerup", up);
+    card.addEventListener("click", click, true);
+    card.addEventListener("dragstart", dragStart);
+    return () => {
+      card.style.touchAction = touchAction;
+      card.removeEventListener("pointerdown", down);
+      card.removeEventListener("pointerup", up);
+      card.removeEventListener("click", click, true);
+      card.removeEventListener("dragstart", dragStart);
+    };
+  }, [overlaySwipe, list.length]);
+
   function onPointerDown(e: React.PointerEvent) {
     if (e.button !== 0) return;
     startRef.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
