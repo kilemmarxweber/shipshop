@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftLevel } from "@/components/back-nav-context";
 import { MediaUploader } from "@/components/media-uploader";
 import { ProductMeasuresFields } from "@/components/product-measures-fields";
 import { PageLoader } from "@/components/page-loader";
@@ -197,6 +198,9 @@ export default function AdminVendorsPage() {
   const { confirm, ConfirmDialog } = useConfirmDialog();
   const { prompt, PromptDialog } = usePromptDialog();
   const [clientBusy, setClientBusy] = useState(false);
+  const closeEditing = useDraftLevel(editing, () => setEditing(null), productBusy);
+  const closeClient = useDraftLevel(editingClient, () => setEditingClient(null), clientBusy);
+  const closeOwner = useDraftLevel(editingVendorOwner, () => setEditingVendorOwner(null), clientBusy);
   const [republishPicker, setRepublishPicker] =
     useState<RepublishPicker | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -1561,7 +1565,7 @@ export default function AdminVendorsPage() {
               <Button
                 variant="secondary"
                 className="flex-1"
-                onClick={() => setEditing(null)}
+                onClick={closeEditing}
               >
                 Annuler
               </Button>
@@ -1683,7 +1687,7 @@ export default function AdminVendorsPage() {
               <Button
                 variant="secondary"
                 className="flex-1"
-                onClick={() => setEditingVendorOwner(null)}
+                onClick={closeOwner}
               >
                 Annuler
               </Button>
@@ -1796,7 +1800,7 @@ export default function AdminVendorsPage() {
               <Button
                 variant="secondary"
                 className="flex-1"
-                onClick={() => setEditingClient(null)}
+                onClick={closeClient}
               >
                 Annuler
               </Button>

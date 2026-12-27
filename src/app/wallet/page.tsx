@@ -1,7 +1,7 @@
 "use client";
 
 import { minCashMoveCents, minCashMoveLabel } from "@/lib/platform-fee-math";
-import { usePageBack } from "@/components/back-nav-context";
+import { useLeaveGuard, usePageBack } from "@/components/back-nav-context";
 import { CurrencyPicker } from "@/components/currency-picker";
 import { useI18n, type MessagePath } from "@/components/i18n-provider";
 import { PageLoader } from "@/components/page-loader";
@@ -157,6 +157,8 @@ function PersonalWallet({ withdrawOnly = false }: { withdrawOnly?: boolean }) {
   const [paymentUrl, setPaymentUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [savingContacts, setSavingContacts] = useState(false);
+  // Recharge, transfert ou retrait en cours : la page ne se quitte pas.
+  useLeaveGuard({ busy: loading || withdrawing });
   const [checking, setChecking] = useState(false);
 
   const payIntent = useMemo(

@@ -1,6 +1,7 @@
 "use client";
 
 import { askConfirm } from "@/lib/confirm";
+import { useLeaveGuard } from "@/components/back-nav-context";
 import { mediaCoverUrl } from "@/lib/media";
 
 import { variantLabel } from "@/lib/cart-variant";
@@ -70,6 +71,7 @@ export default function CartPage() {
   const [loading, setLoading] = useState(true);
   const loadedFor = useRef("");
   const [busy, setBusy] = useState(false);
+  useLeaveGuard({ busy });
   // La page reste en mémoire après la navigation : le bouton redevient actif au retour.
   useEffect(() => () => setBusy(false), []);
   const [showTopUp, setShowTopUp] = useState(false);

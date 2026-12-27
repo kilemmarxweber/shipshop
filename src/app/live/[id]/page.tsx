@@ -1,6 +1,7 @@
 "use client";
 
-import { usePageBack } from "@/components/back-nav-context";
+import { useBackLevel, usePageBack } from "@/components/back-nav-context";
+import { askConfirm } from "@/lib/confirm";
 import {
   BuyProductSheet,
   type BuyProductTarget,
@@ -193,7 +194,6 @@ export default function LiveRoomPage({
   const router = useRouter();
   const { data: session } = authClient.useSession();
   const partner = usePartnerAccount();
-  usePageBack({ fallbackHref: "/live" });
   const [live, setLive] = useState<LiveDetail | null>(null);
   const [chat, setChat] = useState("");
   const [busy, setBusy] = useState(false);
@@ -226,8 +226,10 @@ export default function LiveRoomPage({
   const [backdropPickerOpen, setBackdropPickerOpen] = useState(false);
   const [filterPickerOpen, setFilterPickerOpen] = useState(false);
   const [layoutPickerOpen, setLayoutPickerOpen] = useState(false);
+  useBackLevel(layoutPickerOpen, () => setLayoutPickerOpen(false));
   const [giftOpen, setGiftOpen] = useState(false);
   const [viewersOpen, setViewersOpen] = useState(false);
+  useBackLevel(viewersOpen, () => setViewersOpen(false));
   const [presenceViewers, setPresenceViewers] = useState<
     NonNullable<LiveDetail["viewers"]>
   >([]);
@@ -304,6 +306,23 @@ export default function LiveRoomPage({
     session?.user?.id && live?.user?.id === session.user.id,
   );
   isHostRef.current = isHost;
+  // Retour : le vendeur arrête son live, comme avec « STOP », mais on demande
+  // d'abord ; un spectateur quitte simplement la page.
+  const hosting = isHost && live?.status !== "ENDED";
+  usePageBack({
+    onBack: hosting
+      ? () =>
+          void askConfirm({
+            title: "Arrêter le live ?",
+            description: "Les spectateurs seront déconnectés.",
+            confirmLabel: "Arrêter le live",
+            cancelLabel: "Continuer",
+          }).then((ok) => {
+            if (ok) void send("end");
+          })
+      : undefined,
+    fallbackHref: "/live",
+  });
 
   // Viewer : la liste s'ouvre quand le vendeur montre la sienne et se ferme
   // avec elle seulement s'il la suivait. Il peut aussi l'ouvrir (sac), la

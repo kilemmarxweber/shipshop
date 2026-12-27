@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackLevel } from "@/components/back-nav-context";
 import { Input } from "@/components/ui/input";
 import { fetchJson } from "@/lib/fetch-json";
 import { cn, formatMoney } from "@/lib/utils";
@@ -64,6 +65,7 @@ export function LiveProductPicker({
   onFollowChange,
 }: Props) {
   const [q, setQ] = useState("");
+  useBackLevel(open, onClose);
   const [category, setCategory] = useState("");
   const [products, setProducts] = useState<LiveCatalogProduct[]>(seed ?? []);
   const [categories, setCategories] = useState<string[]>([]);

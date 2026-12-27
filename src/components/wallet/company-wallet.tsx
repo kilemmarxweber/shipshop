@@ -5,6 +5,7 @@
  * courses, résultats de chaque livreur et mouvements. Le responsable
  * principal retire vers Mobile Money ; un gestionnaire consulte.
  */
+import { useBackLevel } from "@/components/back-nav-context";
 import { DateFilter } from "@/components/deliveries/date-filter";
 import { formatDayTime } from "@/components/deliveries/delivery-list";
 import { WorkTabs } from "@/components/deliveries/tabs";
@@ -516,6 +517,7 @@ function WithdrawSheet({
   const [provider, setProvider] = useState<RailProvider>("MPESA");
   const [phone, setPhone] = useState(wallet.phone ?? "");
   const [busy, setBusy] = useState(false);
+  useBackLevel(true, onClose, { busy });
 
   const available = options.find((row) => row.currency === currency)?.cents ?? 0;
   const value = Number.parseFloat(amount.replace(/\s/g, "").replace(",", "."));

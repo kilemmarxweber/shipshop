@@ -1,5 +1,6 @@
 "use client";
 
+import { useLeaveGuard } from "@/components/back-nav-context";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -81,6 +82,10 @@ export default function OnboardingPage() {
   const [socials, setSocials] = useState<ShopSocialDraft>(EMPTY_SOCIAL_DRAFT);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  useLeaveGuard({
+    dirty: Boolean(shopName.trim() || logoUrl || description.trim() || location.cityId),
+    busy: loading,
+  });
 
   const { work, loading: workLoading } = useWorkAccount();
   const noShop = noShopReason(work);

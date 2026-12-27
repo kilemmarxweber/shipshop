@@ -1,5 +1,6 @@
 "use client";
 
+import { useLeaveGuard } from "@/components/back-nav-context";
 import { useI18n } from "@/components/i18n-provider";
 import { PhoneField } from "@/components/phone-field";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ export function WalletInlineTopUp({
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [ussdHint, setUssdHint] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  useLeaveGuard({ busy: loading });
 
   useEffect(() => {
     fetchJson<{

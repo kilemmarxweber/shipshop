@@ -1697,3 +1697,40 @@ html[data-tabbar-open] .feed-actions-rail.feed-rail-app {
 .app-main.app-main-feed .feed-wanted-scroll {
   padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
 }
+
+/* Retour par geste (`SwipeBack`) : pastille au bord gauche, page qui revient. */
+.swipe-back-pill {
+  position: fixed;
+  top: 50%;
+  left: 0;
+  z-index: 2000;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 0 0 1px var(--border), 0 8px 24px rgb(0 0 0 / 0.28);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(-46px, -50%, 0) scale(0.8);
+}
+.swipe-back-pill[data-ready="1"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+@keyframes ss-swipe-back-in {
+  from { transform: translate3d(-24px, 0, 0); opacity: 0.6; }
+  to { transform: none; opacity: 1; }
+}
+.swipe-back-in { animation: ss-swipe-back-in 220ms var(--ss-ease-out) both; }
+
+/*
+ * Pavé tactile : glisser à deux doigts revient en arrière, comme dans les autres
+ * sites. Au doigt, `SwipeBack` s'en charge : celui du navigateur reste coupé.
+ */
+@media (hover: hover) and (pointer: fine) {
+  html { overscroll-behavior-x: auto; }
+  .overflow-x-auto { overscroll-behavior-x: contain; }
+}

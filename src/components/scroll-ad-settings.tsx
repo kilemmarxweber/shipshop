@@ -1,5 +1,6 @@
 "use client";
 
+import { useChanged, useLeaveGuard } from "@/components/back-nav-context";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Clapperboard, ImageIcon, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -75,6 +76,9 @@ export function ScrollAdSettings() {
   ]);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [saves, setSaves] = useState(0);
+  const changed = useChanged([delay, startsAt, endsAt, videos], `${loaded}:${saves}`);
+  useLeaveGuard({ dirty: loaded && changed, busy });
 
   async function load() {
     const { res, data } = await fetchJson<Payload>("/api/admin/content-source");
@@ -122,7 +126,9 @@ export function ScrollAdSettings() {
       scrollAdEndsAt: fromLocalInput(endsAt),
       scrollAdVideos: videos,
     });
-    if (ok) toast.success("Flash pub enregistré");
+    if (!ok) return;
+    setSaves((count) => count + 1);
+    toast.success("Flash pub enregistré");
   }
 
   async function onPick(file: File | undefined) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackLevel } from "@/components/back-nav-context";
 import { useRef, useState } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -33,6 +34,7 @@ export function LiveBackdropPicker({
   onApply,
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
+  useBackLevel(open, onClose, { busy });
   const [uploading, setUploading] = useState(false);
   if (!open) return null;
 

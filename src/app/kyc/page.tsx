@@ -1,6 +1,6 @@
 "use client";
 
-import { usePageBack } from "@/components/back-nav-context";
+import { useLeaveGuard, usePageBack } from "@/components/back-nav-context";
 import { KycCamera } from "@/components/kyc-camera";
 import { PageLoader } from "@/components/page-loader";
 import { PhoneField } from "@/components/phone-field";
@@ -42,7 +42,6 @@ const IMAGE_TYPES = new Set([
 
 export default function KycPage() {
   const { data: session } = authClient.useSession();
-  usePageBack({ fallbackHref: "/profile" });
   const [kyc, setKyc] = useState<Kyc | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
@@ -56,6 +55,22 @@ export default function KycPage() {
   const [idFrontUrl, setIdFrontUrl] = useState<string | null>(null);
   const [idBackUrl, setIdBackUrl] = useState<string | null>(null);
   const [selfieUrl, setSelfieUrl] = useState<string | null>(null);
+  /** Venu de l'étape 1 à l'instant : Retour y ramène au lieu de quitter. */
+  const [advanced, setAdvanced] = useState(false);
+  usePageBack({
+    onBack: step === 2 && advanced ? () => setStep(1) : undefined,
+    fallbackHref: "/profile",
+  });
+  useLeaveGuard({
+    // Les photos sont enregistrées dès l'envoi ; l'identité, avec « Continuer ».
+    dirty:
+      loaded &&
+      step === 1 &&
+      (legalName !== (kyc?.legalName ?? "") ||
+        phone !== (kyc?.phone ?? "") ||
+        idNumber !== (kyc?.idNumber ?? "")),
+    busy,
+  });
 
   function apply(next: Kyc | null) {
     setKyc(next);
@@ -125,6 +140,7 @@ export default function KycPage() {
       return;
     }
     apply(data.kyc);
+    setAdvanced(true);
     setStep(2);
   }
 

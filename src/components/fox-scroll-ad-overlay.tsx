@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackLevel } from "@/components/back-nav-context";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
@@ -24,6 +25,10 @@ function AdPlayer({ src, onFinished }: { src: string; onFinished: () => void }) 
     Math.ceil((1 - progress) * (video ? 0 : SCROLL_AD_IMAGE_SECONDS)),
   );
   const canClose = progress >= CLOSE_AFTER;
+  // Retour ferme la publicité dès que la croix est là, sans quitter la page.
+  useBackLevel(true, () => {
+    if (canClose) finish();
+  });
 
   useEffect(() => {
     holdFeedAudio(true);

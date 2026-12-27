@@ -1,6 +1,7 @@
 "use client";
 
 /** Étape 1 de « Publier un article » : studio plein écran, comme `ArticleStudio` dans l'app. */
+import { useBackLevel } from "@/components/back-nav-context";
 import {
   Camera,
   ChevronDown,
@@ -70,6 +71,7 @@ export function PublishStudio({
   const [selected, setSelected] = useState(0);
   const [muted, setMuted] = useState(true);
   const [managing, setManaging] = useState(false);
+  useBackLevel(managing, () => setManaging(false));
   const shop = shops.find((item) => item.id === shopId) ?? shops[0];
   const current = images[Math.min(selected, images.length - 1)];
   const video = current ? isVideoUrl(current) : false;

@@ -23,7 +23,7 @@ import { askConfirm } from "@/lib/confirm";
 import { fetchJson } from "@/lib/fetch-json";
 import { WANTED_BATCH_MAX } from "@/lib/wanted";
 import { useI18n } from "@/components/i18n-provider";
-import { usePageBack } from "@/components/back-nav-context";
+import { useLeaveGuard, usePageBack } from "@/components/back-nav-context";
 import {
   MediaUploader,
   type MediaUploaderHandle,
@@ -80,7 +80,14 @@ export default function NewWantedPage() {
   const [mediaBusy, setMediaBusy] = useState(false);
   const uploader = useRef<MediaUploaderHandle>(null);
 
-  usePageBack({ fallbackHref: "/publish" });
+  usePageBack({
+    onBack: step > 0 ? () => setStep((value) => value - 1) : undefined,
+    fallbackHref: "/publish",
+  });
+  useLeaveGuard({
+    dirty: products.some((p) => p.title.trim() || p.description.trim() || p.budget || p.images.length),
+    busy: loading,
+  });
 
   function patch(key: string, next: Partial<ProductDraft>) {
     setProducts((prev) =>

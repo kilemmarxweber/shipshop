@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackLevel } from "@/components/back-nav-context";
 import { Button } from "@/components/ui/button";
 import {
   LIVE_VIDEO_FILTERS,
@@ -26,6 +27,7 @@ export function LiveVideoFilterPicker({
   onApply,
 }: Props) {
   const scrollerRef = useRef<HTMLDivElement>(null);
+  useBackLevel(open, onClose, { busy });
   if (!open) return null;
   const active = current?.trim() || "natural";
 

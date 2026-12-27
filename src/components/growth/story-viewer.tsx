@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackLevel } from "@/components/back-nav-context";
 import { ArrowRight, ChevronLeft, Megaphone, Pause, PlayCircle, Play, Plus, Trash2, Volume2, VolumeX } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
@@ -106,6 +107,7 @@ function StoryPlayer({
 }) {
   const { t } = useI18n();
   const router = useRouter();
+  useBackLevel(true, onClose);
   const [{ index: rawIndex, cycle }, setPos] = useState({ index: startIndex, cycle: 0 });
   // Une story retirée raccourcit la liste : rester dans les bornes.
   const index = Math.min(rawIndex, Math.max(0, stories.length - 1));

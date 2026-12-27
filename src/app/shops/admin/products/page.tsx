@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftLevel } from "@/components/back-nav-context";
 import { MediaUploader } from "@/components/media-uploader";
 import { ProductMeasuresFields } from "@/components/product-measures-fields";
 import { PageLoader } from "@/components/page-loader";
@@ -60,6 +61,7 @@ function AdminProductsInner() {
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<Product | null>(null);
   const [busy, setBusy] = useState(false);
+  const closeEditing = useDraftLevel(editing, () => setEditing(null), busy);
   const [loading, setLoading] = useState(true);
   const loadedFor = useRef("");
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -535,7 +537,7 @@ function AdminProductsInner() {
               <Button
                 variant="secondary"
                 className="flex-1"
-                onClick={() => setEditing(null)}
+                onClick={closeEditing}
               >
                 Annuler
               </Button>

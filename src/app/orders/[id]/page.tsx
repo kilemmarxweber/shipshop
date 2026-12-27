@@ -31,7 +31,7 @@ import {
   ORDER_UPDATED_EVENT,
   ORDER_UPDATED_STORAGE_KEY,
 } from "@/lib/order-events";
-import { usePageBack } from "@/components/back-nav-context";
+import { useLeaveGuard, usePageBack } from "@/components/back-nav-context";
 import { useI18n } from "@/components/i18n-provider";
 import { LossCard } from "@/components/loss-card";
 import { PageLoader } from "@/components/page-loader";
@@ -177,6 +177,7 @@ function OrderInner() {
   const [showIssue, setShowIssue] = useState(false);
 
   usePageBack({ fallbackHref: "/orders" });
+  useLeaveGuard({ busy });
 
   async function load() {
     const { res, data } = await fetchJson<{

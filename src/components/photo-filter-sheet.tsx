@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackLevel } from "@/components/back-nav-context";
 import { Loader2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -68,6 +69,7 @@ export function PhotoFilterSheet({
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [showOriginal, setShowOriginal] = useState(false);
+  useBackLevel(url !== null, onClose, { busy });
 
   useEffect(() => {
     if (!url) return;

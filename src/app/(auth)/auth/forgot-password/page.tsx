@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageBack } from "@/components/back-nav-context";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -36,6 +37,7 @@ export default function ForgotPasswordPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [step, setStep] = useState<"request" | "confirm">("request");
+  usePageBack({ onBack: step === "confirm" ? () => setStep("request") : undefined });
   const [busy, setBusy] = useState(false);
   const [wait, setWait] = useState(0);
 

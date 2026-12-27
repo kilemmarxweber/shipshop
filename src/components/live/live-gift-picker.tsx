@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackLevel } from "@/components/back-nav-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn, formatMoney } from "@/lib/utils";
@@ -35,6 +36,7 @@ export function LiveGiftPicker({
   onClose: () => void;
   onSend: (amountCents: number) => void;
 }) {
+  useBackLevel(open, onClose);
   if (!open) return null;
   return (
     <>

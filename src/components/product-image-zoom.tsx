@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackLevel } from "@/components/back-nav-context";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Search, X } from "lucide-react";
@@ -234,6 +235,7 @@ export function ProductImageZoom({
   const stills = useMemo(() => zoomablePhotoUrls(images), [images]);
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);
+  useBackLevel(open, () => setOpen(false));
   const src = stills[Math.min(index, Math.max(0, stills.length - 1))] ?? null;
 
   useEffect(() => {

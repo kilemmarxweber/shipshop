@@ -6,6 +6,7 @@
  * demande d'annulation.
  */
 import { askConfirm } from "@/lib/confirm";
+import { useLeaveGuard } from "@/components/back-nav-context";
 import type { PinContext } from "@/lib/wallet-pin/prompt";
 import {
   EMPTY_ADDRESS,
@@ -70,6 +71,7 @@ export function PreorderBuyerPanel<T extends BuyerPreorderDeal>({
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
+  useLeaveGuard({ busy: busy !== null });
   const [mode, setMode] = useState<"PICKUP" | "DELIVERY">("PICKUP");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState<AddressState>(EMPTY_ADDRESS);

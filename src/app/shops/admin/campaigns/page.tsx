@@ -28,7 +28,7 @@ import { PartnerStoryFrame } from "@/components/growth/partner-story-frame";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageLoader } from "@/components/page-loader";
-import { usePageBack } from "@/components/back-nav-context";
+import { useLeaveGuard, usePageBack } from "@/components/back-nav-context";
 
 type Pack = {
   objective: "DISCOVERY" | "ENGAGEMENT" | "CONVERSION";
@@ -183,6 +183,7 @@ export default function CampaignsAdminPage() {
     useState<Pack["objective"]>("DISCOVERY");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  useLeaveGuard({ dirty: Boolean(title.trim() || body.trim() || mediaUrl), busy: busy || uploading });
 
   async function load() {
     const { res, data } = await fetchJson<{
