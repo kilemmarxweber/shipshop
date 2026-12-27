@@ -1,6 +1,7 @@
 "use client";
 
 import { PageLoader } from "@/components/page-loader";
+import { UnblockPanel } from "@/components/security/unblock-panel";
 import { Button } from "@/components/ui/button";
 import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { authClient } from "@/lib/auth-client";
@@ -8,7 +9,7 @@ import { fetchJson } from "@/lib/fetch-json";
 import { cn } from "@/lib/utils";
 import { Shield, ShieldAlert } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 type Summary = {
@@ -66,6 +67,7 @@ export default function AdminSecurityPage() {
   const [restrictions, setRestrictions] = useState<Restriction[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
+  const loadedFor = useRef("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [form, setForm] = useState({
     scope: "USER" as "USER" | "SESSION" | "IP",
@@ -102,12 +104,17 @@ export default function AdminSecurityPage() {
   useEffect(() => {
     if (!session?.user?.id) return;
     let cancelled = false;
+    const key = session.user.id;
     const run = async () => {
-      setLoading(true);
+      // Retour sur la page : le contenu est déjà là, on le rafraîchit sans l'effacer.
+      if (loadedFor.current !== key) setLoading(true);
       try {
         await load();
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          loadedFor.current = key;
+          setLoading(false);
+        }
       }
     };
     void run();
@@ -320,6 +327,8 @@ export default function AdminSecurityPage() {
           ))}
         </ul>
       )}
+
+      <UnblockPanel />
 
       <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
         {[
