@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useCities } from "@/components/city-select";
-import { SearchSelect } from "@/components/search-select";
+import { KinshasaAddressForm, type AddressState } from "@/components/kinshasa-address-form";
+import { PhoneField } from "@/components/phone-field";
+import { isValidContactPhone } from "@/lib/phone";
 import { Shell, useSubmit, type DialogProps } from "./dialogs";
-import { cityOptions, controlClass, Field, type Company, type DestinationPartner } from "./shared";
+import { controlClass, Field, type Company, type DestinationPartner } from "./shared";
 
 /** Ce que le partenaire peut faire dans sa ville, ou ce qui lui manque. */
 export function PartnerState({ partner }: { partner: DestinationPartner }) {
@@ -34,42 +35,76 @@ function parsePosition(text: string) {
   return match ? { lat: Number(match[1]), lng: Number(match[2]) } : null;
 }
 
+const positionText = (lat?: number | null, lng?: number | null) =>
+  lat != null && lng != null ? `${lat.toFixed(6)}, ${lng.toFixed(6)}` : "";
+
 export function PartnerDialog({
   partner,
   companies,
   ...dialog
 }: DialogProps & { partner: DestinationPartner | null; companies: Company[] }) {
   const { busy, error, submit } = useSubmit(dialog);
-  const { cities, countries } = useCities();
   const [companyId, setCompanyId] = useState(partner?.companyId ?? "");
-  const [cityId, setCityId] = useState<string | null>(partner?.city.id ?? null);
-  const [address, setAddress] = useState(partner?.address ?? "");
+  const [place, setPlace] = useState<AddressState>(() => ({
+    cityId: partner?.city.id ?? null,
+    city: partner?.city.name ?? "",
+    commune: partner?.commune ?? "",
+    quartier: partner?.quartier ?? "",
+    avenue: partner?.avenue ?? "",
+    parcelle: partner?.parcelle ?? "",
+    lat: partner?.lat ?? null,
+    lng: partner?.lng ?? null,
+  }));
   const [phone, setPhone] = useState(partner?.phone ?? "");
-  const [position, setPosition] = useState(partner?.lat != null ? `${partner.lat}, ${partner.lng}` : "");
+  const [position, setPosition] = useState(() => positionText(partner?.lat, partner?.lng));
   const [problem, setProblem] = useState<string | null>(null);
+  const company = companies.find((row) => row.id === companyId);
 
   function pickCompany(id: string) {
     setCompanyId(id);
-    const company = companies.find((row) => row.id === id);
-    if (!address) setAddress(company?.address ?? "");
-    if (!phone) setPhone(company?.phone ?? "");
+    if (!phone) setPhone(companies.find((row) => row.id === id)?.phone ?? "");
+  }
+
+  function changePlace(next: AddressState) {
+    setPlace(next);
+    // La position suit le GPS et la carte ; changer de ville l'efface.
+    if (next.lat !== place.lat || next.lng !== place.lng) setPosition(positionText(next.lat, next.lng));
+  }
+
+  function typePosition(text: string) {
+    setPosition(text);
+    const at = parsePosition(text);
+    if (at) setPlace((now) => ({ ...now, ...at }));
   }
 
   function onSubmit() {
     const at = parsePosition(position);
+    const detail = {
+      commune: place.commune.trim(),
+      quartier: place.quartier.trim(),
+      avenue: place.avenue.trim(),
+      parcelle: place.parcelle.trim(),
+    };
+    // Ancien point de retrait en texte libre : on peut le garder tel quel.
+    const needsCommune = !partner || Boolean(partner.commune) || Object.values(detail).some(Boolean);
+    const newPhone = phone && phone !== (partner?.phone ?? "");
     const refused = !companyId
       ? "Choisissez la société."
-      : !cityId
+      : !place.cityId
         ? "Choisissez la ville."
-        : !at
-          ? "Position non reconnue : écrivez la latitude puis la longitude, par exemple -11.66, 27.48."
-          : null;
+        : needsCommune && !detail.commune
+          ? "Indiquez la commune."
+          : newPhone && !isValidContactPhone(phone)
+            ? "Numéro de téléphone incomplet."
+            : !at
+              ? "Position non reconnue : écrivez la latitude puis la longitude, par exemple -11.66, 27.48."
+              : null;
     setProblem(refused);
     if (refused || !at) return;
-    const values = { address, phone: phone.trim() || null, ...at };
+    const values = { ...detail, phone: phone || null, ...at };
     void (partner
       ? submit("PATCH", { type: "partner", id: partner.id, ...values }, "Partenaire modifié")
-      : submit("POST", { type: "partner", companyId, cityId, ...values }, "Partenaire ajouté"));
+      : submit("POST", { type: "partner", companyId, cityId: place.cityId, ...values }, "Partenaire ajouté"));
   }
 
   return (
@@ -83,63 +118,49 @@ export function PartnerDialog({
       onSubmit={onSubmit}
     >
       {partner ? null : (
-        <>
-          <Field
-            label="Société"
-            hint={companies.length === 0 ? "Aucune société active : créez-la d’abord dans « Partenaires »." : undefined}
-          >
-            <select className={controlClass} value={companyId} onChange={(e) => pickCompany(e.target.value)}>
-              <option value="">Choisir une société</option>
-              {companies.map((company) => (
-                <option key={company.id} value={company.id}>
-                  {company.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <div className="space-y-1">
-            <label htmlFor="partner-city" className="text-xs font-semibold">
-              Ville d’arrivée
-            </label>
-            <SearchSelect
-              id="partner-city"
-              options={cityOptions(cities, countries)}
-              value={cityId}
-              onChange={setCityId}
-              placeholder="Chercher une ville"
-              empty="Ville absente : ajoutez-la dans l’onglet « Villes »."
-            />
-          </div>
-        </>
+        <Field
+          label="Société"
+          hint={
+            companies.length === 0
+              ? "Aucune société active : créez-la d’abord dans « Partenaires »."
+              : company?.address
+                ? `Adresse de la société : ${company.address}`
+                : undefined
+          }
+        >
+          <select className={controlClass} value={companyId} onChange={(e) => pickCompany(e.target.value)}>
+            <option value="">Choisir une société</option>
+            {companies.map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.name}
+              </option>
+            ))}
+          </select>
+        </Field>
       )}
-      <Field label="Adresse du point de retrait" hint="Le client la voit pour venir chercher son colis.">
-        <input
-          className={controlClass}
-          required
-          minLength={5}
-          maxLength={200}
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-        />
-      </Field>
-      <Field label="Téléphone (facultatif)" hint="Vide : celui de la société.">
-        <input
-          type="tel"
-          className={controlClass}
-          maxLength={30}
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-        />
-      </Field>
+      <p className="text-xs font-semibold">Point de retrait : le client y vient, les livreurs en partent.</p>
+      {partner && !partner.commune ? (
+        <p className="rounded-lg bg-surface-2 px-3 py-2.5 text-sm">
+          Adresse actuelle : {partner.address}. Indiquez la commune pour la remplacer par une adresse détaillée.
+        </p>
+      ) : null}
+      <KinshasaAddressForm value={place} onChange={changePlace} keepCity cityLocked={Boolean(partner)} />
+      <PhoneField
+        id="partner-phone"
+        label="Téléphone du point de retrait (vide : celui de la société)"
+        required={false}
+        value={phone}
+        onChange={setPhone}
+      />
       <Field
         label="Position (facultatif)"
-        hint="Latitude, longitude. Sert au prix et au trajet des livraisons ; vide : centre de la ville."
+        hint="Remplie par le GPS ou la carte. Sert au prix et au trajet des livraisons ; vide : centre de la ville."
       >
         <input
           className={controlClass}
           placeholder="-11.66, 27.48"
           value={position}
-          onChange={(e) => setPosition(e.target.value)}
+          onChange={(e) => typePosition(e.target.value)}
         />
       </Field>
     </Shell>

@@ -1,10 +1,10 @@
 /** Règles du transport entre villes : type de livraison, moyens, coût. Fonctions pures. */
 
-export const TRANSPORT_MODES = ["BUS", "VEHICLE", "PLANE"] as const;
+export const TRANSPORT_MODES = ["BUS", "VEHICLE", "MOTO", "PLANE"] as const;
 export type TransportMode = (typeof TRANSPORT_MODES)[number];
 export type DeliveryKind = "LOCAL" | "REGIONAL" | "INTERCITY" | "INTERNATIONAL";
 
-export const MODE_LABEL: Record<TransportMode, string> = { BUS: "Bus", VEHICLE: "Véhicule", PLANE: "Avion" };
+export const MODE_LABEL: Record<TransportMode, string> = { BUS: "Bus", VEHICLE: "Véhicule", MOTO: "Moto", PLANE: "Avion" };
 export const KIND_LABEL: Record<DeliveryKind, string> = {
   LOCAL: "Locale",
   REGIONAL: "Régionale",
@@ -77,10 +77,10 @@ export const periodsOverlap = (a: Period, b: Period) =>
 
 /** Moyen proposé en premier : véhicule en région, avion pour les longues distances. */
 const PREFERRED: Record<DeliveryKind, readonly TransportMode[]> = {
-  LOCAL: ["VEHICLE", "BUS", "PLANE"],
-  REGIONAL: ["VEHICLE", "BUS", "PLANE"],
-  INTERCITY: ["PLANE", "BUS", "VEHICLE"],
-  INTERNATIONAL: ["PLANE", "BUS", "VEHICLE"],
+  LOCAL: ["VEHICLE", "MOTO", "BUS", "PLANE"],
+  REGIONAL: ["VEHICLE", "MOTO", "BUS", "PLANE"],
+  INTERCITY: ["PLANE", "BUS", "VEHICLE", "MOTO"],
+  INTERNATIONAL: ["PLANE", "BUS", "VEHICLE", "MOTO"],
 };
 
 /** Tarifs valables ce jour-là, avec leur coût, le moyen conseillé en premier. Sans poids : coût inconnu. */

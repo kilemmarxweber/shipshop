@@ -322,9 +322,9 @@ const TEXTS: Record<UserLocale, Record<Key, Text>> = {
 };
 
 const MODES: Record<UserLocale, Record<TransportMode, string>> = {
-  fr: { BUS: "bus", VEHICLE: "véhicule", PLANE: "avion" },
-  en: { BUS: "bus", VEHICLE: "vehicle", PLANE: "plane" },
-  pt: { BUS: "autocarro", VEHICLE: "veículo", PLANE: "avião" },
+  fr: { BUS: "bus", VEHICLE: "véhicule", MOTO: "moto", PLANE: "avion" },
+  en: { BUS: "bus", VEHICLE: "vehicle", MOTO: "motorbike", PLANE: "plane" },
+  pt: { BUS: "autocarro", VEHICLE: "veículo", MOTO: "mota", PLANE: "avião" },
 };
 
 type Vars = {

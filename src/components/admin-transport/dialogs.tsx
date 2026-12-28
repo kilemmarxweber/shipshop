@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { useCities } from "@/components/city-select";
+import { PhoneField } from "@/components/phone-field";
 import { SearchSelect } from "@/components/search-select";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { APP_CURRENCIES } from "@/lib/money";
+import { isValidContactPhone } from "@/lib/phone";
 import { MODE_LABEL, TRANSPORT_MODES, type TransportMode } from "@/lib/transport/rules";
 import {
   amountText,
@@ -106,9 +108,10 @@ export function RateDialog({
   const [form, setForm] = useState(() => {
     const mode = rate?.mode ?? TRANSPORT_MODES.find((m) => !route.rates.some((r) => r.mode === m)) ?? "BUS";
     return {
-      mode,
+      /** Tarif existant : un seul moyen. Nouveau : un ou plusieurs. */
+      modes: [mode] as TransportMode[],
       providerId: rate?.providerId ?? "",
-      price: rate ? amountText(rate.pricePerKgCents) : suggested(mode),
+      prices: (rate ? { [mode]: amountText(rate.pricePerKgCents) } : {}) as Partial<Record<TransportMode, string>>,
       currency: rate?.currency ?? general(mode)?.currency ?? "USD",
       min: amountText(rate?.minCents),
       minDays: rate?.minDays?.toString() ?? "",
@@ -120,24 +123,33 @@ export function RateDialog({
     };
   });
   const set = (patch: Partial<typeof form>) => setForm((now) => ({ ...now, ...patch }));
-  const usable = providers.filter((p) => p.modes.includes(form.mode) && (p.isActive || p.id === rate?.providerId));
+  const usable = providers.filter(
+    (p) => form.modes.every((mode) => p.modes.includes(mode)) && (p.isActive || p.id === rate?.providerId),
+  );
   const international = route.kind === "INTERNATIONAL";
+  const priceOf = (mode: TransportMode) => form.prices[mode] ?? suggested(mode);
 
   function pickMode(mode: TransportMode) {
-    const keeps = providers.some((p) => p.id === form.providerId && p.modes.includes(mode));
+    const modes = rate
+      ? [mode]
+      : TRANSPORT_MODES.filter((m) => (m === mode) !== form.modes.includes(m));
+    if (modes.length === 0) return;
+    const keeps = providers.some((p) => p.id === form.providerId && modes.every((m) => p.modes.includes(m)));
     set({
-      mode,
+      modes,
       providerId: keeps ? form.providerId : "",
-      // Nouveau moyen : le prix et la devise proposés suivent le moyen choisi.
-      ...(rate ? {} : { price: suggested(mode), currency: general(mode)?.currency ?? "USD" }),
+      // Tarif existant : son prix suit le changement de moyen. Nouveau : la devise suit le premier moyen.
+      ...(rate
+        ? { prices: { [mode]: priceOf(form.modes[0]!) } }
+        : modes[0] !== form.modes[0]
+          ? { currency: general(modes[0]!)?.currency ?? "USD" }
+          : {}),
     });
   }
 
   function onSubmit() {
-    const values = {
-      mode: form.mode,
+    const terms = {
       providerId: form.providerId || null,
-      pricePerKgCents: parseAmount(form.price),
       currency: form.currency,
       minCents: parseAmount(form.min) ?? 0,
       minDays: number(form.minDays),
@@ -147,9 +159,12 @@ export function RateDialog({
       volumetricDivisor: number(form.divisor),
       customsCents: international ? parseAmount(form.customs) : null,
     };
+    const values = form.modes.map((mode) => ({ ...terms, mode, pricePerKgCents: parseAmount(priceOf(mode)) }));
     void (rate
-      ? submit("PATCH", { type: "rate", id: rate.id, rate: values }, "Tarif modifié")
-      : submit("POST", { type: "rate", routeId: route.id, rate: values }, "Moyen de transport ajouté"));
+      ? submit("PATCH", { type: "rate", id: rate.id, rate: values[0] }, "Tarif modifié")
+      : values.length === 1
+        ? submit("POST", { type: "rate", routeId: route.id, rate: values[0] }, "Moyen de transport ajouté")
+        : submit("POST", { type: "rates", routeId: route.id, rates: values }, "Moyens de transport ajoutés"));
   }
 
   return (
@@ -162,7 +177,12 @@ export function RateDialog({
       onClose={dialog.onClose}
       onSubmit={onSubmit}
     >
-      <Choices label="Moyen" options={MODE_OPTIONS} selected={[form.mode]} onPick={pickMode} />
+      <Choices
+        label={rate ? "Moyen" : "Moyens (un ou plusieurs)"}
+        options={MODE_OPTIONS}
+        selected={form.modes}
+        onPick={pickMode}
+      />
       <Field label="Transporteur (facultatif)">
         <select className={controlClass} value={form.providerId} onChange={(e) => set({ providerId: e.target.value })}>
           <option value="">Non précisé</option>
@@ -174,15 +194,21 @@ export function RateDialog({
         </select>
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Prix au kilo" hint="Vide : sur devis">
-          <input
-            className={controlClass}
-            inputMode="decimal"
-            placeholder="Sur devis"
-            value={form.price}
-            onChange={(e) => set({ price: sanitizeAmount(e.target.value) })}
-          />
-        </Field>
+        {form.modes.map((mode) => (
+          <Field
+            key={mode}
+            label={form.modes.length > 1 ? `${MODE_LABEL[mode]}, par kilo` : "Prix au kilo"}
+            hint="Vide : sur devis"
+          >
+            <input
+              className={controlClass}
+              inputMode="decimal"
+              placeholder="Sur devis"
+              value={priceOf(mode)}
+              onChange={(e) => set({ prices: { ...form.prices, [mode]: sanitizeAmount(e.target.value) } })}
+            />
+          </Field>
+        ))}
         <Field label="Devise">
           <select className={controlClass} value={form.currency} onChange={(e) => set({ currency: e.target.value })}>
             {APP_CURRENCIES.map((c) => (
@@ -414,8 +440,13 @@ export function ProviderDialog({ provider, ...dialog }: DialogProps & { provider
     note: provider?.note ?? "",
   });
   const set = (patch: Partial<typeof form>) => setForm((now) => ({ ...now, ...patch }));
+  const [problem, setProblem] = useState<string | null>(null);
 
   function onSubmit() {
+    const newPhone = form.phone && form.phone !== (provider?.phone ?? "");
+    const refused = newPhone && !isValidContactPhone(form.phone) ? "Numéro de téléphone incomplet." : null;
+    setProblem(refused);
+    if (refused) return;
     const values = { ...form, phone: form.phone.trim() || null, note: form.note.trim() || null };
     void (provider
       ? submit("PATCH", { type: "provider", id: provider.id, ...values }, "Transporteur modifié")
@@ -427,7 +458,7 @@ export function ProviderDialog({ provider, ...dialog }: DialogProps & { provider
       title={provider ? "Modifier le transporteur" : "Nouveau transporteur"}
       description="Compagnie de bus, agence de fret ou compagnie aérienne qui porte les colis."
       busy={busy}
-      error={error}
+      error={problem ?? error}
       action="Enregistrer"
       onClose={dialog.onClose}
       onSubmit={onSubmit}
@@ -448,15 +479,13 @@ export function ProviderDialog({ provider, ...dialog }: DialogProps & { provider
           set({ modes: form.modes.includes(mode) ? form.modes.filter((m) => m !== mode) : [...form.modes, mode] })
         }
       />
-      <Field label="Téléphone (facultatif)">
-        <input
-          type="tel"
-          className={controlClass}
-          maxLength={30}
-          value={form.phone}
-          onChange={(e) => set({ phone: e.target.value })}
-        />
-      </Field>
+      <PhoneField
+        id="provider-phone"
+        label="Téléphone (facultatif)"
+        required={false}
+        value={form.phone}
+        onChange={(phone) => set({ phone })}
+      />
       <Field label="Note interne (facultatif)">
         <input
           className={controlClass}

@@ -124,11 +124,19 @@ function terms(rate: TransportRate) {
 }
 
 export async function createRate(audit: AuditCtx, routeId: string, input: RateInput) {
+  const [rate] = await createRates(audit, routeId, [input]);
+  return rate!;
+}
+
+/** Plusieurs moyens sur une route, tous ou aucun. */
+export async function createRates(audit: AuditCtx, routeId: string, inputs: RateInput[]) {
   return prisma.$transaction(async (tx) => {
     if (!(await tx.transportRoute.findUnique({ where: { id: routeId }, select: { id: true } }))) {
       throw new TransportError(404, "Route introuvable");
     }
-    return putRate(tx, audit, routeId, input);
+    const created: Awaited<ReturnType<typeof putRate>>[] = [];
+    for (const input of inputs) created.push(await putRate(tx, audit, routeId, input));
+    return created;
   });
 }
 

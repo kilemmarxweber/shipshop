@@ -1115,6 +1115,7 @@ model City {
 enum TransportMode {
   BUS
   VEHICLE
+  MOTO
   PLANE
 }
 
@@ -1310,6 +1311,11 @@ model DestinationPartner {
   city      City           @relation(fields: [cityId], references: [id], onDelete: Restrict)
   /// Point de retrait : le client y vient, les livreurs en partent
   address   String
+  /// Adresse détaillée, qui compose `address`. Toutes nulles : saisie libre
+  commune   String?
+  quartier  String?
+  avenue    String?
+  parcelle  String?
   phone     String?
   /// Position du point de retrait. Null : centre de la ville
   lat       Float?

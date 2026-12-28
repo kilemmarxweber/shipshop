@@ -66,6 +66,10 @@ type Props = {
   compact?: boolean;
   /** Lance le GPS à l’affichage (Livrer ici) */
   autoLocate?: boolean;
+  /** Ville déjà choisie : le GPS et la carte n'en changent pas. */
+  keepCity?: boolean;
+  /** Ville non modifiable. */
+  cityLocked?: boolean;
 };
 
 /** Vue de la carte tant qu'aucune ville ni position n'est connue. */
@@ -146,6 +150,8 @@ export function KinshasaAddressForm({
   enableMap = true,
   compact = false,
   autoLocate = false,
+  keepCity = false,
+  cityLocked = false,
 }: Props) {
   const { cities } = useCities();
   const city = findCity(cities, value.cityId, value.city);
@@ -270,11 +276,19 @@ export function KinshasaAddressForm({
   const mapLat = value.lat ?? city?.lat ?? MAP_START.lat;
   const mapLng = value.lng ?? city?.lng ?? MAP_START.lng;
 
+  /** Faux : position refusée, rien n'a changé. */
   async function applyCoords(lat: number, lng: number, accuracy?: number) {
     try {
       const geo = await reverseGeocode(lat, lng);
       const at = findCity(cities, geo.cityId) ?? null;
       const moved = (at?.id ?? null) !== cityId;
+      if (moved && keepCity && city) {
+        toast.error(
+          `Cette position n'est pas à ${city.name}${geo.city ? ` (${geo.city})` : ""}. Placez le point sur la carte.`,
+        );
+        setShowMap(true);
+        return false;
+      }
       // Catalogue chargé : celui de l'ancienne ville si le GPS en désigne une autre.
       const matched = moved ? undefined : matchCommune(geo.commune, communes);
       const keep = (text: string) => (moved ? "" : text);
@@ -305,6 +319,7 @@ export function KinshasaAddressForm({
       if (!compact && !geo.houseNumber) {
         toast.message("Numéro non trouvé — saisissez-le manuellement");
       }
+      return true;
     } catch {
       onChange({
         ...value,
@@ -315,6 +330,7 @@ export function KinshasaAddressForm({
       toast.error(
         "Position GPS OK — commune / quartier à compléter à la main",
       );
+      return true;
     }
   }
 
@@ -322,12 +338,14 @@ export function KinshasaAddressForm({
     setLocating(true);
     try {
       const coords = await getCurrentGeoCoords();
-      await applyCoords(coords.latitude, coords.longitude, coords.accuracy);
-      toast.success(
-        coords.accuracy
-          ? `Position précise (~${Math.round(coords.accuracy)} m)`
-          : "Position enregistrée",
-      );
+      const applied = await applyCoords(coords.latitude, coords.longitude, coords.accuracy);
+      if (applied) {
+        toast.success(
+          coords.accuracy
+            ? `Position précise (~${Math.round(coords.accuracy)} m)`
+            : "Position enregistrée",
+        );
+      }
     } catch {
       toast.error("Impossible d'obtenir le GPS — activez la localisation");
     } finally {
@@ -444,7 +462,7 @@ export function KinshasaAddressForm({
         <Label htmlFor="addr-city">
           Ville <span className="text-destructive">*</span>
         </Label>
-        <CitySelect id="addr-city" cityId={value.cityId} cityName={value.city} onChange={pickCity} />
+        <CitySelect id="addr-city" cityId={value.cityId} cityName={value.city} onChange={pickCity} disabled={cityLocked} />
       </div>
 
       {enableMap && (

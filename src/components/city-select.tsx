@@ -94,10 +94,11 @@ type Props = {
   cityName?: string | null;
   onChange: (city: CityOption) => void;
   className?: string;
+  disabled?: boolean;
 };
 
 /** Ville du référentiel, groupée par pays. */
-export function CitySelect({ id, cityId, cityName, onChange, className }: Props) {
+export function CitySelect({ id, cityId, cityName, onChange, className, disabled }: Props) {
   const { countries, cities } = useCities();
   const selected = findCity(cities, cityId, cityName);
   const groups = useMemo(
@@ -113,6 +114,7 @@ export function CitySelect({ id, cityId, cityName, onChange, className }: Props)
   return (
     <select
       id={id}
+      disabled={disabled}
       value={selected?.id ?? ""}
       onChange={(e) => {
         const city = cities.find((c) => c.id === e.target.value);

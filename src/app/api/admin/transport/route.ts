@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
+import { composeAddress } from "@/lib/address";
 import { requirePlatformDeliveryAdmin } from "@/lib/delivery-access";
 import { CITY_MAX_REACH_KM, kmBetween } from "@/lib/geo/match";
 import { APP_CURRENCIES } from "@/lib/money";
@@ -9,7 +10,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { OPEN_PARTNER } from "@/lib/shipments/open-partner";
 import { MODE_LABEL, TRANSPORT_MODES } from "@/lib/transport/rules";
-import { createRate, createRoute, openRoutesFrom, rateView, TransportError, updateRate } from "@/lib/transport/service";
+import { createRate, createRates, createRoute, openRoutesFrom, rateView, TransportError, updateRate } from "@/lib/transport/service";
 
 const mode = z.enum(TRANSPORT_MODES, "Moyen de transport inconnu");
 const currency = z.enum(APP_CURRENCIES, "Devise inconnue");
@@ -54,9 +55,17 @@ const provider = {
 const kind = z.enum(["REGIONAL", "INTERCITY"]);
 const id = z.string().min(1);
 
+const addressPart = (max: number) =>
+  z.string().trim().max(max, "Adresse trop longue").nullable().transform((text) => text || null).optional();
+
 /** Partenaire de destination : son point de retrait dans une ville. */
 const depot = {
-  address: z.string().trim().min(5, "Indiquez l'adresse du point de retrait").max(200, "Adresse trop longue"),
+  /** Texte libre : anciennes versions et partenaires sans adresse détaillée. */
+  address: z.string().trim().max(400, "Adresse trop longue").optional(),
+  commune: addressPart(80),
+  quartier: addressPart(80),
+  avenue: addressPart(120),
+  parcelle: addressPart(60),
   phone: z.string().trim().max(30).nullable().transform((text) => text || null),
   lat: z.number().min(-90).max(90).nullable(),
   lng: z.number().min(-180).max(180).nullable(),
@@ -75,6 +84,7 @@ const createSchema = z.discriminatedUnion("type", [
     rates: z.array(rateSchema).max(10).default([]),
   }),
   z.object({ type: z.literal("rate"), routeId: id, rate: rateSchema }),
+  z.object({ type: z.literal("rates"), routeId: id, rates: z.array(rateSchema).min(1).max(10) }),
   z.object({ type: z.literal("partner"), companyId: id, cityId: id, ...depot }),
 ]);
 
@@ -105,6 +115,28 @@ function failure(error: unknown) {
     if (error.code === "P2025") return NextResponse.json({ error: "Introuvable" }, { status: 404 });
   }
   throw error;
+}
+
+type AddressInput = {
+  address?: string;
+  commune?: string | null;
+  quartier?: string | null;
+  avenue?: string | null;
+  parcelle?: string | null;
+};
+
+/** Adresse affichée : composée à partir du détail s'il est saisi, sinon le texte libre. */
+function depotAddress(city: string, input: AddressInput) {
+  const commune = input.commune ?? "";
+  const quartier = input.quartier ?? "";
+  const avenue = input.avenue ?? "";
+  const parcelle = input.parcelle ?? "";
+  const line =
+    commune || quartier || avenue || parcelle
+      ? composeAddress({ city, commune, quartier, avenue, parcelle })
+      : (input.address ?? "");
+  if (line.length < 5) throw new TransportError(400, "Indiquez l'adresse du point de retrait");
+  return line;
 }
 
 /** Une position donnée doit être dans la ville : elle sert au prix des livraisons à domicile. */
@@ -201,7 +233,10 @@ export async function GET(req: Request) {
   return NextResponse.json({
     providers,
     routes: routes.map((route) => ({ ...route, rates: route.rates.map(rateView) })),
-    defaults,
+    // Un moyen sans tarif général enregistré est proposé « sur devis ».
+    defaults: TRANSPORT_MODES.map(
+      (mode) => defaults.find((row) => row.mode === mode) ?? { mode, pricePerKgCents: null, currency: "USD" },
+    ),
     partners: partners.map(({ company, city: at, ...partner }) => ({
       ...partner,
       name: company.legalName,
@@ -236,18 +271,24 @@ export async function POST(req: Request) {
       return NextResponse.json(await createRoute(audit, { ...route, toCityId }), { status: 201 });
     }
     if (body.type === "partner") {
-      const { companyId, cityId, address, phone, lat, lng } = body;
+      const { companyId, cityId, commune, quartier, avenue, parcelle, phone, lat, lng } = body;
       const [company, city, existing] = await Promise.all([
         prisma.courierCompany.findFirst({ where: { id: companyId, ...OPEN_PARTNER.company }, select: { id: true } }),
-        prisma.city.findFirst({ where: { id: cityId, isActive: true }, select: { id: true } }),
+        prisma.city.findFirst({ where: { id: cityId, isActive: true }, select: { name: true } }),
         prisma.destinationPartner.findUnique({ where: { companyId_cityId: { companyId, cityId } }, select: { id: true } }),
       ]);
       if (!company) throw new TransportError(400, "Partenaire inconnu ou inactif");
       if (!city) throw new TransportError(400, "Ville inconnue ou désactivée");
       if (existing) throw new TransportError(409, "Ce partenaire reçoit déjà les colis dans cette ville : modifiez-le");
       await checkPosition(cityId, lat, lng);
-      const partner = await prisma.destinationPartner.create({ data: { companyId, cityId, address, phone, lat, lng } });
+      const partner = await prisma.destinationPartner.create({
+        data: { companyId, cityId, address: depotAddress(city.name, body), commune, quartier, avenue, parcelle, phone, lat, lng },
+      });
       return NextResponse.json({ partner }, { status: 201 });
+    }
+    if (body.type === "rates") {
+      const rates = await createRates(audit, body.routeId, body.rates);
+      return NextResponse.json({ rates: rates.map(rateView) }, { status: 201 });
     }
     return NextResponse.json({ rate: rateView(await createRate(audit, body.routeId, body.rate)) }, { status: 201 });
   } catch (error) {
@@ -286,12 +327,25 @@ export async function PATCH(req: Request) {
       });
     }
     if (body.type === "partner") {
-      const { id, address, phone, lat, lng, isActive } = body;
-      const partner = await prisma.destinationPartner.findUnique({ where: { id }, select: { cityId: true } });
+      const { id, address, commune, quartier, avenue, parcelle, phone, lat, lng, isActive } = body;
+      const partner = await prisma.destinationPartner.findUnique({
+        where: { id },
+        select: { cityId: true, address: true, city: { select: { name: true } } },
+      });
       if (!partner) throw new TransportError(404, "Partenaire introuvable");
       await checkPosition(partner.cityId, lat, lng);
+      const detailed = [commune, quartier, avenue, parcelle].some((part) => part !== undefined);
+      let place = {};
+      if (detailed) {
+        const line = depotAddress(partner.city.name, { ...body, address: address ?? partner.address });
+        place = { address: line, commune, quartier, avenue, parcelle };
+      } else if (address !== undefined && address !== partner.address) {
+        // Ancienne version : texte libre, l'adresse détaillée ne le décrit plus.
+        const line = depotAddress(partner.city.name, { address });
+        place = { address: line, commune: null, quartier: null, avenue: null, parcelle: null };
+      }
       return NextResponse.json({
-        partner: await prisma.destinationPartner.update({ where: { id }, data: { address, phone, lat, lng, isActive } }),
+        partner: await prisma.destinationPartner.update({ where: { id }, data: { ...place, phone, lat, lng, isActive } }),
       });
     }
     const { name, modes, phone, note, isActive } = body;

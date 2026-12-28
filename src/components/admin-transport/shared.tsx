@@ -35,6 +35,10 @@ export type DestinationPartner = {
   companyActive: boolean;
   city: { id: string; name: string };
   address: string;
+  commune: string | null;
+  quartier: string | null;
+  avenue: string | null;
+  parcelle: string | null;
   phone: string | null;
   lat: number | null;
   lng: number | null;

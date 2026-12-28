@@ -1,12 +1,12 @@
 "use client";
 
-import { Bus, Car, MapPin, Phone, Plane, type LucideIcon } from "lucide-react";
+import { Bus, Car, MapPin, Motorbike, Phone, Plane, type LucideIcon } from "lucide-react";
 import { formatWeight } from "@/lib/product-measures";
 import { ACTOR_LABEL, type ShipmentQuoteView, type ShipmentStatus, type ShipmentView } from "@/lib/shipments/rules";
 import { delayText, MODE_LABEL, type TransportMode } from "@/lib/transport/rules";
 import { cn, formatMoney } from "@/lib/utils";
 
-export const MODE_ICON: Record<TransportMode, LucideIcon> = { BUS: Bus, VEHICLE: Car, PLANE: Plane };
+export const MODE_ICON: Record<TransportMode, LucideIcon> = { BUS: Bus, VEHICLE: Car, MOTO: Motorbike, PLANE: Plane };
 
 const STEPS = ["Pesée", "Accord", "Départ", "Arrivée", "Reçu"];
 /** Nombre d'étapes terminées. */
