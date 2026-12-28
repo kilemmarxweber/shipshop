@@ -480,7 +480,9 @@ function OrderInner() {
               ? formatMoney(order.shippingCents)
               : shipment.paidCents > 0
                 ? `${formatMoney(shipment.paidCents, shipment.currency ?? undefined)} (payé à part)`
-                : "après la pesée"}
+                : shipment.freeRun
+                  ? "offert (colis renvoyé)"
+                  : "après la pesée"}
             {shipment && order.shippingCents > 0
               ? ` + livraison à domicile ${formatMoney(order.shippingCents, shipment.delivery.currency)}`
               : ""}

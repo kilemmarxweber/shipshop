@@ -5,6 +5,8 @@ export const COMPLAINT_REASONS = {
   NO_PROGRESS: "Aucune progression ou livreur injoignable",
   DEADLINE_MISSED: "Délai annoncé non respecté",
   LOST_OR_DAMAGED: "Colis perdu ou endommagé",
+  // Signalé au point de retrait d'un colis venu d'une autre ville (lib/shipments/pickup-check).
+  NOT_AS_ORDERED: "Article non conforme à la commande",
   COURIER_BEHAVIOUR: "Mauvais comportement du livreur",
   NOT_RECEIVED: "Marqué livré mais non reçu",
   REFUSED_DELIVERY: "Abandon ou refus de livrer",

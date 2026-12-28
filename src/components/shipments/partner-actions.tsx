@@ -5,6 +5,7 @@ import { useState } from "react";
 import { controlClass, Field } from "@/components/admin-transport/shared";
 import { ShipButton } from "@/components/ship-button";
 import { ParcelBack } from "@/components/shipments/parcel-back";
+import { PickupCheck } from "@/components/shipments/pickup-check";
 import { CallLink } from "@/components/shipments/parts";
 import type { ShipmentDetail } from "@/lib/shipments/client";
 import type { CourierOption } from "@/lib/shipments/rules";
@@ -54,10 +55,17 @@ export function PartnerActions({
         </div>
       ) : null}
 
-      {status === "AT_PARTNER" && shipment.role !== "SHOP" ? (
-        <p className="text-sm leading-relaxed">
-          Le client peut venir le chercher. Avant de lui donner le colis, demandez-lui d’appuyer sur « J’ai reçu mon
-          colis » dans ShipShop, devant vous.
+      {shipment.freeRun && shipment.role === "PARTNER" && !["RECEIVED", "CANCELLED"].includes(shipment.status) ? (
+        <p className="rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">
+          Course à refaire sans frais : ce colis remplace celui qui a été perdu ou abîmé.
+        </p>
+      ) : null}
+
+      {can("check_code") ? (
+        <PickupCheck shipment={shipment} busy={busy} run={run} />
+      ) : shipment.issue && shipment.role !== "SHOP" ? (
+        <p className="rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm break-words">
+          Le client signale un problème. {shipment.issue.note}
         </p>
       ) : null}
 

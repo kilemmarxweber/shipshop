@@ -37,6 +37,7 @@ import {
   canAct,
   courierFacts,
   OPEN_SHIPMENTS,
+  openIssue,
   paidCents,
   PARTNER_STATUSES,
   quoteTotal,
@@ -57,7 +58,7 @@ import { estimateTransport } from "@/lib/transport/service";
 
 export class ShipmentError extends Error {
   constructor(
-    readonly status: 400 | 403 | 404 | 409,
+    readonly status: 400 | 403 | 404 | 409 | 429,
     message: string,
   ) {
     super(message);
@@ -87,7 +88,9 @@ const ORDERS = {
     returnedAt: true,
     courier: { select: { name: true, phone: true } },
     product: { select: { title: true, images: true, weightGrams: true, currency: true } },
-    pickupReceipt: { select: { id: true, scannedAt: true, redeemedAt: true } },
+    pickupReceipt: { select: { id: true, code: true, scannedAt: true, redeemedAt: true } },
+    // Perdu ou abîmé : l'article n'est plus dans le colis.
+    lossClaim: { select: { id: true } },
     parcelLabel: { select: { depositedAt: true, groupId: true, readyAt: true } },
     handoverId: true,
     collectMissionId: true,
@@ -117,18 +120,23 @@ const INCLUDE = {
   buyer: { select: { name: true, phone: true } },
   quotes: { orderBy: { createdAt: "asc" } },
   events: { orderBy: { createdAt: "asc" } },
-  handover: { select: { checkoutId: true, orders: ORDERS } },
+  handover: { select: { checkoutId: true, code: true, qrPayload: true, orders: ORDERS } },
   // Envoi groupé : les colis des autres boutiques voyagent avec celui-ci.
   members: {
     orderBy: { createdAt: "asc" },
-    select: { id: true, shop: { select: { name: true } }, handover: { select: { orders: ORDERS } } },
+    select: {
+      id: true,
+      shop: { select: { name: true } },
+      handover: { select: { id: true, checkoutId: true, code: true, orders: ORDERS } },
+    },
   },
   lead: { select: { id: true, shop: { select: { name: true } } } },
 } satisfies Prisma.ShipmentInclude;
 
 export type Full = Prisma.ShipmentGetPayload<{ include: typeof INCLUDE }>;
 
-const isOpen = (order: { status: string }) => !(CLOSED_ORDERS as readonly string[]).includes(order.status);
+const isOpen = (order: { status: string; lossClaim: object | null }) =>
+  !(CLOSED_ORDERS as readonly string[]).includes(order.status) && !order.lossClaim;
 const allOrders = (shipment: Full) => [
   ...shipment.handover.orders,
   ...shipment.members.flatMap((member) => member.handover.orders),
@@ -162,9 +170,13 @@ function currentQuote(shipment: Full) {
   );
 }
 
+const isFreeRun = (shipment: Full) => shipment.events.some((event) => event.type === "FREE_RUN");
+
 export const facts = (shipment: Full): ShipmentFacts => ({
   paidCents: paidCents(shipment.quotes),
   hasPartner: shipment.partnerId !== null,
+  issueOpen: openIssue(shipment.events) !== null,
+  freeRun: isFreeRun(shipment),
   ...courierFacts(openOrders(shipment)),
 });
 
@@ -213,6 +225,8 @@ export function view(shipment: Full, role: ShipmentRole): ShipmentView {
   const quote = partnerRole ? null : current;
   const staff = role !== "BUYER";
   const { partner } = shipment;
+  const atDepot = shipment.status === "AT_PARTNER" && orders.length > 0;
+  const issue = shipment.status === "CANCELLED" ? null : openIssue(shipment.events);
   // Colis d'un article : son groupe (nommé par son premier article, sans le jeton),
   // lui seul s'il a sa propre étiquette, sinon le futur colis de sa boutique.
   const groups = new Map<string, string>();
@@ -313,6 +327,14 @@ export function view(shipment: Full, role: ShipmentRole): ShipmentView {
     actions: allowedActions(role, shipment.status, facts(shipment)).filter(
       (action) => !shipment.lead || ON_MEMBER.has(action),
     ),
+    // La preuve du client : ni la boutique, ni le partenaire, ni l'équipe ne la lisent.
+    pickupCode:
+      role === "BUYER" && atDepot
+        ? { code: shipment.handover.code, qrPayload: shipment.handover.qrPayload }
+        : null,
+    codeChecked: atDepot && orders.some((order) => order.pickupReceipt?.scannedAt),
+    issue: issue && { note: issue.note ?? "", createdAt: issue.createdAt.toISOString() },
+    freeRun: isFreeRun(shipment),
     group:
       shipment.lead || members.length
         ? {
@@ -475,7 +497,15 @@ export async function listPartnerShipments(companyId: string, scope: "open" | "d
   const [rows, depots] = await Promise.all([
     withDbRetry(() =>
       prisma.shipment.findMany({
-        where: { partner: { companyId }, leadId: null, status: { in: PARTNER_SCOPES[scope] } },
+        where: {
+          partner: { companyId },
+          leadId: null,
+          OR: [
+            { status: { in: PARTNER_SCOPES[scope] } },
+            // Course à refaire sans frais : visible dès que la boutique la prépare.
+            ...(scope === "open" ? [{ status: "READY" as const, events: { some: { type: "FREE_RUN" } } }] : []),
+          ],
+        },
         include: INCLUDE,
         orderBy: scope === "open" ? { handedAt: "asc" } : { updatedAt: "desc" },
         take: 100,
@@ -818,7 +848,7 @@ export async function handOver(who: Who, input: { reference: string | null; note
     });
     await log("HANDED_OVER", { ...input });
     await assignPartner(tx, shipment);
-    await moveOrders(tx, shipment, `Colis remis au transporteur (${carrier})`, userId);
+    await moveOrders(tx, shipment, carrier ? `Colis remis au transporteur (${carrier})` : "Colis remis au transporteur", userId);
   });
   scheduleNotice("shipment handed over", () =>
     notifyShipment(who.id, "HANDED_OVER", "1", { mode: result.quote?.mode }),

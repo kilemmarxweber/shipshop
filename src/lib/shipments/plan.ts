@@ -1,4 +1,5 @@
 import { quoteShipping, ShippingUnavailableError, type ShippingQuote, type ShippingQuoteInput } from "@/lib/shipping";
+import type { TransportRouteKind } from "@/generated/prisma/client";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { addShipmentEvent, type Tx } from "@/lib/shipments/money";
 import type { Parcel, TransportMode } from "@/lib/transport/rules";
@@ -72,6 +73,39 @@ export const SHIPMENT_ORDER_ERROR =
 export async function hasShipment(handoverId: string | null) {
   if (!handoverId) return false;
   return (await withDbRetry(() => prisma.shipment.count({ where: { handoverId } }))) > 0;
+}
+
+/**
+ * Nouvel envoi d'un colis perdu ou abîmé : même trajet, rien à peser ni à
+ * payer, la boutique peut le remettre dès qu'il est prêt.
+ */
+export async function openFreeRun(
+  tx: Tx,
+  input: {
+    handoverId: string;
+    shopId: string;
+    buyerId: string;
+    from: { fromCityId: string; toCityId: string; kind: TransportRouteKind; preferredMode: TransportMode };
+    /** La société qui refait la course. Null : un autre partenaire sera désigné au départ. */
+    partnerId: string | null;
+  },
+) {
+  const { handoverId, shopId, buyerId, from, partnerId } = input;
+  const shipment = await tx.shipment.create({
+    data: {
+      handoverId,
+      shopId,
+      buyerId,
+      fromCityId: from.fromCityId,
+      toCityId: from.toCityId,
+      kind: from.kind,
+      preferredMode: from.preferredMode,
+      partnerId,
+      status: "READY",
+    },
+  });
+  await addShipmentEvent(tx, { shipmentId: shipment.id, type: "FREE_RUN", actorUserId: null });
+  return shipment;
 }
 
 /** Ouvre l'expédition d'une commande payée : la boutique doit peser le colis. */

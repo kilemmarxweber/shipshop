@@ -87,7 +87,7 @@ export async function lockForCancel(tx: Tx, orderId: string) {
 
 const deliveryOrders = (tx: Tx, shipmentId: string) =>
   tx.order.findMany({
-    where: { handover: { shipment: inGroup(shipmentId) }, status: { notIn: ["CANCELLED", "REFUNDED"] } },
+    where: { handover: { shipment: inGroup(shipmentId) }, status: { notIn: ["CANCELLED", "REFUNDED"] }, lossClaim: null },
     orderBy: { createdAt: "asc" },
     select: {
       id: true,
@@ -112,7 +112,11 @@ async function releaseDeliveryOf(tx: Tx, shipmentId: string, orderId: string) {
   const order = orders.find((row) => row.id === orderId);
   if (!order) return;
   if (courierFacts(orders).parcelOut) {
-    throw new Error("Le livreur a le colis : attends la remise au client ou le retour au point de retrait.");
+    throw new Error(
+      orders.some((row) => row.courierId && row.courierPickedUpAt)
+        ? "Le livreur a le colis : attends la remise au client ou le retour au point de retrait."
+        : "Le code du client a été vérifié au retrait : attends sa confirmation ou son signalement.",
+    );
   }
   if (order.shippingCents <= 0) return;
   const other = orders.find((row) => row.id !== orderId);
@@ -385,7 +389,9 @@ export async function onOrderCancelled(
     );
   }
   const openIn = (where: Prisma.OrderWhereInput) =>
-    tx.order.count({ where: { ...where, id: { not: order.id }, status: { notIn: ["CANCELLED", "REFUNDED"] } } });
+    tx.order.count({
+      where: { ...where, id: { not: order.id }, status: { notIn: ["CANCELLED", "REFUNDED"] }, lossClaim: null },
+    });
   const left = await openIn({ handover: { shipment: inGroup(root.id) } });
   const ownLeft = await openIn({ handoverId: order.handoverId });
   const member = shipment.id !== root.id;
@@ -616,6 +622,28 @@ export async function mirrorGroup(tx: Tx, leadId: string) {
     },
   });
   await tx.shipment.updateMany({ where: { leadId, status: { not: "CANCELLED" } }, data: lead });
+}
+
+/**
+ * Article déclaré perdu ou abîmé au point de retrait : noté sur l'expédition,
+ * qui est close s'il ne reste plus rien à remettre. Le dossier de perte
+ * (lib/delivery/loss) règle l'argent.
+ */
+export async function onParcelLost(tx: Tx, input: { shipmentId: string; actorUserId: string; note: string }) {
+  const { shipmentId, actorUserId, note } = input;
+  const { leadId } = await tx.shipment.findUniqueOrThrow({ where: { id: shipmentId }, select: { leadId: true } });
+  const rootId = leadId ?? shipmentId;
+  for (const id of new Set([shipmentId, rootId])) {
+    await addShipmentEvent(tx, { shipmentId: id, type: "LOSS_DECLARED", actorUserId, actorRole: "PARTNER", note });
+    const left = await tx.order.count({
+      where: {
+        handover: { shipment: id === rootId ? inGroup(id) : { id } },
+        status: { notIn: ["CANCELLED", "REFUNDED"] },
+        lossClaim: null,
+      },
+    });
+    if (!left) await tx.shipment.update({ where: { id }, data: { status: "CANCELLED", cancelledAt: new Date() } });
+  }
 }
 
 async function closeShipment(tx: Tx, id: string, actorUserId: string) {
