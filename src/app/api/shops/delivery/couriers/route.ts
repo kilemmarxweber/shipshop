@@ -65,7 +65,9 @@ export async function GET(req: Request) {
         orderBy: { name: "asc" },
       }),
     );
-    return NextResponse.json({ couriers, scope: "platform" });
+    // La page « Livraison » d'une boutique a besoin de la liste pour en choisir une.
+    const shops = await listManagedShops(session.user.id);
+    return NextResponse.json({ couriers, shops, scope: "platform" });
   }
 
   const shops = await listManagedShops(session.user.id);

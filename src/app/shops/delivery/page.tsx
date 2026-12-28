@@ -63,7 +63,7 @@ const MODES: { value: PricingMode; label: string }[] = [
 
 
 export default function ShopDeliveryPage() {
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending } = authClient.useSession();
   const [tab, setTab] = useState<"couriers" | "rates">("couriers");
   const [loading, setLoading] = useState(true);
   const [shops, setShops] = useState<ShopOpt[]>([]);
@@ -102,7 +102,10 @@ export default function ShopDeliveryPage() {
       return;
     }
     setCanManageCouriers(data?.scope === "platform");
-    setCouriers(data?.couriers ?? []);
+    // Sans boutique demandée, la réponse couvre toutes les boutiques : on ne
+    // garde que celle que l'écran affiche.
+    const shown = forShop ?? (shopId || data?.shops?.[0]?.id);
+    setCouriers((data?.couriers ?? []).filter((c) => c.shopId === shown));
     if (data?.shops?.length) {
       setShops(data.shops);
       if (!forShop && !shopId) setShopId(data.shops[0]!.id);
@@ -135,10 +138,7 @@ export default function ShopDeliveryPage() {
   }
 
   useEffect(() => {
-    if (!session) {
-      setLoading(false);
-      return;
-    }
+    if (!session) return;
     (async () => {
       await loadCouriers();
       setLoading(false);
@@ -272,14 +272,15 @@ export default function ShopDeliveryPage() {
     await loadRates(shopId);
   }
 
-  if (!session) {
+  // Tant que la session ou les boutiques arrivent, ni « Connectez-vous » ni « Aucune boutique ».
+  if (!session && !isPending) {
     return (
       <div className="px-5 py-16 text-center text-sm text-muted-foreground">
         Connectez-vous pour gérer la livraison
       </div>
     );
   }
-  if (loading) return <PageLoader />;
+  if (!session || loading) return <PageLoader />;
   if (shops.length === 0) {
     return (
       <div className="px-5 py-16 text-center">
