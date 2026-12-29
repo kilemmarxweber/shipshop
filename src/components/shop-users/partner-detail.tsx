@@ -7,6 +7,7 @@ import {
   PartnerForm,
   type Confirmation,
 } from "@/components/shop-users/forms";
+import { CredentialsDialog, type ShownCredentials } from "@/components/shop-users/credentials-dialog";
 import { PartnerRates } from "@/components/shop-users/partner-rates";
 import { CourierRow, PartnerBadge } from "@/components/shop-users/rows";
 import {
@@ -20,6 +21,7 @@ import {
   StatGrid,
 } from "@/components/shop-users/ui";
 import { usePeopleAction } from "@/components/shop-users/use-people-action";
+import { vehicleText } from "@/lib/delivery/vehicle";
 import {
   formatDay,
   PARTNER_STATUS_LABEL,
@@ -27,6 +29,7 @@ import {
   PeopleError,
   plural,
   type CourierInput,
+  type Zone,
   type PartnerAction,
   type PartnerDetail as Detail,
 } from "@/lib/shop-users-client";
@@ -41,6 +44,7 @@ import {
   MapPin,
   Search,
   SquarePen,
+  Truck,
   User,
   UserMinus,
   UserPlus,
@@ -77,7 +81,7 @@ const STATUS_COPY: Record<PartnerAction, Omit<Confirmation, "run"> & { done: str
 /** Ce que la page « gestion » ajoute à la fiche en lecture seule. */
 export type PartnerManagement = {
   platform: boolean;
-  zones: { id: string; commune: string }[];
+  zones: Zone[];
   reload: () => void;
 };
 
@@ -127,6 +131,7 @@ export function PartnerDetail({
         <InfoRow icon={User} label="Responsable" value={partner.contactName} />
         <ContactRows phone={partner.phone} email={partner.email} />
         <InfoRow icon={MapPin} label="Adresse" value={partner.address} />
+        <InfoRow icon={Truck} label="Moyens de transport" value={vehicleText(partner.vehicleTypes)} />
         <InfoRow icon={MapIcon} label="Zone de couverture" value={partner.coverage} />
         <InfoRow icon={Calendar} label="Date de partenariat" value={formatDay(partner.joinedAt)} />
         <InfoRow icon={Flag} label="Statut" value={statusLine(partner)} />
@@ -200,7 +205,7 @@ export function PartnerDetail({
       {manage ? (
         <>
           <SectionTitle label="Tarifs de livraison" />
-          <PartnerRates partnerId={partner.id} />
+          <PartnerRates partnerId={partner.id} homeCityId={partner.place?.city?.id} />
         </>
       ) : null}
 
@@ -228,9 +233,13 @@ export function AddCourier({
   const { busy, act } = usePeopleAction();
   const [adding, setAdding] = useState(false);
   const [attach, setAttach] = useState<Confirmation | null>(null);
+  const [credentials, setCredentials] = useState<ShownCredentials | null>(null);
 
   async function send(input: CourierInput, attachExisting: boolean) {
     const result = await partnersApi.addCourier(partner.id, { ...input, attachExisting });
+    if (result.credentials) {
+      setCredentials({ ...result.credentials, name: `${input.firstName} ${input.lastName}` });
+    }
     manage.reload();
     return result.attached ? "Livreur rattaché à votre flotte" : "Livreur ajouté";
   }
@@ -271,11 +280,13 @@ export function AddCourier({
           title="Ajouter un livreur"
           submitLabel="Ajouter"
           zones={manage.zones}
+          city={partner.place?.city}
           busy={busy}
           onClose={() => setAdding(false)}
           onSubmit={add}
         />
       ) : null}
+      {credentials ? <CredentialsDialog shown={credentials} onClose={() => setCredentials(null)} /> : null}
       {attach ? (
         <ConfirmSheet
           action={attach}

@@ -11,7 +11,7 @@ import {
   type MissionStatus,
   type MissionStop,
 } from "@/lib/delivery/mission";
-import { VEHICLE_LABEL, type VehicleType } from "@/lib/delivery/vehicle";
+import { vehicleText } from "@/lib/delivery/vehicle";
 import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import {
@@ -93,7 +93,7 @@ export async function checkoutTracking(
           stops: true,
           refundedAt: true,
           courier: {
-            select: { name: true, phone: true, vehicleType: true, company: { select: { legalName: true } } },
+            select: { name: true, phone: true, vehicleTypes: true, company: { select: { legalName: true } } },
           },
           orders: { select: missionOrder },
           collectOrders: { select: missionOrder },
@@ -157,7 +157,7 @@ export async function checkoutTracking(
         ? {
             name: row.courier.name,
             phone: closed ? null : reachablePhone(row.courier.phone),
-            vehicle: row.courier.vehicleType ? VEHICLE_LABEL[row.courier.vehicleType as VehicleType] ?? null : null,
+            vehicle: vehicleText(row.courier.vehicleTypes, " ou "),
             company: row.courier.company?.legalName ?? null,
           }
         : null,

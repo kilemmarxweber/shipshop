@@ -57,6 +57,7 @@ export async function GET(req: Request) {
           id: true,
           name: true,
           commune: true,
+          cityId: true,
           kind: true,
           pricingMode: true,
           baseCents: true,

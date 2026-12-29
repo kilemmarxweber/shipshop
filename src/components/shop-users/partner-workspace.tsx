@@ -23,8 +23,9 @@ import { usePeopleAction } from "@/components/shop-users/use-people-action";
 import { PartnerSupervision } from "@/components/supervision/partner-panel";
 import { PartnerParcels } from "@/components/shipments/partner-parcels";
 import { ALL_DAYS, type DayFilter } from "@/lib/day-filter";
+import { vehicleText } from "@/lib/delivery/vehicle";
 import { partnersApi, plural, type PartnerDetail } from "@/lib/shop-users-client";
-import { Map as MapIcon, MapPin, Search, SquarePen, TriangleAlert, User, Users } from "lucide-react";
+import { Map as MapIcon, MapPin, Search, SquarePen, TriangleAlert, Truck, User, Users } from "lucide-react";
 import { useState } from "react";
 
 const TABS = [
@@ -123,7 +124,7 @@ export function PartnerWorkspace({
         </>
       ) : null}
 
-      {tab === "rates" ? <PartnerRates partnerId={partner.id} /> : null}
+      {tab === "rates" ? <PartnerRates partnerId={partner.id} homeCityId={partner.place?.city?.id} /> : null}
 
       {tab === "company" ? <Company partner={partner} reload={manage.reload} /> : null}
     </>
@@ -139,6 +140,7 @@ function Company({ partner, reload }: { partner: PartnerDetail; reload: () => vo
         <InfoRow icon={User} label="Responsable" value={partner.contactName} />
         <ContactRows phone={partner.phone} email={partner.email} />
         <InfoRow icon={MapPin} label="Adresse" value={partner.address} />
+        <InfoRow icon={Truck} label="Moyens de transport" value={vehicleText(partner.vehicleTypes)} />
         <InfoRow icon={MapIcon} label="Zone de couverture" value={partner.coverage} />
       </Card>
       <ActionButton

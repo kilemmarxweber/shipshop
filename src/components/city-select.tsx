@@ -95,18 +95,36 @@ type Props = {
   onChange: (city: CityOption) => void;
   className?: string;
   disabled?: boolean;
+  /** Texte du champ vide. */
+  placeholder?: string;
+  /** Seulement ces villes ; absent : toutes. */
+  only?: string[];
+  "aria-label"?: string;
 };
 
 /** Ville du référentiel, groupée par pays. */
-export function CitySelect({ id, cityId, cityName, onChange, className, disabled }: Props) {
+export function CitySelect({
+  id,
+  cityId,
+  cityName,
+  onChange,
+  className,
+  disabled,
+  placeholder = "Choisir la ville",
+  only,
+  "aria-label": label,
+}: Props) {
   const { countries, cities } = useCities();
   const selected = findCity(cities, cityId, cityName);
   const groups = useMemo(
     () =>
       countries
-        .map((c) => ({ ...c, cities: cities.filter((v) => v.countryIso === c.iso2) }))
+        .map((c) => ({
+          ...c,
+          cities: cities.filter((v) => v.countryIso === c.iso2 && (!only || only.includes(v.id))),
+        }))
         .filter((g) => g.cities.length > 0),
-    [countries, cities],
+    [countries, cities, only],
   );
   // Nom relevé par GPS mais absent de la liste : on le dit au lieu de le cacher.
   const unknown = !selected && cityName?.trim() && cities.length > 0;
@@ -114,6 +132,7 @@ export function CitySelect({ id, cityId, cityName, onChange, className, disabled
   return (
     <select
       id={id}
+      aria-label={label}
       disabled={disabled}
       value={selected?.id ?? ""}
       onChange={(e) => {
@@ -130,7 +149,7 @@ export function CitySelect({ id, cityId, cityName, onChange, className, disabled
           ? `${cityName} — ville pas encore proposée`
           : cities.length === 0
             ? cityName || "Chargement…"
-            : "Choisir la ville"}
+            : placeholder}
       </option>
       {groups.map((g) => (
         <optgroup key={g.iso2} label={g.name}>

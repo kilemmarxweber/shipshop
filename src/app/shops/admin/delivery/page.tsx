@@ -14,6 +14,8 @@ import { AdminTransportPanel } from "@/components/admin-transport/panel";
 import { ShipmentStatsPanel } from "@/components/admin-transport/shipment-stats";
 import { CitySelect, findCity, useCities } from "@/components/city-select";
 import { MissionsPanel } from "@/components/delivery/missions-panel";
+import { NewCourier } from "@/components/shop-users/team-courier";
+import { NewPartner } from "@/components/shop-users/new-partner";
 import { PageLoader } from "@/components/page-loader";
 import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -82,22 +84,9 @@ export default function AdminDeliveryPage() {
   const [shops, setShops] = useState<ShopOpt[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [companyFilter, setCompanyFilter] = useState("");
-  const [newCompany, setNewCompany] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const { confirm, ConfirmDialog } = useConfirmDialog();
   const [editZone, setEditZone] = useState<Zone | null>(null);
-  const [newCourier, setNewCourier] = useState({
-    name: "",
-    phone: "",
-    address: "",
-    lat: "-4.305",
-    lng: "15.311",
-    zoneId: "",
-    shopId: "",
-    email: "",
-    companyId: "",
-    userId: "",
-  });
 
   async function load() {
     const [z, c, co] = await Promise.all([
@@ -171,60 +160,6 @@ export default function AdminDeliveryPage() {
       return;
     }
     toast.success("Zone désactivée");
-    await load();
-  }
-
-  async function createCourier() {
-    setBusyId("new-courier");
-    const { res, data } = await fetchJson<{ error?: string }>(
-      "/api/shops/delivery/couriers",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: newCourier.name,
-          phone: newCourier.phone,
-          address: newCourier.address,
-          lat: Number(newCourier.lat),
-          lng: Number(newCourier.lng),
-          zoneId: newCourier.zoneId || null,
-          shopId: newCourier.shopId || null,
-          email: newCourier.email || null,
-          companyId: newCourier.companyId || null,
-          userId: newCourier.userId || null,
-        }),
-      },
-    );
-    setBusyId(null);
-    if (!res.ok) {
-      toast.error(data?.error ?? "Échec");
-      return;
-    }
-    const credentials = (data as { credentials?: { login: string; temporaryPassword: string } | null })
-      ?.credentials;
-    if (credentials) {
-      // Montré une seule fois : à transmettre au livreur, qui le changera.
-      const text = `ShipShop — compte livreur\nNuméro : ${credentials.login}\nMot de passe provisoire : ${credentials.temporaryPassword}\nÀ changer à la première connexion.`;
-      toast.success("Livreur ajouté · compte créé", {
-        description: `Numéro : ${credentials.login} · Mot de passe provisoire : ${credentials.temporaryPassword}`,
-        duration: Infinity,
-        action: { label: "Copier", onClick: () => void navigator.clipboard?.writeText(text) },
-      });
-    } else {
-      toast.success("Livreur ajouté");
-    }
-    setNewCourier({
-      name: "",
-      phone: "",
-      address: "",
-      lat: "-4.305",
-      lng: "15.311",
-      zoneId: "",
-      shopId: "",
-      email: "",
-      companyId: "",
-      userId: "",
-    });
     await load();
   }
 
@@ -608,34 +543,14 @@ export default function AdminDeliveryPage() {
 
       {tab === "couriers" && (
         <div className="space-y-4">
-          <div className="flex gap-2">
-            <Input
-              placeholder="Nouvelle entreprise (raison sociale)"
-              value={newCompany}
-              onChange={(e) => setNewCompany(e.target.value)}
+          <div className="grid gap-2 sm:grid-cols-2">
+            <NewCourier
+              zones={zones.filter((z) => z.isActive)}
+              shops={shops}
+              companies={companies.map((company) => ({ id: company.id, name: company.legalName }))}
+              onCreated={() => void load()}
             />
-            <Button
-              type="button"
-              disabled={!newCompany.trim()}
-              onClick={async () => {
-                const { res, data } = await fetchJson<{ error?: string }>(
-                  "/api/admin/courier-companies",
-                  {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ legalName: newCompany }),
-                  },
-                );
-                if (!res.ok) {
-                  toast.error(data?.error ?? "Échec");
-                  return;
-                }
-                setNewCompany("");
-                await load();
-              }}
-            >
-              Entreprise
-            </Button>
+            <NewPartner onCreated={() => void load()} />
           </div>
           <select
             className="flex h-8 w-full rounded-lg border border-input bg-transparent px-2 text-sm"
@@ -649,123 +564,6 @@ export default function AdminDeliveryPage() {
               </option>
             ))}
           </select>
-          <div className="space-y-2 rounded-xl border border-dashed border-border p-3">
-            <p className="text-xs font-semibold">Nouveau livreur</p>
-            <div className="grid grid-cols-2 gap-2">
-              <Input
-                placeholder="Nom"
-                value={newCourier.name}
-                onChange={(e) =>
-                  setNewCourier({ ...newCourier, name: e.target.value })
-                }
-              />
-              <Input
-                placeholder="Téléphone"
-                value={newCourier.phone}
-                onChange={(e) =>
-                  setNewCourier({ ...newCourier, phone: e.target.value })
-                }
-              />
-              <Input
-                className="col-span-2"
-                placeholder="Adresse physique (quartier / avenue)"
-                value={newCourier.address}
-                onChange={(e) =>
-                  setNewCourier({ ...newCourier, address: e.target.value })
-                }
-              />
-              <Input
-                placeholder="Lat"
-                value={newCourier.lat}
-                onChange={(e) =>
-                  setNewCourier({ ...newCourier, lat: e.target.value })
-                }
-              />
-              <Input
-                placeholder="Lng"
-                value={newCourier.lng}
-                onChange={(e) =>
-                  setNewCourier({ ...newCourier, lng: e.target.value })
-                }
-              />
-              <select
-                className="col-span-2 flex h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
-                value={newCourier.zoneId}
-                onChange={(e) =>
-                  setNewCourier({ ...newCourier, zoneId: e.target.value })
-                }
-              >
-                <option value="">Zone (optionnel)</option>
-                {zones
-                  .filter((z) => z.isActive)
-                  .map((z) => (
-                    <option key={z.id} value={z.id}>
-                      {z.city ? `${z.city.name} · ` : ""}
-                      {z.commune}
-                    </option>
-                  ))}
-              </select>
-              <select
-                className="col-span-2 flex h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
-                value={newCourier.shopId}
-                onChange={(e) =>
-                  setNewCourier({ ...newCourier, shopId: e.target.value })
-                }
-              >
-                <option value="">Plateforme (toutes boutiques)</option>
-                {shops.map((s) => (
-                    <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-              <Input
-                className="col-span-2"
-                placeholder="E-mail livreur"
-                value={newCourier.email}
-                onChange={(e) =>
-                  setNewCourier({ ...newCourier, email: e.target.value })
-                }
-              />
-              <Input
-                className="col-span-2"
-                placeholder="userId compte login (optionnel)"
-                value={newCourier.userId}
-                onChange={(e) =>
-                  setNewCourier({ ...newCourier, userId: e.target.value })
-                }
-              />
-              <select
-                className="col-span-2 flex h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
-                value={newCourier.companyId}
-                onChange={(e) =>
-                  setNewCourier({ ...newCourier, companyId: e.target.value })
-                }
-              >
-                <option value="">Sans entreprise</option>
-                {companies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.legalName}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <Button
-              type="button"
-              className="w-full gap-1.5"
-              disabled={
-                busyId === "new-courier" ||
-                !newCourier.name.trim() ||
-                !newCourier.phone.trim() ||
-                !newCourier.address.trim()
-              }
-              onClick={() => void createCourier()}
-            >
-              <Plus className="size-3.5" />
-              Ajouter
-            </Button>
-          </div>
-
           <ul className="space-y-2">
             {couriers
               .filter((c) => !companyFilter || c.companyId === companyFilter)
