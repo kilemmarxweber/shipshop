@@ -58,7 +58,7 @@ async function ackUrgentMessages(
 }
 
 /**
- * Vendeur (ou ShipShop) : autorise le retour, confirme la réception de
+ * Vendeur (ou Kwetu Shop) : autorise le retour, confirme la réception de
  * l'article, confirme le changement, rejette ou clôture le signalement.
  * → acquitte les messages urgents (plus « non lus »).
  */
@@ -93,7 +93,7 @@ export async function PATCH(
       );
     }
 
-    // Boutique (propriétaire) ou équipe ShipShop : pas « membre de
+    // Boutique (propriétaire) ou équipe Kwetu Shop : pas « membre de
     // l'organisation », que partagent tous les comptes de l'app.
     const member = await canStaffShop(session.user.id, issue.order.shopId);
     if (!member) {

@@ -13,7 +13,7 @@ import { MEASURES_SELECT } from "@/lib/product-measures.server";
 import { getSession } from "@/lib/session";
 
 /**
- * Liste plateforme — tous les produits (owner / admin ShipShop), par pages
+ * Liste plateforme — tous les produits (owner / admin Kwetu Shop), par pages
  * (`cursor`). La première page donne aussi le nombre de produits par statut.
  */
 export async function GET(req: Request) {
@@ -25,7 +25,7 @@ export async function GET(req: Request) {
   const { isOwner } = await assertChipShopOwner(session.user.id);
   if (!isOwner) {
     return NextResponse.json(
-      { error: "Réservé à l'owner ou à un admin ShipShop" },
+      { error: "Réservé à l'owner ou à un admin Kwetu Shop" },
       { status: 403 },
     );
   }

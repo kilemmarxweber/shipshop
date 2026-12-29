@@ -339,7 +339,7 @@ export function ShopCard({
 }: {
   shop: SellerShop;
   open: boolean;
-  /** Équipe ShipShop : la liste mélange les boutiques de plusieurs vendeurs. */
+  /** Équipe Kwetu Shop : la liste mélange les boutiques de plusieurs vendeurs. */
   showOwner: boolean;
   proBusy: boolean;
   onToggle: () => void;

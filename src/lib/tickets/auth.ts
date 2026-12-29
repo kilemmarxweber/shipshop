@@ -13,7 +13,7 @@ export async function requirePlatformSession() {
   if (!isOwner) {
     return {
       error: NextResponse.json(
-        { error: "Réservé à l'owner ou l'admin ShipShop" },
+        { error: "Réservé à l'owner ou l'admin Kwetu Shop" },
         { status: 403 },
       ),
     };

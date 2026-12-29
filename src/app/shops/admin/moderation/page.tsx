@@ -118,7 +118,7 @@ export default function AdminModerationPage() {
   if (!allowed) {
     return (
       <div className="px-5 py-16 text-center text-sm text-muted-foreground">
-        Réservé à l&apos;owner ou à un admin ShipShop.
+        Réservé à l&apos;owner ou à un admin Kwetu Shop.
       </div>
     );
   }

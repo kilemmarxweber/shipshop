@@ -3,7 +3,7 @@
  *
  * Trois origines, mêmes règles (délai, blocages, suspension) :
  * - l'avance d'une précommande annulée (ShipDeal 2.0, ci-dessous) ;
- * - un remboursement après remise décidé par l'équipe ShipShop
+ * - un remboursement après remise décidé par l'équipe Kwetu Shop
  *   (`OrderRefund`, voir `src/lib/order-refund.ts`) ;
  * - le transport d'un colis annulé avant son départ (`src/lib/shipments/money.ts`).
  *

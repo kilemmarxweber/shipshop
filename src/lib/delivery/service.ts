@@ -616,7 +616,7 @@ export async function applyCourierAction(input: CourierActionInput) {
   return { stage: to, from };
 }
 
-/** Qui reprend le colis, et donc autorise son retour : boutique, ShipShop, ou point de retrait partenaire. */
+/** Qui reprend le colis, et donc autorise son retour : boutique, Kwetu Shop, ou point de retrait partenaire. */
 async function takesBack(userId: string, order: DeliveryOrder) {
   const access = await assertCanManageShop(userId, order.shopId);
   if (access.ok && access.isPlatform) return true;

@@ -23,7 +23,7 @@ import {
 
 const DONE = new Set(["PICKED_UP", "DELIVERED"]);
 const DROPPED = new Set(["CANCELLED", "REFUNDED"]);
-/** Écritures internes entre la boutique et ShipShop : pas pour le client. */
+/** Écritures internes entre la boutique et Kwetu Shop : pas pour le client. */
 const HIDDEN_EVENTS = new Set(["REFUND_DUE"]);
 
 const missionOrder = {

@@ -55,7 +55,7 @@ async function canViewOrder(userId: string, orderId: string) {
           },
         },
         zone: true,
-        // Remboursement après remise décidé par l'équipe ShipShop.
+        // Remboursement après remise décidé par l'équipe Kwetu Shop.
         supportRefund: {
           select: {
             status: true,
@@ -158,7 +158,7 @@ export async function GET(
     buyer: { ...order.buyer, phone: reachablePhone(order.buyer.phone) },
   };
   const complete = receipt ? { ...safe, pickupReceipt: receipt } : safe;
-  // La part ShipShop n'est envoyée qu'à la boutique, jamais sur son propre achat.
+  // La part Kwetu Shop n'est envoyée qu'à la boutique, jamais sur son propre achat.
   const isSeller =
     order.buyerId !== session.user.id && (await canStaffShop(session.user.id, order.shopId));
   const full = isSeller ? (await withSettlements([complete]))[0] : hideSaleFees(complete);

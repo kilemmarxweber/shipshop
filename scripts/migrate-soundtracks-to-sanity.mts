@@ -36,19 +36,19 @@ const SEED = [
   {
     key: "actualites.wav",
     title: "Flash actualités",
-    artist: "ShipShop",
+    artist: "Kwetu Shop",
     mood: "news",
   },
   {
     key: "marche.wav",
     title: "Marché Kin",
-    artist: "ShipShop",
+    artist: "Kwetu Shop",
     mood: "upbeat",
   },
   {
     key: "doux.wav",
     title: "Doux matin",
-    artist: "ShipShop",
+    artist: "Kwetu Shop",
     mood: "calm",
   },
 ] as const;
@@ -78,13 +78,13 @@ async function main() {
     },
     nsfw: {
       forbidden: true,
-      rejectFr: "Contenu pornographique interdit sur ShipShop",
-      rejectEn: "Pornographic content is forbidden on ShipShop",
-      rejectPt: "Conteúdo pornográfico é proibido no ShipShop",
+      rejectFr: "Contenu pornographique interdit sur Kwetu Shop",
+      rejectEn: "Pornographic content is forbidden on Kwetu Shop",
+      rejectPt: "Conteúdo pornográfico é proibido no Kwetu Shop",
     },
   });
   await ensureSingleton("seoDefaults", "seoDefaults", {
-    titleTemplate: "ShipShop — Marketplace de confiance",
+    titleTemplate: "Kwetu Shop — Marketplace de confiance",
     description:
       "Achetez et vendez en sécurité avec portefeuille Mobile Money prépayé.",
   });

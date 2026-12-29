@@ -3,7 +3,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 
 /**
  * Dossiers de perte de ces commandes. Ni le montant ni la société : c'est
- * l'affaire de ShipShop et de la société de livraison.
+ * l'affaire de Kwetu Shop et de la société de livraison.
  */
 export async function lossViews(orderIds: string[], side: LossSide): Promise<Map<string, LossView>> {
   if (!orderIds.length) return new Map();

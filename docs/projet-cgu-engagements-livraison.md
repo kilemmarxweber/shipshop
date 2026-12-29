@@ -15,18 +15,18 @@ Le colis reste sous la responsabilité du livreur qui l'a récupéré jusqu'à s
 ## 4. Preuves
 La récupération et la remise sont prouvées par les scans et codes de l'application. Déclarer une remise qui n'a pas eu lieu est un manquement grave.
 
-## 5. Plaintes et demandes de ShipShop
+## 5. Plaintes et demandes de Kwetu Shop
 La société répond à une demande d'explication ou de plan de résolution dans un délai de [24 heures], depuis son espace « Suivi ».
 
 ## 6. Avertissements et sanctions
-ShipShop peut adresser un avertissement, suspendre l'attribution de nouvelles courses ou mettre fin au partenariat. Une seule plainte n'entraîne aucune sanction automatique : les faits sont examinés. La société est informée du motif et peut contester depuis son espace dans un délai de [7 jours]. ShipShop répond par une décision motivée.
+Kwetu Shop peut adresser un avertissement, suspendre l'attribution de nouvelles courses ou mettre fin au partenariat. Une seule plainte n'entraîne aucune sanction automatique : les faits sont examinés. La société est informée du motif et peut contester depuis son espace dans un délai de [7 jours]. Kwetu Shop répond par une décision motivée.
 
 Les pertes et dommages restent régis par les règles déjà applicables aux colis perdus.
 
 ## 7. Données utilisées
-Pour traiter un problème, l'équipe ShipShop consulte la chronologie de la course, les livreurs successifs, les heures annoncées, les preuves, la dernière position et les messages de livraison. Les positions d'une commande avec plainte ouverte sont conservées jusqu'à sa clôture.
+Pour traiter un problème, l'équipe Kwetu Shop consulte la chronologie de la course, les livreurs successifs, les heures annoncées, les preuves, la dernière position et les messages de livraison. Les positions d'une commande avec plainte ouverte sont conservées jusqu'à sa clôture.
 
 ## À reporter dans la politique de confidentialité
-- lecture des messages de livraison par l'équipe ShipShop en cas de problème ;
+- lecture des messages de livraison par l'équipe Kwetu Shop en cas de problème ;
 - conservation prolongée des positions d'une commande contestée ;
 - journal des avertissements, sanctions et interventions, avec leur durée de conservation [à fixer].

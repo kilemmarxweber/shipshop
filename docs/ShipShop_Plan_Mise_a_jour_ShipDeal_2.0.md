@@ -1,4 +1,4 @@
-# SHIPSHOP — PLAN DE MISE À JOUR SHIPDEAL 2.0
+# KWETU SHOP — PLAN DE MISE À JOUR SHIPDEAL 2.0
 
 **Type :** Évolution fonctionnelle majeure  
 **Statut :** Proposition à auditer et valider  
@@ -450,4 +450,4 @@ Ne jamais déclarer un test réussi s'il n'a pas été exécuté. Ne jamais supp
 - Ne modifier aucun fichier, aucune migration, aucune configuration et aucune donnée.
 - Attendre la validation explicite avant de commencer la Phase 2.
 
-**Résultat attendu :** une évolution ShipDeal 2.0 intégrée proprement à ShipShop, sans duplication inutile et sans régression des achats classiques.
+**Résultat attendu :** une évolution ShipDeal 2.0 intégrée proprement à Kwetu Shop, sans duplication inutile et sans régression des achats classiques.

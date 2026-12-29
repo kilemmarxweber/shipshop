@@ -3,7 +3,7 @@
  *
  * Une précommande n'est possible que pour une boutique vérifiée (KYC du
  * propriétaire approuvé). Cette boutique reçoit le prix net (commission
- * ShipShop déduite) dans son portefeuille vendeur dès que l'acheteur paie :
+ * Kwetu Shop déduite) dans son portefeuille vendeur dès que l'acheteur paie :
  * elle peut s'en servir pour acheter ou fabriquer le produit.
  *
  * - La commission est calculée au paiement et figée sur la précommande ;
@@ -232,7 +232,7 @@ export async function reclaimSellerAdvance(
       throw preorderError(
         bySeller
           ? `Votre portefeuille ne couvre pas le remboursement de l'acheteur : il manque ${missing}. Rechargez-le, puis réessayez.`
-          : `Remboursement impossible pour le moment : la boutique doit d'abord rendre l'avance reçue (il manque ${missing}). Le support ShipShop peut vous aider.`,
+          : `Remboursement impossible pour le moment : la boutique doit d'abord rendre l'avance reçue (il manque ${missing}). Le support Kwetu Shop peut vous aider.`,
         "SELLER_FUNDS_INSUFFICIENT",
         409,
       );

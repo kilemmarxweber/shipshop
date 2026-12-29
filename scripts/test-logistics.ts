@@ -520,7 +520,7 @@ async function main() {
   let far!: { id: string; courierId: string };
   let near!: { id: string; courierId: string };
 
-  await step("24. Boutique sans livreur : ShipShop prend la société du livreur le mieux placé, à son tarif", async () => {
+  await step("24. Boutique sans livreur : Kwetu Shop prend la société du livreur le mieux placé, à son tarif", async () => {
     far = await carrier("loin", 50, 1, KIN.lat + 0.2);
     near = await carrier("près", 100, 20, KIN.lat + 0.03);
     // Le tarif de la boutique ne compte pas : elle ne livre pas elle-même.

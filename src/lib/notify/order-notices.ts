@@ -73,7 +73,7 @@ async function recipients(userIds: string[]) {
   return new Map(users.map((user) => [user.id, { locale: normalizeUserLocale(user.locale), email: user.email }]));
 }
 
-const OPEN_APP: Record<UserLocale, string> = { fr: "Ouvrir ShipShop", en: "Open ShipShop", pt: "Abrir a ShipShop" };
+const OPEN_APP: Record<UserLocale, string> = { fr: "Ouvrir Kwetu Shop", en: "Open Kwetu Shop", pt: "Abrir a Kwetu Shop" };
 
 /** E-mail d'un événement important ; un envoi raté ne bloque rien. */
 async function mailNotice(
@@ -87,7 +87,7 @@ async function mailNotice(
     if (!(await getMessagingConfig()).notifyEmail) return;
     await sendDirectEmail({
       to,
-      subject: `ShipShop · ${text.title}`,
+      subject: `Kwetu Shop · ${text.title}`,
       title: text.title,
       text: text.body,
       cta: { href: `${publicAppUrl()}${href ?? ""}`, label: OPEN_APP[locale] },
@@ -114,7 +114,7 @@ export async function sendImportant(
   );
 }
 
-/** Équipe ShipShop (propriétaires et administrateurs). */
+/** Équipe Kwetu Shop (propriétaires et administrateurs). */
 export async function platformUserIds() {
   const members = await withDbRetry(() =>
     prisma.member.findMany({
@@ -311,7 +311,7 @@ async function notifyShopAboutCourier(orderId: string, key: "SHOP_COURIER_CHANGE
 /** Le livreur est à la boutique : elle prépare l'étiquette à scanner. */
 export const notifyShopCourierArrived = (orderId: string) => notifyShopAboutCourier(orderId, "SHOP_COURIER_ARRIVED");
 
-/** La société ou ShipShop a changé le livreur avant le retrait. */
+/** La société ou Kwetu Shop a changé le livreur avant le retrait. */
 export const notifyShopCourierChanged = (orderId: string) => notifyShopAboutCourier(orderId, "SHOP_COURIER_CHANGED");
 
 /**
@@ -434,7 +434,7 @@ export async function notifyReturnStep(orderId: string, step: "requested" | "aut
 
 /**
  * Article déjà remis que le client rapporte : retour accepté, puis reçu. La
- * boutique est prévenue quand c'est ShipShop qui accepte à sa place.
+ * boutique est prévenue quand c'est Kwetu Shop qui accepte à sa place.
  */
 export async function notifyItemReturn(
   orderId: string,
@@ -673,10 +673,10 @@ export async function notifyLossSeller(orderId: string, claim: { id: string; typ
 
 // ─── Incident ────────────────────────────────────────────────────
 
-/** Le colis lui-même est en cause : ShipShop est alertée, pas seulement la société. */
+/** Le colis lui-même est en cause : Kwetu Shop est alertée, pas seulement la société. */
 export const PARCEL_INCIDENTS: ReadonlySet<string> = new Set(["MISSING_PARCEL", "PACKAGE_DAMAGED"]);
 
-/** Colis manquant ou abîmé : une alerte par colis et par motif à l'équipe ShipShop. */
+/** Colis manquant ou abîmé : une alerte par colis et par motif à l'équipe Kwetu Shop. */
 export async function notifyPlatformParcelIncident(orderId: string, type: string) {
   if (!PARCEL_INCIDENTS.has(type)) return;
   const [order, team] = await Promise.all([loadOrder(orderId), platformUserIds()]);
@@ -702,7 +702,7 @@ export async function notifyPlatformParcelIncident(orderId: string, type: string
   );
 }
 
-/** Incident signalé par le livreur : boutique et partenaire prévenus ; client et ShipShop aussi si le colis est en cause. */
+/** Incident signalé par le livreur : boutique et partenaire prévenus ; client et Kwetu Shop aussi si le colis est en cause. */
 export async function notifyDeliveryIncident(
   orderId: string,
   incident: { id: string; type: string },

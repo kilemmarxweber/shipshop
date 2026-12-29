@@ -1,9 +1,14 @@
 /** Nom public de la plateforme. */
-export const BRAND = "ShipShop";
+export const BRAND = "Kwetu Shop";
 
 /**
- * Les bases créées avant le changement de nom gardent « Chip Shop » dans leurs
- * réglages d'envoi et leurs modèles de message, que le code ne réécrit jamais.
- * Corrigé à la lecture. Les adresses en minuscules (chipshop.cd) restent.
+ * Anciens noms (« Chip Shop », puis « ShipShop ») encore écrits en base, dans
+ * Sanity ou dans les variables du serveur, que le code ne réécrit jamais.
+ * Restent tels quels : les adresses (chipshop.cd, ShipShop@…), les codes QR
+ * (SHIPSHOP-PARCEL) et la société ShipShop SARL.
  */
-export const currentBrand = (text: string) => text.replace(/\b(?:Chip ?Shop|CHIP ?SHOP)\b/g, BRAND);
+const OLD_NAMES =
+  /(?<![\w@./-])(?:(?:Chip|Ship) ?Shop|(?:CHIP|SHIP) ?SHOP)(?![\w@/-]|\.\w|\s+SARL\b)/g;
+
+/** Texte enregistré avant le changement de nom : corrigé à la lecture. */
+export const currentBrand = (text: string) => text.replace(OLD_NAMES, BRAND);

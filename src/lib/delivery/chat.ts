@@ -75,7 +75,7 @@ export function chatOpen(order: ChatOrder) {
   return stageRank(stage) >= stageRank("ASSIGNED") && stageRank(stage) <= stageRank("ARRIVED");
 }
 
-/** L'acheteur n'écrit dans l'app qu'à un livreur qui a un compte ShipShop. */
+/** L'acheteur n'écrit dans l'app qu'à un livreur qui a un compte Kwetu Shop. */
 export function canWrite(role: ChatRole, order: ChatOrder) {
   if (role === "company" || !chatOpen(order)) return false;
   return role === "courier" || Boolean(order.courier?.userId);
@@ -133,7 +133,7 @@ export async function chatView(order: ChatOrder, role: ChatRole, userId: string)
       ? {
           name: courierName(order),
           image: order.courier.user?.image ?? null,
-          /** Pas de compte ShipShop : appel, SMS ou WhatsApp seulement. */
+          /** Pas de compte Kwetu Shop : appel, SMS ou WhatsApp seulement. */
           inApp: Boolean(order.courier.userId),
           // Numéro montré à l'acheteur pendant la course seulement.
           phone: open && role === "buyer" ? order.courier.phone : null,

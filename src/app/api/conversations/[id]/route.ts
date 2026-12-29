@@ -48,7 +48,7 @@ export async function GET(
     );
   }
 
-  // Lecture par l'équipe ShipShop : le message reste « non lu » pour son destinataire.
+  // Lecture par l'équipe Kwetu Shop : le message reste « non lu » pour son destinataire.
   const isMine = await conversationMembership(session.user.id);
   if (isMine(conversation)) {
     await withDbRetry(() =>

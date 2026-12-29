@@ -18,7 +18,7 @@ export function GET(req: Request, ctx: Ctx) {
 
 /**
  * POST — ajoute un livreur à la flotte du partenaire, avec une ou plusieurs
- * zones. Son compte ShipShop est créé s'il n'en a pas : `credentials` (numéro
+ * zones. Son compte Kwetu Shop est créé s'il n'en a pas : `credentials` (numéro
  * + mot de passe provisoire) n'est renvoyé qu'une fois, pour être transmis.
  */
 export function POST(req: Request, ctx: Ctx) {

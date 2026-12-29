@@ -248,7 +248,9 @@ export async function listPlatformUsers(params: AdminUserParams) {
  * réactivation, seule une fiche suspendue avec ce motif est relevée : une
  * suspension décidée à part reste en place.
  */
-export const ACCOUNT_DISABLED_COURIER_REASON = "Compte désactivé par l'équipe ShipShop";
+export const ACCOUNT_DISABLED_COURIER_REASON = "Compte désactivé par l'équipe Kwetu Shop";
+/** Le même motif, écrit avant le changement de nom : ces fiches se relèvent aussi. */
+const OLD_DISABLED_COURIER_REASON = "Compte désactivé par l'équipe ShipShop";
 
 /** Désactive la connexion ; un livreur ne reçoit plus de courses non plus. */
 export async function disableUserAccount(userId: string, reason: string) {
@@ -276,7 +278,10 @@ export async function enableUserAccount(userId: string) {
   await reactivateUser(userId);
   await withDbRetry(() =>
     prisma.courier.updateMany({
-      where: { userId, archivedReason: ACCOUNT_DISABLED_COURIER_REASON },
+      where: {
+        userId,
+        archivedReason: { in: [ACCOUNT_DISABLED_COURIER_REASON, OLD_DISABLED_COURIER_REASON] },
+      },
       data: { archivedAt: null, archivedReason: null, isAvailable: true },
     }),
   );

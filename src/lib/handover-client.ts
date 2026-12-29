@@ -78,7 +78,7 @@ export function readHandoverProof(
   if (from === "camera") {
     return {
       error:
-        "Ce QR n’est pas un code de remise. Demande au client d’ouvrir sa commande dans ShipShop et de montrer son « Code de remise ».",
+        "Ce QR n’est pas un code de remise. Demande au client d’ouvrir sa commande dans Kwetu Shop et de montrer son « Code de remise ».",
     };
   }
   // Seul l'acheteur voit les codes : le serveur vérifie le code saisi.

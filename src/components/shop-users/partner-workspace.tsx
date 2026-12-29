@@ -45,7 +45,7 @@ const SEARCH_FROM = 8;
 /**
  * Espace d'un responsable de société de livraison : les courses de ses
  * livreurs (en cours, livrées, par date), ses livreurs et les coordonnées de
- * la société. Le reste (statut, pièces légales) est géré par ShipShop.
+ * la société. Le reste (statut, pièces légales) est géré par Kwetu Shop.
  */
 export function PartnerWorkspace({
   partner,
@@ -159,7 +159,7 @@ function Company({ partner, reload }: { partner: PartnerDetail; reload: () => vo
         ))}
       </Card>
       <Muted>
-        Pour ajouter un responsable ou arrêter le partenariat, contactez l’équipe ShipShop.
+        Pour ajouter un responsable ou arrêter le partenariat, contactez l’équipe Kwetu Shop.
       </Muted>
       {editing ? (
         <PartnerForm

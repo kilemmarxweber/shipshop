@@ -181,7 +181,7 @@ export async function answerShopQuestion(
     } else if (ask === "trust") {
       lines.push(
         verified
-          ? "✅ Boutique vérifiée : l’identité du vendeur a été contrôlée par ShipShop."
+          ? "✅ Boutique vérifiée : l’identité du vendeur a été contrôlée par Kwetu Shop."
           : "⚠️ Boutique pas encore vérifiée. Tu restes protégé si tu paies dans l’app : le vendeur n’est payé qu’après ta confirmation de réception.",
       );
     } else if (ask === "products") {
@@ -195,7 +195,7 @@ export async function answerShopQuestion(
         "🚚 Les frais et options (livraison ou retrait en boutique) s’affichent au moment de payer, selon ton adresse.",
       );
     } else if (ask === "contact") {
-      lines.push("💬 Touche Message sur la page de la boutique : la conversation reste dans ShipShop.");
+      lines.push("💬 Touche Message sur la page de la boutique : la conversation reste dans Kwetu Shop.");
     }
   }
   if (!asks.length && shop.description) lines.unshift(shop.description);

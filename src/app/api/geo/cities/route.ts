@@ -8,7 +8,7 @@ import { getSession } from "@/lib/session";
 /**
  * GET — pays et villes proposés à la saisie. `?country=CD` limite les villes.
  * `delivers` : la livraison locale est ouverte dans la ville.
- * Un pays sans ville est listé : ShipShop n'y est pas encore ouvert.
+ * Un pays sans ville est listé : Kwetu Shop n'y est pas encore ouvert.
  * `homeCountry` et `canEdit` concernent le compte connecté.
  */
 export async function GET(req: Request) {

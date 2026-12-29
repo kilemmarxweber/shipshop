@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation";
 
 /**
  * Espace partenaire : les responsables d'une société de livraison suivent
- * leurs livreurs ; l'équipe ShipShop crée et gère tous les partenaires. C'est
+ * leurs livreurs ; l'équipe Kwetu Shop crée et gère tous les partenaires. C'est
  * aussi le profil d'un compte partenaire.
  */
 export function PartnerSpace() {
@@ -52,7 +52,7 @@ export function PartnerSpace() {
         emptyTitle={role === "none" ? "Aucun partenaire" : "Aucun partenaire pour l’instant"}
         emptyBody={
           role === "none"
-            ? "Votre compte ne gère aucune société de livraison. L’équipe ShipShop ouvre l’accès aux partenaires."
+            ? "Votre compte ne gère aucune société de livraison. L’équipe Kwetu Shop ouvre l’accès aux partenaires."
             : undefined
         }
         headerExtra={

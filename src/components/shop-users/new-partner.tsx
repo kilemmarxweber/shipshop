@@ -7,7 +7,7 @@ import { partnersApi } from "@/lib/shop-users-client";
 import { Building2 } from "lucide-react";
 import { useState } from "react";
 
-/** « Nouveau partenaire » : bouton et formulaire de l'équipe ShipShop. */
+/** « Nouveau partenaire » : bouton et formulaire de l'équipe Kwetu Shop. */
 export function NewPartner({ onCreated }: { onCreated: (id: string) => void }) {
   const { busy, act } = usePeopleAction();
   const [open, setOpen] = useState(false);

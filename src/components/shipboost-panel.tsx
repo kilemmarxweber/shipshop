@@ -484,7 +484,7 @@ export function ShipBoostCheckout({
             </Button>
           </div>
           <p className="text-center text-[10px] text-muted-foreground">
-            Montant débité immédiatement de ton portefeuille ShipShop.
+            Montant débité immédiatement de ton portefeuille Kwetu Shop.
           </p>
         </DialogContent>
       </Dialog>

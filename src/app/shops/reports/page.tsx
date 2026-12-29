@@ -344,7 +344,7 @@ export default function ReportsPage() {
               hint={
                 isOwner
                   ? `Take rate ${((report.summary.takeRateBps ?? 0) / 100).toFixed(1)} %`
-                  : "CA − commission ShipShop"
+                  : "CA − commission Kwetu Shop"
               }
             />
             <Kpi
@@ -370,7 +370,7 @@ export default function ReportsPage() {
           {isOwner && platform && (
             <div className="mb-4 rounded-2xl border border-border bg-surface p-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-bold">Gains ShipShop (ledger)</p>
+                <p className="text-sm font-bold">Gains Kwetu Shop (ledger)</p>
                 <a
                   href={`/api/reports/platform-fees?period=${period}&csv=1`}
                   className="text-[11px] text-primary"
@@ -406,7 +406,7 @@ export default function ReportsPage() {
                   </span>
                 </p>
                 <p>
-                  Net ShipShop
+                  Net Kwetu Shop
                   <br />
                   <span className="font-bold text-trust">
                     {formatMoney(

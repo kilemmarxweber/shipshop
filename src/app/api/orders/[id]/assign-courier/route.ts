@@ -55,7 +55,7 @@ export async function GET(
     return NextResponse.json({ error: "Commande livraison introuvable" }, { status: 404 });
   }
   // Propositions = noms, téléphones et positions des livreurs : boutique
-  // (propriétaire), équipe ShipShop, ou partenaire du livreur actuel (ses
+  // (propriétaire), équipe Kwetu Shop, ou partenaire du livreur actuel (ses
   // livreurs seulement).
   const actor = await assignActor(session.user.id, order);
   if (!actor) {
@@ -335,7 +335,7 @@ export async function POST(
       ...moved.map((orderId) => notifyCourierJob(orderId)),
     ]);
 
-    // Une société partenaire assigne aussi : la part ShipShop reste à la boutique.
+    // Une société partenaire assigne aussi : la part Kwetu Shop reste à la boutique.
     const isSeller = await canStaffShop(session.user.id, order.shopId);
     return NextResponse.json({ order: isSeller ? updated : hideSaleFees(updated), eta });
   } catch (error) {

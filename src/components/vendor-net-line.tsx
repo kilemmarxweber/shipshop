@@ -41,7 +41,7 @@ export function VendorNetLine({
       Prix {formatMoney(priceCents, code)} · Vous encaissez{" "}
       <span className="font-semibold text-trust">{formatMoney(priceCents - fee, code)}</span>
       {" · "}
-      Commission ShipShop {formatMoney(fee, code)} ({ratePct(rate.bps)})
+      Commission Kwetu Shop {formatMoney(fee, code)} ({ratePct(rate.bps)})
     </p>
   );
 }

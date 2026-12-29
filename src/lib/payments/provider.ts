@@ -33,7 +33,7 @@ export function providerUssd(provider: RailProvider) {
   return "500";
 }
 
-/** Collecte style Wave Checkout — V1 simulée vers caisse ShipShop. */
+/** Collecte style Wave Checkout — V1 simulée vers caisse Kwetu Shop. */
 export type CollectionRequest = {
   amount: string;
   currency: string;

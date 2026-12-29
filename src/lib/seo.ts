@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 
 import { isImageUrl, isVideoUrl, videoPosterUrl } from "@/lib/media";
 
-export const SITE_NAME = "ShipShop";
+export const SITE_NAME = "Kwetu Shop";
 /** Aperçu quand la page n'a pas d'image à elle. */
 export const DEFAULT_SHARE_IMAGE = "/icon-192.png";
 /** Fiche ou boutique disparue : la page affiche son message, les moteurs l'ignorent. */

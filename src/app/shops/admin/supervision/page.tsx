@@ -5,7 +5,7 @@ import { SupervisionPanel } from "@/components/supervision/admin-panel";
 import { PageLoader } from "@/components/page-loader";
 import { authClient } from "@/lib/auth-client";
 
-/** Réservé à l'équipe ShipShop : l'API refuse les autres comptes (403). */
+/** Réservé à l'équipe Kwetu Shop : l'API refuse les autres comptes (403). */
 export default function AdminSupervisionPage() {
   const { data: session, isPending } = authClient.useSession();
   if (isPending) return <PageLoader label="Supervision" />;

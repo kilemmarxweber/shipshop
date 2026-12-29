@@ -96,7 +96,7 @@ export const partnerInfoSchema = z
   .strict()
   .partial();
 
-/** + champs légaux, réservés à l'équipe ShipShop. */
+/** + champs légaux, réservés à l'équipe Kwetu Shop. */
 export const partnerAdminSchema = partnerInfoSchema
   .extend({
     legalName: text(160).min(2),
@@ -107,7 +107,7 @@ export const partnerAdminSchema = partnerInfoSchema
   .partial();
 
 export const createPartnerSchema = partnerAdminSchema.required({ legalName: true }).extend({
-  /** Compte ShipShop du premier responsable (numéro du compte). */
+  /** Compte Kwetu Shop du premier responsable (numéro du compte). */
   managerPhone: phone.optional(),
 });
 
@@ -168,9 +168,9 @@ export const updateCourierSchema = z
 
 /**
  * - `remove_from_partner`, `release_shop` : affectation du livreur ;
- * - `create_account` : compte ShipShop pour un livreur qui n'en a pas ;
+ * - `create_account` : compte Kwetu Shop pour un livreur qui n'en a pas ;
  * - `reset_password` : nouveau mot de passe provisoire (owner du partenaire) ;
- * - `suspend`, `reactivate` : suspension par l'équipe ShipShop.
+ * - `suspend`, `reactivate` : suspension par l'équipe Kwetu Shop.
  */
 export const courierActionSchema = z
   .object({
@@ -221,7 +221,7 @@ export async function createPartner(actorId: string, input: z.infer<typeof creat
       )
     : null;
   if (managerPhone && !manager) {
-    throw new PeopleError("Aucun compte ShipShop avec ce numéro", 404, "MANAGER_NOT_FOUND");
+    throw new PeopleError("Aucun compte Kwetu Shop avec ce numéro", 404, "MANAGER_NOT_FOUND");
   }
   const company = await prisma.$transaction(async (tx) => {
     const created = await tx.courierCompany.create({
@@ -305,7 +305,7 @@ export async function setPartnerStatus(
       input.action !== "end" &&
       (await tx.lossClaim.count({ where: { companyId, paidBy: "PLATFORM", repaidAt: null } }))
     ) {
-      throw new PeopleError("Cette société doit d'abord rembourser ShipShop (colis perdu, amende comprise)", 409, "LOSS_DEBT");
+      throw new PeopleError("Cette société doit d'abord rembourser Kwetu Shop (colis perdu, amende comprise)", 409, "LOSS_DEBT");
     }
     const data =
       input.action === "suspend"
@@ -368,7 +368,7 @@ async function notifyManagerAdded(companyId: string, name: string, userId: strin
     eventType: "partner.manager_added",
     category: "delivery",
     title: "Espace partenaire ouvert",
-    body: `Vous gérez désormais les livreurs de ${name} dans ShipShop.`,
+    body: `Vous gérez désormais les livreurs de ${name} dans Kwetu Shop.`,
     href: `/partner?id=${companyId}`,
     data: { companyId },
     dedupeKey: `partner.manager_added:${companyId}:${userId}`,
@@ -383,7 +383,7 @@ export async function addPartnerMember(
   const user = await withDbRetry(() =>
     prisma.user.findUnique({ where: { phone: input.phone }, select: { id: true } }),
   );
-  if (!user) throw new PeopleError("Aucun compte ShipShop avec ce numéro", 404, "USER_NOT_FOUND");
+  if (!user) throw new PeopleError("Aucun compte Kwetu Shop avec ce numéro", 404, "USER_NOT_FOUND");
   const company = await withDbRetry(() =>
     prisma.courierCompany.findUniqueOrThrow({ where: { id: companyId }, select: { legalName: true } }),
   );
@@ -417,7 +417,7 @@ async function assertKeepsAnOwner(
   }
 }
 
-/** Retire l'accès à l'espace partenaire ; le compte ShipShop reste intact. */
+/** Retire l'accès à l'espace partenaire ; le compte Kwetu Shop reste intact. */
 export async function removePartnerMember(actorId: string, companyId: string, memberId: string) {
   await prisma.$transaction(async (tx) => {
     const member = await tx.courierCompanyMember.findFirst({ where: { id: memberId, companyId } });
@@ -507,7 +507,7 @@ export async function addPartnerCourier(
         throw new PeopleError("Ce livreur travaille déjà avec un autre partenaire", 409, "OTHER_PARTNER");
       }
       if (existing.archivedAt) {
-        throw new PeopleError("Ce livreur est suspendu par ShipShop", 409, "COURIER_SUSPENDED");
+        throw new PeopleError("Ce livreur est suspendu par Kwetu Shop", 409, "COURIER_SUSPENDED");
       }
       if (!input.attachExisting) {
         throw new PeopleError(
@@ -552,7 +552,7 @@ export async function addPartnerCourier(
       select: { id: true, name: true },
     });
     await replaceCourierZones(tx, created.id, zoneIds);
-    // Compte ShipShop : celui du même numéro s'il existe, sinon un compte neuf
+    // Compte Kwetu Shop : celui du même numéro s'il existe, sinon un compte neuf
     // avec mot de passe provisoire, transmis par le partenaire au livreur.
     const account = await attachCourierAccount(tx, {
       courierId: created.id,
@@ -608,7 +608,7 @@ export async function updatePartnerCourier(
   );
   if (!courier) throw new PeopleError("Livreur introuvable dans ce partenaire", 404, "NOT_FOUND");
   if (input.isAvailable === true && courier.archivedAt) {
-    throw new PeopleError("Livreur suspendu par ShipShop", 409, "COURIER_SUSPENDED");
+    throw new PeopleError("Livreur suspendu par Kwetu Shop", 409, "COURIER_SUSPENDED");
   }
   const zoneIds = requestedZoneIds(input);
   const zones = zoneIds ? await loadZones(zoneIds) : null;
@@ -658,7 +658,7 @@ export async function updatePartnerCourier(
 
 export type PartnerActor = { role: "platform" | "partner"; memberRole: string | null };
 
-/** Owner du partenaire ou équipe ShipShop : gestion des accès. */
+/** Owner du partenaire ou équipe Kwetu Shop : gestion des accès. */
 export function isPartnerOwner(actor: PartnerActor) {
   return actor.role === "platform" || actor.memberRole === "owner";
 }
@@ -703,7 +703,7 @@ export async function partnerCourierAction(
     case "suspend":
     case "reactivate":
       if (actor.role !== "platform") {
-        throw new PeopleError("La suspension se gère par l'équipe ShipShop", 403, "FORBIDDEN");
+        throw new PeopleError("La suspension se gère par l'équipe Kwetu Shop", 403, "FORBIDDEN");
       }
       await setCourierSuspension(actorId, courierId, input.action, input.reason ?? null);
       return {};
@@ -712,7 +712,7 @@ export async function partnerCourierAction(
   }
 }
 
-/** Suspension ShipShop : plus aucune course, même si son partenaire le remet disponible. */
+/** Suspension Kwetu Shop : plus aucune course, même si son partenaire le remet disponible. */
 export async function setCourierSuspension(
   actorId: string,
   courierId: string,
@@ -755,7 +755,7 @@ export async function setCourierSuspension(
     `courier.${action}`,
     action === "suspend" ? "Compte livreur suspendu" : "Compte livreur réactivé",
     action === "suspend"
-      ? `ShipShop a suspendu votre activité de livreur${reason ? ` : ${reason}` : ""}.`
+      ? `Kwetu Shop a suspendu votre activité de livreur${reason ? ` : ${reason}` : ""}.`
       : "Vous pouvez de nouveau recevoir des courses.",
     `${courierId}:${Date.now()}`,
   );

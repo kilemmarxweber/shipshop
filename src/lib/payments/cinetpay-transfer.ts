@@ -17,7 +17,7 @@ export async function sendCinetPayPayout(input: {
 }) {
   const origin = cinetpayCallbackOrigin();
   const notifyUrl = `${origin}/api/payments/cinetpay/transfer-notify`;
-  const app = sanitizeCinetPayText(getAppName(), 40) || "ShipShop";
+  const app = sanitizeCinetPayText(getAppName(), 40) || "Kwetu Shop";
   return createCinetPayTransfer({
     transactionId: input.withdrawalId,
     amountCents: input.amountCents,

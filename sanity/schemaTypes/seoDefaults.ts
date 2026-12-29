@@ -9,7 +9,7 @@ export const seoDefaultsType = defineType({
       name: "titleTemplate",
       title: "Modèle de titre",
       type: "string",
-      initialValue: "ShipShop — Marketplace de confiance",
+      initialValue: "Kwetu Shop — Marketplace de confiance",
     }),
     defineField({
       name: "description",

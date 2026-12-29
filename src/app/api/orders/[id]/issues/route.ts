@@ -98,7 +98,7 @@ export async function POST(
 
     const typeLabel = ISSUE_TYPE_LABELS[body.type] ?? body.type;
     const urgentBody = [
-      "🚨 SIGNALEMENT URGENT — ShipShop",
+      "🚨 SIGNALEMENT URGENT — Kwetu Shop",
       "",
       `Type : ${typeLabel}`,
       `Commande : #${order.id.slice(-6).toUpperCase()}`,
@@ -219,7 +219,7 @@ export async function GET(
   }
 
   const isBuyer = order.buyerId === session.user.id;
-  // Boutique (propriétaire) ou équipe ShipShop : pas « membre de
+  // Boutique (propriétaire) ou équipe Kwetu Shop : pas « membre de
   // l'organisation », que partagent tous les comptes de l'app.
   const member = isBuyer || (await canStaffShop(session.user.id, order.shopId));
   if (!isBuyer && !member) {

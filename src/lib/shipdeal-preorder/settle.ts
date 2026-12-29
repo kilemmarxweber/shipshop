@@ -65,7 +65,7 @@ export async function onShipDealOrderSettled(tx: Tx, orderId: string) {
 }
 
 /**
- * Remboursement décidé par l'équipe ShipShop après la remise : la
+ * Remboursement décidé par l'équipe Kwetu Shop après la remise : la
  * précommande passe en « remboursée ». Les unités sont chez l'acheteur :
  * rien ne revient dans le stock réservé.
  */

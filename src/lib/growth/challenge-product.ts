@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** Ancrage produit d’un challenge — aligné growth Chip Shop. */
+/** Ancrage produit d’un challenge — aligné growth Kwetu Shop. */
 export const CHALLENGE_PRODUCT_FOCUSES = ["none", "catalog", "teaser"] as const;
 export type ChallengeProductFocus = (typeof CHALLENGE_PRODUCT_FOCUSES)[number];
 

@@ -1,6 +1,6 @@
 /**
  * Article déjà remis, rendu par le client : il signale (motif, photos), la
- * boutique ou ShipShop autorise le retour, puis la boutique confirme qu'elle a
+ * boutique ou Kwetu Shop autorise le retour, puis la boutique confirme qu'elle a
  * l'article en main. Elle peut ensuite proposer de le livrer à nouveau
  * (shipments/issue-run.ts). Chaque étape est une ligne de l'historique de la
  * commande.

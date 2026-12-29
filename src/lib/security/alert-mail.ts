@@ -77,9 +77,9 @@ export function notifySecurityAlert(input: SecurityEventInput) {
       ? JSON.stringify(input.detail).slice(0, 800)
       : "";
 
-  const subject = `[ShipShop URGENCE] ${input.severity.toUpperCase()} — ${input.type}`;
+  const subject = `[Kwetu Shop URGENCE] ${input.severity.toUpperCase()} — ${input.type}`;
   const text = [
-    "Alerte sécurité ShipShop (anti-scraping / anti-bot)",
+    "Alerte sécurité Kwetu Shop (anti-scraping / anti-bot)",
     "",
     `Type      : ${input.type}`,
     `Sévérité  : ${input.severity}`,
@@ -101,7 +101,7 @@ export function notifySecurityAlert(input: SecurityEventInput) {
   const html = emailLayoutHtml({
     appName: appDisplayName(),
     title: `Alerte ${input.severity === "critical" ? "critique" : "haute"} : ${input.type}`,
-    intro: "Alerte sécurité ShipShop (anti-scraping / anti-bot). À vérifier dans le centre de sécurité.",
+    intro: "Alerte sécurité Kwetu Shop (anti-scraping / anti-bot). À vérifier dans le centre de sécurité.",
     tone: "danger",
     preheader: `${input.severity.toUpperCase()} — ${input.type}`,
     bodyHtml:

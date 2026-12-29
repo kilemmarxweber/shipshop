@@ -6,7 +6,7 @@
  * prix et payé : c'est elle qui paie le transporteur. Il est rendu en entier
  * si l'envoi est annulé avant la remise au transporteur.
  *
- * À l'arrivée, un partenaire ShipShop de la ville reçoit le colis : le client
+ * À l'arrivée, un partenaire Kwetu Shop de la ville reçoit le colis : le client
  * vient le chercher, ou paie une livraison à domicile. Cet argent-là est versé à
  * la société du livreur dès qu'il a pris le colis. Sans partenaire dans la
  * ville, le client retire son colis auprès du transporteur.
@@ -151,7 +151,7 @@ export const ACTOR_LABEL: Record<ShipmentActor, string> = {
   SHOP: "boutique",
   PARTNER: "partenaire",
   COURIER: "livreur",
-  TEAM: "équipe ShipShop",
+  TEAM: "équipe Kwetu Shop",
 };
 
 type Rule = { roles: readonly ShipmentRole[]; from: readonly ShipmentStatus[] };

@@ -6,6 +6,7 @@ import {
     SLIDE_MOTIONS,
     type SlideMotion,
 } from "@/lib/montage";
+import { BRAND, currentBrand } from "@/lib/brand";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSanityClient } from "@/lib/sanity/client";
 import {
@@ -70,7 +71,7 @@ export type SeoDefaults = {
 };
 
 const SYSTEM_SEO: SeoDefaults = {
-  titleTemplate: "ShipShop — Marketplace de confiance",
+  titleTemplate: "Kwetu Shop — Marketplace de confiance",
   description:
     "Achetez et vendez en sécurité avec portefeuille Mobile Money prépayé.",
   faq: [],
@@ -79,9 +80,9 @@ const SYSTEM_SEO: SeoDefaults = {
 const SYSTEM_NSFW: Omit<NsfwPolicy, "humanReview"> = {
   forbidden: true,
   blockedLabels: [],
-  rejectFr: "Contenu pornographique interdit sur ShipShop",
-  rejectEn: "Pornographic content is forbidden on ShipShop",
-  rejectPt: "Conteúdo pornográfico é proibido no ShipShop",
+  rejectFr: "Contenu pornographique interdit sur Kwetu Shop",
+  rejectEn: "Pornographic content is forbidden on Kwetu Shop",
+  rejectPt: "Conteúdo pornográfico é proibido no Kwetu Shop",
 };
 
 function parseSource(value: string | null | undefined): ContentSource {
@@ -159,7 +160,7 @@ async function readSwitch() {
 
 async function systemTracks(): Promise<CatalogTrack[]> {
   try {
-    return await withDbRetry(() =>
+    const rows = await withDbRetry(() =>
       prisma.soundtrack.findMany({
         where: {
           isActive: true,
@@ -177,6 +178,7 @@ async function systemTracks(): Promise<CatalogTrack[]> {
         },
       }),
     );
+    return rows.map((row) => ({ ...row, artist: currentBrand(row.artist) }));
   } catch {
     return [];
   }
@@ -222,7 +224,7 @@ async function fetchSanityConfig(): Promise<{
       .map((row) => ({
         id: `st-sanity-${row._id}`,
         title: row.title?.trim() || "Sans titre",
-        artist: row.artist?.trim() || "ShipShop",
+        artist: currentBrand(row.artist?.trim() || BRAND),
         mood: row.mood?.trim() || "catalog",
         durationMs: Math.max(0, Math.round(row.durationMs ?? 0)),
         audioUrl: row.audioUrl as string,
@@ -312,9 +314,9 @@ export async function getAppConfig(): Promise<AppContentConfig> {
         (label): label is string =>
           typeof label === "string" && label.trim().length > 0,
       ),
-      rejectFr: doc?.nsfw?.rejectFr?.trim() || SYSTEM_NSFW.rejectFr,
-      rejectEn: doc?.nsfw?.rejectEn?.trim() || SYSTEM_NSFW.rejectEn,
-      rejectPt: doc?.nsfw?.rejectPt?.trim() || SYSTEM_NSFW.rejectPt,
+      rejectFr: currentBrand(doc?.nsfw?.rejectFr?.trim() || SYSTEM_NSFW.rejectFr),
+      rejectEn: currentBrand(doc?.nsfw?.rejectEn?.trim() || SYSTEM_NSFW.rejectEn),
+      rejectPt: currentBrand(doc?.nsfw?.rejectPt?.trim() || SYSTEM_NSFW.rejectPt),
     },
     catalogTracks: tracks.length ? tracks : await systemTracks(),
     experimentId: doc?.experimentId?.trim() || null,
@@ -333,13 +335,13 @@ export async function getSeoDefaults(): Promise<SeoDefaults> {
       faq?: { question?: string; answer?: string }[];
     } | null>(seoDefaultsQuery);
     return {
-      titleTemplate: doc?.titleTemplate?.trim() || SYSTEM_SEO.titleTemplate,
-      description: doc?.description?.trim() || SYSTEM_SEO.description,
+      titleTemplate: currentBrand(doc?.titleTemplate?.trim() || SYSTEM_SEO.titleTemplate),
+      description: currentBrand(doc?.description?.trim() || SYSTEM_SEO.description),
       faq: (doc?.faq ?? [])
         .filter((item) => item.question && item.answer)
         .map((item) => ({
-          question: item.question!.trim(),
-          answer: item.answer!.trim(),
+          question: currentBrand(item.question!.trim()),
+          answer: currentBrand(item.answer!.trim()),
         })),
     };
   } catch {

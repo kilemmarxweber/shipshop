@@ -59,7 +59,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         error:
-          "L'envoi d'e-mails n'est pas encore activé sur ShipShop. Réessaie plus tard.",
+          "L'envoi d'e-mails n'est pas encore activé sur Kwetu Shop. Réessaie plus tard.",
         code: "EMAIL_UNAVAILABLE",
       },
       { status: 503 },
@@ -94,12 +94,12 @@ export async function POST(req: Request) {
     try {
       await sendDirectEmail({
         to: user.email,
-        subject: `ShipShop — relier ${label} à ton compte`,
+        subject: `Kwetu Shop — relier ${label} à ton compte`,
         title: "Code de connexion",
         text:
-          `ShipShop — relier ${label}\n\n` +
+          `Kwetu Shop — relier ${label}\n\n` +
           `Bonjour ${user.name},\n` +
-          `Ton code pour relier ${label} à ton compte ShipShop : ${code}\n` +
+          `Ton code pour relier ${label} à ton compte Kwetu Shop : ${code}\n` +
           `Il expire dans ${SOCIAL_LINK_TTL_MINUTES} minutes.\n\n` +
           `Si tu n'as rien demandé, ignore ce message : sans ce code, rien n'est relié.`,
         code,

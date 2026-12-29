@@ -31,7 +31,7 @@ export function walletSecurityNotice(input: {
     await sendSecurityCode({
       phone: user.phone,
       email: user.email,
-      subject: `ShipShop — ${title}`,
+      subject: `Kwetu Shop — ${title}`,
       title,
       text: `Bonjour ${user.name},\n${body}`,
       cta: input.link,

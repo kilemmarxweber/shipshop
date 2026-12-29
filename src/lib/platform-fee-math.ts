@@ -78,7 +78,7 @@ export function feeCentsFromBps(grossCents: number, bps: number) {
   return Math.floor(Math.max(0, grossCents) * bps / 10_000);
 }
 
-/** Split cash-move : frais user / coût CinetPay / net ShipShop. */
+/** Split cash-move : frais user / coût CinetPay / net Kwetu Shop. */
 export function splitCashMoveFee(grossCents: number, feeBps: number, providerBps: number) {
   const gross = Math.max(0, grossCents);
   const grossFeeCents = feeCentsFromBps(gross, feeBps);
@@ -131,7 +131,7 @@ export function walletFeeSettings(settings: PlatformFeeSettingsRow) {
   };
 }
 
-/** Tous les taux, commission comprise : réglages et rapports de l'équipe ShipShop. */
+/** Tous les taux, commission comprise : réglages et rapports de l'équipe Kwetu Shop. */
 export function publicFeeSettings(settings: PlatformFeeSettingsRow) {
   return {
     ...walletFeeSettings(settings),

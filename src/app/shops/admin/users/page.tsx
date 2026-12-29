@@ -774,7 +774,7 @@ export default function AdminUsersPage() {
                           ? `Partenaire : ${user.courier.company.legalName}`
                           : user.courier.shop
                             ? `Livreur de la boutique ${user.courier.shop.name}`
-                            : "Livreur indépendant ShipShop"}
+                            : "Livreur indépendant Kwetu Shop"}
                       </p>
                       <Link
                         href={
@@ -812,7 +812,7 @@ export default function AdminUsersPage() {
 
                   {team ? (
                     <p className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted-foreground">
-                      Compte de l&apos;équipe ShipShop : il ne se modifie, ne se désactive ni ne se supprime d&apos;ici.
+                      Compte de l&apos;équipe Kwetu Shop : il ne se modifie, ne se désactive ni ne se supprime d&apos;ici.
                     </p>
                   ) : null}
 

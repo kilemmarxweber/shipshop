@@ -49,7 +49,7 @@ export async function recordCourierStep(
 
 /**
  * Le livreur a le colis : la livraison à domicile est versée à sa société, moins
- * la part ShipShop. Une seule fois par commande, même s'il le rapporte puis
+ * la part Kwetu Shop. Une seule fois par commande, même s'il le rapporte puis
  * repart, ou si un autre livreur de la société le reprend.
  */
 async function payDelivery(tx: Tx, shipmentId: string) {

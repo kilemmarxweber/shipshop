@@ -74,7 +74,7 @@ export default function ShopDeliveryPage() {
   const [zones, setZones] = useState<ZoneRef[]>([]);
   const [rates, setRates] = useState<Rate[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
-  /** Les livreurs se gèrent par l'équipe ShipShop (ou leur partenaire) : une boutique consulte. */
+  /** Les livreurs se gèrent par l'équipe Kwetu Shop (ou leur partenaire) : une boutique consulte. */
   const [canManageCouriers, setCanManageCouriers] = useState(false);
   const { confirm, ConfirmDialog } = useConfirmDialog();
 
@@ -286,7 +286,7 @@ export default function ShopDeliveryPage() {
         <div className="space-y-4">
           {!canManageCouriers && (
             <p className="rounded-xl bg-muted/60 p-3 text-xs text-muted-foreground">
-              Les livreurs sont gérés par l&apos;équipe ShipShop et les partenaires de
+              Les livreurs sont gérés par l&apos;équipe Kwetu Shop et les partenaires de
               livraison. Vous voyez ici ceux qui travaillent pour votre boutique.
             </p>
           )}
@@ -357,7 +357,7 @@ export default function ShopDeliveryPage() {
         <div className="space-y-3">
           <p className="text-[11px] text-muted-foreground">
             Ces tarifs servent seulement quand vos propres livreurs font la
-            course : le transport vous revient, moins la commission ShipShop.
+            course : le transport vous revient, moins la commission Kwetu Shop.
             Sinon le tarif de la société de livraison s&apos;applique.
           </p>
 

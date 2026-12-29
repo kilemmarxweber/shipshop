@@ -55,7 +55,7 @@ function DocArticle({ doc, action }: { doc: LegalDoc; action?: ReactNode }) {
 export function legalMetadata(slug: LegalSlug): Metadata {
   const doc = LEGAL_DOCS[slug];
   return {
-    title: `${doc.title} · ShipShop`,
+    title: `${doc.title} · Kwetu Shop`,
     description: doc.intro.slice(0, 160),
   };
 }

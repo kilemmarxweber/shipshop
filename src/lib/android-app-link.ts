@@ -74,7 +74,7 @@ export function installPageHtml(path: string, published = playStorePublished() &
   const web = `${path}?web=1`;
   const site = escapeHtml(web);
   const text = published
-    ? "Ce lien s’ouvre dans l’application Android. Si ShipShop n’est pas installée, le Play Store te propose de l’installer."
+    ? "Ce lien s’ouvre dans l’application Android. Si Kwetu Shop n’est pas installée, le Play Store te propose de l’installer."
     : "Ce lien s’ouvre dans l’application Android si elle est installée. Sinon, continue sur le site.";
   const buttons = published
     ? `<a class="primary" href="${escapeHtml(androidIntentUrl(path))}">Ouvrir ou installer</a>
@@ -93,7 +93,7 @@ export function installPageHtml(path: string, published = playStorePublished() &
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="robots" content="noindex" />
-  <title>Ouvrir ShipShop</title>
+  <title>Ouvrir Kwetu Shop</title>
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
@@ -128,7 +128,7 @@ export function installPageHtml(path: string, published = playStorePublished() &
 </head>
 <body>
   <main>
-    <h1>Ouvre ShipShop</h1>
+    <h1>Ouvre Kwetu Shop</h1>
     <p>${text}</p>
     ${buttons}
   </main>

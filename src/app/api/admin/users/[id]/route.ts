@@ -47,7 +47,7 @@ export async function PATCH(
   const { isOwner } = await assertChipShopOwner(session.user.id);
   if (!isOwner) {
     return NextResponse.json(
-      { error: "Réservé à l'owner ou à un admin ShipShop" },
+      { error: "Réservé à l'owner ou à un admin Kwetu Shop" },
       { status: 403 },
     );
   }
@@ -212,7 +212,7 @@ export async function DELETE(
   const { isOwner } = await assertChipShopOwner(session.user.id);
   if (!isOwner) {
     return NextResponse.json(
-      { error: "Réservé à l'owner ou à un admin ShipShop" },
+      { error: "Réservé à l'owner ou à un admin Kwetu Shop" },
       { status: 403 },
     );
   }
@@ -251,10 +251,10 @@ export async function DELETE(
       after(() =>
         sendDirectEmail({
           to: email,
-          subject: "Ton compte ShipShop est supprimé",
+          subject: "Ton compte Kwetu Shop est supprimé",
           text:
             `Bonjour ${name},\n\n` +
-            "Ton compte ShipShop et les données associées sont supprimés." +
+            "Ton compte Kwetu Shop et les données associées sont supprimés." +
             (result.mode === "anonymized"
               ? " Tes commandes et écritures financières sont conservées sans ton nom ni tes coordonnées."
               : ""),

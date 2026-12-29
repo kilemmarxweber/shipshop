@@ -1,4 +1,4 @@
-# Déploiement prod — Ship Shop
+# Déploiement prod — Kwetu Shop
 
 Cible : VPS Klambocore, sous-domaine `https://shipshop.klambocore.com`.  
 PostgreSQL **local** sur le port **5432** (pas Docker). Photos dans **`chipshop-uploads`**.
@@ -115,8 +115,8 @@ TIKTOK_CLIENT_SECRET="..."
 # Redirect TikTok à enregistrer dans le portail :
 # https://shipshop.klambocore.com/api/auth/callback/tiktok
 
-APP_NAME="ShipShop"
-NEXT_PUBLIC_APP_NAME="ShipShop"
+APP_NAME="Kwetu Shop"
+NEXT_PUBLIC_APP_NAME="Kwetu Shop"
 
 ENCRYPTION_SECRET="...autre secret, à ne jamais changer après coup..."
 
@@ -146,7 +146,7 @@ FFMPEG_PATH=/usr/bin/ffmpeg
 
 # Caisses d’entrée e-money (Airtel / Orange / Vodacom M-Pesa)
 # Ce ne sont PAS des clés Wave Sénégal. Wave n’est pas en RDC.
-# 1 solde client ShipShop ; 3 numéros = caisses de collecte.
+# 1 solde client Kwetu Shop ; 3 numéros = caisses de collecte.
 SHIPSHOP_MSISDN_MPESA=+243810000100
 SHIPSHOP_MSISDN_ORANGE=+243890000100
 SHIPSHOP_MSISDN_AIRTEL=+243990000100
@@ -157,7 +157,7 @@ SMTP_PORT=465
 SMTP_SECURE=true
 SMTP_USER=contact@klambocore.com
 SMTP_PASS="..."
-CONTACT_NAME=ShipShop
+CONTACT_NAME=Kwetu Shop
 CONTACT_EMAIL=contact@klambocore.com
 CONTACT_PHONE=+243971651881
 

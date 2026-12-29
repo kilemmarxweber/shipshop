@@ -113,7 +113,7 @@ export async function POST(req: Request) {
     // Rien n'est enregistré sur un enfant trop jeune.
     return NextResponse.json(
       {
-        error: "Tu ne peux pas encore utiliser un compte ShipShop.",
+        error: "Tu ne peux pas encore utiliser un compte Kwetu Shop.",
         code: "AGE_TOO_YOUNG",
       },
       { status: 403 },
@@ -127,7 +127,7 @@ export async function POST(req: Request) {
   if (seller && age < minSeller) {
     return NextResponse.json(
       {
-        error: `Tu vends sur ShipShop : il faut avoir au moins ${minSeller} ans dans ton pays.`,
+        error: `Tu vends sur Kwetu Shop : il faut avoir au moins ${minSeller} ans dans ton pays.`,
         code: "SELLER_UNDERAGE",
         minAge: minSeller,
       },

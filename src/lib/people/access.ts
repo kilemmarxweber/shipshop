@@ -1,13 +1,13 @@
 /**
  * Gestion des utilisateurs — qui peut voir et faire quoi.
  *
- * - Boutique : son propriétaire et l'équipe ShipShop (jamais « tout membre de
+ * - Boutique : son propriétaire et l'équipe Kwetu Shop (jamais « tout membre de
  *   l'organisation » : toutes les boutiques de l'app partagent l'organisation
  *   système, dont chaque compte est membre). La boutique consulte ; elle ne
  *   gère pas les livreurs.
- * - Partenaire de livraison : créé par l'équipe ShipShop ; ses responsables
+ * - Partenaire de livraison : créé par l'équipe Kwetu Shop ; ses responsables
  *   (CourierCompanyMember) ajoutent et gèrent ses livreurs.
- * - Équipe ShipShop : tout, y compris le statut des partenariats.
+ * - Équipe Kwetu Shop : tout, y compris le statut des partenariats.
  *
  * Toutes les vérifications sont faites ici, côté serveur.
  */
@@ -34,14 +34,14 @@ export async function shopPeopleAccess(userId: string, shopId: string | null | u
   return {
     ok: true as const,
     shop: access.shop,
-    /** Équipe ShipShop : peut aussi gérer livreurs et partenaires. */
+    /** Équipe Kwetu Shop : peut aussi gérer livreurs et partenaires. */
     isPlatform: access.isPlatform,
   };
 }
 
 export type PartnerRole = "platform" | "partner";
 
-/** Gestion d'un partenaire : équipe ShipShop ou responsable du partenaire. */
+/** Gestion d'un partenaire : équipe Kwetu Shop ou responsable du partenaire. */
 export async function partnerAccess(userId: string, companyId: string) {
   const company = await withDbRetry(() =>
     prisma.courierCompany.findUnique({ where: { id: companyId } }),
@@ -70,7 +70,7 @@ export async function partnerAccess(userId: string, companyId: string) {
   };
 }
 
-/** Partenaires que l'utilisateur gère (tous pour l'équipe ShipShop). */
+/** Partenaires que l'utilisateur gère (tous pour l'équipe Kwetu Shop). */
 export async function managedPartnerScope(userId: string) {
   const platform = await assertChipShopOwner(userId);
   if (platform.isOwner) return { isPlatform: true as const, companyIds: null };

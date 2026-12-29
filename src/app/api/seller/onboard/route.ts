@@ -32,7 +32,7 @@ const schema = z
   .merge(shopLocationBodySchema)
   .merge(shopSocialBodySchema);
 
-/** Devenir vendeur : le compte est déjà member Chip Shop ; crée la boutique. */
+/** Devenir vendeur : le compte est déjà member Kwetu Shop ; crée la boutique. */
 export async function POST(req: Request) {
   const session = await getSession();
   if (!session) {

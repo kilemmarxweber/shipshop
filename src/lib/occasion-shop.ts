@@ -149,7 +149,7 @@ export async function ensureOccasionShop(
         ownerUserId: userId,
         name,
         slug,
-        description: description ?? "Vitrine occasion ShipShop",
+        description: description ?? "Vitrine occasion Kwetu Shop",
         lat: Number.isFinite(lat) ? lat : -4.305,
         lng: Number.isFinite(lng) ? lng : 15.311,
         cityId: city?.id ?? null,

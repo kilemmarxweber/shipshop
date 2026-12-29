@@ -1,4 +1,4 @@
-# Confidentialité — explication claire (ShipShop)
+# Confidentialité — explication claire (Kwetu Shop)
 
 Ce texte décrit **quelles données** nous utilisons, **pourquoi**, et **ce qui est public**. Ce n’est pas un substitut aux obligations légales locales ; c’est le mode d’emploi lisible.
 
@@ -37,4 +37,4 @@ Vous pouvez demander l’accès ou la correction de vos données de profil via l
 
 ## 8. Contact
 
-Utilisez le profil ShipShop → aide, ou le support indiqué dans les CGU.
+Utilisez le profil Kwetu Shop → aide, ou le support indiqué dans les CGU.

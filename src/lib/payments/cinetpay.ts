@@ -129,7 +129,7 @@ export function assertCinetPayAmount(
 ): number {
   if (currency === "KW") {
     throw new Error(
-      "CinetPay accepte CDF et USD. Le KW reste dans ShipShop.",
+      "CinetPay accepte CDF et USD. Le KW reste dans Kwetu Shop.",
     );
   }
   if (!Number.isInteger(amountCents) || amountCents % 100 !== 0) {
@@ -219,7 +219,7 @@ export async function initiateCinetPayPayment(
 ): Promise<CinetPayInit> {
   const config = cinetpayConfig();
   const origin = cinetpayCallbackOrigin();
-  const appName = sanitizeCinetPayText(getAppName(), 40) || "ShipShop";
+  const appName = sanitizeCinetPayText(getAppName(), 40) || "Kwetu Shop";
   const returnUrl = `${origin}/wallet/payment/return?tx=${encodeURIComponent(input.transactionId)}`;
   const notifyUrl = `${origin}/api/payments/cinetpay/notify`;
   for (const url of [returnUrl, notifyUrl]) {
@@ -337,7 +337,7 @@ export async function createCinetPayTransfer(input: {
   notifyUrl: string;
 }) {
   if (input.currency === "KW") {
-    throw new Error("CinetPay accepte CDF et USD. Le KW reste dans ShipShop.");
+    throw new Error("CinetPay accepte CDF et USD. Le KW reste dans Kwetu Shop.");
   }
   const major = Math.round(input.amountCents) / 100;
   if (!Number.isFinite(major) || major <= 0) {
@@ -351,11 +351,11 @@ export async function createCinetPayTransfer(input: {
     amount: major,
     lang: "fr",
     designation:
-      sanitizeCinetPayText(input.description, 255) || "Retrait ShipShop",
+      sanitizeCinetPayText(input.description, 255) || "Retrait Kwetu Shop",
     client_phone_number: phone,
     phone_number: phone,
     reason:
-      sanitizeCinetPayText(input.description, 255) || "Retrait ShipShop",
+      sanitizeCinetPayText(input.description, 255) || "Retrait Kwetu Shop",
     notify_url: input.notifyUrl,
     payment_method: cinetPayMethod(input.provider),
     channel: "PUSH",

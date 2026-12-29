@@ -1,6 +1,6 @@
 "use client";
 
-/** Colis perdus ou abîmés : déclaration et suivi (société), contrôle (ShipShop). */
+/** Colis perdus ou abîmés : déclaration et suivi (société), contrôle (Kwetu Shop). */
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageLoader } from "@/components/page-loader";
@@ -61,7 +61,7 @@ function statusText(claim: Claim) {
   }
 }
 
-/** `companyId` : espace de la société. Sans lui : tous les dossiers (ShipShop). */
+/** `companyId` : espace de la société. Sans lui : tous les dossiers (Kwetu Shop). */
 export function LossPanel({ companyId }: { companyId?: string }) {
   const url = companyId ? `/api/partners/${companyId}/losses` : "/api/admin/losses";
   const [data, setData] = useState<Listing | null>(null);
@@ -112,10 +112,10 @@ export function LossPanel({ companyId }: { companyId?: string }) {
           <p className="font-semibold">
             {companyId ? "Société suspendue : " : `${debt.company} doit `}
             {formatMoney(debt.totalCents, debt.currency)}
-            {companyId ? " à payer à ShipShop pour reprendre" : ""}
+            {companyId ? " à payer à Kwetu Shop pour reprendre" : ""}
           </p>
           <p className="text-xs">
-            {formatMoney(debt.principalCents, debt.currency)} avancés par ShipShop + amende de{" "}
+            {formatMoney(debt.principalCents, debt.currency)} avancés par Kwetu Shop + amende de{" "}
             {formatMoney(debt.penaltyCents, debt.currency)} (50 %).
           </p>
           {companyId ? null : (
@@ -148,7 +148,7 @@ export function LossPanel({ companyId }: { companyId?: string }) {
                 {claim.paidBy === "WALLET"
                   ? "Payé par le portefeuille"
                   : claim.paidBy === "PLATFORM"
-                    ? `Avancé par ShipShop${claim.repaidAt ? ", remboursé avec l'amende" : ""}`
+                    ? `Avancé par Kwetu Shop${claim.repaidAt ? ", remboursé avec l'amende" : ""}`
                     : `Payé par facture (${claim.paymentReference})`}
               </p>
             ) : null}
@@ -179,7 +179,7 @@ export function LossPanel({ companyId }: { companyId?: string }) {
                     variant="destructive"
                     disabled={busy}
                     onClick={() => {
-                      if (window.confirm(`ShipShop paie cette facture et suspend ${claim.company.legalName} ?`)) {
+                      if (window.confirm(`Kwetu Shop paie cette facture et suspend ${claim.company.legalName} ?`)) {
                         void send(`${url}/${claim.id}`, { action: "advance" }, "Facture payée, société suspendue");
                       }
                     }}

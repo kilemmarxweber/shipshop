@@ -600,7 +600,7 @@ async function takenValues(): Promise<Taken> {
 
 /**
  * scripts/seedshop-music.json : morceaux Jamendo trouvés via Openverse, licences
- * CC BY / CC BY-SA uniquement (pas de NC/ND : ShipShop est commercial). Le crédit
+ * CC BY / CC BY-SA uniquement (pas de NC/ND : Kwetu Shop est commercial). Le crédit
  * (artiste · licence) est affiché dans le champ « artiste » du son.
  */
 type MusicTrack = {

@@ -157,7 +157,7 @@ const TEXTS: Record<UserLocale, Record<OrderNotice, Template>> = {
     },
     BUYER_PARCEL_INCIDENT: {
       title: "Problème sur votre colis",
-      body: "{courier} signale un problème sur {product} : {reason}. La société de livraison et ShipShop sont prévenues.",
+      body: "{courier} signale un problème sur {product} : {reason}. La société de livraison et Kwetu Shop sont prévenues.",
     },
     PLATFORM_PARCEL_INCIDENT: {
       title: "Incident sur un colis",
@@ -212,7 +212,7 @@ const TEXTS: Record<UserLocale, Record<OrderNotice, Template>> = {
       body: "{shop} a bien reçu {product}. La suite de votre signalement arrive dans vos messages.",
     },
     SHOP_ITEM_RETURN_AUTHORIZED: {
-      title: "Retour accepté par ShipShop",
+      title: "Retour accepté par Kwetu Shop",
       body: "Le client va rapporter {product}. Confirmez dans la conversation quand vous l'avez en main.",
     },
     BUYER_RUN_OFFERED: {
@@ -321,7 +321,7 @@ const TEXTS: Record<UserLocale, Record<OrderNotice, Template>> = {
     },
     BUYER_PARCEL_INCIDENT: {
       title: "Problem with your parcel",
-      body: "{courier} reports a problem with {product}: {reason}. The delivery company and ShipShop have been told.",
+      body: "{courier} reports a problem with {product}: {reason}. The delivery company and Kwetu Shop have been told.",
     },
     PLATFORM_PARCEL_INCIDENT: {
       title: "Parcel incident",
@@ -376,7 +376,7 @@ const TEXTS: Record<UserLocale, Record<OrderNotice, Template>> = {
       body: "{shop} has received {product}. The answer to your report will arrive in your messages.",
     },
     SHOP_ITEM_RETURN_AUTHORIZED: {
-      title: "Return accepted by ShipShop",
+      title: "Return accepted by Kwetu Shop",
       body: "The customer will bring {product} back. Confirm in the conversation when you have it.",
     },
     BUYER_RUN_OFFERED: {
@@ -485,7 +485,7 @@ const TEXTS: Record<UserLocale, Record<OrderNotice, Template>> = {
     },
     BUYER_PARCEL_INCIDENT: {
       title: "Problema com a sua encomenda",
-      body: "{courier} comunica um problema com {product}: {reason}. A empresa de entregas e a ShipShop foram avisadas.",
+      body: "{courier} comunica um problema com {product}: {reason}. A empresa de entregas e a Kwetu Shop foram avisadas.",
     },
     PLATFORM_PARCEL_INCIDENT: {
       title: "Incidente num volume",
@@ -540,7 +540,7 @@ const TEXTS: Record<UserLocale, Record<OrderNotice, Template>> = {
       body: "{shop} recebeu {product}. A resposta ao seu pedido chega nas suas mensagens.",
     },
     SHOP_ITEM_RETURN_AUTHORIZED: {
-      title: "Devolução aceite pela ShipShop",
+      title: "Devolução aceite pela Kwetu Shop",
       body: "O cliente vai devolver {product}. Confirme na conversa quando o tiver em mãos.",
     },
     BUYER_RUN_OFFERED: {

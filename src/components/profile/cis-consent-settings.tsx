@@ -62,7 +62,7 @@ export function CisConsentSettings() {
           Recommandations personnalisées
         </p>
         <p className="text-xs leading-4 text-muted-foreground">
-          Utilise tes vues, likes et achats dans ShipShop pour mieux te
+          Utilise tes vues, likes et achats dans Kwetu Shop pour mieux te
           proposer. Jamais tes SMS ni tes autres apps.
         </p>
         {!loaded ? null : status === null ? (

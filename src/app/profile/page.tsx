@@ -89,7 +89,7 @@ function handleOf(user?: { phone?: string | null; email?: string } | null) {
   if (phone.length >= 4) return `@user${phone.slice(-6)}`;
   const mail = user?.email?.split("@")[0]?.replace(/[^a-zA-Z0-9]/g, "") ?? "";
   if (mail) return `@${mail.slice(0, 16).toLowerCase()}`;
-  return "@shipshop";
+  return "@kwetushop";
 }
 
 /** Même ligne que la flèche retour : ⚙ à droite ; défile avec le profil. */
@@ -236,7 +236,7 @@ function CatalogProfile() {
     selectedShop?.logoUrl ??
     shops[0]?.logoUrl ??
     null;
-  // LIVE : réservé au propriétaire d'une boutique (l'équipe ShipShop voit
+  // LIVE : réservé au propriétaire d'une boutique (l'équipe Kwetu Shop voit
   // toutes les boutiques sans être vendeuse).
   const ownShops = shops.filter((shop) => shop.owner?.id === userId);
   const liveShop =

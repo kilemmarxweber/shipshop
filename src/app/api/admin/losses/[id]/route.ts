@@ -10,7 +10,7 @@ const schema = z.union([
   z.object({ reference: z.string().trim().min(3, "Indiquez la référence du paiement").max(120) }),
 ]);
 
-/** POST — facture payée hors application, ou payée par ShipShop (société suspendue). */
+/** POST — facture payée hors application, ou payée par Kwetu Shop (société suspendue). */
 export function POST(req: Request, ctx: Ctx) {
   return peopleRoute("write", async (userId) => {
     await requirePlatform(userId);

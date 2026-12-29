@@ -1,10 +1,11 @@
 /**
- * Bibliothèque de sons ShipShop : créations maison et sons libres vérifiés,
+ * Bibliothèque de sons Kwetu Shop : créations maison et sons libres vérifiés,
  * stockés déjà coupés (60 s, refrain). Les articles pointent directement
  * vers ces sons : la popularité se compte enfin par son, pas par copie.
  */
 import { createHash, randomUUID } from "crypto";
 
+import { currentBrand } from "@/lib/brand";
 import { PRODUCT_CLIP_MOOD } from "@/lib/montage";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { downloadSource, prepareFullTrack, prepareLibrarySound } from "@/lib/sounds/audio.server";
@@ -25,7 +26,7 @@ const LIBRARY_MIN = 12;
 
 /**
  * Son libre intégrable : licence relue chez l'hébergeur, jamais retiré.
- * Les créations ShipShop (droits acquis) n'ont pas besoin de cette relecture.
+ * Les créations Kwetu Shop (droits acquis) n'ont pas besoin de cette relecture.
  */
 export function isUsableTrack(row: { source: string; isActive: boolean; verification: string }) {
   if (!row.isActive || row.verification === "BLOCKED") return false;
@@ -124,10 +125,10 @@ export function invalidateLibraryCache() {
   cached = null;
 }
 
-const sameSound = (row: { title: string; artist: string }) => `${row.title}|${row.artist}`.trim().toLowerCase();
+const sameSound = (row: { title: string; artist: string }) => `${row.title}|${currentBrand(row.artist)}`.trim().toLowerCase();
 
 /**
- * Catalogue ShipShop d'origine (celui de GET /api/soundtracks, sans les trois
+ * Catalogue Kwetu Shop d'origine (celui de GET /api/soundtracks, sans les trois
  * jingles de 10 s). Un son refusé ou retiré dans la bibliothèque n'y revient
  * pas par sa copie du catalogue.
  */
@@ -185,6 +186,7 @@ export async function listLibrary(): Promise<{ version: string; tracks: LibraryT
   const tracks = rows
     .map((row): LibraryTrack => ({
       ...row,
+      artist: currentBrand(row.artist),
       energy: row.energy ?? genreEnergy(row.genre),
       credit: creditLine(row),
       uses: uses.get(row.id) ?? 0,

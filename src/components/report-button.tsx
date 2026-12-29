@@ -84,7 +84,7 @@ export function ReportButton({
       return;
     }
     setOpen(false);
-    toast.success("Merci, ton signalement a été envoyé à l'équipe ShipShop.");
+    toast.success("Merci, ton signalement a été envoyé à l'équipe Kwetu Shop.");
   }
 
   return (

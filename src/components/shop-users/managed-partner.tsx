@@ -6,7 +6,7 @@ import { PartnerWorkspace } from "@/components/shop-users/partner-workspace";
 import { PeoplePage } from "@/components/shop-users/ui";
 import { partnersApi } from "@/lib/shop-users-client";
 
-/** Partenaire que je gère : espace de travail, ou fiche complète (équipe ShipShop). */
+/** Partenaire que je gère : espace de travail, ou fiche complète (équipe Kwetu Shop). */
 export function ManagedPartner({ id }: { id: string }) {
   return (
     <PeoplePage>

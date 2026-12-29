@@ -7,7 +7,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { managedShopsWhere } from "@/lib/shop-access";
 
 /**
- * Base de connaissances de l'assistant : ce que l'app ShipShop fait vraiment.
+ * Base de connaissances de l'assistant : ce que l'app Kwetu Shop fait vraiment.
  * Chaque sujet = mots-clés (sans accents) + réponse courte + liens + relances.
  * Règle : ne jamais promettre une fonction qui n'existe pas (ex. pas de
  * paiement à la livraison : le client paie d'abord, le vendeur est crédité
@@ -48,14 +48,14 @@ export const TOPICS: KnowledgeTopic[] = [
   {
     id: "about",
     keys: [
-      /c est quoi shipshop|qu est ce que shipshop|shipshop c est|que fait (l app|shipshop)|a quoi sert|comment (ca|ça) marche|comment fonctionne|presente|explique(-| )moi shipshop|tu sers a quoi|qui es[- ]tu/,
+      /(c est quoi|qu est ce que|que veut dire) (kwetu|ship ?shop)|(kwetu ?shop|ship ?shop) c est|que fait (l app|kwetu|ship ?shop)|a quoi sert|comment (ca|ça) marche|comment fonctionne|presente|explique(-| )moi (kwetu|ship ?shop)|tu sers a quoi|qui es[- ]tu/,
     ],
     answer: () =>
-      "ShipShop est un réseau social de commerce : tu découvres des produits en vidéo, tu achètes en quelques touches et tu suis la livraison jusqu’à chez toi.\n\n" +
+      "Kwetu Shop est un réseau social de commerce : tu découvres des produits en vidéo, tu achètes en quelques touches et tu suis la livraison jusqu’à chez toi.\n\n" +
       "• Acheteurs : Pour toi, Découvrir, Je cherche (publie ton besoin, les vendeurs te répondent).\n" +
       "• Vendeurs : boutique, catalogue, commandes, lives.\n" +
       "• Créateurs & artistes : vidéos, lives, billets de concerts.\n" +
-      "Le paiement se fait dans l’app (Mobile Money ou solde ShipShop).",
+      "Le paiement se fait dans l’app (Mobile Money ou solde Kwetu Shop).",
     links: [
       route("discover", "Découvrir", "/(tabs)/boutique", "Boutiques et produits"),
       route("wanted", "Je cherche", "/(tabs)/publish?mode=wanted", "Publier un besoin"),
@@ -76,7 +76,7 @@ export const TOPICS: KnowledgeTopic[] = [
       "1. Ouvre le produit (depuis Pour toi, Découvrir ou une boutique).\n" +
       "2. Touche Acheter ou ajoute-le au panier.\n" +
       "3. Choisis livraison ou retrait en boutique, puis indique ton adresse et ton téléphone.\n" +
-      "4. Paie par Mobile Money ou avec ton solde ShipShop.\n" +
+      "4. Paie par Mobile Money ou avec ton solde Kwetu Shop.\n" +
       "Tu suis ensuite la commande en temps réel dans Commandes.",
     links: [
       route("cart", "Mon panier", "/cart"),
@@ -96,7 +96,7 @@ export const TOPICS: KnowledgeTopic[] = [
     answer: () =>
       "Le paiement se fait dans l’app, avant l’envoi :\n" +
       "• Mobile Money (M-Pesa, Orange Money, Airtel Money) via CinetPay ;\n" +
-      "• ou ton solde ShipShop (Portefeuille).\n" +
+      "• ou ton solde Kwetu Shop (Portefeuille).\n" +
       "Ton argent est protégé : le vendeur n’est payé qu’après ta confirmation de réception. " +
       "Le paiement en espèces à la livraison n’est pas proposé.",
     links: [route("wallet", "Mon portefeuille", "/wallet")],
@@ -128,15 +128,15 @@ export const TOPICS: KnowledgeTopic[] = [
       /portefeuille|wallet|solde|recharg|deposer|depot|retirer|retrait|minimum|frais/,
     ],
     answer: (fees) =>
-      "Portefeuille ShipShop :\n" +
+      "Portefeuille Kwetu Shop :\n" +
       `• Déposer : par Mobile Money (frais ${fees.depositPct} %). L’argent arrive dans tes Recharges, prêt pour tes achats.\n` +
       `• Retirer : vers ton numéro Mobile Money — Ventes sans frais, Recharges et Livraisons ${fees.withdrawPct} %.\n` +
-      `• Envoyer à un autre compte ShipShop : ${fees.internalPct > 0 ? `${fees.internalPct} %` : "gratuit"}.\n` +
+      `• Envoyer à un autre compte Kwetu Shop : ${fees.internalPct > 0 ? `${fees.internalPct} %` : "gratuit"}.\n` +
       `• Minimum : ${minCashMoveLabel("USD").replace("Minimum ", "")}, ${minCashMoveLabel("CDF").replace("Minimum ", "")} ou ${minCashMoveLabel("KW").replace("Minimum ", "")}.`,
     links: [route("wallet", "Ouvrir le portefeuille", "/wallet")],
     followUps: [
       "Quels moyens de paiement ?",
-      "Comment vendre sur ShipShop ?",
+      "Comment vendre sur Kwetu Shop ?",
     ],
   },
   {
@@ -145,13 +145,13 @@ export const TOPICS: KnowledgeTopic[] = [
       /vendre|ouvrir (ma|une) boutique|creer (ma|une) boutique|devenir vendeu|publier (un )?produit|mettre en vente|commission/,
     ],
     answer: (fees) =>
-      "Vendre sur ShipShop :\n" +
+      "Vendre sur Kwetu Shop :\n" +
       "1. Crée ta boutique depuis Publier.\n" +
       "2. Ajoute tes produits (photos, vidéo, prix, stock).\n" +
       "3. Vérifie ton identité (KYC) pour obtenir le badge Boutique vérifiée : plus de confiance, plus de ventes.\n" +
       `Le client paie d’abord ; tu es crédité à la confirmation de réception${
         fees.salePct == null
-          ? ", moins la commission ShipShop affichée dans ton espace vendeur"
+          ? ", moins la commission Kwetu Shop affichée dans ton espace vendeur"
           : ` (commission ${fees.salePct} % par vente)`
       }. Tes gains arrivent dans Ventes et se retirent sans frais.`,
     links: [
@@ -170,7 +170,7 @@ export const TOPICS: KnowledgeTopic[] = [
       /verifie|badge|kyc|confiance|fiable|serieux|arnaque|escroc|securite|vrai vendeur/,
     ],
     answer: () =>
-      "Une boutique vérifiée a un vendeur dont l’identité a été contrôlée par ShipShop (KYC). Son badge et ses étoiles apparaissent sur sa page.\n\n" +
+      "Une boutique vérifiée a un vendeur dont l’identité a été contrôlée par Kwetu Shop (KYC). Son badge et ses étoiles apparaissent sur sa page.\n\n" +
       "Pour acheter sans risque : paie toujours dans l’app (jamais en dehors), et ne confirme la réception qu’une fois le colis en main.",
     links: [route("kyc", "Faire vérifier ma boutique", "/kyc")],
     followUps: [
@@ -208,31 +208,31 @@ export const TOPICS: KnowledgeTopic[] = [
       "• La date de disponibilité est une estimation, pas une garantie : en cas de retard, tu reçois la nouvelle date.\n" +
       "• Quand ton colis est prêt, tu es prévenu et tu choisis : retrait en boutique, ou livraison avec des frais calculés à ce moment et payés à part.\n" +
       "• Produit indisponible ou annulation acceptée : tu es remboursé en entier sur ton portefeuille. Si la boutique doit d’abord rendre la somme reçue, le remboursement attend, puis se fait automatiquement ; sans retour sous 7 jours, la boutique est suspendue.\n" +
-      "Vendeur : la précommande est réservée aux boutiques vérifiées et activées par l’équipe ShipShop. Le prix net (commission déduite) arrive sur ton portefeuille dès le paiement ; il est repris si la précommande est annulée. S’il n’y est plus, tu as 7 jours pour recharger ton portefeuille (retraits, transferts et nouvelles précommandes bloqués d’ici là), sinon tes boutiques sont suspendues jusqu’au remboursement du client.",
+      "Vendeur : la précommande est réservée aux boutiques vérifiées et activées par l’équipe Kwetu Shop. Le prix net (commission déduite) arrive sur ton portefeuille dès le paiement ; il est repris si la précommande est annulée. S’il n’y est plus, tu as 7 jours pour recharger ton portefeuille (retraits, transferts et nouvelles précommandes bloqués d’ici là), sinon tes boutiques sont suspendues jusqu’au remboursement du client.",
     links: [route("inbox", "Mes messages", "/(tabs)/messages")],
     followUps: ["Cette boutique est-elle vérifiée ?", "Puis-je négocier le prix ?"],
   },
   {
     id: "glossary",
     keys: [
-      /lexique|glossaire|que (veut dire|signifie)|shiprewards|shipcash|shippoints|shipboost|shippro|shipcreator|shipconnect|shipwallet|shipneeds|sponsorise/,
+      /lexique|glossaire|que (veut dire|signifie)|shiprewards|shipcash|shippoints|shipboost|shippro|shipcreator|shipconnect|comptes? connectes?|shipwallet|shipneeds|sponsorise/,
     ],
     answer: (fees) =>
-      "Les mots de ShipShop :\n" +
+      "Les mots de Kwetu Shop :\n" +
       "• ShipDeal : une offre à prix négocié que le vendeur t’envoie dans les messages.\n" +
       "• ShipRewards : les récompenses des vendeurs qui baissent un prix avec l’outil Réduction (ShipPoints, ShipCash, mise en avant).\n" +
       "• ShipCash : 10 % de la réduction, versé au vendeur quand le client confirme la réception.\n" +
       "• ShipBoost : la mise en avant payante d’un produit dans le fil d’une zone (mention « Sponsorisé »).\n" +
       "• ShipPro : l’abonnement vendeur optionnel, 10 $US pour 30 jours.\n" +
       "• ShipCreator : la commission d’un créateur qui fait vendre un produit.\n" +
-      "• ShipConnect : la connexion de tes comptes Google, TikTok, Facebook ou Instagram.\n" +
+      "• Comptes connectés : la connexion de tes comptes Google, TikTok, Facebook ou Instagram.\n" +
       (fees.salePct == null ? "" : `• Commission : ${fees.salePct} % par vente au plus, retenue à la réception.\n`) +
       "Tout est expliqué dans le Lexique.",
     links: [
-      route("lexique", "Lexique ShipShop", "/legal/lexique"),
+      route("lexique", "Lexique Kwetu Shop", "/legal/lexique"),
       route("shiprewards", "Programme ShipRewards", "/legal/shiprewards"),
     ],
-    followUps: ["Comment vendre sur ShipShop ?", "Puis-je négocier le prix ?"],
+    followUps: ["Comment vendre sur Kwetu Shop ?", "Puis-je négocier le prix ?"],
   },
   {
     id: "report",
@@ -250,7 +250,7 @@ export const TOPICS: KnowledgeTopic[] = [
     id: "contact",
     keys: [/contacter|ecrire (au|a un) vendeur|message|discuter|parler (au|a un) vendeur|whatsapp|numero du vendeur/],
     answer: () =>
-      "Pour parler à un vendeur, ouvre son produit ou sa boutique et touche Message. La conversation reste dans ShipShop (plus sûr), et le vendeur peut t’y envoyer un ShipDeal.",
+      "Pour parler à un vendeur, ouvre son produit ou sa boutique et touche Message. La conversation reste dans Kwetu Shop (plus sûr), et le vendeur peut t’y envoyer un ShipDeal.",
     links: [route("inbox", "Mes messages", "/(tabs)/messages")],
     followUps: ["Puis-je négocier le prix ?", "Cette boutique est-elle vérifiée ?"],
   },
@@ -261,7 +261,7 @@ export const TOPICS: KnowledgeTopic[] = [
       "Désolé pour le souci. Je ne peux pas annuler ni rembourser moi-même, mais voici quoi faire :\n" +
       "1. Ne confirme pas la réception si le colis n’est pas conforme : le vendeur n’est pas encore payé.\n" +
       "2. Écris au vendeur depuis la commande.\n" +
-      "3. Souci découvert après la remise : ouvre ta commande et touche « Signaler un souci » dans les 48 heures. L’équipe ShipShop peut t’accorder un remboursement : l’article en entier, et la livraison seulement si le livreur n’a jamais récupéré l’article.\n" +
+      "3. Souci découvert après la remise : ouvre ta commande et touche « Signaler un souci » dans les 48 heures. L’équipe Kwetu Shop peut t’accorder un remboursement : l’article en entier, et la livraison seulement si le livreur n’a jamais récupéré l’article.\n" +
       "4. Sans solution, contacte le support depuis Aide.",
     links: [
       route("orders", "Mes commandes", "/orders"),
@@ -273,9 +273,9 @@ export const TOPICS: KnowledgeTopic[] = [
     id: "live",
     keys: [/live|direct|stream/],
     answer: () =>
-      "Les lives ShipShop : les vendeurs et créateurs présentent leurs produits en direct, tu poses tes questions et tu achètes sans quitter le live.",
+      "Les lives Kwetu Shop : les vendeurs et créateurs présentent leurs produits en direct, tu poses tes questions et tu achètes sans quitter le live.",
     links: [route("lives", "Voir les lives", "/live")],
-    followUps: ["Comment faire un live ?", "Comment vendre sur ShipShop ?"],
+    followUps: ["Comment faire un live ?", "Comment vendre sur Kwetu Shop ?"],
   },
   {
     id: "creator",
@@ -297,7 +297,7 @@ export const TOPICS: KnowledgeTopic[] = [
     id: "courier",
     keys: [/devenir livreur|livreur partenaire|faire des livraisons|courses/],
     answer: () =>
-      "Les boutiques travaillent avec leurs livreurs ShipShop. Tes gains de livraison arrivent dans Livraisons, dans ton portefeuille, et se retirent vers Mobile Money.",
+      "Les boutiques travaillent avec leurs livreurs Kwetu Shop. Tes gains de livraison arrivent dans Livraisons, dans ton portefeuille, et se retirent vers Mobile Money.",
     links: [route("courier", "Espace livreur", "/courier")],
     followUps: ["Comment retirer mes gains ?"],
   },
@@ -307,7 +307,7 @@ export const TOPICS: KnowledgeTopic[] = [
     answer: () =>
       "Ton compte se gère dans Profil → Réglages : infos, sécurité, notifications et confidentialité. La connexion se fait par téléphone, e-mail ou compte Google/Facebook.",
     links: [route("profile", "Mon profil", "/profile")],
-    followUps: ["C’est quoi ShipShop ?"],
+    followUps: ["C’est quoi Kwetu Shop ?"],
   },
 ];
 
@@ -336,9 +336,9 @@ export function smallTalk(message: string) {
   if (GREETING.test(text) && text.split(" ").length <= 3) {
     return {
       reply:
-        "Bonjour ! 👋 Je suis l’assistant ShipShop. Je peux trouver un produit, te parler d’une boutique, ou t’expliquer comment acheter, payer, vendre ou te faire livrer.",
+        "Bonjour ! 👋 Je suis l’assistant Kwetu Shop. Je peux trouver un produit, te parler d’une boutique, ou t’expliquer comment acheter, payer, vendre ou te faire livrer.",
       followUps: [
-        "C’est quoi ShipShop ?",
+        "C’est quoi Kwetu Shop ?",
         "Trouve-moi un smartphone",
         "Comment acheter un produit ?",
       ],

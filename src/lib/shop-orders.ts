@@ -18,7 +18,7 @@ export function isMultiShop(shopId: string) {
 
 /**
  * Commandes de plusieurs boutiques : toutes celles que l'utilisateur gère
- * (`all` ; toute la plateforme pour l'owner ou l'admin ShipShop), ou une
+ * (`all` ; toute la plateforme pour l'owner ou l'admin Kwetu Shop), ou une
  * liste. Une seule boutique non gérée dans la liste et tout est refusé.
  */
 export async function shopOrdersScope(

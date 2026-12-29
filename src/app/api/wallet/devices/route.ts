@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { currentBrand } from "@/lib/brand";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { betterLabel, deviceHashFrom, deviceLabel } from "@/lib/security/wallet-pin/device";
@@ -39,7 +40,7 @@ export async function GET(req: Request) {
   return NextResponse.json({
     devices: shown.map((device) => ({
       id: device.id,
-      label: device.label,
+      label: device.label && currentBrand(device.label),
       current: device.current,
       lastSeenAt: device.lastSeenAt.toISOString(),
       createdAt: device.createdAt.toISOString(),

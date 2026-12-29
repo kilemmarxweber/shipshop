@@ -130,7 +130,7 @@ function signUpBirthDate(body: unknown, phone: string | null) {
   );
   if (ageFrom(birthDate) < minAge) {
     throw new APIError("FORBIDDEN", {
-      message: "Tu ne peux pas encore ouvrir un compte ShipShop.",
+      message: "Tu ne peux pas encore ouvrir un compte Kwetu Shop.",
       code: "AGE_TOO_YOUNG",
     });
   }
@@ -596,7 +596,7 @@ export const auth = betterAuth({
   plugins: [
     bearer(),
     organization({
-      // Une seule org système (Chip Shop) — les vendeurs s'y rattachent
+      // Une seule org système (Kwetu Shop) — les vendeurs s'y rattachent
       allowUserToCreateOrganization: false,
       organizationLimit: 1,
       membershipLimit: 500,

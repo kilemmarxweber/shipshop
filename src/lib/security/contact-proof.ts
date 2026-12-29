@@ -145,10 +145,10 @@ async function sendCode(
     }),
   ]);
   const message = {
-    subject: "ShipShop — code de vérification",
+    subject: "Kwetu Shop — code de vérification",
     title: input.title,
     text:
-      `ShipShop — code de vérification\n\nBonjour ${user.name},\nTon code est : ${code}\n` +
+      `Kwetu Shop — code de vérification\n\nBonjour ${user.name},\nTon code est : ${code}\n` +
       `Il sert à ${input.purpose}. Ne le donne à personne.`,
     code,
   };
@@ -235,10 +235,10 @@ export async function noticeContactChange(previous: {
   await sendSecurityCode({
     phone: previous.phone,
     email: previous.email,
-    subject: "ShipShop — coordonnées modifiées",
+    subject: "Kwetu Shop — coordonnées modifiées",
     title: "Coordonnées modifiées",
     text:
-      `Bonjour ${previous.name},\nLe numéro ou l'e-mail de ton compte ShipShop vient d'être modifié.\n` +
+      `Bonjour ${previous.name},\nLe numéro ou l'e-mail de ton compte Kwetu Shop vient d'être modifié.\n` +
       `Si ce n'est pas toi, contacte le support tout de suite.`,
   });
 }
