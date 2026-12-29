@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { loadBuyerTaste } from "@/lib/buyer-taste";
+import { categoryFilter, storedCategory } from "@/lib/categories";
 import { hasActiveCisConsent } from "@/lib/cis/consent";
 import { isCisRankingEnabled } from "@/lib/cis/flags";
 import { cisMatchScore, loadCisPreferenceBoost } from "@/lib/cis/profile";
@@ -541,7 +542,7 @@ export async function GET(req: Request) {
     if (deals) {
       and.push({ promoTier: { in: ["FORTE", "FLASH"] } });
     }
-    if (category) and.push({ category });
+    if (category) and.push({ category: { in: categoryFilter(category) } });
     if (shopId && !following) and.push({ shopId });
     and.push({ shop: OPEN_SHOP });
     if (liked) {
@@ -818,7 +819,7 @@ export async function GET(req: Request) {
             category: p.category ?? null,
           })),
           category,
-          tasteCategories: taste ? new Set(taste.categories.keys()) : undefined,
+          tasteCategories: taste ? new Set([...taste.categories.keys()].flatMap(categoryFilter)) : undefined,
         });
         const injectIds = served.inject.map((b) => b.productId);
         const extra = injectIds.length
@@ -1083,7 +1084,7 @@ export async function POST(req: Request) {
           priceCents: body.priceCents,
           currency: body.currency ?? parseCurrency(shop.currency),
           quantity: body.quantity,
-          category: body.category,
+          category: storedCategory(body.category, body.title),
           images: images.length
             ? images
             : [

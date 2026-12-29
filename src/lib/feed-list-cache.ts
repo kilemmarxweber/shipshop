@@ -88,15 +88,22 @@ export function clearFeedListCache(feedKey: string) {
   }
 }
 
-export function clearAllFeedListCaches() {
-  memory.clear();
+/** Toutes les listes dont la clé commence par `start`. */
+export function clearFeedListCaches(start: string) {
+  for (const key of [...memory.keys()]) {
+    if (key.startsWith(start)) memory.delete(key);
+  }
   if (typeof sessionStorage === "undefined") return;
   const keys: string[] = [];
   for (let i = 0; i < sessionStorage.length; i += 1) {
     const key = sessionStorage.key(i);
-    if (key?.startsWith(PREFIX)) keys.push(key);
+    if (key?.startsWith(PREFIX + start)) keys.push(key);
   }
   for (const key of keys) sessionStorage.removeItem(key);
+}
+
+export function clearAllFeedListCaches() {
+  clearFeedListCaches("");
 }
 
 export function readFeedListCache<T>(feedKey: string): FeedListCache<T> | null {

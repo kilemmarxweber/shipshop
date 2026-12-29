@@ -25,7 +25,7 @@ import {
     productHasVideo,
     type VideoSoundState,
 } from "@/components/video-sound-button";
-import { CATEGORIES, type CategoryId } from "@/lib/categories";
+import { CATEGORIES, categoryFilter, type CategoryId } from "@/lib/categories";
 import {
     requestFeedAudioFocus,
     resetFeedAudioFocus,
@@ -62,6 +62,7 @@ import {
     Play,
     Search,
     Shirt,
+    Footprints,
     ShoppingBag,
     Sparkles,
 } from "lucide-react";
@@ -101,7 +102,9 @@ type Product = {
 
 const CATEGORY_ICON: Record<string, LucideIcon> = {
   Tech: Cpu,
-  Mode: Shirt,
+  Vêtements: Shirt,
+  Chaussures: Footprints,
+  "Sacs & bijoux": ShoppingBag,
   Maison: Home,
   Gaming: Gamepad2,
   Beauté: Sparkles,
@@ -229,7 +232,7 @@ export default function DiscoverPage() {
     const rows: { id: CategoryId; image: string }[] = [];
     for (const c of CATEGORIES) {
       const hit = products.find(
-        (p) => p.category === c.id && firstVisualUrl(p.images),
+        (p) => categoryFilter(c.id).includes(p.category) && firstVisualUrl(p.images),
       );
       const image = hit ? firstVisualUrl(hit.images) : null;
       if (image) rows.push({ id: c.id, image });

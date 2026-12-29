@@ -48,7 +48,6 @@ import {
     productHasVideo,
     type VideoSoundState,
 } from "@/components/video-sound-button";
-import type { WantedListItem } from "@/components/wanted-card";
 import { WantedHomePane } from "@/components/wanted-home-pane";
 import { useFeedOrientation } from "@/hooks/use-feed-orientation";
 import { useFeedPageSnap } from "@/hooks/use-feed-page-snap";
@@ -266,26 +265,6 @@ export default function FeedPage() {
       };
     },
   });
-  const wantedFeed = usePaginatedList<WantedListItem>({
-    enabled: tab === "wanted",
-    cacheKey: "wanted:open",
-    deps: [tab],
-    buildUrl: (cursor) => {
-      const params = new URLSearchParams({ limit: String(PUBLIC_PAGE_SIZE) });
-      if (cursor) params.set("cursor", cursor);
-      return `/api/wanted?${params}`;
-    },
-    extract: (json) => {
-      const data = json as {
-        requests?: WantedListItem[];
-        nextCursor?: string | null;
-      };
-      return {
-        items: data.requests ?? [],
-        nextCursor: data.nextCursor ?? null,
-      };
-    },
-  });
   const products = productFeed.items;
   const setProducts = productFeed.setItems;
   const {
@@ -342,18 +321,15 @@ export default function FeedPage() {
     }
     return out;
   }, [tab, products, placeChallenges, nearbyShops]);
-  const wanted = wantedFeed.items;
   const closeStory = useCallback(() => setStoryShop(null), []);
-  const loading = tab === "wanted" ? wantedFeed.loading : productFeed.loading;
+  const loading = productFeed.loading;
   // Pour toi : attendre surface + 1ʳᵉ page pour peindre challenge/produit d’un coup (pas de flash)
   const holdFirstPaint =
     tab === "foryou"
       ? !growthReady || (loading && products.length === 0)
-      : loading &&
-        (tab === "wanted" ? wanted.length === 0 : products.length === 0);
+      : tab !== "wanted" && loading && products.length === 0;
   const snapRef = useRef<HTMLDivElement>(null);
   const loadMoreProducts = productFeed.loadMore;
-  const loadMoreWanted = wantedFeed.loadMore;
   const [soundById, setSoundById] = useState<Record<string, VideoSoundState>>(
     {},
   );
@@ -405,17 +381,6 @@ export default function FeedPage() {
     const timer = window.setTimeout(() => setWantedFlashId(null), 5000);
     return () => window.clearTimeout(timer);
   }, [wantedFlashId]);
-
-  const reloadWanted = wantedFeed.reload;
-  useEffect(() => {
-    if (tab !== "wanted") return;
-    reloadWanted();
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== "visible") return;
-      reloadWanted();
-    }, 6000);
-    return () => window.clearInterval(timer);
-  }, [tab, reloadWanted]);
 
   useEffect(() => {
     const goHome = () => {
@@ -556,12 +521,11 @@ export default function FeedPage() {
     if (!root) return;
     const onScroll = () => {
       productFeed.noteUserScroll();
-      wantedFeed.noteUserScroll();
       unpinFeedAudio();
     };
     root.addEventListener("scroll", onScroll, { passive: true });
     return () => root.removeEventListener("scroll", onScroll);
-  }, [productFeed.noteUserScroll, wantedFeed.noteUserScroll]);
+  }, [productFeed.noteUserScroll]);
 
   function setShopFollowed(
     shopId: string,
@@ -835,18 +799,8 @@ export default function FeedPage() {
     return (
       <div className="flex h-full min-h-0 flex-col overflow-hidden">
         {tabs()}
-        <div
-          className="feed-wanted-scroll flex-1 overflow-y-auto px-4 py-3"
-          onScroll={wantedFeed.noteUserScroll}
-        >
-          <WantedHomePane items={wanted} highlightedId={wantedFlashId} />
-          {wantedFeed.hasMore ? (
-            <FeedLoadSentinel
-              onVisible={loadMoreWanted}
-              rootSelector=".feed-wanted-scroll"
-              resumeKey={`${wanted.length}:${wantedFeed.loadingMore ? 1 : 0}`}
-            />
-          ) : null}
+        <div className="feed-wanted-scroll flex-1 overflow-y-auto px-4 py-3">
+          <WantedHomePane highlightedId={wantedFlashId} />
         </div>
       </div>
     );

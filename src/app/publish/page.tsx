@@ -74,7 +74,9 @@ import { toast } from "sonner";
 
 const CATEGORY_ICON: Record<string, LucideIcon> = {
   Tech: Cpu,
-  Mode: Shirt,
+  Vêtements: Shirt,
+  Chaussures: Footprints,
+  "Sacs & bijoux": ShoppingBag,
   Maison: Home,
   Gaming: Gamepad2,
   Beauté: Sparkles,
@@ -1009,7 +1011,7 @@ function PublishInner() {
               {price} {currency} · stock {quantity}
             </p>
             <p className="mt-2 text-sm text-muted-foreground">
-              {category} · {composeAddress(address)} · {images.length || 0}{" "}
+              {t(`categories.${category}` as MessagePath)} · {composeAddress(address)} · {images.length || 0}{" "}
               média{(images.length || 0) !== 1 ? "s" : ""}
             </p>
             {colors.length > 0 && (

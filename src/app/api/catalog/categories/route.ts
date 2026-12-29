@@ -1,4 +1,5 @@
 import { BASE_CATEGORIES } from "@/lib/catalog-category";
+import { LEGACY_FASHION } from "@/lib/categories";
 import { readExtraCategories } from "@/lib/catalog-vision.server";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { NextResponse } from "next/server";
@@ -14,7 +15,9 @@ export async function GET() {
         where: { category: { not: "" }, shop: OPEN_SHOP },
       }),
     );
-    fromProducts = rows.map((row) => row.category);
+    fromProducts = rows
+      .map((row) => row.category)
+      .filter((name) => name !== LEGACY_FASHION);
   } catch {
     fromProducts = [];
   }

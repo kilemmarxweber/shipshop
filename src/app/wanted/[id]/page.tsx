@@ -6,11 +6,11 @@ import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
-import { Phone } from "lucide-react";
+import { Check, Megaphone, Pencil, Phone, Plus, Users } from "lucide-react";
 import { formatMoney, cn } from "@/lib/utils";
 import { composePhone, isValidContactPhone, splitPhone } from "@/lib/phone";
 import { PhoneField } from "@/components/phone-field";
-import { useI18n } from "@/components/i18n-provider";
+import { useI18n, type MessagePath } from "@/components/i18n-provider";
 import { usePageBack } from "@/components/back-nav-context";
 import { PageLoader } from "@/components/page-loader";
 import { MediaUploader } from "@/components/media-uploader";
@@ -26,7 +26,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ShopPicker } from "@/components/shop-picker";
-import { notifyWantedUpdated } from "@/lib/wanted-list-events";
+import { askConfirm } from "@/lib/confirm";
+import { clearWantedCaches, notifyWantedUpdated } from "@/lib/wanted-list-events";
 import { statusWord } from "@/lib/status-words";
 
 type Offer = {
@@ -63,10 +64,21 @@ type RequestDetail = {
   budgetCents: number;
   currency: string;
   condition: "NEW_SHOP" | "USED";
+  quantity: number | null;
+  city: string;
   commune: string | null;
   status: string;
   isOwner: boolean;
-  buyer: { id: string; name: string };
+  /** Auteur seulement : aucune offre reçue. */
+  canEdit?: boolean;
+  /** Demandes ouvertes, puis personnes intéressées, pour le même article. */
+  requestCount: number;
+  interestCount: number;
+  interested: boolean;
+  _count: { offers: number };
+  /** Auteur et vendeur choisi seulement. */
+  buyer?: { id: string; name: string };
+  /** Toutes pour l'auteur, la sienne pour un vendeur. */
   offers: Offer[];
 };
 
@@ -254,6 +266,58 @@ export default function WantedDetailPage() {
     router.push("/");
   }
 
+  async function toggleInterest() {
+    if (!request) return;
+    if (!session) {
+      router.push("/auth/login");
+      return;
+    }
+    setBusy(true);
+    const { res, data } = await fetchJson<{
+      interested: boolean;
+      interestCount: number;
+      requestCount: number;
+      error?: string;
+    }>(`/api/wanted/${id}/interest`, { method: request.interested ? "DELETE" : "POST" });
+    setBusy(false);
+    if (!res.ok || !data) {
+      toast.error(data?.error ?? "Impossible d’enregistrer ton intérêt");
+      return;
+    }
+    clearWantedCaches();
+    setRequest((now) =>
+      now && {
+        ...now,
+        interested: data.interested,
+        interestCount: data.interestCount,
+        requestCount: data.requestCount,
+      },
+    );
+  }
+
+  async function closeRequest() {
+    const sure = await askConfirm({
+      title: "Clôturer cette demande ?",
+      description: "Elle disparaît du marché et les vendeurs ne peuvent plus répondre.",
+      confirmLabel: "Clôturer",
+    });
+    if (!sure) return;
+    setBusy(true);
+    const { res, data } = await fetchJson<{ error?: string }>(`/api/wanted/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "CANCELLED" }),
+    });
+    setBusy(false);
+    if (!res.ok) {
+      toast.error(data?.error ?? "Clôture impossible");
+      return;
+    }
+    clearWantedCaches();
+    toast.success("Demande clôturée");
+    void load();
+  }
+
   async function contact(shopIdTo: string) {
     if (!session || !request) {
       router.push("/auth/login");
@@ -357,7 +421,9 @@ export default function WantedDetailPage() {
     );
   }
 
-  const isSeeker = session?.user.id === request.buyer.id;
+  const isSeeker = request.isOwner;
+  const offerCount = request._count.offers;
+  const open = request.status === "OPEN";
   const canOffer = Boolean(session) && !isSeeker && request.status === "OPEN";
 
   return (
@@ -370,18 +436,59 @@ export default function WantedDetailPage() {
       <div>
         <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
           {request.condition === "USED" ? t("wanted.used") : t("wanted.newShop")}
-          {request.commune ? ` · ${request.commune}` : ""}
+          {` · ${[request.commune, request.city].filter(Boolean).join(", ")}`}
         </p>
         <h1 className="font-heading text-xl font-bold">{request.title}</h1>
         <p className="mt-1 text-sm text-trust">
           {t("wanted.budget")} {formatMoney(request.budgetCents, request.currency)}
+          {request.quantity ? ` · Quantité ${request.quantity}` : ""}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          {request.buyer.name} · {statusWord("wanted", request.status)}
+          {request.buyer && !isSeeker ? `${request.buyer.name} · ` : ""}
+          {t(`categories.${request.category}` as MessagePath)} · {statusWord("wanted", request.status)}
         </p>
         {request.description && (
           <p className="mt-3 whitespace-pre-wrap text-sm">{request.description}</p>
         )}
+        {open ? (
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-bold">
+            <span className="inline-flex items-center gap-1">
+              <Megaphone aria-hidden className="size-3.5 text-[#FF5A1F]" />
+              {request.requestCount} demande{request.requestCount > 1 ? "s" : ""} pour cet article
+            </span>
+            {request.interestCount > 0 ? (
+              <span className="inline-flex items-center gap-1 text-muted-foreground">
+                <Users aria-hidden className="size-3.5" />
+                {request.interestCount} intéressé{request.interestCount > 1 ? "s" : ""}
+              </span>
+            ) : null}
+            {isSeeker ? null : (
+              <Button
+                size="sm"
+                variant={request.interested ? "secondary" : "outline"}
+                aria-pressed={request.interested}
+                disabled={busy}
+                onClick={toggleInterest}
+              >
+                {request.interested ? <Check className="size-3.5" /> : <Plus className="size-3.5" />}
+                Moi aussi
+              </Button>
+            )}
+          </div>
+        ) : null}
+        {isSeeker && open ? (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {request.canEdit ? (
+              <Button size="sm" variant="outline" onClick={() => router.push(`/wanted/${id}/edit`)}>
+                <Pencil className="size-3.5" />
+                Modifier
+              </Button>
+            ) : null}
+            <Button size="sm" variant="outline" disabled={busy} onClick={closeRequest}>
+              Clôturer
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       {catalog.length > 0 && (
@@ -412,9 +519,20 @@ export default function WantedDetailPage() {
       )}
 
       <div>
-        <h2 className="mb-2 font-heading text-sm font-bold">Offres</h2>
+        <h2 className="mb-2 font-heading text-sm font-bold">
+          {isSeeker || request.offers.length === 0 ? "Offres" : "Mon offre"}
+        </h2>
+        {!isSeeker && offerCount > 0 ? (
+          <p className="mb-2 text-sm text-muted-foreground">
+            {offerCount > 1
+              ? `${offerCount} offres reçues. Seul l’auteur de la demande voit les prix.`
+              : "1 offre reçue. Seul l’auteur de la demande voit le prix."}
+          </p>
+        ) : null}
         {request.offers.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Pas encore d’offre.</p>
+          offerCount > 0 ? null : (
+            <p className="text-sm text-muted-foreground">Pas encore d’offre.</p>
+          )
         ) : (
           <ul className="space-y-2">
             {request.offers.map((o) => (
@@ -475,13 +593,15 @@ export default function WantedDetailPage() {
                   {statusWord("wantedOffer", o.status)}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => contact(o.shop.id)}
-                  >
-                    {t("wanted.contact")}
-                  </Button>
+                  {o.mine ? null : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => contact(o.shop.id)}
+                    >
+                      {t("wanted.contact")}
+                    </Button>
+                  )}
                   {isSeeker && o.status === "PENDING" && request.status === "OPEN" && (
                     <Button
                       size="sm"

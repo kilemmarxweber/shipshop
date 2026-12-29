@@ -60,6 +60,7 @@ model User {
   moderationEvents       MediaModerationEvent[]
   mediaReviews           MediaReview[]
   wantedRequests         WantedRequest[]
+  wantedInterests        WantedInterest[]
   wantedOffers           WantedOffer[]
   moneyContacts          UserMoneyContact[]
   soundtracks            Soundtrack[]
@@ -841,6 +842,12 @@ model WantedRequest {
   createdAt           DateTime            @default(now())
   updatedAt           DateTime            @updatedAt
 
+  /// Nombre d'exemplaires cherchés ; null : non précisé.
+  quantity Int?
+  /// Article recherché auquel la demande se rattache (null : pas encore rangée).
+  needId   String?
+  need     WantedNeed? @relation(fields: [needId], references: [id], onDelete: SetNull)
+
   offers        WantedOffer[]  @relation("WantedOffers")
   conversations Conversation[]
   product       Product?
@@ -848,7 +855,56 @@ model WantedRequest {
   @@index([status, createdAt])
   @@index([buyerId, status])
   @@index([category, status])
+  @@index([status, expiresAt])
+  @@index([needId, status, createdAt])
   @@map("wanted_request")
+}
+
+/// Article recherché : même titre, catégorie, état et ville. Garde les deux
+/// indicateurs de la demande, à ne pas confondre : `requestCount` (demandes
+/// ouvertes publiées) et `interestCount` (personnes qui ont touché « Moi aussi »).
+/// Recalculés à chaque changement par src/lib/wanted-need.server.ts.
+model WantedNeed {
+  id             String           @id @default(cuid())
+  /// Titre et ville sans majuscules, accents, espaces ni tirets.
+  titleKey       String
+  category       String
+  condition      WantedCondition
+  cityKey        String
+  requestCount   Int              @default(0)
+  interestCount  Int              @default(0)
+  /// Fourchette des budgets ouverts ; null si plusieurs monnaies.
+  budgetMinCents Int?
+  budgetMaxCents Int?
+  lastRequestAt  DateTime         @default(now())
+  /// Un intérêt plus ancien ne compte plus : l'article n'était plus cherché.
+  activeSince    DateTime         @default(now())
+  /// Classement (voir `needScore`) ; 0 quand plus personne ne cherche l'article.
+  score          Float            @default(0)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  requests       WantedRequest[]
+  interests      WantedInterest[]
+
+  @@unique([titleKey, category, condition, cityKey])
+  @@index([score(sort: Desc), id(sort: Desc)])
+  @@index([category, score(sort: Desc), id(sort: Desc)])
+  @@index([cityKey, score(sort: Desc), id(sort: Desc)])
+  @@map("wanted_need")
+}
+
+/// « Moi aussi » : une personne compte une seule fois par article recherché.
+model WantedInterest {
+  id        String     @id @default(cuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  needId    String
+  need      WantedNeed @relation(fields: [needId], references: [id], onDelete: Cascade)
+  createdAt DateTime   @default(now())
+
+  @@unique([userId, needId])
+  @@index([needId, createdAt])
+  @@map("wanted_interest")
 }
 
 model WantedOffer {

@@ -1,3 +1,4 @@
+import { categoryFamily } from "@/lib/categories";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import {
   addTasteWeight,
@@ -28,7 +29,7 @@ function addProductSignals(
   weight: number,
 ) {
   if (!product) return;
-  addTasteWeight(taste.categories, product.category, weight);
+  addTasteWeight(taste.categories, categoryFamily(product.category), weight);
   addTasteWeight(taste.shopIds, product.shopId, weight * 0.85);
   for (const token of tasteTokens(product.title)) {
     addTasteWeight(taste.tokens, token, weight);
@@ -101,7 +102,7 @@ export async function loadBuyerTaste(userId: string): Promise<BuyerTaste> {
   }
   for (const row of comments) addProductSignals(taste, row.product, COMMENT_W);
   for (const row of wanted) {
-    addTasteWeight(taste.categories, row.category, WANTED_W);
+    addTasteWeight(taste.categories, categoryFamily(row.category), WANTED_W);
     for (const token of tasteTokens(row.title)) {
       addTasteWeight(taste.tokens, token, WANTED_W);
     }

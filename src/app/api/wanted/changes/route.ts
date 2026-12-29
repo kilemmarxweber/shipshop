@@ -1,6 +1,6 @@
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { reopenUnpaidWantedMatches } from "@/lib/wanted-timeout";
+import { sweepWanted } from "@/lib/wanted-timeout";
 import { NextResponse } from "next/server";
 
 function parseSince(raw: string | null) {
@@ -22,7 +22,7 @@ export async function GET(req: Request) {
   }
 
   try {
-    await reopenUnpaidWantedMatches();
+    void sweepWanted();
     const rows = await withDbRetry(() =>
       prisma.wantedOffer.groupBy({
         by: ["requestId"],

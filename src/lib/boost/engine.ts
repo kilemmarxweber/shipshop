@@ -13,6 +13,7 @@
  *      d'où une rotation équitable sans monopole.
  */
 import type { BoostConfig } from "@/lib/boost/config";
+import { categoryFilter } from "@/lib/categories";
 import { matchBoostZone, type BoostGeoTarget, type ViewerZone } from "@/lib/boost/geo";
 
 export type BoostCampaign = BoostGeoTarget & {
@@ -165,7 +166,7 @@ export function scoreCampaigns(input: PlanInput): ScoredCampaign[] {
     if (c.startsAt > now || c.endsAt <= now) continue;
     if (input.viewer.userId && c.ownerUserId === input.viewer.userId) continue;
     if (onPage.has(c.productId)) continue;
-    if (input.category && c.category !== input.category) continue;
+    if (input.category && !categoryFilter(input.category).includes(c.category ?? "")) continue;
     const pacing = pacingFor(c, now, cfg);
     if (pacing.factor <= 0) continue;
     const widen = cfg.geoFallback && !c.geoStrict;

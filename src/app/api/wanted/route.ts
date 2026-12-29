@@ -1,4 +1,9 @@
-import { CATEGORIES } from "@/lib/categories";
+import {
+    CATEGORIES,
+    categoryFilter,
+    LEGACY_FASHION,
+    storedCategory,
+} from "@/lib/categories";
 import {
     decodeTimeIdCursor,
     pageFromRows,
@@ -12,14 +17,22 @@ import { getSession } from "@/lib/session";
 import {
     WANTED_BATCH_MAX,
     WANTED_OPEN_LIMIT,
+    WANTED_QUANTITY_MAX,
     wantedExpiresAt,
 } from "@/lib/wanted";
-import { reopenUnpaidWantedMatches } from "@/lib/wanted-timeout";
+import { countOffers, loadMarket, parseMarketQuery } from "@/lib/wanted-market.server";
+import { needKey } from "@/lib/wanted-need";
+import { needIdFor, refreshNeeds } from "@/lib/wanted-need.server";
+import { sweepWanted } from "@/lib/wanted-timeout";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { refuseWorkAccountPurchase } from "@/lib/work-account";
 
-const categoryIds = CATEGORIES.map((c) => c.id) as [string, ...string[]];
+const categoryIds = [
+  // « Mode » : envoyée par les APK déjà installés, rangée d’après le titre.
+  LEGACY_FASHION,
+  ...CATEGORIES.map((c) => c.id),
+] as [string, ...string[]];
 
 const itemSchema = z.object({
   title: z.string().trim().min(2).max(120),
@@ -29,6 +42,7 @@ const itemSchema = z.object({
   budgetCents: z.number().int().min(100),
   currency: z.string().min(3).max(8).default("USD"),
   condition: z.enum(["NEW_SHOP", "USED"]),
+  quantity: z.number().int().min(1).max(WANTED_QUANTITY_MAX).optional().nullable(),
 });
 
 const placeSchema = z.object({
@@ -44,7 +58,8 @@ const createManySchema = placeSchema.extend({
   items: z.array(itemSchema).min(1).max(WANTED_BATCH_MAX),
 });
 
-const listSelect = {
+/** Visible de tous : ni nom, ni quartier, ni avenue. */
+const publicSelect = {
   id: true,
   title: true,
   description: true,
@@ -53,20 +68,21 @@ const listSelect = {
   budgetCents: true,
   currency: true,
   condition: true,
+  quantity: true,
   city: true,
   commune: true,
-  quartier: true,
-  avenue: true,
   status: true,
   expiresAt: true,
   createdAt: true,
   updatedAt: true,
-  buyer: { select: { id: true, name: true, image: true } },
-  _count: { select: { offers: true } },
 } as const;
 
-const mineListSelect = {
-  ...listSelect,
+const mineSelect = {
+  ...publicSelect,
+  quartier: true,
+  avenue: true,
+  buyer: { select: { id: true, name: true, image: true } },
+  need: { select: { requestCount: true, interestCount: true } },
   offers: {
     orderBy: { createdAt: "desc" as const },
     take: 8,
@@ -87,100 +103,101 @@ const mineListSelect = {
   },
 } as const;
 
+async function withOfferCount<T extends { id: string }>(rows: T[]) {
+  const counts = await countOffers(rows.map((row) => row.id));
+  return rows.map((row) => ({
+    ...row,
+    _count: { offers: counts.get(row.id) ?? 0 },
+  }));
+}
+
+/**
+ * GET — trois lectures :
+ * - `?mine=1` : mes demandes, tous statuts, avec leurs offres ;
+ * - `?sort=popular|recent` : le marché de la demande (filtres `category`,
+ *   `condition`, `city`, `activity=1` ; pages `limit` + `cursor`) ;
+ * - sans `sort` : liste simple, encore lue par les APK déjà installés.
+ */
 export async function GET(req: Request) {
   const session = await getSession();
+  const { searchParams } = new URL(req.url);
   const blocked = await enforceApiSecurity({
     request: req,
     bucket: "wanted",
     session,
-    hasCursor: new URL(req.url).searchParams.has("cursor"),
+    hasCursor: searchParams.has("cursor"),
   });
   if (blocked) return blocked;
-  const { searchParams } = new URL(req.url);
   const mine = searchParams.get("mine") === "1";
-  const category = searchParams.get("category");
-  const condition = searchParams.get("condition");
+  const userId = session?.user.id ?? null;
+
+  // La lecture n'attend pas l'entretien (une fois par minute au plus).
+  void sweepWanted();
 
   try {
-    // Hors du chemin de lecture : sinon « Je cherche » attend le nettoyage
-    // (jusqu’à 40 transactions) avant d’afficher la liste.
-    void withDbRetry(() =>
-      prisma.wantedRequest.updateMany({
-        where: { status: "OPEN", expiresAt: { lt: new Date() } },
-        data: { status: "EXPIRED" },
-      }),
-    ).catch(() => undefined);
-    void reopenUnpaidWantedMatches();
-
     if (mine) {
-      if (!session) {
+      if (!userId) {
         return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
       }
       const requests = await withDbRetry(() =>
         prisma.wantedRequest.findMany({
-          where: { buyerId: session.user.id },
-          select: mineListSelect,
+          where: { buyerId: userId },
+          select: mineSelect,
           orderBy: { createdAt: "desc" },
           take: 50,
         }),
       );
+      const now = Date.now();
       return NextResponse.json({
-        requests: requests.map((row) => ({
-          ...row,
-          isOwner: true,
-        })),
+        requests: (await withOfferCount(requests)).map(({ need, ...row }) => {
+          const ended = row.status === "OPEN" && row.expiresAt.getTime() <= now;
+          return {
+            ...row,
+            status: ended ? "EXPIRED" : row.status,
+            requestCount: need?.requestCount ?? 0,
+            interestCount: need?.interestCount ?? 0,
+            isOwner: true,
+          };
+        }),
       });
     }
 
+    if (searchParams.has("sort")) {
+      const query = parseMarketQuery(searchParams);
+      if (!query) {
+        return NextResponse.json({ error: "Filtre invalide" }, { status: 400 });
+      }
+      return NextResponse.json(await loadMarket(query, userId));
+    }
+
+    const category = searchParams.get("category");
+    const condition = searchParams.get("condition");
     const cursorRaw = searchParams.get("cursor");
     const paginated = searchParams.has("limit") || Boolean(cursorRaw);
     const limit = paginated
       ? parseListLimit(searchParams.get("limit"), PUBLIC_PAGE_SIZE)
       : 80;
     const cursor = decodeTimeIdCursor(cursorRaw);
-
-    const [fetched, ownOpen] = await Promise.all([
-      withDbRetry(() =>
-        prisma.wantedRequest.findMany({
-          where: {
-            status: "OPEN",
-            expiresAt: { gt: new Date() },
-            ...(category ? { category } : {}),
-            ...(condition === "NEW_SHOP" || condition === "USED"
-              ? { condition }
-              : {}),
-            ...(cursor ? timeIdCursorWhere(cursor) : {}),
-          },
-          select: listSelect,
-          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-          take: limit + 1,
-        }),
-      ),
-      session
-        ? withDbRetry(() =>
-            prisma.wantedRequest.findMany({
-              where: {
-                buyerId: session.user.id,
-                status: "OPEN",
-                expiresAt: { gt: new Date() },
-              },
-              select: listSelect,
-              orderBy: { createdAt: "desc" },
-              take: WANTED_OPEN_LIMIT,
-            }),
-          )
-        : Promise.resolve([]),
-    ]);
-    const sliced = pageFromRows(fetched, limit);
-    let page = sliced.page;
-    if (ownOpen.length) {
-      const seen = new Set(page.map((row) => row.id));
-      page = [...ownOpen.filter((row) => !seen.has(row.id)), ...page];
-    }
-    return NextResponse.json({
-      requests: page,
-      nextCursor: sliced.nextCursor,
-    });
+    const fetched = await withDbRetry(() =>
+      prisma.wantedRequest.findMany({
+        where: {
+          status: "OPEN",
+          expiresAt: { gt: new Date() },
+          // Les siennes viennent de `?mine=1`.
+          ...(userId ? { buyerId: { not: userId } } : {}),
+          ...(category ? { category: { in: categoryFilter(category) } } : {}),
+          ...(condition === "NEW_SHOP" || condition === "USED"
+            ? { condition }
+            : {}),
+          ...(cursor ? timeIdCursorWhere(cursor) : {}),
+        },
+        select: publicSelect,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: limit + 1,
+      }),
+    );
+    const { page, nextCursor } = pageFromRows(fetched, limit);
+    return NextResponse.json({ requests: await withOfferCount(page), nextCursor });
   } catch (error) {
     console.error("[wanted GET]", error);
     return NextResponse.json(
@@ -195,6 +212,8 @@ export async function POST(req: Request) {
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
+  const blocked = await enforceApiSecurity({ request: req, bucket: "wanted", session });
+  if (blocked) return blocked;
   const refused = await refuseWorkAccountPurchase(session.user.id);
   if (refused) return refused;
 
@@ -220,7 +239,11 @@ export async function POST(req: Request) {
   try {
     const openCount = await withDbRetry(() =>
       prisma.wantedRequest.count({
-        where: { buyerId: session.user.id, status: "OPEN" },
+        where: {
+          buyerId: session.user.id,
+          status: "OPEN",
+          expiresAt: { gt: new Date() },
+        },
       }),
     );
     if (openCount + items.length > WANTED_OPEN_LIMIT) {
@@ -238,29 +261,52 @@ export async function POST(req: Request) {
     const quartier = place.quartier?.trim() || null;
     const avenue = place.avenue?.trim() || null;
 
+    const rows = items.map((item) => ({
+      ...item,
+      category: storedCategory(item.category, item.title),
+    }));
     const requests = await withDbRetry(() =>
-      prisma.$transaction(
-        items.map((item) =>
-          prisma.wantedRequest.create({
-            data: {
-              buyerId: session.user.id,
-              title: item.title,
-              description: item.description?.trim() || null,
-              images: item.images,
-              category: item.category,
-              budgetCents: item.budgetCents,
-              currency: item.currency,
-              condition: item.condition,
-              city,
-              commune,
-              quartier,
-              avenue,
-              expiresAt,
-            },
-            select: listSelect,
-          }),
-        ),
-      ),
+      prisma.$transaction(async (tx) => {
+        // Toujours dans le même ordre : deux envois simultanés ne se bloquent pas.
+        const needs = new Map<(typeof rows)[number], string>();
+        for (const row of [...rows].sort((x, y) =>
+          needKey(x.title).localeCompare(needKey(y.title)),
+        )) {
+          needs.set(row, await needIdFor(tx, { ...row, city }));
+        }
+        const created = [];
+        for (const row of rows) {
+          created.push(
+            await tx.wantedRequest.create({
+              data: {
+                buyerId: session.user.id,
+                needId: needs.get(row)!,
+                title: row.title,
+                description: row.description?.trim() || null,
+                images: row.images,
+                category: row.category,
+                budgetCents: row.budgetCents,
+                currency: row.currency,
+                condition: row.condition,
+                quantity: row.quantity ?? null,
+                city,
+                commune,
+                quartier,
+                avenue,
+                expiresAt,
+              },
+              select: publicSelect,
+            }),
+          );
+        }
+        // Qui publie une demande n'est plus compté parmi les intéressés.
+        const needIds = [...needs.values()];
+        await tx.wantedInterest.deleteMany({
+          where: { userId: session.user.id, needId: { in: needIds } },
+        });
+        await refreshNeeds(tx, needIds);
+        return created;
+      }),
     );
 
     return NextResponse.json(

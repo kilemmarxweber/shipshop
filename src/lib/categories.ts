@@ -1,6 +1,23 @@
 export const CATEGORIES = [
   { id: "Tech", label: "Tech", fill: "bg-[#0A84FF]", gradient: "bg-[#0A84FF]" },
-  { id: "Mode", label: "Mode", fill: "bg-[#FF375F]", gradient: "bg-[#FF375F]" },
+  {
+    id: "Vêtements",
+    label: "Vêtements",
+    fill: "bg-[#FF375F]",
+    gradient: "bg-[#FF375F]",
+  },
+  {
+    id: "Chaussures",
+    label: "Chaussures",
+    fill: "bg-[#C2410C]",
+    gradient: "bg-[#C2410C]",
+  },
+  {
+    id: "Sacs & bijoux",
+    label: "Sacs & bijoux",
+    fill: "bg-[#B45309]",
+    gradient: "bg-[#B45309]",
+  },
   {
     id: "Aliment",
     label: "Aliment",
@@ -21,7 +38,7 @@ export const CATEGORIES = [
   },
   {
     id: "Beauté",
-    label: "Beauté",
+    label: "Beauté & soins",
     fill: "bg-[#BF5AF2]",
     gradient: "bg-[#BF5AF2]",
   },
@@ -47,3 +64,66 @@ export const CATEGORIES = [
 ] as const;
 
 export type CategoryId = (typeof CATEGORIES)[number]["id"];
+
+/**
+ * « Mode » regroupait vêtements, chaussures, sacs et même des parfums. Elle
+ * n'est plus proposée, mais des articles la portent encore et les APK déjà
+ * installés l'envoient : elle reste comprise partout.
+ */
+export const LEGACY_FASHION = "Mode";
+export const FASHION: readonly string[] = ["Vêtements", "Chaussures", "Sacs & bijoux"];
+
+/** Famille d'une catégorie : musique, modèles et styles n'en ont qu'un pour toute la mode. */
+export function categoryFamily(category?: string | null) {
+  return category && FASHION.includes(category) ? LEGACY_FASHION : (category ?? "");
+}
+
+/** Catégories à chercher pour un filtre. Un article encore en « Mode » reste trouvé. */
+export function categoryFilter(category: string): string[] {
+  if (category === LEGACY_FASHION) return [LEGACY_FASHION, ...FASHION];
+  if (category === "Vêtements") return ["Vêtements", LEGACY_FASHION];
+  return [category];
+}
+
+const FASHION_WORDS: [string, RegExp][] = [
+  [
+    "Chaussures",
+    /^(chaussure|basket|sneaker|escarpin|sandale|sandalette|botte|bottine|mocassin|babouche|tong|claquette|ballerine|mule|espadrille|crampon|talon|pantoufle)$/,
+  ],
+  [
+    "Sacs & bijoux",
+    /^(sac|sacoche|cabas|pochette|portefeuille|valise|cartable|montre|bijou|collier|bracelet|bague|boucle|chaine|chainette|pendentif|ceinture|lunette)$/,
+  ],
+  [
+    "Beauté",
+    /^(parfum|deodorant|lotion|pommade|savon|maquillage|vernis|gloss|mascara|serum|cosmetique)$/,
+  ],
+  [
+    "Vêtements",
+    /^(robe|ensemble|chemise|chemisier|blouse|tshirt|shirt|tee|polo|pull|sweat|gilet|veste|manteau|trench|blazer|costume|tailleur|pantalon|jean|jupe|short|combishort|combinaison|tunique|kaftan|boubou|pagne|pyjama|nuisette|debardeur|survetement|uniforme|lingerie|chapeau|casquette)$/,
+  ],
+];
+
+/**
+ * Range un article « Mode » d'après son titre : le premier mot reconnu décide
+ * (« Robe portefeuille » est une robe). Sans mot connu, c'est un vêtement.
+ */
+export function splitFashion(title: string): string {
+  const words = title
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/t[- ]shirt/g, "tshirt")
+    .split(/[^a-z0-9]+/);
+  for (const word of words) {
+    const single = word.replace(/(?<=..)[sx]$/, "");
+    const hit = FASHION_WORDS.find(([, rule]) => rule.test(single) || rule.test(word));
+    if (hit) return hit[0];
+  }
+  return "Vêtements";
+}
+
+/** Catégorie à enregistrer : seule « Mode » (anciens APK) est convertie. */
+export function storedCategory(category: string, title: string) {
+  return category === LEGACY_FASHION ? splitFashion(title) : category;
+}

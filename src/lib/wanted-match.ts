@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { refreshNeeds } from "@/lib/wanted-need.server";
 
 type Tx = Prisma.TransactionClient;
 
@@ -90,6 +91,8 @@ export async function matchWantedOffer(
         input.paymentRail === "OFF_PLATFORM" ? now : null,
     },
   });
+  // Besoin satisfait : il ne compte plus dans la demande du marché.
+  await refreshNeeds(tx, [request.needId]);
 
   await tx.conversation.upsert({
     where: {

@@ -2,7 +2,7 @@
 
 /**
  * Accueil « Je cherche » (port de `WantedHomePane` mobile) : bandeau, mode
- * d'emploi, mes demandes, offres reçues, puis les demandes des acheteurs.
+ * d'emploi, mes demandes, offres reçues, puis le marché de la demande.
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,9 +19,11 @@ import {
 } from "lucide-react";
 import { MediaThumb } from "@/components/media-thumb";
 import type { WantedListItem } from "@/components/wanted-card";
+import { WantedMarket } from "@/components/wanted-market";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { cn, formatMoney } from "@/lib/utils";
+import { WANTED_UPDATED_EVENT } from "@/lib/wanted-list-events";
 
 type Offer = {
   id: string;
@@ -35,8 +37,10 @@ type Offer = {
 
 type Row = WantedListItem & {
   status?: string | null;
-  isOwner?: boolean;
-  buyer?: { id?: string; name: string };
+  quantity?: number | null;
+  /** Demandes ouvertes, puis personnes intéressées, pour le même article. */
+  requestCount?: number;
+  interestCount?: number;
   offers?: Offer[];
 };
 
@@ -52,13 +56,13 @@ const TITLE = "text-[15.5px] font-bold text-foreground";
 
 function statusLabel(status?: string | null) {
   if (!status || status === "OPEN") return "Ouverte";
-  if (status === "FULFILLED" || status === "ACCEPTED") return "Trouvée";
+  if (status === "MATCHED") return "Trouvée";
   if (status === "EXPIRED") return "Expirée";
   return "Fermée";
 }
 
 const conditionLabel = (condition?: string | null) =>
-  condition === "NEW_SHOP" ? "Neuf" : "En bon état";
+  condition === "NEW_SHOP" ? "Neuf" : "Occasion";
 
 const offerCount = (row: Row) => row._count?.offers ?? row.offers?.length ?? 0;
 
@@ -107,11 +111,8 @@ function SectionHead({
 }
 
 export function WantedHomePane({
-  items,
   highlightedId,
 }: {
-  /** Demandes publiées (liste paginée de la page). */
-  items: WantedListItem[];
   highlightedId?: string | null;
 }) {
   const router = useRouter();
@@ -120,7 +121,6 @@ export function WantedHomePane({
   const [ownRows, setOwnRows] = useState<Row[]>([]);
   const [showAllMine, setShowAllMine] = useState(false);
   const [showAllOffers, setShowAllOffers] = useState(false);
-  const [category, setCategory] = useState("Tout");
 
   // Mes demandes et leurs offres ne sont que dans `?mine=1`.
   useEffect(() => {
@@ -134,31 +134,26 @@ export function WantedHomePane({
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void pull();
     }, 8000);
+    const refresh = () => void pull();
+    window.addEventListener(WANTED_UPDATED_EVENT, refresh);
     return () => {
       stop = true;
       window.clearInterval(timer);
+      window.removeEventListener(WANTED_UPDATED_EVENT, refresh);
     };
   }, [myId]);
 
-  const mine = myId
-    ? ownRows.filter((row) => !row.status || row.status === "OPEN")
-    : [];
-  const mineIds = new Set(mine.map((row) => row.id));
-  const others = (items as Row[]).filter(
-    (row) => !mineIds.has(row.id) && !(myId && row.buyer?.id === myId),
-  );
-  const offers = mine.flatMap((request) =>
+  // Les ouvertes d'abord ; les autres (trouvées, expirées, fermées) suivent.
+  const isOpen = (row: Row) => !row.status || row.status === "OPEN";
+  const all = myId ? ownRows : [];
+  const open = all.filter(isOpen);
+  const mine = [...open, ...all.filter((row) => !isOpen(row))];
+  const shownMine = showAllMine ? mine : open.slice(0, 2);
+  const offers = open.flatMap((request) =>
     (request.offers ?? [])
       .filter((offer) => offer.status !== "DECLINED")
       .map((offer) => ({ request, offer })),
   );
-  const categories = [
-    "Tout",
-    ...[...new Set(others.map((row) => row.category).filter(Boolean))].slice(0, 4),
-  ];
-  const visible =
-    category === "Tout" ? others : others.filter((row) => row.category === category);
-
   async function contact(request: Row, offer: Offer) {
     if (offer.shop?.id) {
       const { data } = await fetchJson<{ conversation?: { id: string } }>(
@@ -227,7 +222,9 @@ export function WantedHomePane({
         title="Mes demandes"
         all={showAllMine}
         onToggle={
-          mine.length > 2 ? () => setShowAllMine((value) => !value) : undefined
+          mine.length > shownMine.length || showAllMine
+            ? () => setShowAllMine((value) => !value)
+            : undefined
         }
       />
       {mine.length === 0 ? (
@@ -240,9 +237,15 @@ export function WantedHomePane({
             </p>
           </div>
         </div>
+      ) : shownMine.length === 0 ? (
+        <p className={META}>
+          Aucune demande ouverte. Touche « Voir tout » pour revoir les anciennes.
+        </p>
       ) : (
-        (showAllMine ? mine : mine.slice(0, 2)).map((row) => {
+        shownMine.map((row) => {
           const count = offerCount(row);
+          const others = Math.max(0, (row.requestCount ?? 0) - 1);
+          const interested = row.interestCount ?? 0;
           return (
             <Link
               key={row.id}
@@ -256,8 +259,23 @@ export function WantedHomePane({
                   {conditionLabel(row.condition)} • Budget max{" "}
                   {formatMoney(row.budgetCents, row.currency)}
                 </span>
+                {isOpen(row) && (others > 0 || interested > 0) ? (
+                  <span className={META}>
+                    {[
+                      others > 0 ? `${others} autre${plural(others)} demande${plural(others)}` : "",
+                      interested > 0 ? `${interested} intéressé${plural(interested)}` : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                ) : null}
                 <span className="flex items-center justify-between gap-2">
-                  <span className="rounded-full bg-trust/15 px-2.5 py-1 text-xs font-bold text-trust">
+                  <span
+                    className={cn(
+                      "rounded-full px-2.5 py-1 text-xs font-bold",
+                      isOpen(row) ? "bg-trust/15 text-trust" : "bg-muted text-muted-foreground",
+                    )}
+                  >
                     {statusLabel(row.status)} • {count} offre{plural(count)}
                   </span>
                   <ChevronRight aria-hidden className="size-[18px] text-muted-foreground" />
@@ -322,57 +340,7 @@ export function WantedHomePane({
         ))
       )}
 
-      {others.length > 0 ? (
-        <>
-          <div>
-            <h2 className="pt-1 text-[17px] font-extrabold">Demandes des acheteurs</h2>
-            <p className={META}>
-              Tu vends ? Réponds avec une offre et gagne un client.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {categories.map((name) => (
-              <button
-                key={name}
-                type="button"
-                aria-pressed={category === name}
-                onClick={() => setCategory(name)}
-                className={cn(
-                  "cursor-pointer rounded-full border px-3 py-1.5 text-xs font-bold",
-                  category === name
-                    ? "border-trust/35 bg-trust/15 text-trust"
-                    : "border-border bg-card text-muted-foreground",
-                )}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-          {visible.map((row) => {
-            const count = offerCount(row);
-            return (
-              <Link
-                key={row.id}
-                href={`/wanted/${row.id}`}
-                className={cn(CARD, "no-underline", row.id === highlightedId && "border-trust")}
-              >
-                <Cover src={row.images[0]} />
-                <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className={cn(TITLE, "truncate")}>{row.title}</span>
-                  <span className={META}>
-                    {conditionLabel(row.condition)} • Budget max{" "}
-                    {formatMoney(row.budgetCents, row.currency)}
-                  </span>
-                  <span className={META}>
-                    {count} offre{plural(count)}
-                    {row.commune ? ` · ${row.commune}` : ""}
-                  </span>
-                </span>
-              </Link>
-            );
-          })}
-        </>
-      ) : null}
+      <WantedMarket />
     </div>
   );
 }

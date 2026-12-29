@@ -145,6 +145,16 @@ function organicPage(n: number, offset = 0) {
     exposures: new Map(), basePosition: 0, organic: organicPage(16), category: null, rand: rng(3),
   });
   assert.equal(own.length, 0);
+  // « Mode » séparée : un ancien article boosté reste servi avec « Vêtements »
+  const filtered = (category: string) =>
+    planSponsoredSlots({
+      now: NOW, today: "2026-12-18", cfg, campaigns: [campaign({ impressions: 5000, category: "Mode" })],
+      viewer: { ...NGALIEMA, userId: "u1" }, exposures: new Map(), basePosition: 0,
+      organic: organicPage(16), category, rand: rng(1),
+    }).length;
+  assert.equal(filtered("Vêtements"), 1);
+  assert.equal(filtered("Mode"), 1);
+  assert.equal(filtered("Chaussures"), 0);
 }
 
 /* ---------- Simulation d'un visiteur qui fait défiler (scénarios 4, 5) ---------- */

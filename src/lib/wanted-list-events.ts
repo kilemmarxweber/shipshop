@@ -1,6 +1,6 @@
-import { clearFeedListCache } from "@/lib/feed-list-cache";
+import { clearFeedListCaches } from "@/lib/feed-list-cache";
 
-export const WANTED_LIST_CACHE_KEY = "wanted:open";
+export const WANTED_MARKET_CACHE_KEY = "wanted:market";
 export const WANTED_UPDATED_EVENT = "chipshop:wanted-updated";
 export const WANTED_UPDATED_STORAGE_KEY = "chipshop.wantedUpdated.v1";
 export const OPEN_WANTED_TAB_KEY = "chipshop.openWantedTab";
@@ -22,11 +22,15 @@ export function peekWantedNavigation() {
   }
 }
 
+export function clearWantedCaches() {
+  clearFeedListCaches(WANTED_MARKET_CACHE_KEY);
+}
+
 /** Vide le cache Je cherche et prévient les autres onglets du même navigateur. */
 export function notifyWantedUpdated(requestId: string) {
   if (typeof window === "undefined") return;
   pending = { requestId, at: Date.now() };
-  clearFeedListCache(WANTED_LIST_CACHE_KEY);
+  clearWantedCaches();
   try {
     sessionStorage.setItem(OPEN_WANTED_TAB_KEY, "1");
     sessionStorage.setItem(WANTED_FLASH_KEY, requestId);

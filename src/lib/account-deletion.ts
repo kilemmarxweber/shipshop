@@ -16,6 +16,7 @@ import {
   relativeUploadPathFromUrl,
 } from "@/lib/upload-file.server";
 import { toPublicUploadPath } from "@/lib/upload-url";
+import { refreshNeeds } from "@/lib/wanted-need.server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -435,9 +436,18 @@ async function anonymize(
     ...mine,
     data: { title: "Live", backdropUrl: null, overlays: [] },
   });
+  const needs = [
+    ...(await tx.wantedRequest.findMany({
+      where: { buyerId: userId, needId: { not: null } },
+      select: { needId: true },
+    })),
+    ...(await tx.wantedInterest.findMany({ ...mine, select: { needId: true } })),
+  ];
+  await tx.wantedInterest.deleteMany(mine);
   await tx.wantedRequest.deleteMany({
     where: { buyerId: userId, status: { not: "MATCHED" } },
   });
+  await refreshNeeds(tx, needs.map((row) => row.needId));
   await tx.wantedRequest.updateMany({
     where: { buyerId: userId },
     data: {
