@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
-import { CATEGORIES, FASHION, LEGACY_FASHION } from "@/lib/categories";
+import { CATEGORIES, categoryFilter, LEGACY_FASHION } from "@/lib/categories";
 import {
   decodeTimeIdCursor,
   encodeTimeIdCursor,
@@ -86,9 +86,8 @@ async function soldCategories(userId: string) {
       },
     }),
   );
-  return rows.flatMap((row) =>
-    row.category === LEGACY_FASHION ? FASHION : [row.category],
-  );
+  // Même élargissement que les filtres : « Beauté » couvre parfum, savon et lotion.
+  return rows.flatMap((row) => categoryFilter(row.category));
 }
 
 async function ownsShop(userId: string | null) {
@@ -191,11 +190,7 @@ export async function loadMarket(q: MarketQuery, userId: string | null) {
   const seller = q.cursor ? undefined : await ownsShop(userId);
   const where: Prisma.Sql[] = [];
   if (q.category) {
-    where.push(
-      q.category === LEGACY_FASHION
-        ? Prisma.sql`n."category" IN (${Prisma.join([...FASHION])})`
-        : Prisma.sql`n."category" = ${q.category}`,
-    );
+    where.push(Prisma.sql`n."category" IN (${Prisma.join(categoryFilter(q.category))})`);
   }
   if (q.condition) {
     where.push(Prisma.sql`n."condition" = ${q.condition}::"WantedCondition"`);
