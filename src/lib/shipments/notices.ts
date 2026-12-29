@@ -31,7 +31,13 @@ type Key =
   | "DELAYED_PARTNER"
   | "PROBLEM_PARTNER"
   | "CANCELLED_PARTNER"
-  | "MOVED_PARTNER";
+  | "MOVED_PARTNER"
+  | "CODE_CHECKED"
+  | "ISSUE_SHOP"
+  | "ISSUE_PARTNER"
+  | "FREE_RUN_SHOP"
+  | "FREE_RUN_SHOP_TEAM"
+  | "FREE_RUN_PARTNER";
 
 const TO_SHOP: ReadonlySet<Key> = new Set([
   "ACCEPTED",
@@ -40,6 +46,9 @@ const TO_SHOP: ReadonlySet<Key> = new Set([
   "AT_PARTNER_SHOP",
   "DELAYED_SHOP",
   "PROBLEM_SHOP",
+  "ISSUE_SHOP",
+  "FREE_RUN_SHOP",
+  "FREE_RUN_SHOP_TEAM",
 ]);
 /** Responsables du partenaire de destination. */
 const TO_PARTNER: ReadonlySet<Key> = new Set([
@@ -52,6 +61,8 @@ const TO_PARTNER: ReadonlySet<Key> = new Set([
   "PROBLEM_PARTNER",
   "CANCELLED_PARTNER",
   "MOVED_PARTNER",
+  "ISSUE_PARTNER",
+  "FREE_RUN_PARTNER",
 ]);
 
 const TEXTS: Record<UserLocale, Record<Key, Text>> = {
@@ -90,7 +101,7 @@ const TEXTS: Record<UserLocale, Record<Key, Text>> = {
     },
     AT_PARTNER: {
       title: "Votre colis est prêt",
-      body: "Retirez {product} chez {partner}, {address}, ou faites-vous livrer.",
+      body: "Retirez {product} chez {partner}, {address}, avec votre code ShipShop, ou faites-vous livrer.",
     },
     DELIVERY_REFUNDED: {
       title: "Livraison remboursée",
@@ -144,6 +155,30 @@ const TEXTS: Record<UserLocale, Record<Key, Text>> = {
       title: "Colis confié à un autre",
       body: "{product}, pour {city}, n'est plus à recevoir chez vous.",
     },
+    CODE_CHECKED: {
+      title: "Votre code a été vérifié",
+      body: "{product} : ouvrez le colis, puis confirmez la réception ou signalez un problème.",
+    },
+    ISSUE_SHOP: {
+      title: "Problème signalé au retrait",
+      body: "{product} à {city}. {note}. Vérifiez que le colis est resté chez le partenaire avant d'annuler.",
+    },
+    ISSUE_PARTNER: {
+      title: "Le client signale un problème",
+      body: "{product} : gardez le colis. {note}",
+    },
+    FREE_RUN_SHOP: {
+      title: "Colis à renvoyer, sans transport à payer",
+      body: "{product} : préparez-le de nouveau pour {city}. Le client ne paie rien ; {partner} refait la course à ses frais.",
+    },
+    FREE_RUN_SHOP_TEAM: {
+      title: "Colis à renvoyer, sans transport à payer",
+      body: "{product} : préparez-le de nouveau pour {city}. Le client ne paie rien ; voyez le départ avec l'équipe ShipShop.",
+    },
+    FREE_RUN_PARTNER: {
+      title: "Course à refaire sans frais",
+      body: "{product}, de {shop}, repart vers {city} sans transport à facturer. Convenez du départ avec la boutique.",
+    },
   },
   en: {
     QUOTED: {
@@ -177,7 +212,7 @@ const TEXTS: Record<UserLocale, Record<Key, Text>> = {
     },
     AT_PARTNER: {
       title: "Your parcel is ready",
-      body: "Collect {product} at {partner}, {address}, or have it delivered.",
+      body: "Collect {product} at {partner}, {address}, with your ShipShop code, or have it delivered.",
     },
     DELIVERY_REFUNDED: {
       title: "Delivery refunded",
@@ -231,6 +266,30 @@ const TEXTS: Record<UserLocale, Record<Key, Text>> = {
       title: "Parcel given to another partner",
       body: "{product}, for {city}, is no longer yours to receive.",
     },
+    CODE_CHECKED: {
+      title: "Your code was checked",
+      body: "{product}: open the parcel, then confirm you have it or report a problem.",
+    },
+    ISSUE_SHOP: {
+      title: "Problem reported at pickup",
+      body: "{product} in {city}. {note}. Check that the parcel stayed with the partner before cancelling.",
+    },
+    ISSUE_PARTNER: {
+      title: "The customer reports a problem",
+      body: "{product}: keep the parcel. {note}",
+    },
+    FREE_RUN_SHOP: {
+      title: "Parcel to send again, no shipping to charge",
+      body: "{product}: prepare it again for {city}. The customer pays nothing; {partner} carries it again at its own cost.",
+    },
+    FREE_RUN_SHOP_TEAM: {
+      title: "Parcel to send again, no shipping to charge",
+      body: "{product}: prepare it again for {city}. The customer pays nothing; arrange the departure with the ShipShop team.",
+    },
+    FREE_RUN_PARTNER: {
+      title: "Trip to redo free of charge",
+      body: "{product}, from {shop}, leaves again for {city} with no shipping to bill. Arrange the departure with the shop.",
+    },
   },
   pt: {
     QUOTED: {
@@ -264,7 +323,7 @@ const TEXTS: Record<UserLocale, Record<Key, Text>> = {
     },
     AT_PARTNER: {
       title: "O seu volume está pronto",
-      body: "Levante {product} em {partner}, {address}, ou peça a entrega.",
+      body: "Levante {product} em {partner}, {address}, com o seu código ShipShop, ou peça a entrega.",
     },
     DELIVERY_REFUNDED: {
       title: "Entrega reembolsada",
@@ -317,6 +376,30 @@ const TEXTS: Record<UserLocale, Record<Key, Text>> = {
     MOVED_PARTNER: {
       title: "Volume entregue a outro parceiro",
       body: "{product}, para {city}, já não é para receber aí.",
+    },
+    CODE_CHECKED: {
+      title: "O seu código foi verificado",
+      body: "{product}: abra o volume e confirme a receção ou comunique um problema.",
+    },
+    ISSUE_SHOP: {
+      title: "Problema comunicado no levantamento",
+      body: "{product} em {city}. {note}. Confirme que o volume ficou com o parceiro antes de anular.",
+    },
+    ISSUE_PARTNER: {
+      title: "O cliente comunica um problema",
+      body: "{product}: guarde o volume. {note}",
+    },
+    FREE_RUN_SHOP: {
+      title: "Volume a reenviar, sem transporte a pagar",
+      body: "{product}: prepare-o de novo para {city}. O cliente não paga nada; {partner} refaz o transporte à sua custa.",
+    },
+    FREE_RUN_SHOP_TEAM: {
+      title: "Volume a reenviar, sem transporte a pagar",
+      body: "{product}: prepare-o de novo para {city}. O cliente não paga nada; combine a partida com a equipa ShipShop.",
+    },
+    FREE_RUN_PARTNER: {
+      title: "Transporte a refazer sem custos",
+      body: "{product}, de {shop}, volta a partir para {city} sem transporte a faturar. Combine a partida com a loja.",
     },
   },
 };

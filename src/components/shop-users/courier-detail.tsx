@@ -22,6 +22,7 @@ import {
 } from "@/components/shop-users/ui";
 import { usePeopleAction } from "@/components/shop-users/use-people-action";
 import { ALL_DAYS, type DayFilter } from "@/lib/day-filter";
+import { vehicleText } from "@/lib/delivery/vehicle";
 import { orderStatusLabel } from "@/lib/order-status-label";
 import {
   formatAgo,
@@ -34,6 +35,7 @@ import {
 } from "@/lib/shop-users-client";
 import { useResource } from "@/lib/use-resource";
 import {
+  Bike,
   Building2,
   Calendar,
   CircleAlert,
@@ -85,7 +87,12 @@ export function CourierDetail({
       <SectionTitle label="Profil" />
       <Card>
         <ContactRows phone={courier.phone} email={courier.email} />
-        <InfoRow icon={MapIcon} label="Zone de livraison" value={courier.zone} />
+        <InfoRow
+          icon={MapIcon}
+          label={courier.zones.length > 1 ? "Zones de livraison" : "Zone de livraison"}
+          value={courier.zones.map((zone) => zone.commune).join(", ")}
+        />
+        <InfoRow icon={Bike} label="Moyens de transport" value={vehicleText(courier.vehicleTypes)} />
         {partnerId ? <InfoRow icon={House} label="Adresse" value={courier.address} /> : null}
         {fleet ? null : (
           <>

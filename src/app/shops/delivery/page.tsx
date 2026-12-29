@@ -10,6 +10,7 @@ import { fetchJson } from "@/lib/fetch-json";
 import { formatMoney, cn } from "@/lib/utils";
 import { PageLoader } from "@/components/page-loader";
 import { ShopPicker } from "@/components/shop-picker";
+import { NewCourier } from "@/components/shop-users/team-courier";
 import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +22,7 @@ type ZoneRef = {
   id: string;
   name: string;
   commune: string;
+  cityId: string;
   kind: string;
   pricingMode: PricingMode;
   baseCents: number;
@@ -63,7 +65,7 @@ const MODES: { value: PricingMode; label: string }[] = [
 
 
 export default function ShopDeliveryPage() {
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending } = authClient.useSession();
   const [tab, setTab] = useState<"couriers" | "rates">("couriers");
   const [loading, setLoading] = useState(true);
   const [shops, setShops] = useState<ShopOpt[]>([]);
@@ -75,14 +77,6 @@ export default function ShopDeliveryPage() {
   /** Les livreurs se gèrent par l'équipe ShipShop (ou leur partenaire) : une boutique consulte. */
   const [canManageCouriers, setCanManageCouriers] = useState(false);
   const { confirm, ConfirmDialog } = useConfirmDialog();
-  const [newCourier, setNewCourier] = useState({
-    name: "",
-    phone: "",
-    address: "",
-    lat: "-4.305",
-    lng: "15.311",
-    zoneId: "",
-  });
 
   const activeShop = useMemo(
     () => shops.find((s) => s.id === shopId),
@@ -102,7 +96,10 @@ export default function ShopDeliveryPage() {
       return;
     }
     setCanManageCouriers(data?.scope === "platform");
-    setCouriers(data?.couriers ?? []);
+    // Sans boutique demandée, la réponse couvre toutes les boutiques : on ne
+    // garde que celle que l'écran affiche.
+    const shown = forShop ?? (shopId || data?.shops?.[0]?.id);
+    setCouriers((data?.couriers ?? []).filter((c) => c.shopId === shown));
     if (data?.shops?.length) {
       setShops(data.shops);
       if (!forShop && !shopId) setShopId(data.shops[0]!.id);
@@ -135,10 +132,7 @@ export default function ShopDeliveryPage() {
   }
 
   useEffect(() => {
-    if (!session) {
-      setLoading(false);
-      return;
-    }
+    if (!session) return;
     (async () => {
       await loadCouriers();
       setLoading(false);
@@ -150,54 +144,6 @@ export default function ShopDeliveryPage() {
     void loadCouriers(shopId);
     void loadRates(shopId);
   }, [shopId, session]);
-
-  async function createCourier() {
-    if (!shopId) return;
-    setBusyId("new");
-    const { res, data } = await fetchJson<{ error?: string }>(
-      "/api/shops/delivery/couriers",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: newCourier.name,
-          phone: newCourier.phone,
-          address: newCourier.address,
-          lat: Number(newCourier.lat),
-          lng: Number(newCourier.lng),
-          zoneId: newCourier.zoneId || null,
-          shopId,
-        }),
-      },
-    );
-    setBusyId(null);
-    if (!res.ok) {
-      toast.error(data?.error ?? "Échec");
-      return;
-    }
-    const credentials = (data as { credentials?: { login: string; temporaryPassword: string } | null })
-      ?.credentials;
-    if (credentials) {
-      // Montré une seule fois : à transmettre au livreur, qui le changera.
-      const text = `ShipShop — compte livreur\nNuméro : ${credentials.login}\nMot de passe provisoire : ${credentials.temporaryPassword}\nÀ changer à la première connexion.`;
-      toast.success("Livreur ajouté · compte créé", {
-        description: `Numéro : ${credentials.login} · Mot de passe provisoire : ${credentials.temporaryPassword}`,
-        duration: Infinity,
-        action: { label: "Copier", onClick: () => void navigator.clipboard?.writeText(text) },
-      });
-    } else {
-      toast.success("Livreur ajouté");
-    }
-    setNewCourier({
-      name: "",
-      phone: "",
-      address: "",
-      lat: "-4.305",
-      lng: "15.311",
-      zoneId: "",
-    });
-    await loadCouriers(shopId);
-  }
 
   async function patchCourier(id: string, patch: Record<string, unknown>) {
     setBusyId(id);
@@ -272,14 +218,15 @@ export default function ShopDeliveryPage() {
     await loadRates(shopId);
   }
 
-  if (!session) {
+  // Tant que la session ou les boutiques arrivent, ni « Connectez-vous » ni « Aucune boutique ».
+  if (!session && !isPending) {
     return (
       <div className="px-5 py-16 text-center text-sm text-muted-foreground">
         Connectez-vous pour gérer la livraison
       </div>
     );
   }
-  if (loading) return <PageLoader />;
+  if (!session || loading) return <PageLoader />;
   if (shops.length === 0) {
     return (
       <div className="px-5 py-16 text-center">
@@ -343,77 +290,9 @@ export default function ShopDeliveryPage() {
               livraison. Vous voyez ici ceux qui travaillent pour votre boutique.
             </p>
           )}
-          {canManageCouriers && (
-          <div className="space-y-2 rounded-xl border border-dashed border-border p-3">
-            <p className="text-xs font-semibold">Ajouter un livreur</p>
-            <div className="grid grid-cols-2 gap-2">
-              <Input
-                placeholder="Nom"
-                value={newCourier.name}
-                onChange={(e) =>
-                  setNewCourier({ ...newCourier, name: e.target.value })
-                }
-              />
-              <Input
-                placeholder="Téléphone"
-                value={newCourier.phone}
-                onChange={(e) =>
-                  setNewCourier({ ...newCourier, phone: e.target.value })
-                }
-              />
-              <Input
-                className="col-span-2"
-                placeholder="Adresse physique (quartier / avenue)"
-                value={newCourier.address}
-                onChange={(e) =>
-                  setNewCourier({ ...newCourier, address: e.target.value })
-                }
-              />
-              <Input
-                placeholder="Lat"
-                value={newCourier.lat}
-                onChange={(e) =>
-                  setNewCourier({ ...newCourier, lat: e.target.value })
-                }
-              />
-              <Input
-                placeholder="Lng"
-                value={newCourier.lng}
-                onChange={(e) =>
-                  setNewCourier({ ...newCourier, lng: e.target.value })
-                }
-              />
-              <select
-                className="col-span-2 flex h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
-                value={newCourier.zoneId}
-                onChange={(e) =>
-                  setNewCourier({ ...newCourier, zoneId: e.target.value })
-                }
-              >
-                <option value="">Zone (optionnel)</option>
-                {zones.map((z) => (
-                  <option key={z.id} value={z.id}>
-                    {z.commune}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <Button
-              type="button"
-              className="w-full gap-1.5"
-              disabled={
-                busyId === "new" ||
-                !newCourier.name.trim() ||
-                !newCourier.phone.trim() ||
-                !newCourier.address.trim()
-              }
-              onClick={() => void createCourier()}
-            >
-              <Plus className="size-3.5" />
-              Ajouter
-            </Button>
-          </div>
-          )}
+          {canManageCouriers && shopId ? (
+            <NewCourier zones={zones} shopId={shopId} onCreated={() => void loadCouriers(shopId)} />
+          ) : null}
 
           {couriers.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">

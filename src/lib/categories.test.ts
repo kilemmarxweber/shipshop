@@ -3,7 +3,7 @@
  *   node --import tsx src/lib/categories.test.ts
  */
 import assert from "node:assert/strict";
-import { CATEGORIES, categoryFamily, categoryFilter, FASHION, splitFashion, storedCategory } from "./categories";
+import { CATEGORIES, CATEGORY_GROUPS, categoryFamily, categoryFilter, FASHION, splitFashion, storedCategory } from "./categories";
 
 const cases: [string, string][] = [
   ["Escarpins à nœud bout pointu", "Chaussures"],
@@ -12,9 +12,10 @@ const cases: [string, string][] = [
   ["Sac à main en cuir marron", "Sacs & bijoux"],
   ["Montre homme", "Sacs & bijoux"],
   ["Bijoux dorés", "Sacs & bijoux"],
-  ["Parfum Dior 100 ml", "Beauté"],
+  ["Parfum Dior 100 ml", "Parfum"],
   ["Pommade éclaircissante", "Beauté"],
-  ["Savon noir", "Beauté"],
+  ["Savon noir", "Savon"],
+  ["Lotion corporelle", "Lotion"],
   // Le premier mot reconnu décide.
   ["Robe portefeuille ceinturée", "Vêtements"],
   ["T-shirt col bijou", "Vêtements"],
@@ -37,7 +38,15 @@ assert.equal(storedCategory("Tech", "Sac pour PC"), "Tech");
 assert.deepEqual(categoryFilter("Mode"), ["Mode", ...FASHION]);
 assert.ok(categoryFilter("Vêtements").includes("Mode"));
 assert.deepEqual(categoryFilter("Chaussures"), ["Chaussures"]);
+// Chaque catégorie est rangée dans une famille, une seule fois.
+assert.deepEqual(
+  CATEGORY_GROUPS.flatMap((group) => group.items).sort(),
+  CATEGORIES.map((item) => item.id).sort(),
+);
+
 assert.equal(categoryFamily("Chaussures"), "Mode");
+assert.equal(categoryFamily("Savon"), "Beauté");
+assert.deepEqual(categoryFilter("Beauté"), ["Beauté", "Parfum", "Savon", "Lotion"]);
 assert.equal(categoryFamily("Tech"), "Tech");
 assert.equal(categoryFamily(null), "");
 console.log("ok - catégories");

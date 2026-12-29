@@ -30,6 +30,7 @@ export const ORDER_NOTICES = [
   "SHOP_LOSS_DECLARED",
   "BUYER_LOSS_REPLACED",
   "BUYER_LOSS_REFUNDED",
+  "BUYER_LOSS_REFUNDED_ITEM",
   "SELLER_LOSS_SETTLED",
   "BUYER_PARCEL_INCIDENT",
   "PLATFORM_PARCEL_INCIDENT",
@@ -145,6 +146,10 @@ const TEXTS: Record<UserLocale, Record<OrderNotice, Template>> = {
     BUYER_LOSS_REFUNDED: {
       title: "Commande remboursée",
       body: "{product} a été {reason} en route et n'est plus disponible. Vous êtes remboursé en entier.",
+    },
+    BUYER_LOSS_REFUNDED_ITEM: {
+      title: "Article remboursé",
+      body: "{product} a été {reason} en route et n'est plus disponible. L'article vous est remboursé ; le transport déjà effectué ne l'est pas.",
     },
     SELLER_LOSS_SETTLED: {
       title: "Vente réglée",
@@ -306,6 +311,10 @@ const TEXTS: Record<UserLocale, Record<OrderNotice, Template>> = {
       title: "Order refunded",
       body: "{product} was {reason} on the way and is no longer available. You have been refunded in full.",
     },
+    BUYER_LOSS_REFUNDED_ITEM: {
+      title: "Item refunded",
+      body: "{product} was {reason} on the way and is no longer available. The item is refunded; the shipping already done is not.",
+    },
     SELLER_LOSS_SETTLED: {
       title: "Sale settled",
       body: "{product} was {reason} during delivery. You are still paid for the sale.",
@@ -465,6 +474,10 @@ const TEXTS: Record<UserLocale, Record<OrderNotice, Template>> = {
     BUYER_LOSS_REFUNDED: {
       title: "Encomenda reembolsada",
       body: "{product} foi {reason} no caminho e já não está disponível. Foi reembolsado na totalidade.",
+    },
+    BUYER_LOSS_REFUNDED_ITEM: {
+      title: "Artigo reembolsado",
+      body: "{product} foi {reason} no caminho e já não está disponível. O artigo é reembolsado; o transporte já feito não.",
     },
     SELLER_LOSS_SETTLED: {
       title: "Venda liquidada",

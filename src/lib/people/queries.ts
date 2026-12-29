@@ -7,6 +7,7 @@ import { isPhoneBackedEmail, PHONE_EMAIL_DOMAIN } from "@/lib/auth-register";
 import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { partnerStatus } from "@/lib/people/partner-status";
+import { surveyedPosition } from "@/lib/people/place";
 
 // ─── Paramètres de liste ────────────────────────────────────────────────────
 
@@ -687,6 +688,33 @@ function deliveryRow(order: DeliveryRow) {
   };
 }
 
+/** Adresse détaillée d'un livreur ou d'un partenaire, pour la modifier. */
+const placeSelect = {
+  address: true,
+  commune: true,
+  quartier: true,
+  avenue: true,
+  parcelle: true,
+  city: { select: { id: true, name: true, lat: true, lng: true } },
+} as const;
+
+type PlaceRow = Record<"commune" | "quartier" | "avenue" | "parcelle", string | null> & {
+  city: { id: string; name: string } | null;
+};
+
+function placeView(row: PlaceRow, at: { lat: number; lng: number } | null) {
+  const { commune, quartier, avenue, parcelle } = row;
+  return {
+    city: row.city && { id: row.city.id, name: row.city.name },
+    commune,
+    quartier,
+    avenue,
+    parcelle,
+    lat: at?.lat ?? null,
+    lng: at?.lng ?? null,
+  };
+}
+
 /**
  * Fiche livreur. `shopId` limite les courses et l'activité à cette boutique
  * (et vérifie que le livreur travaille avec elle) ; sans, tout est visible.
@@ -704,10 +732,14 @@ export async function courierDetail(courierId: string, opts: { shopId?: string; 
       where,
       select: {
         ...courierCardSelect,
-        address: true,
+        ...placeSelect,
+        lat: true,
+        lng: true,
+        zone: { select: { id: true, commune: true, centerLat: true, centerLng: true } },
         archivedReason: true,
         postnom: true,
         vehicleType: true,
+        vehicleTypes: true,
         maxWeightGrams: true,
       },
     }),
@@ -756,10 +788,13 @@ export async function courierDetail(courierId: string, opts: { shopId?: string; 
   return {
     ...courierCard(courier, activity, opts.shopId),
     address: courier.address,
+    // Adresse détaillée et position : jamais à une boutique.
+    place: opts.shopId ? undefined : placeView(courier, surveyedPosition(courier, courier)),
     firstName: courier.firstName,
     lastName: courier.lastName,
     postnom: courier.postnom,
     vehicleType: courier.vehicleType,
+    vehicleTypes: courier.vehicleTypes,
     maxWeightGrams: courier.maxWeightGrams,
     suspendedReason: courier.archivedReason,
     ongoing: ongoing.map(deliveryRow),
@@ -911,6 +946,10 @@ export async function partnerDetail(companyId: string, opts: { shopId?: string; 
       },
       select: {
         ...partnerCardSelect,
+        ...placeSelect,
+        lat: true,
+        lng: true,
+        vehicleTypes: true,
         rccm: true,
         idnat: true,
       },
@@ -961,6 +1000,11 @@ export async function partnerDetail(companyId: string, opts: { shopId?: string; 
     ...partnerCard(company, courierTotal),
     rccm: company.rccm,
     idnat: company.idnat,
+    vehicleTypes: company.vehicleTypes,
+    // Position exacte : à ses responsables et à l'équipe ShipShop seulement.
+    place: opts.manage
+      ? placeView(company, company.lat != null && company.lng != null ? { lat: company.lat, lng: company.lng } : null)
+      : undefined,
     availableCouriers: available,
     members: members.map((member) => ({
       id: member.id,

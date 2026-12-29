@@ -474,6 +474,9 @@ export type Messages = {
     Maison: string;
     Gaming: string;
     Beauté: string;
+    Parfum: string;
+    Savon: string;
+    Lotion: string;
     Auto: string;
     Livres: string;
     Sport: string;
@@ -1345,6 +1348,9 @@ const fr: Messages = {
     Maison: "Maison",
     Gaming: "Gaming",
     Beauté: "Beauté & soins",
+    Parfum: "Parfum",
+    Savon: "Savon",
+    Lotion: "Lotion",
     Auto: "Auto",
     Livres: "Livres",
     Sport: "Sport",
@@ -2222,6 +2228,9 @@ const en: Messages = {
     Maison: "Home",
     Gaming: "Gaming",
     Beauté: "Beauty & care",
+    Parfum: "Perfume",
+    Savon: "Soap",
+    Lotion: "Lotion",
     Auto: "Auto",
     Livres: "Books",
     Sport: "Sports",
@@ -3097,6 +3106,9 @@ const pt: Messages = {
     Maison: "Casa",
     Gaming: "Gaming",
     Beauté: "Beleza e cuidados",
+    Parfum: "Perfume",
+    Savon: "Sabonete",
+    Lotion: "Loção",
     Auto: "Auto",
     Livres: "Livros",
     Sport: "Desporto",

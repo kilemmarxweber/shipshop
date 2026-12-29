@@ -15,14 +15,16 @@ import {
   ShipmentHistory,
   ShipmentSteps,
 } from "@/components/shipments/parts";
+import { PickupIssueForm } from "@/components/shipments/pickup-issue-form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { shipmentAction, type OrderShipment } from "@/lib/shipments/client";
 import { OPEN_SHIPMENTS, SHIPMENT_BUYER_LABEL, SHIPMENT_STATUS_LABEL, type ShipmentView } from "@/lib/shipments/rules";
 import { fetchJson } from "@/lib/fetch-json";
+import { qrImageUrl } from "@/lib/handover";
 import { formatMoney } from "@/lib/utils";
 
-type Step = "main" | "decline" | "receive" | "delivery" | "cancel";
+type Step = "main" | "decline" | "receive" | "delivery" | "cancel" | "issue";
 
 /** Colis envoyé vers une autre ville, sur la page de la commande. */
 export function ShipmentCard({ shipment, onChanged }: { shipment: OrderShipment; onChanged: () => void }) {
@@ -38,6 +40,10 @@ export function ShipmentCard({ shipment, onChanged }: { shipment: OrderShipment;
   const buyer = role === "BUYER";
   const can = (action: ShipmentView["actions"][number]) => shipment.actions.includes(action);
   const open = OPEN_SHIPMENTS.includes(status);
+  const closed = status === "RECEIVED" || status === "CANCELLED";
+  const { codeChecked, issue, pickupCode } = shipment;
+  // Au point de retrait, le code se vérifie avant la confirmation ; un problème la met en attente.
+  const notYet = Boolean(issue) || (status === "AT_PARTNER" && Boolean(pickupCode) && !codeChecked);
 
   // Prix proposé, départ, arrivée : la page suit sans être rechargée.
   const refresh = useEffectEvent(() => {
@@ -152,6 +158,46 @@ export function ShipmentCard({ shipment, onChanged }: { shipment: OrderShipment;
         <PartnerPlace partner={partner}>
           {buyer ? <p className="text-xs">Ayez votre téléphone avec vous : vous confirmez la réception sur place.</p> : null}
         </PartnerPlace>
+      ) : null}
+
+      {shipment.freeRun && buyer && !closed ? (
+        <p className="rounded-xl border border-trust/40 bg-trust/10 px-3 py-2 text-sm">
+          Nouvel envoi offert : il remplace votre colis perdu ou abîmé. Vous n’avez rien à payer, ni l’article ni le transport.
+        </p>
+      ) : null}
+      {issue && !closed ? (
+        <div className="space-y-1 rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">
+          <p className="break-words">
+            {buyer ? "Problème signalé. " : "Le client signale un problème. "}
+            {issue.note}
+          </p>
+          <p>
+            {buyer
+              ? "Le colis reste au point de retrait et la boutique n’est pas payée. Confirmez la réception seulement quand c’est réglé."
+              : "La boutique n’est pas payée. Vérifiez que le colis est resté au point de retrait, puis envoyez un remplacement ou annulez la commande de l’article (le transport n’est pas rendu)."}
+          </p>
+        </div>
+      ) : null}
+      {codeChecked && buyer ? (
+        <p className="rounded-xl border border-trust/40 bg-trust/10 px-3 py-2 text-sm">
+          Code vérifié par le partenaire. Ouvrez votre colis, puis confirmez la réception ou signalez un problème.
+        </p>
+      ) : null}
+      {pickupCode && !codeChecked ? (
+        <div className="flex flex-col items-center gap-2 rounded-xl border border-trust/30 bg-card p-4 text-center">
+          <p className="text-sm font-bold">Code de remise</p>
+          <p className="text-xs text-muted-foreground">Montrez-le au point de retrait pour recevoir votre colis.</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={qrImageUrl(pickupCode.qrPayload, 200)}
+            alt="QR de remise du colis"
+            width={200}
+            height={200}
+            className="rounded-xl bg-white p-2"
+          />
+          <p className="font-mono text-2xl font-extrabold tracking-[0.2em] break-all">{pickupCode.code}</p>
+          <p className="text-xs text-muted-foreground">Montrez ce code seulement en face à face.</p>
+        </div>
       ) : null}
 
       {delivery.paidCents > 0 && status === "TO_DELIVER" ? (
@@ -279,7 +325,8 @@ export function ShipmentCard({ shipment, onChanged }: { shipment: OrderShipment;
         step === "receive" ? (
           <div className="space-y-2 rounded-xl border border-trust/40 bg-trust/10 p-3">
             <p className="text-sm">
-              Confirmez seulement si vous avez le colis en main : la boutique sera payée et la commande terminée.
+              Confirmez seulement si vous avez le colis en main et qu’il est en bon état : la boutique sera payée et la
+              commande terminée.
             </p>
             <ShipButton
               label="Oui, j’ai le colis"
@@ -290,8 +337,16 @@ export function ShipmentCard({ shipment, onChanged }: { shipment: OrderShipment;
             <ShipButton label="Pas encore" variant="ghost" disabled={busy} onClick={() => setStep("main")} />
           </div>
         ) : (
-          <ShipButton label="J’ai reçu mon colis" variant="green" onClick={() => setStep("receive")} />
+          <ShipButton label="J’ai reçu mon colis" variant={notYet ? "ghost" : "green"} onClick={() => setStep("receive")} />
         )
+      ) : null}
+
+      {can("report_issue") ? (
+        step === "issue" ? (
+          <PickupIssueForm busy={busy} onSend={(body) => void run(body, "Signalement envoyé")} onCancel={() => setStep("main")} />
+        ) : step === "main" ? (
+          <ShipButton label="Signaler un problème" variant="ghost" onClick={() => setStep("issue")} />
+        ) : null
       ) : null}
 
       {can("cancel_delivery") && buyer && step === "main" ? (

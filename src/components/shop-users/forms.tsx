@@ -1,17 +1,36 @@
 "use client";
 
 /** Formulaires et confirmations de l'espace partenaire. */
-import { MAX_WEIGHT_GRAMS, VEHICLE_LABEL, VEHICLE_TYPES, type VehicleType } from "@/lib/delivery/vehicle";
+import { useChanged } from "@/components/back-nav-context";
 import { PhoneField } from "@/components/phone-field";
-import { Chips } from "@/components/shop-users/ui";
+import {
+  CoverageByCity,
+  FormSection,
+  PlaceFields,
+  placeDraft,
+  placeInput,
+  placeProblem,
+  VehiclePicker,
+  ZonesByCity,
+  zonesAt,
+} from "@/components/shop-users/form-parts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { MAX_WEIGHT_GRAMS, VEHICLE_LABEL } from "@/lib/delivery/vehicle";
+import { MAX_COVERAGE } from "@/lib/people/coverage";
 import { isValidContactPhone } from "@/lib/phone";
-import type { CourierInput, PartnerDetail, PartnerInfoInput } from "@/lib/shop-users-client";
+import type {
+  CourierDetail,
+  CourierInput,
+  PartnerDetail,
+  PartnerInfoInput,
+  Place,
+  Zone,
+} from "@/lib/shop-users-client";
 import { Loader2 } from "lucide-react";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 
@@ -21,24 +40,21 @@ function Actions({
   submitLabel,
   destructive,
   busy,
-  canSubmit = true,
-  onClose,
 }: {
   submitLabel: string;
   destructive?: boolean;
   busy: boolean;
-  canSubmit?: boolean;
-  onClose: () => void;
 }) {
   return (
     <div className="flex gap-2.5">
-      <Button type="button" variant="outline" disabled={busy} onClick={onClose} className={BUTTON}>
+      {/* Même fermeture que la croix : elle demande avant de perdre une saisie. */}
+      <SheetClose disabled={busy} render={<Button type="button" variant="outline" className={BUTTON} />}>
         Annuler
-      </Button>
+      </SheetClose>
       <Button
         type="submit"
         variant={destructive ? "destructive" : "default"}
-        disabled={busy || !canSubmit}
+        disabled={busy}
         aria-busy={busy || undefined}
         className={BUTTON}
       >
@@ -48,13 +64,15 @@ function Actions({
   );
 }
 
-/** Feuille de formulaire ; ne se ferme pas pendant l'envoi. */
+/** Feuille de formulaire : titre et croix, une aide, les champs, un seul bouton. Ne se ferme pas pendant l'envoi. */
 export function FormSheet({
   title,
   message,
   submitLabel,
   busy,
-  canSubmit,
+  canSubmit = true,
+  dirty,
+  problem,
   onClose,
   onSubmit,
   children,
@@ -63,7 +81,11 @@ export function FormSheet({
   message?: string;
   submitLabel: string;
   busy: boolean;
-  canSubmit: boolean;
+  canSubmit?: boolean;
+  /** Saisie commencée, choix compris ; absent : lu dans les champs. */
+  dirty?: boolean;
+  /** Ce qui empêche d'enregistrer, affiché au-dessus du bouton. */
+  problem?: string | null;
   onClose: () => void;
   onSubmit: () => void;
   children: ReactNode;
@@ -73,20 +95,28 @@ export function FormSheet({
     if (!busy && canSubmit) onSubmit();
   }
   return (
-    <Sheet open onOpenChange={(open) => !open && !busy && onClose()}>
+    <Sheet open dirty={dirty} busy={busy} onOpenChange={(open) => !open && onClose()}>
       <SheetContent side="bottom" className="max-h-[88dvh] gap-0 rounded-t-[22px] p-0">
         <form onSubmit={submit} noValidate className="flex min-h-0 flex-col">
-          <SheetTitle className="pt-4 pr-14 pb-3 pl-4 text-lg leading-6 font-extrabold">
-            {title}
-          </SheetTitle>
-          <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-4 pt-1 pb-4">
-            {message ? (
-              <SheetDescription className="text-[13px] leading-[19px]">{message}</SheetDescription>
-            ) : null}
-            {children}
+          <div className="flex flex-col gap-1 px-4 pt-4 pb-3">
+            <SheetTitle className="pr-10 text-lg leading-6 font-black">{title}</SheetTitle>
+            {message ? <SheetDescription className="text-xs leading-[17px]">{message}</SheetDescription> : null}
           </div>
-          <div className="border-t border-border px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <Actions {...{ submitLabel, busy, canSubmit, onClose }} />
+          <div className="flex min-h-0 flex-col gap-5 overflow-y-auto px-4 pt-1 pb-4">{children}</div>
+          <div className="flex flex-col gap-2.5 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            {problem ? (
+              <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2.5 text-sm text-destructive">
+                {problem}
+              </p>
+            ) : null}
+            <Button
+              type="submit"
+              disabled={busy || !canSubmit}
+              aria-busy={busy || undefined}
+              className="h-12 w-full rounded-full text-base font-black"
+            >
+              {busy ? <Loader2 aria-label="En cours" className="size-5 animate-spin" /> : submitLabel}
+            </Button>
           </div>
         </form>
       </SheetContent>
@@ -101,6 +131,7 @@ function Field({
   onChange,
   multiline,
   type = "text",
+  inputMode,
   placeholder,
   maxLength,
 }: {
@@ -110,6 +141,7 @@ function Field({
   onChange: (value: string) => void;
   multiline?: boolean;
   type?: "text" | "email";
+  inputMode?: "decimal";
   placeholder?: string;
   maxLength: number;
 }) {
@@ -133,6 +165,7 @@ function Field({
         <Input
           {...props}
           type={type}
+          inputMode={inputMode}
           aria-required={required || undefined}
           onChange={(event) => onChange(event.target.value)}
           className="h-11 rounded-xl text-base"
@@ -148,23 +181,32 @@ const orNull = (value: string) => value.trim() || null;
 const phoneOk = (value: string, before?: string | null) =>
   value === (before ?? "") || isValidContactPhone(value);
 
+type CourierStart = Pick<CourierDetail, "phone"> & Partial<CourierDetail>;
+
 /** Infos d'un livreur (ajout ou modification). */
 export function CourierForm({
   title,
   submitLabel,
   initial,
   zones,
+  city,
   busy,
   onClose,
   onSubmit,
+  children,
 }: {
   title: string;
   submitLabel: string;
-  initial?: Partial<Record<keyof CourierInput, string | null>>;
-  zones: { id: string; commune: string }[];
+  /** Absent : nouveau livreur. */
+  initial?: CourierStart;
+  zones: Zone[];
+  /** Ville proposée à un nouveau livreur : celle de sa société. */
+  city?: Place["city"];
   busy: boolean;
   onClose: () => void;
   onSubmit: (input: CourierInput) => void;
+  /** Rattachement, choisi par l'équipe ShipShop. */
+  children?: ReactNode;
 }) {
   const [draft, setDraft] = useState(() => ({
     firstName: initial?.firstName ?? "",
@@ -172,95 +214,141 @@ export function CourierForm({
     postnom: initial?.postnom ?? "",
     phone: initial?.phone ?? "",
     email: initial?.email ?? "",
-    address: initial?.address ?? "",
-    zoneId: initial?.zoneId ?? "",
-    vehicleType: initial?.vehicleType ?? "",
-    maxWeightKg: initial?.maxWeightGrams ? String(Number(initial.maxWeightGrams) / 1000) : "",
+    place: placeDraft(initial?.place, city),
+    zoneIds: initial?.zones?.map((zone) => zone.id) ?? [],
+    /** Zones choisies à la main : l'adresse n'y touche plus. */
+    zonesPicked: Boolean(initial?.zones?.length),
+    vehicleTypes: initial?.vehicleTypes ?? [],
+    maxWeightKg: initial?.maxWeightGrams ? String(initial.maxWeightGrams / 1000).replace(".", ",") : "",
   }));
-  const maxWeightGrams = Math.round(Number(draft.maxWeightKg.replace(",", ".")) * 1000) || null;
+  const [problem, setProblem] = useState<string | null>(null);
+  const dirty = useChanged(draft, "");
   const id = useId();
-  const set = (key: keyof typeof draft) => (value: string) =>
-    setDraft((prev) => ({ ...prev, [key]: value }));
-  const valid =
-    draft.firstName.trim().length > 0 &&
-    draft.lastName.trim().length > 0 &&
-    draft.phone.length > 0 &&
-    phoneOk(draft.phone, initial?.phone) &&
-    draft.address.trim().length >= 3 &&
-    (!draft.maxWeightKg || (maxWeightGrams !== null && maxWeightGrams >= 100 && maxWeightGrams <= MAX_WEIGHT_GRAMS));
+  const patch = (next: Partial<typeof draft>) => {
+    setProblem(null);
+    setDraft((prev) => ({ ...prev, ...next }));
+  };
+  const set = (key: "firstName" | "lastName" | "postnom" | "phone" | "email" | "maxWeightKg") => (value: string) =>
+    patch({ [key]: value });
+  // La réponse du GPS arrive plus tard : des zones choisies à la main entre-temps restent.
+  const setPlace = (place: typeof draft.place) => {
+    setProblem(null);
+    setDraft((prev) => ({ ...prev, place, zoneIds: prev.zonesPicked ? prev.zoneIds : zonesAt(zones, place) }));
+  };
+  // Ancienne adresse en texte libre : gardée tant qu'une adresse détaillée ne la remplace pas.
+  const freeAddress = initial?.place?.commune ? null : (initial?.address ?? null);
+
+  function submit() {
+    const maxWeightGrams = Math.round(Number(draft.maxWeightKg.replace(",", ".")) * 1000) || null;
+    const missing = !draft.firstName.trim()
+      ? "Indiquez le prénom."
+      : !draft.lastName.trim()
+        ? "Indiquez le nom."
+        : !draft.phone
+          ? "Indiquez le téléphone."
+          : !phoneOk(draft.phone, initial?.phone)
+            ? "Numéro de téléphone incomplet."
+            : (placeProblem(draft.place, !freeAddress) ??
+              (draft.maxWeightKg && (!maxWeightGrams || maxWeightGrams < 100 || maxWeightGrams > MAX_WEIGHT_GRAMS)
+                ? "Charge maximale : un poids en kilos, par exemple 25."
+                : null));
+    setProblem(missing);
+    if (missing) return;
+    onSubmit({
+      firstName: draft.firstName.trim(),
+      lastName: draft.lastName.trim(),
+      postnom: orNull(draft.postnom),
+      phone: draft.phone,
+      email: orNull(draft.email),
+      ...placeInput(draft.place, Boolean(freeAddress)),
+      zoneIds: draft.zoneIds,
+      vehicleTypes: draft.vehicleTypes,
+      maxWeightGrams,
+    });
+  }
 
   return (
     <FormSheet
       title={title}
-      message="Le numéro sert aussi à relier le compte ShipShop du livreur s’il en a un."
+      message={
+        initial
+          ? "Le numéro est aussi l’identifiant de connexion du livreur."
+          : "Un compte ShipShop est créé avec ce numéro ; son mot de passe provisoire s’affiche ensuite."
+      }
       submitLabel={submitLabel}
       busy={busy}
-      canSubmit={valid}
+      dirty={dirty}
+      problem={problem}
       onClose={onClose}
-      onSubmit={() =>
-        onSubmit({
-          firstName: draft.firstName.trim(),
-          lastName: draft.lastName.trim(),
-          postnom: orNull(draft.postnom),
-          phone: draft.phone,
-          email: orNull(draft.email),
-          address: draft.address.trim(),
-          zoneId: draft.zoneId || null,
-          vehicleType: (draft.vehicleType || null) as VehicleType | null,
-          maxWeightGrams,
-        })
-      }
+      onSubmit={submit}
     >
-      <div className="grid gap-3 min-[360px]:grid-cols-2">
-        <Field label="Prénom" required value={draft.firstName} onChange={set("firstName")} maxLength={80} />
-        <Field label="Nom" required value={draft.lastName} onChange={set("lastName")} maxLength={80} />
-      </div>
-      <Field label="Postnom" value={draft.postnom} onChange={set("postnom")} maxLength={80} />
-      <PhoneField
-        id={`${id}-phone`}
-        label="Téléphone"
-        value={draft.phone}
-        onChange={set("phone")}
-        autoComplete="off"
-      />
-      <Field label="E-mail" type="email" value={draft.email} onChange={set("email")} maxLength={160} />
-      <Field
-        label="Adresse"
-        required
-        value={draft.address}
-        onChange={set("address")}
-        placeholder="Quartier, avenue"
-        maxLength={240}
-      />
-      <div className="flex flex-col gap-1.5">
-        <p className="text-sm font-medium">Véhicule</p>
-        <Chips
-          wrap
-          label="Véhicule"
-          options={[
-            { key: "", label: "Non précisé" },
-            ...VEHICLE_TYPES.map((type) => ({ key: type, label: VEHICLE_LABEL[type] })),
-          ]}
-          value={draft.vehicleType}
-          onChange={set("vehicleType")}
-        />
-      </div>
-      <Field label="Charge maximale (kg)" value={draft.maxWeightKg} onChange={set("maxWeightKg")} maxLength={8} />
-      {zones.length > 0 ? (
-        <div className="flex flex-col gap-1.5">
-          <p className="text-sm font-medium">Zone de livraison</p>
-          <Chips
-            wrap
-            label="Zone de livraison"
-            options={[
-              { key: "", label: "Aucune" },
-              ...zones.map((zone) => ({ key: zone.id, label: zone.commune })),
-            ]}
-            value={draft.zoneId}
-            onChange={set("zoneId")}
-          />
+      <FormSection title="Identité et contact">
+        <div className="grid gap-3 min-[360px]:grid-cols-2">
+          <Field label="Prénom" required value={draft.firstName} onChange={set("firstName")} maxLength={80} />
+          <Field label="Nom" required value={draft.lastName} onChange={set("lastName")} maxLength={80} />
         </div>
+        <Field label="Postnom" value={draft.postnom} onChange={set("postnom")} maxLength={80} />
+        <PhoneField
+          id={`${id}-phone`}
+          label="Téléphone"
+          value={draft.phone}
+          onChange={set("phone")}
+          autoComplete="off"
+        />
+        <Field label="E-mail" type="email" value={draft.email} onChange={set("email")} maxLength={160} />
+      </FormSection>
+
+      <FormSection
+        title="Adresse de base"
+        hint="D’où part le livreur. « Ma position » relève l’endroit où vous êtes ; ailleurs, utilisez la carte ou écrivez l’adresse."
+      >
+        <PlaceFields
+          value={draft.place}
+          freeAddress={freeAddress}
+          onChange={setPlace}
+        />
+      </FormSection>
+
+      <FormSection
+        title="Moyens de transport"
+        hint={
+          draft.vehicleTypes.length > 1
+            ? `Moyen principal : ${VEHICLE_LABEL[draft.vehicleTypes[0]!]}, le premier choisi.`
+            : "Un ou plusieurs. Le premier choisi est le principal."
+        }
+      >
+        <VehiclePicker value={draft.vehicleTypes} onChange={(vehicleTypes) => patch({ vehicleTypes })} />
+        <Field
+          label="Charge maximale (kg)"
+          value={draft.maxWeightKg}
+          onChange={set("maxWeightKg")}
+          inputMode="decimal"
+          placeholder="Ex. 25"
+          maxLength={8}
+        />
+      </FormSection>
+
+      {zones.length > 0 ? (
+        <FormSection
+          title="Zones de livraison"
+          hint={
+            draft.zoneIds.length === 0
+              ? "Une ou plusieurs, dans une ou plusieurs villes. La commune de l’adresse est cochée toute seule."
+              : `Zone principale : ${zones.find((zone) => zone.id === draft.zoneIds[0])?.commune ?? "—"}. Touchez-en d’autres pour les ajouter.`
+          }
+        >
+          <ZonesByCity
+            zones={zones}
+            homeCityId={draft.place.cityId}
+            value={draft.zoneIds}
+            onChange={(update) => {
+              setProblem(null);
+              setDraft((prev) => ({ ...prev, zoneIds: update(prev.zoneIds), zonesPicked: true }));
+            }}
+          />
+        </FormSection>
       ) : null}
+      {children}
     </FormSheet>
   );
 }
@@ -287,17 +375,49 @@ export function PartnerForm({
     contactName: partner?.contactName ?? "",
     phone: partner?.phone ?? "",
     email: partner?.email ?? "",
-    address: partner?.address ?? "",
+    place: placeDraft(partner?.place),
+    vehicleTypes: partner?.vehicleTypes ?? [],
     coverage: partner?.coverage ?? "",
     managerPhone: "",
   }));
+  const [problem, setProblem] = useState<string | null>(null);
+  const dirty = useChanged(draft, "");
   const id = useId();
-  const set = (key: keyof typeof draft) => (value: string) =>
-    setDraft((prev) => ({ ...prev, [key]: value }));
-  const valid =
-    (!legal || draft.legalName.trim().length >= 2) &&
-    (!draft.phone || phoneOk(draft.phone, partner?.phone)) &&
-    phoneOk(draft.managerPhone);
+  const patch = (next: Partial<typeof draft>) => {
+    setProblem(null);
+    setDraft((prev) => ({ ...prev, ...next }));
+  };
+  const set = (key: Exclude<keyof typeof draft, "place" | "vehicleTypes">) => (value: string) =>
+    patch({ [key]: value });
+  const freeAddress = partner?.place?.commune || partner?.place?.city ? null : (partner?.address ?? null);
+
+  function submit() {
+    const missing =
+      legal && draft.legalName.trim().length < 2
+        ? "Indiquez le nom légal."
+        : draft.phone && !phoneOk(draft.phone, partner?.phone)
+          ? "Numéro de téléphone incomplet."
+          : (placeProblem(draft.place, false) ??
+            (draft.coverage.length > MAX_COVERAGE
+              ? "Zone de couverture trop longue : choisissez « Toute la ville » à la place des communes."
+              : phoneOk(draft.managerPhone)
+                ? null
+                : "Numéro du compte responsable incomplet."));
+    setProblem(missing);
+    if (missing) return;
+    onSubmit({
+      ...(legal
+        ? { legalName: draft.legalName.trim(), rccm: orNull(draft.rccm), idnat: orNull(draft.idnat) }
+        : {}),
+      contactName: orNull(draft.contactName),
+      phone: orNull(draft.phone),
+      email: orNull(draft.email),
+      ...placeInput(draft.place, Boolean(freeAddress)),
+      vehicleTypes: draft.vehicleTypes,
+      coverage: orNull(draft.coverage),
+      ...(draft.managerPhone ? { managerPhone: draft.managerPhone } : {}),
+    });
+  }
 
   return (
     <FormSheet
@@ -309,63 +429,81 @@ export function PartnerForm({
       }
       submitLabel={partner ? "Enregistrer" : "Créer"}
       busy={busy}
-      canSubmit={valid}
+      dirty={dirty}
+      problem={problem}
       onClose={onClose}
-      onSubmit={() =>
-        onSubmit({
-          ...(legal
-            ? {
-                legalName: draft.legalName.trim(),
-                rccm: orNull(draft.rccm),
-                idnat: orNull(draft.idnat),
-              }
-            : {}),
-          contactName: orNull(draft.contactName),
-          phone: orNull(draft.phone),
-          email: orNull(draft.email),
-          address: orNull(draft.address),
-          coverage: orNull(draft.coverage),
-          ...(draft.managerPhone ? { managerPhone: draft.managerPhone } : {}),
-        })
-      }
+      onSubmit={submit}
     >
       {legal ? (
-        <>
+        <FormSection title="Société">
           <Field label="Nom légal" required value={draft.legalName} onChange={set("legalName")} maxLength={160} />
           <div className="grid gap-3 min-[360px]:grid-cols-2">
             <Field label="RCCM" value={draft.rccm} onChange={set("rccm")} maxLength={80} />
             <Field label="ID national" value={draft.idnat} onChange={set("idnat")} maxLength={80} />
           </div>
-        </>
+        </FormSection>
       ) : null}
-      <Field label="Responsable" value={draft.contactName} onChange={set("contactName")} maxLength={120} />
-      <PhoneField
-        id={`${id}-phone`}
-        label="Téléphone"
-        required={false}
-        value={draft.phone}
-        onChange={set("phone")}
-        autoComplete="off"
-      />
-      <Field label="E-mail" type="email" value={draft.email} onChange={set("email")} maxLength={160} />
-      <Field label="Adresse" value={draft.address} onChange={set("address")} maxLength={240} />
-      <Field
-        label="Zone de couverture"
-        value={draft.coverage}
-        onChange={set("coverage")}
-        placeholder="Ex. Gombe, Limete, Ngaliema"
-        multiline
-        maxLength={500}
-      />
-      {partner ? null : (
+
+      <FormSection title="Contact">
+        <Field label="Responsable" value={draft.contactName} onChange={set("contactName")} maxLength={120} />
         <PhoneField
-          id={`${id}-manager`}
-          label="Numéro du compte responsable (facultatif)"
+          id={`${id}-phone`}
+          label="Téléphone"
           required={false}
-          value={draft.managerPhone}
-          onChange={set("managerPhone")}
+          value={draft.phone}
+          onChange={set("phone")}
           autoComplete="off"
         />
+        <Field label="E-mail" type="email" value={draft.email} onChange={set("email")} maxLength={160} />
+      </FormSection>
+
+      <FormSection
+        title="Adresse"
+        hint="« Ma position » relève l’endroit où vous êtes ; ailleurs, utilisez la carte ou écrivez l’adresse."
+      >
+        <PlaceFields value={draft.place} freeAddress={freeAddress} onChange={(place) => patch({ place })} />
+      </FormSection>
+
+      <FormSection title="Moyens de transport" hint="Un ou plusieurs : ce que la société utilise pour livrer.">
+        <VehiclePicker value={draft.vehicleTypes} onChange={(vehicleTypes) => patch({ vehicleTypes })} />
+      </FormSection>
+
+      <FormSection
+        title="Zone de couverture"
+        hint="Villes et communes où la société livre, dans un ou plusieurs pays."
+      >
+        <CoverageByCity
+          homeCityId={draft.place.cityId}
+          text={draft.coverage}
+          onChange={(update) => {
+            setProblem(null);
+            setDraft((prev) => ({ ...prev, coverage: update(prev.coverage) }));
+          }}
+        />
+        <Field
+          label="Récapitulatif, à compléter si besoin"
+          value={draft.coverage}
+          onChange={set("coverage")}
+          placeholder="Ex. Gombe, Limete, Kampemba (Lubumbashi)"
+          multiline
+          maxLength={MAX_COVERAGE}
+        />
+      </FormSection>
+
+      {partner ? null : (
+        <FormSection
+          title="Accès à l’espace partenaire"
+          hint="Facultatif. Le responsable doit déjà avoir un compte ShipShop avec ce numéro."
+        >
+          <PhoneField
+            id={`${id}-manager`}
+            label="Numéro du compte responsable"
+            required={false}
+            value={draft.managerPhone}
+            onChange={set("managerPhone")}
+            autoComplete="off"
+          />
+        </FormSection>
       )}
     </FormSheet>
   );
@@ -426,6 +564,7 @@ export function ConfirmSheet({
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent showCloseButton={false} className="rounded-2xl">
         <form
+          data-no-guard
           onSubmit={(event) => {
             event.preventDefault();
             if (!busy) onConfirm(reason);
@@ -447,7 +586,6 @@ export function ConfirmSheet({
             submitLabel={action.label}
             destructive={action.destructive}
             busy={busy}
-            onClose={onClose}
           />
         </form>
       </DialogContent>

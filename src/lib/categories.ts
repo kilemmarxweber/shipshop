@@ -43,6 +43,24 @@ export const CATEGORIES = [
     gradient: "bg-[#BF5AF2]",
   },
   {
+    id: "Parfum",
+    label: "Parfum",
+    fill: "bg-[#8B5CF6]",
+    gradient: "bg-[#8B5CF6]",
+  },
+  {
+    id: "Savon",
+    label: "Savon",
+    fill: "bg-[#0E9F8A]",
+    gradient: "bg-[#0E9F8A]",
+  },
+  {
+    id: "Lotion",
+    label: "Lotion",
+    fill: "bg-[#DB2777]",
+    gradient: "bg-[#DB2777]",
+  },
+  {
     id: "Coiffure",
     label: "Coiffure",
     fill: "bg-[#FF6482]",
@@ -73,15 +91,28 @@ export type CategoryId = (typeof CATEGORIES)[number]["id"];
 export const LEGACY_FASHION = "Mode";
 export const FASHION: readonly string[] = ["Vêtements", "Chaussures", "Sacs & bijoux"];
 
+/** Rangement du choix de catégorie : la mode et la beauté se détaillent. */
+export const CATEGORY_GROUPS: readonly { title: string; items: readonly CategoryId[] }[] = [
+  { title: "Mode", items: ["Vêtements", "Chaussures", "Sacs & bijoux"] },
+  { title: "Beauté", items: ["Parfum", "Savon", "Lotion", "Beauté", "Coiffure"] },
+  { title: "Maison et autres", items: ["Tech", "Maison", "Aliment", "Auto", "Gaming", "Livres", "Sport"] },
+];
+
+/** Choix à part de « Beauté & soins » : même musique, mêmes styles, même filtre large. */
+export const CARE: readonly string[] = ["Parfum", "Savon", "Lotion"];
+
 /** Famille d'une catégorie : musique, modèles et styles n'en ont qu'un pour toute la mode. */
 export function categoryFamily(category?: string | null) {
-  return category && FASHION.includes(category) ? LEGACY_FASHION : (category ?? "");
+  if (category && FASHION.includes(category)) return LEGACY_FASHION;
+  return category && CARE.includes(category) ? "Beauté" : (category ?? "");
 }
 
 /** Catégories à chercher pour un filtre. Un article encore en « Mode » reste trouvé. */
 export function categoryFilter(category: string): string[] {
   if (category === LEGACY_FASHION) return [LEGACY_FASHION, ...FASHION];
   if (category === "Vêtements") return ["Vêtements", LEGACY_FASHION];
+  // « Beauté & soins » montre aussi les parfums, savons et lotions.
+  if (category === "Beauté") return ["Beauté", ...CARE];
   return [category];
 }
 
@@ -94,10 +125,10 @@ const FASHION_WORDS: [string, RegExp][] = [
     "Sacs & bijoux",
     /^(sac|sacoche|cabas|pochette|portefeuille|valise|cartable|montre|bijou|collier|bracelet|bague|boucle|chaine|chainette|pendentif|ceinture|lunette)$/,
   ],
-  [
-    "Beauté",
-    /^(parfum|deodorant|lotion|pommade|savon|maquillage|vernis|gloss|mascara|serum|cosmetique)$/,
-  ],
+  ["Parfum", /^(parfum|deodorant)$/],
+  ["Savon", /^savon$/],
+  ["Lotion", /^lotion$/],
+  ["Beauté", /^(pommade|maquillage|vernis|gloss|mascara|serum|cosmetique)$/],
   [
     "Vêtements",
     /^(robe|ensemble|chemise|chemisier|blouse|tshirt|shirt|tee|polo|pull|sweat|gilet|veste|manteau|trench|blazer|costume|tailleur|pantalon|jean|jupe|short|combishort|combinaison|tunique|kaftan|boubou|pagne|pyjama|nuisette|debardeur|survetement|uniforme|lingerie|chapeau|casquette)$/,

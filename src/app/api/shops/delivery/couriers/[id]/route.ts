@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { MAX_WEIGHT_GRAMS, VEHICLE_TYPES } from "@/lib/delivery/vehicle";
+import { MAX_WEIGHT_GRAMS, VEHICLE_TYPES, vehicleData } from "@/lib/delivery/vehicle";
 import {
   canManageShopDelivery,
   courierManageAccess,
@@ -12,6 +12,7 @@ import {
   zoneIdsSchema,
 } from "@/lib/people/courier-account";
 import { PeopleError } from "@/lib/people/errors";
+import { placeData } from "@/lib/people/place";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { logSecurityEvent } from "@/lib/security/security-events";
 import { getSession } from "@/lib/session";
@@ -115,12 +116,12 @@ export async function PATCH(
         data: {
           ...(body.name !== undefined ? { name: body.name.trim() } : {}),
           ...(body.phone !== undefined ? { phone: body.phone.trim() } : {}),
-          ...(body.address !== undefined
-            ? {
-                address:
-                  body.address === null ? null : body.address.trim() || null,
-              }
-            : {}),
+          // Texte libre : s'il change, l'adresse détaillée est effacée.
+          ...placeData(
+            { address: body.address === undefined ? undefined : body.address?.trim() || null },
+            null,
+            access.courier,
+          ),
           ...(body.lat !== undefined ? { lat: body.lat } : {}),
           ...(body.lng !== undefined ? { lng: body.lng } : {}),
           ...(zoneIds
@@ -141,7 +142,7 @@ export async function PATCH(
           ...(body.archivedReason !== undefined
             ? { archivedReason: body.archivedReason }
             : {}),
-          ...(body.vehicleType !== undefined ? { vehicleType: body.vehicleType } : {}),
+          ...vehicleData(body, access.courier),
           ...(body.maxWeightGrams !== undefined ? { maxWeightGrams: body.maxWeightGrams } : {}),
           ...(body.companyId !== undefined ? { companyId: body.companyId } : {}),
           ...(body.userId !== undefined ? { userId: body.userId } : {}),

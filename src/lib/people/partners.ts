@@ -6,7 +6,8 @@
  * Rien n'est supprimé : retirer un livreur ne touche ni son compte ni ses
  * courses ; terminer un partenariat garde livreurs et historique.
  */
-import { MAX_WEIGHT_GRAMS, VEHICLE_TYPES } from "@/lib/delivery/vehicle";
+import { MAX_WEIGHT_GRAMS, VEHICLE_TYPES, vehicleData } from "@/lib/delivery/vehicle";
+import { resolveCity } from "@/lib/geo/cities";
 import { z } from "zod";
 import {
   afterAccountCreated,
@@ -21,6 +22,7 @@ import {
   type CourierCredentials,
 } from "@/lib/people/courier-account";
 import { PeopleError } from "@/lib/people/errors";
+import { defaultPosition, placeData, placePosition, placeShape } from "@/lib/people/place";
 import { normalizeAccountPhone } from "@/lib/phone";
 import { enqueueNotificationSafe } from "@/lib/notify/engine";
 import { canTransition, partnerStatus, type PartnerAction } from "@/lib/people/partner-status";
@@ -29,9 +31,6 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { recordAction } from "@/lib/supervision/service";
 import { logSecurityEvent } from "@/lib/security/security-events";
 import { isPublicUploadPath } from "@/lib/upload-url";
-
-/** Kinshasa centre : position de départ d'un livreur sans zone. */
-const DEFAULT_POSITION = { lat: -4.305, lng: 15.311 };
 
 export { PeopleError };
 
@@ -78,13 +77,19 @@ const email = z
   .or(z.literal("").transform(() => null))
   .transform((value) => value || null);
 
+/** Un ou plusieurs moyens de transport, le principal d'abord. */
+const vehicleTypes = z.array(z.enum(VEHICLE_TYPES, "Moyen de transport inconnu")).max(VEHICLE_TYPES.length);
+
 /** Champs qu'un partenaire modifie lui-même. */
 export const partnerInfoSchema = z
   .object({
     contactName: optionalText(120),
     phone: phone.nullish(),
     email,
-    address: optionalText(240),
+    ...placeShape,
+    /** Ancienne version : adresse en texte libre. */
+    address: optionalText(400),
+    vehicleTypes,
     coverage: optionalText(500),
     logoUrl,
   })
@@ -124,11 +129,15 @@ export const addCourierSchema = z
     postnom: optionalText(80),
     phone,
     email,
-    address: text(240).min(3),
+    ...placeShape,
+    /** Ancienne version : adresse en texte libre. */
+    address: text(400).min(3).optional(),
     /** Ancienne app : une seule zone. */
     zoneId: z.string().trim().max(40).nullish(),
     /** Une ou plusieurs zones ; la première est la zone principale. */
     zoneIds: zoneIdsSchema.optional(),
+    vehicleTypes: vehicleTypes.optional(),
+    /** Ancienne version : un seul moyen de transport. */
     vehicleType: z.enum(VEHICLE_TYPES).nullish(),
     /** Charge maximale ; vide : sans limite connue. */
     maxWeightGrams: z.number().int().min(100).max(MAX_WEIGHT_GRAMS).nullish(),
@@ -144,10 +153,12 @@ export const updateCourierSchema = z
     postnom: optionalText(80),
     phone,
     email,
-    address: text(240).min(3),
+    ...placeShape,
+    address: text(400).min(3),
     zoneId: z.string().trim().max(40).nullable(),
     zoneIds: zoneIdsSchema,
     isAvailable: z.boolean(),
+    vehicleTypes,
     vehicleType: z.enum(VEHICLE_TYPES).nullish(),
     /** Charge maximale ; vide : sans limite connue. */
     maxWeightGrams: z.number().int().min(100).max(MAX_WEIGHT_GRAMS).nullish(),
@@ -201,7 +212,9 @@ async function memberUserIds(companyId: string) {
 // ─── Partenaire ─────────────────────────────────────────────────────────────
 
 export async function createPartner(actorId: string, input: z.infer<typeof createPartnerSchema>) {
-  const { managerPhone, ...fields } = input;
+  const { managerPhone, lat, lng, ...fields } = input;
+  const city = await resolveCity({ cityId: input.cityId });
+  const place = { ...placeData(input, city), ...placePosition({ lat, lng }, city) };
   const manager = managerPhone
     ? await withDbRetry(() =>
         prisma.user.findUnique({ where: { phone: managerPhone }, select: { id: true, name: true } }),
@@ -212,7 +225,7 @@ export async function createPartner(actorId: string, input: z.infer<typeof creat
   }
   const company = await prisma.$transaction(async (tx) => {
     const created = await tx.courierCompany.create({
-      data: { ...fields, legalName: fields.legalName },
+      data: { ...fields, ...place, legalName: fields.legalName },
     });
     if (manager) {
       await tx.courierCompanyMember.create({
@@ -237,8 +250,22 @@ export async function updatePartner(
   if (Object.keys(data).length === 0) {
     throw new PeopleError("Rien à modifier", 400, "EMPTY");
   }
+  const { lat, lng, ...fields } = data;
+  const before = await withDbRetry(() =>
+    prisma.courierCompany.findUnique({ where: { id: companyId }, select: { address: true, cityId: true } }),
+  );
+  if (!before) throw new PeopleError("Partenaire introuvable", 404, "NOT_FOUND");
+  const city = await resolveCity({ cityId: data.cityId === undefined ? before.cityId : data.cityId });
+  const position = placePosition({ lat, lng }, city);
   const company = await withDbRetry(() =>
-    prisma.courierCompany.update({ where: { id: companyId }, data }),
+    prisma.courierCompany.update({
+      where: { id: companyId },
+      data: {
+        ...fields,
+        ...placeData(data, city, before),
+        ...(position === undefined ? {} : (position ?? { lat: null, lng: null })),
+      },
+    }),
   );
   audit("partner.updated", actorId, { companyId, fields: Object.keys(data), role });
   return company;
@@ -454,6 +481,10 @@ export async function addPartnerCourier(
   const zoneIds = requestedZoneIds(input) ?? [];
   const zones = await loadZones(zoneIds);
   const zone = zones[0] ?? null;
+  const city = await resolveCity({ cityId: input.cityId });
+  const place = placeData(input, city);
+  if (!place.address) throw new PeopleError("Indiquez l'adresse du livreur", 400, "ADDRESS_REQUIRED");
+  const position = placePosition(input, city) ?? defaultPosition({ zone, city });
   // Haché avant la transaction : le hachage est lent.
   const secret = await newTemporaryPassword();
 
@@ -510,11 +541,10 @@ export async function addPartnerCourier(
         postnom: input.postnom,
         phone: input.phone,
         email: input.email,
-        address: input.address,
+        ...place,
         zoneId: zone?.id ?? null,
-        lat: zone?.centerLat ?? DEFAULT_POSITION.lat,
-        lng: zone?.centerLng ?? DEFAULT_POSITION.lng,
-        vehicleType: input.vehicleType ?? null,
+        ...position,
+        ...vehicleData(input),
         maxWeightGrams: input.maxWeightGrams ?? null,
         companyId,
         isAvailable: true,
@@ -571,17 +601,22 @@ export async function updatePartnerCourier(
 ) {
   if (Object.keys(input).length === 0) throw new PeopleError("Rien à modifier", 400, "EMPTY");
   const courier = await withDbRetry(() =>
-    prisma.courier.findFirst({ where: { id: courierId, companyId } }),
+    prisma.courier.findFirst({
+      where: { id: courierId, companyId },
+      include: { zone: { select: { centerLat: true, centerLng: true } } },
+    }),
   );
   if (!courier) throw new PeopleError("Livreur introuvable dans ce partenaire", 404, "NOT_FOUND");
   if (input.isAvailable === true && courier.archivedAt) {
     throw new PeopleError("Livreur suspendu par ShipShop", 409, "COURIER_SUSPENDED");
   }
   const zoneIds = requestedZoneIds(input);
-  if (zoneIds) await loadZones(zoneIds);
-  const fields = { ...input };
-  delete fields.zoneIds;
-  delete fields.zoneId;
+  const zones = zoneIds ? await loadZones(zoneIds) : null;
+  const { firstName, lastName, postnom, phone, email, isAvailable, maxWeightGrams } = input;
+  const city = await resolveCity({ cityId: input.cityId === undefined ? courier.cityId : input.cityId });
+  const place = placeData(input, city, courier);
+  if (place.address === null) throw new PeopleError("Indiquez l'adresse du livreur", 400, "ADDRESS_REQUIRED");
+  const position = placePosition(input, city);
   const names = {
     firstName: input.firstName ?? courier.firstName ?? "",
     lastName: input.lastName ?? courier.lastName ?? "",
@@ -594,8 +629,14 @@ export async function updatePartnerCourier(
     return tx.courier.update({
       where: { id: courierId },
       data: {
-        ...fields,
+        ...{ firstName, lastName, postnom, phone, email, isAvailable, maxWeightGrams },
+        ...place,
+        ...vehicleData(input, courier),
         ...(zoneIds ? { zoneId: zoneIds[0] ?? null } : {}),
+        // Position retirée : retour au centre de sa zone ou de sa ville.
+        ...(position === undefined
+          ? {}
+          : (position ?? defaultPosition({ zone: zones ? zones[0] : courier.zone, city }))),
         ...(renamed && names.firstName && names.lastName ? { name: fullName(names) } : {}),
       },
     });

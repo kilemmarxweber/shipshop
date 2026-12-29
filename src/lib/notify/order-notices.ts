@@ -632,7 +632,12 @@ export async function notifyLossBuyer(orderId: string, claim: { id: string; type
   if (!order) return;
   await send([
     {
-      key: replacementOrderId ? "BUYER_LOSS_REPLACED" : "BUYER_LOSS_REFUNDED",
+      key: replacementOrderId
+        ? "BUYER_LOSS_REPLACED"
+        : // Colis d'une autre ville : le transport déjà effectué n'est pas rendu.
+          order.handover?.shipment
+          ? "BUYER_LOSS_REFUNDED_ITEM"
+          : "BUYER_LOSS_REFUNDED",
       userId: order.buyerId,
       category: "delivery",
       priority: "high",

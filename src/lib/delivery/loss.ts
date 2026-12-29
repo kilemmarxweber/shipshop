@@ -10,6 +10,9 @@
  *   remplacement, ou les laisse à la société à qui elle cède la course ;
  * - article introuvable : l'acheteur est remboursé de tout, la société paie,
  *   part ShipShop sur la course comprise ;
+ * - colis d'une autre ville : la société ne paie pas le transport, mais le même
+ *   article repart sans que l'acheteur le repaie (un article qu'il ajoute est
+ *   une autre commande, avec son propre transport) ;
  * - facture impayée après quelques jours : ShipShop peut la payer et suspend
  *   la société, qui revient en remboursant le tout avec 50 % d'amende.
  */
@@ -32,6 +35,9 @@ import {
   sendImportant,
 } from "@/lib/notify/order-notices";
 import { lockWallet } from "@/lib/payments/ledger";
+import { lockShipment, onParcelLost } from "@/lib/shipments/money";
+import { notifyShipment } from "@/lib/shipments/notices";
+import { openFreeRun } from "@/lib/shipments/plan";
 import { loadFeeRates, orderRateDate, shippingFeeCents } from "@/lib/platform-fees";
 import { creditTreasury, debitTreasury, ensureTreasury } from "@/lib/platform-ledger";
 import { PeopleError } from "@/lib/people/partners";
@@ -73,7 +79,21 @@ const ORDER_INCLUDE = {
   product: true,
   shop: true,
   courier: { select: { id: true, name: true, companyId: true } },
-  handover: { select: { shipment: { select: { id: true } } } },
+  handover: {
+    select: {
+      shipment: {
+        select: {
+          id: true,
+          fromCityId: true,
+          toCityId: true,
+          kind: true,
+          preferredMode: true,
+          partnerId: true,
+          lead: { select: { partnerId: true } },
+        },
+      },
+    },
+  },
   supportRefund: { select: { id: true } },
   lossClaim: { select: { id: true } },
   replacesClaim: { select: { id: true } },
@@ -81,20 +101,32 @@ const ORDER_INCLUDE = {
 
 type LossOrder = Prisma.OrderGetPayload<{ include: typeof ORDER_INCLUDE }>;
 
-/** Colis que la société a retiré et pas encore remis : seuls ceux-là peuvent être perdus. */
+/**
+ * Colis entre les mains de la société et pas encore remis : seuls ceux-là peuvent
+ * être perdus. Soit un de ses livreurs l'a retiré, soit il est à son point de
+ * retrait d'une autre ville (tant que le code du client n'a pas été vérifié).
+ */
 export function lossEligibleWhere(companyId: string) {
   return {
-    fulfillmentType: "DELIVERY",
     purchaseType: "REAL_STOCK",
-    courier: { companyId },
-    courierPickedUpAt: { not: null },
-    returnedAt: null,
     escrowReleasedAt: null,
     status: { notIn: ["DELIVERED", "PICKED_UP", "CANCELLED", "REFUNDED"] },
     supportRefund: null,
     lossClaim: null,
     replacesClaim: null,
-    NOT: { handover: { shipment: { isNot: null } } },
+    OR: [
+      {
+        fulfillmentType: "DELIVERY",
+        courier: { companyId },
+        courierPickedUpAt: { not: null },
+        returnedAt: null,
+        NOT: { handover: { shipment: { isNot: null } } },
+      },
+      {
+        handover: { shipment: { status: "AT_PARTNER", partner: { companyId } } },
+        pickupReceipt: { scannedAt: null },
+      },
+    ],
   } satisfies Prisma.OrderWhereInput;
 }
 
@@ -183,6 +215,20 @@ async function announceRun(orderId: string) {
   await Promise.allSettled([notifyCourierJob(orderId), notifyOrderEvent(orderId, "COURIER_ASSIGNED")]);
 }
 
+/** Nouvel envoi vers une autre ville : la boutique le prépare, le partenaire refait la course. */
+async function announceFreeRun(orderId: string) {
+  const shipment = await withDbRetry(() =>
+    prisma.shipment.findFirst({
+      where: { handover: { orders: { some: { id: orderId } } } },
+      select: { id: true, partnerId: true },
+    }),
+  );
+  if (!shipment) return;
+  if (!shipment.partnerId) return notifyShipment(shipment.id, "FREE_RUN_SHOP_TEAM", "1");
+  await notifyShipment(shipment.id, "FREE_RUN_SHOP", "1");
+  await notifyShipment(shipment.id, "FREE_RUN_PARTNER", "1");
+}
+
 /** Une alerte ratée n'annule pas un dossier déjà enregistré. */
 const quiet = (label: string, work: Promise<unknown>) => work.catch((error) => console.error("[loss]", label, error));
 
@@ -202,20 +248,31 @@ export async function declareLoss(input: {
   );
   if (!member) throw new LossError("Seule la société de livraison peut déclarer la perte", 403);
   const rates = await loadFeeRates();
+  /** Colis d'une autre ville qui sera renvoyé : la course est à refaire. */
+  let rerun = false;
 
   const claim = await withDbRetry(() =>
     prisma.$transaction(async (tx) => {
-      // Même verrou que la remise et l'annulation.
+      // Même verrou que la remise et l'annulation : l'expédition d'abord, puis la commande.
+      const sent = await tx.order.findUnique({
+        where: { id: input.orderId },
+        select: { handover: { select: { shipment: { select: { id: true, leadId: true } } } } },
+      });
+      const shipment = sent?.handover?.shipment;
+      if (shipment) await lockShipment(tx, shipment.leadId ?? shipment.id);
       await tx.order.updateMany({ where: { id: input.orderId }, data: { updatedAt: new Date() } });
       const order = await tx.order.findFirst({
         where: { id: input.orderId, ...lossEligibleWhere(input.companyId) },
         include: ORDER_INCLUDE,
       });
       if (!order) {
-        throw new LossError("Ce colis ne peut pas être déclaré : il doit être chez un de vos livreurs, non remis");
+        throw new LossError(
+          "Ce colis ne peut pas être déclaré : il doit être chez un de vos livreurs ou à votre point de retrait, non remis",
+        );
       }
       const currency = parseCurrency(order.product.currency);
       const replacement = await findReplacement(tx, order);
+      rerun = Boolean(shipment && replacement);
       const amountCents = lossCost(
         order,
         Boolean(replacement),
@@ -246,6 +303,9 @@ export async function declareLoss(input: {
         },
       });
       await maybeCompleteShopHandover(tx, order.handoverId);
+      if (shipment) {
+        await onParcelLost(tx, { shipmentId: shipment.id, actorUserId: input.userId, note: order.product.title });
+      }
       return created;
     }),
   );
@@ -255,7 +315,9 @@ export async function declareLoss(input: {
     await companyUserIds(claim.companyId),
     `loss-declared:${claim.id}`,
     "Colis perdu : débit dans 24 h",
-    `${amount} seront prélevés sur le portefeuille de la société, ou facturés si le solde ne suffit pas.`,
+    `${amount} seront prélevés sur le portefeuille de la société, ou facturés si le solde ne suffit pas.${
+      rerun ? " Le transport n'est pas débité : la course sera à refaire sans frais." : ""
+    }`,
     "/partner",
   );
   await notify(
@@ -296,11 +358,52 @@ async function refundBuyer(tx: Tx, order: LossOrder) {
   });
   await tx.order.update({ where: { id: order.id }, data: { status: "REFUNDED" } });
   await tx.deliveryEvent.create({
-    data: { orderId: order.id, status: "REFUNDED", note: "Article introuvable : vous êtes remboursé en entier" },
+    data: {
+      orderId: order.id,
+      status: "REFUNDED",
+      note: order.handover?.shipment
+        ? "Article introuvable : il vous est remboursé, sans le transport déjà effectué"
+        : "Article introuvable : vous êtes remboursé en entier",
+    },
   });
 }
 
 type Replacement = NonNullable<Awaited<ReturnType<typeof findReplacement>>>;
+
+type SentShipment = NonNullable<NonNullable<LossOrder["handover"]>["shipment"]>;
+
+/**
+ * Colis du nouvel envoi vers une autre ville. Les articles perdus d'un même
+ * colis repartent ensemble tant que la boutique n'a pas expédié.
+ */
+async function freeRunHandover(tx: Tx, order: LossOrder, shopId: string, sent: SentShipment, companyId: string | null) {
+  const open = await tx.shopHandover.findFirst({
+    where: {
+      shopId,
+      shipment: { status: "READY" },
+      orders: { some: { replacesClaim: { order: { handoverId: order.handoverId } } } },
+    },
+  });
+  if (open) return open;
+  const handover = await createShopHandover(tx, order.buyerId, shopId);
+  // La société qui a perdu le colis refait la course. Suspendue ou partie : une autre au départ.
+  const partnerId = sent.lead?.partnerId ?? sent.partnerId;
+  const partner =
+    companyId && partnerId
+      ? await tx.destinationPartner.findFirst({
+          where: { id: partnerId, companyId, isActive: true, company: { isActive: true, endedAt: null } },
+          select: { id: true },
+        })
+      : null;
+  await openFreeRun(tx, {
+    handoverId: handover.id,
+    shopId,
+    buyerId: order.buyerId,
+    from: sent,
+    partnerId: partner?.id ?? null,
+  });
+  return handover;
+}
 
 /** Nouvelle commande, payée par la société ; l'acheteur garde son paiement d'origine. */
 async function createReplacementOrder(
@@ -322,7 +425,12 @@ async function createReplacementOrder(
   if (taken.count !== 1) throw new LossError("Stock parti entre-temps, nouvel essai");
   await tx.product.updateMany({ where: { id: product.id, quantity: { lte: 0 } }, data: { status: "SOLD" } });
 
-  const handover = await createShopHandover(tx, order.buyerId, product.shopId);
+  // Autre ville : ni livreur ni course locale, et le transport ne se repaie pas.
+  const sent = order.handover?.shipment;
+  const shippingCents = sent ? 0 : order.shippingCents;
+  const handover = sent
+    ? await freeRunHandover(tx, order, product.shopId, sent, deliveryCompanyId)
+    : await createShopHandover(tx, order.buyerId, product.shopId);
   const status = courier ? ("ASSIGNED" as const) : ("PAID" as const);
   const created = await tx.order.create({
     data: {
@@ -331,9 +439,9 @@ async function createReplacementOrder(
       productId: product.id,
       productCents,
       quantity,
-      shippingCents: order.shippingCents,
-      totalCents: productCents + order.shippingCents,
-      amountCents: productCents + order.shippingCents,
+      shippingCents,
+      totalCents: productCents + shippingCents,
+      amountCents: productCents + shippingCents,
       fulfillmentType: "DELIVERY",
       deliveryCity: order.deliveryCity,
       deliveryCityId: order.deliveryCityId,
@@ -351,7 +459,7 @@ async function createReplacementOrder(
       zoneId: order.zoneId,
       courierId: courier?.courier.id ?? null,
       // Payé par ShipShop : la société est suspendue, une autre livrera.
-      deliveryCompanyId: deliveryCompanyId,
+      deliveryCompanyId: sent ? null : deliveryCompanyId,
       distanceKm: sameShop ? order.distanceKm : null,
       courierDistanceKm: courier?.eta.distanceKm ?? null,
       etaMinutes: courier?.eta.etaMinutes ?? null,
@@ -361,20 +469,22 @@ async function createReplacementOrder(
       paidAt: new Date(),
     },
   });
-  await attachOrderToMission(tx, {
-    orderId: created.id,
-    mission: {
-      id: randomUUID(),
-      cityId: order.deliveryCityId,
-      stops: [{ shopId: product.shopId, name: product.shop.name, lat: product.shop.lat, lng: product.shop.lng }],
-      distanceKm: created.distanceKm,
-      etaMinutes: created.etaMinutes,
-    },
-    buyerId: order.buyerId,
-    courier: courier ? { id: courier.courier.id, name: courier.courier.name } : null,
-    feeCents: order.shippingCents,
-    currency: parseCurrency(product.currency),
-  });
+  if (!sent) {
+    await attachOrderToMission(tx, {
+      orderId: created.id,
+      mission: {
+        id: randomUUID(),
+        cityId: order.deliveryCityId,
+        stops: [{ shopId: product.shopId, name: product.shop.name, lat: product.shop.lat, lng: product.shop.lng }],
+        distanceKm: created.distanceKm,
+        etaMinutes: created.etaMinutes,
+      },
+      buyerId: order.buyerId,
+      courier: courier ? { id: courier.courier.id, name: courier.courier.name } : null,
+      feeCents: order.shippingCents,
+      currency: parseCurrency(product.currency),
+    });
+  }
   const code = `${handover.code}-${created.id.slice(-4).toUpperCase()}`;
   await tx.pickupReceipt.create({
     data: {
@@ -384,7 +494,11 @@ async function createReplacementOrder(
     },
   });
   await tx.deliveryEvent.create({
-    data: { orderId: created.id, status, note: "Remplacement d'un colis perdu : rien à payer" },
+    data: {
+      orderId: created.id,
+      status,
+      note: sent ? "Remplacement d'un colis perdu : ni article ni transport à payer" : "Remplacement d'un colis perdu : rien à payer",
+    },
   });
   return created;
 }
@@ -419,7 +533,7 @@ export async function settleLoss(
   // Le livreur est cherché hors transaction.
   const preview = found.buyerRefundedAt ? null : await withDbRetry(() => findReplacement(prisma, found.order));
   const courier =
-    preview && found.order.deliveryLat != null && found.order.deliveryLng != null
+    preview && !found.order.handover?.shipment && found.order.deliveryLat != null && found.order.deliveryLng != null
       ? await findBestCourier({
           destLat: found.order.deliveryLat,
           destLng: found.order.deliveryLng,
@@ -581,6 +695,7 @@ export async function settleLoss(
       const { notifyShopNewOrder } = await import("@/lib/delivery/service");
       await quiet("replacement shop", notifyShopNewOrder(replacementOrderId));
       await quiet("replacement run", announceRun(replacementOrderId));
+      if (order.handover?.shipment) await quiet("free run", announceFreeRun(replacementOrderId));
     }
   }
   return outcome.result;
@@ -845,13 +960,15 @@ export async function lossEligibleOrders(companyId: string) {
         deliveryCommune: true,
         product: { select: { title: true } },
         courier: { select: { name: true } },
+        handover: { select: { shipment: { select: { id: true } } } },
       },
     }),
   );
   return orders.map((order) => ({
     id: order.id,
     title: order.product.title,
-    courier: order.courier?.name ?? null,
+    // Colis d'une autre ville pas encore confié à un livreur : il est au point de retrait.
+    courier: order.handover?.shipment ? "au point de retrait" : (order.courier?.name ?? null),
     commune: order.deliveryCommune,
     pickedUpAt: order.courierPickedUpAt,
   }));

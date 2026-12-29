@@ -7,6 +7,8 @@ import { auditFromRequest } from "@/lib/payments/ledger";
 import { MAX_SIDE_CM, MAX_WEIGHT_GRAMS } from "@/lib/product-measures";
 import { getSession } from "@/lib/session";
 import { assignCourier, cancelDelivery, partnerReceive, requestDelivery, setPartner } from "@/lib/shipments/last-mile";
+import { checkPickupCode, reportIssue } from "@/lib/shipments/pickup-check";
+import { ISSUE_TYPES, ISSUE_WISHES, type IssueType, type IssueWish } from "@/lib/shipments/rules";
 import {
   acceptQuote,
   confirmReceived,
@@ -73,6 +75,18 @@ const schema = z.discriminatedUnion("action", [
     action: z.literal("problem"),
     late: z.boolean().default(false),
     note: z.string().trim().min(5, "Explique le problème en quelques mots").max(300, "Texte trop long"),
+  }),
+  /** Partenaire au point de retrait : QR scanné ou code saisi, montré par le client. */
+  z.object({
+    action: z.literal("check_code"),
+    code: z.string().trim().max(60, "Code trop long").nullable().default(null),
+    qrPayload: z.string().trim().max(500, "QR illisible").nullable().default(null),
+  }),
+  z.object({
+    action: z.literal("report_issue"),
+    type: z.enum(Object.keys(ISSUE_TYPES) as [IssueType, ...IssueType[]], "Choisissez le problème"),
+    wish: z.enum(Object.keys(ISSUE_WISHES) as [IssueWish, ...IssueWish[]], "Remboursement ou échange ?"),
+    note: z.string().trim().min(10, "Décrivez le problème en quelques mots (10 lettres au moins)").max(300, "Texte trop long"),
   }),
   z.object({ action: z.literal("receive") }),
   z.object({ action: z.literal("refund"), note: z.string().trim().min(5, "Motif trop court").max(300) }),
@@ -147,6 +161,10 @@ async function handlePOST(req: Request, { params }: Params) {
           return assignCourier(who, body);
         case "problem":
           return reportProblem(who, body);
+        case "check_code":
+          return checkPickupCode(who, body);
+        case "report_issue":
+          return reportIssue(who, body);
         case "receive":
           return confirmReceived(who);
         case "refund":

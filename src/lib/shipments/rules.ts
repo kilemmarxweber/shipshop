@@ -114,6 +114,9 @@ export const SHIPMENT_EVENTS = {
   BACK_AT_PARTNER: "Colis rapporté au point de retrait",
   DELAYED: "Retard signalé",
   PROBLEM: "Problème signalé",
+  CODE_CHECKED: "Code du client vérifié au retrait",
+  LOSS_DECLARED: "Colis déclaré perdu ou abîmé par le partenaire",
+  FREE_RUN: "Nouvel envoi offert : il remplace un colis perdu ou abîmé",
   RECEIVED: "Réception confirmée par le client",
   CONTENT_CHANGED: "Article annulé : colis à peser de nouveau",
   CANCELLED: "Envoi annulé",
@@ -135,6 +138,8 @@ export type ShipmentAction =
   | "cancel_delivery"
   | "assign_courier"
   | "problem"
+  | "check_code"
+  | "report_issue"
   | "receive"
   | "refund";
 
@@ -170,6 +175,10 @@ const RULES: Record<ShipmentAction, Rule> = {
   cancel_delivery: { roles: ["BUYER", ...PARTNER], from: ["TO_DELIVER", "DELIVERING"] },
   assign_courier: { roles: PARTNER, from: ["TO_DELIVER", "DELIVERING"] },
   problem: { roles: ["SHOP", ...PARTNER], from: ["READY", ...PARTNER_STATUSES] },
+  // Au point de retrait : le code du client est vérifié avant qu'on lui donne le colis.
+  check_code: { roles: PARTNER, from: ["AT_PARTNER"] },
+  // Avant la confirmation seulement. Après, c'est « Signaler un souci » sur la commande.
+  report_issue: { roles: ["BUYER"], from: ["ARRIVED", "AT_PARTNER"] },
   // Dès le départ : la boutique peut oublier de signaler l'arrivée.
   receive: { roles: ["BUYER"], from: PARTNER_STATUSES },
   // Avant la remise, annuler la commande rembourse déjà : ceci est l'exception, après.
@@ -189,12 +198,22 @@ export type ShipmentFacts = {
   parcelOut: boolean;
   /** Un livreur s'est déplacé, puis a rapporté le colis. */
   tripMade: boolean;
+  /** Le client a signalé un problème au retrait, pas encore levé. */
+  issueOpen: boolean;
+  /** Nouvel envoi après une perte : le transport ne se paie pas une deuxième fois. */
+  freeRun: boolean;
 };
 
 /** Pourquoi une action, permise à cette étape, ne l'est pas pour ce colis. Null : elle l'est. */
 export function blockedBy(action: ShipmentAction, role: ShipmentRole, facts: ShipmentFacts): string | null {
   if (action === "refund" && facts.paidCents <= 0) return "Aucun transport payé à rembourser";
+  if (action === "quote" && facts.freeRun) return "Cet envoi remplace un colis perdu : aucun transport à faire payer";
   if (action === "partner_receive" && !facts.hasPartner) return "Aucun partenaire n'est désigné pour ce colis";
+  if (action === "report_issue" && facts.issueOpen) return "Votre signalement est déjà enregistré";
+  if (action === "request_delivery") {
+    if (facts.parcelOut) return "Le colis vous a été présenté : confirmez la réception";
+    if (facts.issueOpen) return "Un problème est signalé sur ce colis : réglez-le avant de payer une livraison";
+  }
   if (action === "assign_courier" || action === "cancel_delivery") {
     if (facts.parcelOut) return "Le livreur a déjà le colis : attends son retour ou la remise au client";
     if (action === "cancel_delivery" && role === "BUYER" && facts.tripMade) {
@@ -226,6 +245,36 @@ export function courierFacts(orders: readonly OrderOnTheWay[]) {
     parcelOut: out.some((order) => !back(order)) || orders.some((order) => order.pickupReceipt?.scannedAt),
     tripMade: out.some(back),
   };
+}
+
+/** Ce que le client peut signaler au point de retrait, avant de confirmer la réception. */
+export const ISSUE_TYPES = {
+  DAMAGED: "Abîmé ou incomplet",
+  MISSING: "Introuvable au point de retrait",
+  NOT_AS_ORDERED: "Non conforme à ma commande",
+} as const;
+export type IssueType = keyof typeof ISSUE_TYPES;
+export const ISSUE_WISHES = { REFUND: "Remboursement", EXCHANGE: "Échange" } as const;
+export type IssueWish = keyof typeof ISSUE_WISHES;
+
+/**
+ * Signalement du client encore ouvert. Levé par un nouveau code vérifié (le
+ * client accepte de prendre le colis), la réception ou une perte déclarée.
+ */
+export function openIssue<T extends { type: string; actorRole: string | null }>(events: readonly T[]) {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const { type, actorRole } = events[i]!;
+    if (type === "PROBLEM" && actorRole === "BUYER") return events[i]!;
+    if (type === "CODE_CHECKED" || type === "RECEIVED" || type === "LOSS_DECLARED") return null;
+  }
+  return null;
+}
+
+/** Code dicté ou saisi : sans espaces, tirets ni casse, avec ou sans « CS ». */
+export function sameCode(typed: string, stored: string) {
+  const clean = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const [given, expected] = [clean(typed), clean(stored)];
+  return given.length > 0 && (given === expected || (expected.startsWith("CS") && given === expected.slice(2)));
 }
 
 type QuoteMoney = { status: ShipmentQuoteStatus; dueCents: number };
@@ -341,6 +390,14 @@ export type ShipmentView = {
     createdAt: string;
   }[];
   actions: ShipmentAction[];
+  /** Code à montrer au point de retrait. Seulement pour le client : c'est sa preuve. */
+  pickupCode: { code: string; qrPayload: string } | null;
+  /** Le partenaire a vérifié ce code : reste la confirmation du client. */
+  codeChecked: boolean;
+  /** Problème signalé par le client au retrait, pas encore réglé. */
+  issue: { note: string; createdAt: string } | null;
+  /** Nouvel envoi qui remplace un colis perdu ou abîmé : aucun transport à payer. */
+  freeRun: boolean;
   /** Envoi groupé avec d'autres boutiques de la même ville. Null : seul. */
   group: {
     /** Renseigné sur un envoi rattaché : c'est l'autre expédition qui porte le colis. */

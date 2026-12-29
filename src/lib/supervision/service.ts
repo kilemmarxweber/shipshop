@@ -67,7 +67,10 @@ export async function orderComplaints(userId: string, orderId: string) {
   const tooLate = order.deliveredAt ? Date.now() - order.deliveredAt.getTime() > COMPLAINT_WINDOW_MS : false;
   return {
     canComplain: order.fulfillmentType === "DELIVERY" && !tooLate && !["CANCELLED", "REFUNDED"].includes(order.status),
-    reasons: Object.entries(COMPLAINT_REASONS).map(([value, label]) => ({ value, label })),
+    // « Non conforme » n'est pas un problème de livraison : il se signale au point de retrait.
+    reasons: Object.entries(COMPLAINT_REASONS)
+      .filter(([value]) => value !== "NOT_AS_ORDERED")
+      .map(([value, label]) => ({ value, label })),
     complaints: rows.map((row) => ({
       id: row.id,
       reason: row.reason,

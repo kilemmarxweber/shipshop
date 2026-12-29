@@ -871,6 +871,53 @@ async function main() {
     assert.equal((await usd(buyer.id)) - before, member.totalCents + fee);
   });
 
+  await step("45. Envoi groupé : le code d'une boutique ou le QR du panier vaut pour tout le colis", async () => {
+    const { checkPickupCode } = await import("../src/lib/shipments/pickup-check");
+    const { cartQrPayload } = await import("../src/lib/cart-handover");
+    await prisma.courier.updateMany({ where: { id: { in: [atA.courierId, atB.courierId] } }, data: { isAvailable: true } });
+    const { plan, checkoutId, member, lead } = await buyGrouped();
+    const mission = await prisma.deliveryMission.findUniqueOrThrow({ where: { id: plan.id } });
+    const scan = parcelQrPayload((await labelOf(member.id)).token);
+    await scanParcel({ userId: accounts.get(mission.courierId!)!, scan, confirm: true });
+    await receiveCollected({ userId: seller.id, scan });
+
+    const id = lead.handover!.shipment!.id;
+    const bus = (await service.getShipment(seller.id, id)).options.find((o) => o.mode === "BUS")!;
+    const quoted = await service.proposeQuote(asShop(id), {
+      rateId: bus.rateId,
+      parcels: [{ weightGrams: 4000 }],
+      manualCents: null,
+      customsCents: null,
+      feesCents: 0,
+      feesLabel: null,
+      note: null,
+    });
+    await accept(id, quoted.quote!);
+    const orderIds = [lead.id, member.id];
+    for (const orderId of orderIds) {
+      await prisma.parcelLabel.upsert({
+        where: { orderId },
+        update: { readyAt: new Date() },
+        create: { orderId, token: `${tag}-${orderId}`, code: `${tag}-${orderId}-ref`, readyByUserId: seller.id, readyAt: new Date() },
+      });
+    }
+    await service.handOver(asShop(id), { reference: null, note: null });
+    await partnerReceive(asPartner(id), { note: null });
+
+    const { code } = await prisma.shopHandover.findUniqueOrThrow({ where: { id: member.handoverId! } });
+    await checkPickupCode(asPartner(id), { code, qrPayload: null });
+    const statuses = async () =>
+      (await prisma.order.findMany({ where: { id: { in: orderIds } }, select: { status: true } })).map((row) => row.status);
+    assert.deepEqual(await statuses(), ["AWAITING_CONFIRM", "AWAITING_CONFIRM"]);
+    await checkPickupCode(asPartner(id), { code: null, qrPayload: cartQrPayload(checkoutId) });
+    await assert.rejects(
+      checkPickupCode(asPartner(id), { code: null, qrPayload: cartQrPayload("c_autre_panier") }),
+      /pas celui de ce colis/,
+    );
+    await service.confirmReceived(asBuyer(id));
+    assert.deepEqual(await statuses(), ["DELIVERED", "DELIVERED"]);
+  });
+
   // ─── Plusieurs sociétés : tour de rôle selon la zone ───────────────
   const gombeZone = await prisma.deliveryZone.findUniqueOrThrow({
     where: { cityId_commune: { cityId: KIN.id, commune: "Gombe" } },
@@ -965,6 +1012,145 @@ async function main() {
     assert.equal((await takenBy(other.id)).deliveryCompanyId, quoted.deliveryCompanyId, "c'était son tour");
     assert.equal((await takenBy(buyer.id)).deliveryCompanyId, quoted.deliveryCompanyId, "prix annoncé gardé");
     assert.equal(await prisma.deliveryQuoteHold.count({ where: { buyerId: buyer.id, shopId: shop.id } }), 0);
+  });
+
+  // ─── Retrait chez le partenaire : code du client, problème, perte ───
+  const status = async (orderId: string) =>
+    (await prisma.order.findUniqueOrThrow({ where: { id: orderId }, select: { status: true } })).status;
+  /** Commande par avion, payée, partie et reçue par le partenaire de Lubumbashi. */
+  const atDepot = async (productId: string, received = true) => {
+    const { order: sent, shipment } = await order(productId, LUB, "PLANE");
+    const id = shipment!.id;
+    await accept(id, (await quoteFor(id, "PLANE", 2000)).quote!);
+    await handOver(id);
+    if (received) await partnerReceive(asPartner(id), { note: null });
+    return { sent, id };
+  };
+
+  await step("42. Retrait : le partenaire vérifie le code du client avant de remettre le colis", async () => {
+    const { checkPickupCode } = await import("../src/lib/shipments/pickup-check");
+    const { declareLoss } = await import("../src/lib/delivery/loss");
+    const { sent, id } = await atDepot(heavy.id);
+    const { code, qrPayload } = (await service.getShipment(buyer.id, id)).pickupCode!;
+    for (const other of [owner.id, seller.id]) {
+      assert.equal((await service.getShipment(other, id)).pickupCode, null, "code réservé au client");
+    }
+    const label = await prisma.parcelLabel.findFirstOrThrow({ where: { orderId: sent.id } });
+    await assert.rejects(checkPickupCode(asPartner(id), { code: label.code, qrPayload: null }), /pas celui de ce colis/);
+    await assert.rejects(checkPickupCode(asPartner(id), { code: "CS-000000", qrPayload: null }), /pas celui de ce colis/);
+    await assert.rejects(checkPickupCode(asShop(id), { code, qrPayload: null }), /Accès refusé/);
+    await assert.rejects(checkPickupCode(asBuyer(id), { code, qrPayload: null }), /Accès refusé/);
+    assert.equal(await status(sent.id), "OUT_FOR_DELIVERY", "un mauvais code ne change rien");
+
+    // Saisi à la main : sans « CS », en minuscules, avec une espace.
+    const typed = code.slice(3).toLowerCase().replace(/^(...)/, "$1 ");
+    const checked = await checkPickupCode(asPartner(id), { code: typed, qrPayload: null });
+    assert.equal(checked.codeChecked, true);
+    assert.ok(!checked.actions.includes("assign_courier"));
+    assert.equal(await status(sent.id), "AWAITING_CONFIRM");
+    await checkPickupCode(asPartner(id), { code: null, qrPayload });
+    assert.equal(await events(id, "CODE_CHECKED"), 1, "un second scan ne fait rien");
+    assert.ok(!(await service.getShipment(buyer.id, id)).actions.includes("request_delivery"));
+    await assert.rejects(
+      declareLoss({ userId: owner.id, companyId: company.id, orderId: sent.id, type: "LOST", note: "Après remise" }),
+      /ne peut pas être déclaré/,
+    );
+    const paidBefore = await usd(seller.id);
+    assert.equal((await service.confirmReceived(asBuyer(id))).status, "RECEIVED");
+    assert.ok((await usd(seller.id)) > paidBefore, "la boutique est payée à la confirmation");
+  });
+
+  await step("43. Problème au retrait : vérification annulée ; non conforme, l'article seul est rendu", async () => {
+    const { checkPickupCode, reportIssue } = await import("../src/lib/shipments/pickup-check");
+    const robe = await article(`${tag} robe`, 2000);
+    const before = await usd(buyer.id);
+    const { sent, id } = await atDepot(robe.id);
+    const { code } = (await service.getShipment(buyer.id, id)).pickupCode!;
+    await checkPickupCode(asPartner(id), { code, qrPayload: null });
+    const refund = () => tx((t) => cancelOrderByVendor(t, seller.id, sent.id, "OUT_OF_STOCK"));
+    await assert.rejects(refund(), /vérifié au retrait|annulation impossible/);
+
+    const issue = { type: "NOT_AS_ORDERED" as const, wish: "REFUND" as const, note: "Mauvaise couleur reçue" };
+    await assert.rejects(reportIssue(asPartner(id), issue), /Accès refusé/);
+    const reported = await reportIssue(asBuyer(id), issue);
+    assert.match(reported.issue!.note, /Non conforme.*Remboursement demandé/);
+    assert.equal(reported.codeChecked, false);
+    for (const action of ["request_delivery", "report_issue"] as const) assert.ok(!reported.actions.includes(action), action);
+    assert.equal(await status(sent.id), "OUT_FOR_DELIVERY");
+    assert.equal(
+      await prisma.deliveryComplaint.count({ where: { orderId: sent.id, reason: "NOT_AS_ORDERED", companyId: company.id } }),
+      1,
+    );
+    await assert.rejects(reportIssue(asBuyer(id), issue), /déjà enregistré/);
+    assert.ok((await service.getShipment(seller.id, id)).issue, "la boutique le voit");
+
+    await refund();
+    assert.equal(await usd(buyer.id), before - 400, "article rendu, transport déjà effectué non rendu");
+    assert.equal((await service.getShipment(buyer.id, id)).status, "CANCELLED");
+  });
+
+  const loseAtDepot = async (productId: string, note: string) => {
+    const { declareLoss, settleLoss, lossEligibleOrders } = await import("../src/lib/delivery/loss");
+    const way = await atDepot(productId, false);
+    const listed = async () => (await lossEligibleOrders(company.id)).find((row) => row.id === way.sent.id);
+    assert.equal(await listed(), undefined, "pas encore chez le partenaire");
+    await partnerReceive(asPartner(way.id), { note: null });
+    assert.equal((await listed())?.courier, "au point de retrait");
+    const claim = await declareLoss({ userId: owner.id, companyId: company.id, orderId: way.sent.id, type: "DAMAGED", note });
+    const closed = await service.getShipment(buyer.id, way.id);
+    assert.equal(closed.status, "CANCELLED", "plus rien à remettre");
+    assert.ok(!closed.actions.includes("receive"));
+    assert.equal(await events(way.id, "LOSS_DECLARED"), 1);
+    await assert.rejects(service.confirmReceived(asBuyer(way.id)), /Action impossible/);
+    const settle = (reference?: string) => settleLoss(claim.id, reference ? { reference } : undefined);
+    return { ...way, claim, settle };
+  };
+
+  await step("44. Colis abîmé chez le partenaire : renvoyé sans repayer le transport", async () => {
+    const { checkPickupCode } = await import("../src/lib/shipments/pickup-check");
+    const lost = await loseAtDepot(heavy.id, "Carton écrasé au dépôt");
+    const [buyerBefore, sellerBefore] = [await usd(buyer.id), await usd(seller.id)];
+    assert.equal(await lost.settle(), "INVOICED", "société sans solde : facturée");
+    assert.equal(await lost.settle(`${tag}-facture-44`), "REPLACED");
+    assert.equal(await usd(buyer.id), buyerBefore, "rien à rembourser : l'article repart");
+    assert.ok((await usd(seller.id)) > sellerBefore, "la boutique est payée pour l'article perdu");
+
+    const { replacementOrderId } = await prisma.lossClaim.findUniqueOrThrow({ where: { id: lost.claim.id } });
+    const again = await prisma.order.findUniqueOrThrow({
+      where: { id: replacementOrderId! },
+      select: { id: true, shippingCents: true, handover: { select: { shipment: { select: { id: true } } } } },
+    });
+    assert.equal(again.shippingCents, 0);
+    const id = again.handover!.shipment!.id;
+    const forShop = await service.getShipment(seller.id, id);
+    assert.equal(forShop.status, "READY");
+    assert.equal(forShop.freeRun, true);
+    assert.ok(forShop.actions.includes("hand_over"));
+    assert.ok(!forShop.actions.includes("quote"), "aucun prix à faire payer une deuxième fois");
+    const { rateId } = await prisma.shipmentQuote.findFirstOrThrow({ where: { shipmentId: lost.id } });
+    const price = { rateId: rateId!, parcels: [{ weightGrams: 2000 }], manualCents: null, customsCents: null, feesCents: 0, feesLabel: null, note: null };
+    await assert.rejects(service.proposeQuote(asShop(id), price), /aucun transport à faire payer/);
+    assert.ok(forShop.partner, "la même société refait la course");
+
+    await handOver(id);
+    await partnerReceive(asPartner(id), { note: null });
+    const { code } = (await service.getShipment(buyer.id, id)).pickupCode!;
+    await checkPickupCode(asPartner(id), { code, qrPayload: null });
+    await service.confirmReceived(asBuyer(id));
+    assert.equal(await status(again.id), "DELIVERED");
+    assert.equal(await usd(buyer.id), buyerBefore, "le client n'a rien repayé");
+  });
+
+  await step("46. Colis abîmé sans stock pour le renvoyer : article remboursé, pas le transport", async () => {
+    const last = await prisma.product.create({
+      data: { shopId: shop.id, title: `${tag} unique`, priceCents: 1000, quantity: 1, category: `${tag}-unique`, status: "ACTIVE", weightGrams: 2000 },
+    });
+    const lost = await loseAtDepot(last.id, "Dernier exemplaire écrasé");
+    const buyerBefore = await usd(buyer.id);
+    assert.equal(await lost.settle(), "INVOICED");
+    assert.equal(await usd(buyer.id), buyerBefore + 1000, "article remboursé, pas le transport");
+    assert.equal(await lost.settle(`${tag}-facture-46`), "REFUNDED");
+    assert.equal(await usd(buyer.id), buyerBefore + 1000, "remboursé une seule fois");
   });
 
   const failed = results.filter((r) => !r.ok);

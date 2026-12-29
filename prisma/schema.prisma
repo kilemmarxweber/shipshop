@@ -1160,6 +1160,8 @@ model City {
   shipmentsFrom        Shipment[]            @relation("ShipmentFrom")
   shipmentsTo          Shipment[]            @relation("ShipmentTo")
   partners             DestinationPartner[]
+  couriers             Courier[]
+  courierCompanies     CourierCompany[]
   uncoveredFrom        UncoveredRoute[]      @relation("UncoveredFrom")
   uncoveredTo          UncoveredRoute[]      @relation("UncoveredTo")
 
@@ -1557,6 +1559,18 @@ model CourierCompany {
   /// Nom du responsable affiché
   contactName         String?
   address             String?
+  /// Adresse détaillée, qui compose `address`. Toutes nulles : saisie libre
+  cityId              String?
+  city                City?                  @relation(fields: [cityId], references: [id], onDelete: SetNull)
+  commune             String?
+  quartier            String?
+  avenue              String?
+  parcelle            String?
+  /// Position relevée. Null : inconnue
+  lat                 Float?
+  lng                 Float?
+  /// Moyens de transport de la société : même liste que `Courier.vehicleTypes`
+  vehicleTypes        String[]               @default([])
   /// Zone de couverture (communes, villes), texte libre
   coverage            String?
   /// Suspension temporaire : plus de nouvelles courses pour ses livreurs
@@ -1577,6 +1591,7 @@ model CourierCompany {
   deliveryRates       CompanyDeliveryRate[]
   lossClaims          LossClaim[]
 
+  @@index([cityId])
   @@map("courier_company")
 }
 
@@ -1661,6 +1676,14 @@ model Courier {
   email                         String?
   /// Adresse physique de base du livreur (quartier / avenue)
   address                       String?
+  /// Adresse détaillée, qui compose `address`. Toutes nulles : saisie libre
+  cityId                        String?
+  city                          City?           @relation(fields: [cityId], references: [id], onDelete: SetNull)
+  commune                       String?
+  quartier                      String?
+  avenue                        String?
+  parcelle                      String?
+  /// Position de base : relevée, sinon centre de sa zone ou de sa ville
   lat                           Float
   lng                           Float
   zoneId                        String?
@@ -1698,14 +1721,17 @@ model Courier {
   companyEntries   CourierCompanyEntry[]
   deliveryMessages DeliveryMessage[]
 
-  /// MOTO, VELO, VOITURE, CAMIONNETTE, CAMION ou PIETON
+  /// Moyen principal : MOTO, VELO, VOITURE, CAMIONNETTE, CAMION ou PIETON
   vehicleType    String?
+  /// Tous ses moyens de transport, le principal d'abord
+  vehicleTypes   String[]          @default([])
   maxWeightGrams Int?
   missions       DeliveryMission[]
 
   @@index([isAvailable])
   @@index([shopId, isAvailable])
   @@index([companyId])
+  @@index([cityId])
   @@index([archivedAt])
   @@map("courier")
 }

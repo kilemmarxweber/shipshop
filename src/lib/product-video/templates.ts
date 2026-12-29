@@ -204,6 +204,9 @@ export function defaultTemplateId(input: {
     case "Maison":
       return input.imageCount >= 4 ? "catalogue" : "vitrine";
     case "Beauté":
+    case "Parfum":
+    case "Savon":
+    case "Lotion":
     case "Coiffure":
     case "Tech":
     case "Livres":

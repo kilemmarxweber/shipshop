@@ -28,17 +28,14 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { refuseWorkAccountPurchase } from "@/lib/work-account";
 
-const categoryIds = [
-  // « Mode » : envoyée par les APK déjà installés, rangée d’après le titre.
-  LEGACY_FASHION,
-  ...CATEGORIES.map((c) => c.id),
-] as [string, ...string[]];
+const categoryIds = CATEGORIES.map((c) => c.id) as [string, ...string[]];
 
 const itemSchema = z.object({
   title: z.string().trim().min(2).max(120),
   description: z.string().trim().max(2000).optional().nullable(),
   images: z.array(z.string().min(1)).max(12).default([]),
-  category: z.enum(categoryIds),
+  // « Mode » reste accepté : les anciennes versions de l'app l'envoient encore.
+  category: z.enum([...categoryIds, LEGACY_FASHION]),
   budgetCents: z.number().int().min(100),
   currency: z.string().min(3).max(8).default("USD"),
   condition: z.enum(["NEW_SHOP", "USED"]),

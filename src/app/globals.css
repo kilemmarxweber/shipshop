@@ -987,7 +987,8 @@
 }
 
 /* « Je cherche » : mêmes teintes que l'app. */
-.wanted-pane {
+.wanted-pane,
+.sell-pane {
   --card: #ffffff;
   --muted: #ececf2;
   --border: rgba(0, 0, 0, 0.08);
@@ -995,7 +996,8 @@
   --muted-foreground: #5b6475;
   --trust: #007a55;
 }
-.dark .wanted-pane {
+.dark .wanted-pane,
+.dark .sell-pane {
   --card: #151a22;
   --muted: #1a2230;
   --border: rgba(255, 255, 255, 0.06);

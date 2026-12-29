@@ -104,6 +104,8 @@ export type Courier = {
   hasAccount: boolean;
   zone: string | null;
   zoneId: string | null;
+  /** Toutes ses zones, la principale d'abord. */
+  zones: Zone[];
   partner: { id: string; name: string; status: PartnerStatus } | null;
   lastSeenAt: string | null;
   joinedAt: string;
@@ -125,6 +127,10 @@ export type CourierDetail = Courier & {
   firstName: string | null;
   lastName: string | null;
   postnom: string | null;
+  /** Absente dans la vue boutique. */
+  place?: Place;
+  vehicleTypes: VehicleType[];
+  maxWeightGrams: number | null;
   suspendedReason: string | null;
   ongoing: DeliveryRow[];
   history: DeliveryRow[];
@@ -137,6 +143,28 @@ export type CourierDetail = Courier & {
     createdAt: string;
   }[];
 };
+
+/** Adresse détaillée, pour la modifier ; `lat`/`lng` : position relevée, sinon null. */
+export type Place = {
+  city: { id: string; name: string } | null;
+  commune: string | null;
+  quartier: string | null;
+  avenue: string | null;
+  parcelle: string | null;
+  lat: number | null;
+  lng: number | null;
+};
+
+export type PlaceInput = Partial<
+  Record<"cityId" | "commune" | "quartier" | "avenue" | "parcelle", string | null> &
+    Record<"lat" | "lng", number | null>
+>;
+
+/** Zone de livraison ; `cityId` range les communes par ville. */
+export type Zone = { id: string; commune: string; cityId: string };
+
+/** Compte créé pour un livreur : mot de passe provisoire renvoyé une seule fois. */
+export type CourierCredentials = { login: string; temporaryPassword: string };
 
 export type Partner = {
   id: string;
@@ -159,6 +187,9 @@ export type PartnerDetail = Omit<Partner, "couriers"> & {
   couriers: Courier[];
   rccm: string | null;
   idnat: string | null;
+  vehicleTypes: VehicleType[];
+  /** Vue gestion seulement. */
+  place?: Place;
   availableCouriers: number;
   members: {
     id: string;
@@ -178,18 +209,20 @@ export type ListFilters = {
 export const NO_FILTERS: ListFilters = { q: "", status: "all", joined: "all", kind: "all" };
 
 export type PartnerInfoInput = Partial<
-  Record<"rccm" | "idnat" | "contactName" | "phone" | "email" | "address" | "coverage", string | null>
-> & { legalName?: string };
+  Record<"rccm" | "idnat" | "contactName" | "phone" | "email" | "coverage", string | null>
+> &
+  PlaceInput & { legalName?: string; vehicleTypes?: VehicleType[] };
 
-export type CourierInput = {
+export type CourierInput = PlaceInput & {
   firstName: string;
   lastName: string;
   postnom: string | null;
   phone: string;
   email: string | null;
-  address: string;
-  zoneId: string | null;
-  vehicleType: VehicleType | null;
+  /** Une ou plusieurs zones ; la première est la principale. */
+  zoneIds: string[];
+  /** Un ou plusieurs moyens de transport ; le premier est le principal. */
+  vehicleTypes: VehicleType[];
   maxWeightGrams: number | null;
 };
 
@@ -282,7 +315,7 @@ export const partnersApi = {
   detail: (id: string) =>
     call<{
       partner: PartnerDetail;
-      zones: { id: string; commune: string }[];
+      zones: Zone[];
       role: "platform" | "partner";
     }>(`/api/partners/${enc(id)}`),
   update: (id: string, input: PartnerInfoInput) =>
@@ -292,7 +325,7 @@ export const partnersApi = {
   couriers: (id: string, filters: ListFilters, page: number) =>
     call<Page<Courier>>(`/api/partners/${enc(id)}/couriers?${listQuery(filters, page)}`),
   addCourier: (id: string, input: CourierInput & { attachExisting?: boolean }) =>
-    call<{ courierId: string; attached: boolean }>(
+    call<{ courierId: string; attached: boolean; credentials: CourierCredentials | null }>(
       `/api/partners/${enc(id)}/couriers`,
       "POST",
       input,

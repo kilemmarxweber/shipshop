@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { MAX_WEIGHT_GRAMS, VEHICLE_TYPES } from "@/lib/delivery/vehicle";
+import { MAX_WEIGHT_GRAMS, VEHICLE_TYPES, vehicleData } from "@/lib/delivery/vehicle";
 import {
   canManageShopDelivery,
   listManagedShops,
   requirePlatformDeliveryAdmin,
 } from "@/lib/delivery-access";
+import { resolveCity } from "@/lib/geo/cities";
 import {
   afterAccountCreated,
   attachCourierAccount,
@@ -16,6 +17,7 @@ import {
   zoneIdsSchema,
 } from "@/lib/people/courier-account";
 import { PeopleError } from "@/lib/people/errors";
+import { defaultPosition, placeData, placePosition, placeShape } from "@/lib/people/place";
 import { normalizeAccountPhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
@@ -23,9 +25,9 @@ import { getSession } from "@/lib/session";
 const createSchema = z.object({
   name: z.string().min(1).max(120),
   phone: z.string().min(6).max(40),
-  address: z.string().min(3).max(240),
-  lat: z.number(),
-  lng: z.number(),
+  ...placeShape,
+  /** Adresse en texte libre, sans adresse détaillée. */
+  address: z.string().trim().min(3).max(400).optional(),
   zoneId: z.string().optional().nullable(),
   /** Une ou plusieurs zones ; la première est la zone principale. */
   zoneIds: zoneIdsSchema.optional(),
@@ -38,6 +40,8 @@ const createSchema = z.object({
   companyId: z.string().optional().nullable(),
   userId: z.string().optional().nullable(),
   passportPhotoUrl: z.string().max(500).optional().nullable(),
+  /** Un ou plusieurs moyens de transport, le principal d'abord. */
+  vehicleTypes: z.array(z.enum(VEHICLE_TYPES)).max(VEHICLE_TYPES.length).optional(),
   vehicleType: z.enum(VEHICLE_TYPES).optional().nullable(),
   maxWeightGrams: z.number().int().min(100).max(MAX_WEIGHT_GRAMS).optional().nullable(),
   idFrontUrl: z.string().max(500).optional().nullable(),
@@ -65,7 +69,9 @@ export async function GET(req: Request) {
         orderBy: { name: "asc" },
       }),
     );
-    return NextResponse.json({ couriers, scope: "platform" });
+    // La page « Livraison » d'une boutique a besoin de la liste pour en choisir une.
+    const shops = await listManagedShops(session.user.id);
+    return NextResponse.json({ couriers, shops, scope: "platform" });
   }
 
   const shops = await listManagedShops(session.user.id);
@@ -152,7 +158,11 @@ export async function POST(req: Request) {
     // Numéro au format des comptes : c'est l'identifiant de connexion du livreur.
     const phone = normalizeAccountPhone(body.phone) ?? body.phone.trim();
     const zoneIds = requestedZoneIds(body) ?? [];
-    await loadZones(zoneIds);
+    const zones = await loadZones(zoneIds);
+    const city = await resolveCity({ cityId: body.cityId });
+    const place = placeData(body, city);
+    if (!place.address) throw new PeopleError("Indiquez l'adresse du livreur", 400, "ADDRESS_REQUIRED");
+    const position = placePosition(body, city) ?? defaultPosition({ zone: zones[0], city });
     const secret = body.userId ? null : await newTemporaryPassword();
 
     const { courier, account } = await prisma.$transaction(async (tx) => {
@@ -164,9 +174,8 @@ export async function POST(req: Request) {
           postnom: body.postnom?.trim() || null,
           phone,
           email: body.email?.trim() || null,
-          address: body.address.trim(),
-          lat: body.lat,
-          lng: body.lng,
+          ...place,
+          ...position,
           zoneId: zoneIds[0] ?? null,
           shopId,
           companyId: body.companyId ?? null,
@@ -175,7 +184,7 @@ export async function POST(req: Request) {
           idFrontUrl: body.idFrontUrl ?? null,
           idBackUrl: body.idBackUrl ?? null,
           isAvailable: body.isAvailable ?? true,
-          vehicleType: body.vehicleType ?? null,
+          ...vehicleData(body),
           maxWeightGrams: body.maxWeightGrams ?? null,
         },
         select: { id: true, name: true },

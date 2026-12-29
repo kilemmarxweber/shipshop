@@ -22,15 +22,15 @@ const STYLE_BY_CATEGORY: Record<string, CatalogStyle> = {
 };
 
 const LABEL_CATEGORY: { category: string; words: string[] }[] = [
+  { category: "Parfum", words: ["perfume", "fragrance"] },
+  { category: "Savon", words: ["soap"] },
+  { category: "Lotion", words: ["lotion"] },
   {
     category: "Beauté",
     words: [
       "cosmetic",
       "makeup",
       "lipstick",
-      "perfume",
-      "fragrance",
-      "lotion",
       "skincare",
       "mascara",
       "nail polish",

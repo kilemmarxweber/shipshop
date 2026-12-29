@@ -67,6 +67,26 @@ export function ShipmentDialog({ id, onClose, onChanged }: { id: string; onClose
       <div className="min-w-0 space-y-4">
         <ShipmentSteps status={status} />
         <RefundNotice shipment={current} />
+        {current.role === "SHOP" && current.freeRun && status !== "RECEIVED" && status !== "CANCELLED" ? (
+          <p className="rounded-xl border border-trust/40 bg-trust/10 px-3 py-2 text-sm">
+            Colis à renvoyer : il remplace un colis perdu ou abîmé. Ne demande rien au client ;{" "}
+            {current.partner ? `${current.partner.name} refait la course à ses frais` : "vois le départ avec l’équipe ShipShop"}.
+          </p>
+        ) : null}
+        {current.role === "SHOP" && current.issue ? (
+          <div className="space-y-1 rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">
+            <p className="break-words">Le client signale un problème. {current.issue.note}</p>
+            <p>
+              Tu n’es pas payé tant que ce n’est pas réglé. Vérifie que le colis est resté au point de retrait, puis
+              envoie un remplacement ou annule la commande de l’article (le transport n’est pas rendu).
+            </p>
+          </div>
+        ) : null}
+        {current.role === "SHOP" && current.codeChecked ? (
+          <p className="rounded-xl border border-trust/40 bg-trust/10 px-3 py-2 text-sm">
+            Code du client vérifié au retrait : il reste à confirmer la réception.
+          </p>
+        ) : null}
 
         <div className="space-y-1 rounded-xl border border-border p-3 text-sm">
           {shipmentArticles(current.orders).map((line) => (

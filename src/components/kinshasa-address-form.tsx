@@ -17,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { CitySelect, findCity, useCities, type CityOption } from "@/components/city-select";
 
 const AddressMapPicker = dynamic(() => import("@/components/address-map-picker"), {
@@ -70,6 +71,8 @@ type Props = {
   keepCity?: boolean;
   /** Ville non modifiable. */
   cityLocked?: boolean;
+  /** Fiche livreur ou partenaire : GPS en premier, grands boutons, lieux connus à toucher. */
+  roomy?: boolean;
 };
 
 /** Vue de la carte tant qu'aucune ville ni position n'est connue. */
@@ -83,7 +86,7 @@ function fold(s: string) {
     .trim();
 }
 
-function placeKey(s: string) {
+export function placeKey(s: string) {
   return fold(s)
     .replace(/^(la|le|les)\s+/, "")
     .replace(/-/g, " ")
@@ -152,6 +155,7 @@ export function KinshasaAddressForm({
   autoLocate = false,
   keepCity = false,
   cityLocked = false,
+  roomy = false,
 }: Props) {
   const { cities } = useCities();
   const city = findCity(cities, value.cityId, value.city);
@@ -456,8 +460,79 @@ export function KinshasaAddressForm({
     );
   }
 
+  const locator = enableMap ? (
+    <div className="space-y-2">
+      <div className={roomy ? "grid grid-cols-2 gap-2" : "flex flex-wrap gap-2"}>
+        <Button
+          type="button"
+          size="sm"
+          variant={roomy ? "outline" : "secondary"}
+          className={cn(
+            "gap-1.5",
+            roomy && "h-11 rounded-xl border-primary text-sm font-bold text-primary hover:text-primary dark:border-primary",
+          )}
+          disabled={locating}
+          onClick={captureGps}
+        >
+          {locating ? (
+            <Loader2 className="size-3.5 animate-spin" />
+          ) : (
+            <Crosshair className="size-3.5" />
+          )}
+          {locating ? "GPS…" : roomy ? "Ma position" : "Ma position précise"}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className={cn("gap-1.5", roomy && "h-11 rounded-xl text-sm font-bold")}
+          onClick={() => setShowMap((s) => !s)}
+        >
+          <MapPinned className="size-3.5" />
+          {showMap ? "Masquer carte" : roomy ? "Carte" : "Choisir sur la carte"}
+        </Button>
+      </div>
+      {value.accuracyM != null && (
+        <p className="text-[10px] text-trust">
+          Précision GPS ~{Math.round(value.accuracyM)} m
+        </p>
+      )}
+      {showMap && (
+        <div className="relative">
+          <AddressMapPicker
+            latitude={mapLat}
+            longitude={mapLng}
+            onChange={(lat, lng) => {
+              void (async () => {
+                setLocating(true);
+                try {
+                  await applyCoords(lat, lng);
+                } finally {
+                  setLocating(false);
+                }
+              })();
+            }}
+          />
+          {locating && (
+            <div className="absolute inset-0 grid place-items-center rounded-2xl bg-background/50">
+              <Loader2 className="size-6 animate-spin text-primary" />
+            </div>
+          )}
+        </div>
+      )}
+      {roomy ? null : (
+        <p className="text-[10px] text-muted-foreground">
+          GPS charge la ville, commune, quartier et avenue depuis le
+          catalogue. Vous pouvez corriger ou ajouter un nom manquant — il
+          est alors enregistré pour les prochaines fois.
+        </p>
+      )}
+    </div>
+  ) : null;
+
   return (
     <div className="space-y-3">
+      {roomy ? locator : null}
       <div className="space-y-2">
         <Label htmlFor="addr-city">
           Ville <span className="text-destructive">*</span>
@@ -465,70 +540,7 @@ export function KinshasaAddressForm({
         <CitySelect id="addr-city" cityId={value.cityId} cityName={value.city} onChange={pickCity} disabled={cityLocked} />
       </div>
 
-      {enableMap && (
-        <div className="space-y-2">
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              className="gap-1.5"
-              disabled={locating}
-              onClick={captureGps}
-            >
-              {locating ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <Crosshair className="size-3.5" />
-              )}
-              {locating ? "GPS…" : "Ma position précise"}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="gap-1.5"
-              onClick={() => setShowMap((s) => !s)}
-            >
-              <MapPinned className="size-3.5" />
-              {showMap ? "Masquer carte" : "Choisir sur la carte"}
-            </Button>
-          </div>
-          {value.accuracyM != null && (
-            <p className="text-[10px] text-trust">
-              Précision GPS ~{Math.round(value.accuracyM)} m
-            </p>
-          )}
-          {showMap && (
-            <div className="relative">
-              <AddressMapPicker
-                latitude={mapLat}
-                longitude={mapLng}
-                onChange={(lat, lng) => {
-                  void (async () => {
-                    setLocating(true);
-                    try {
-                      await applyCoords(lat, lng);
-                    } finally {
-                      setLocating(false);
-                    }
-                  })();
-                }}
-              />
-              {locating && (
-                <div className="absolute inset-0 grid place-items-center rounded-2xl bg-background/50">
-                  <Loader2 className="size-6 animate-spin text-primary" />
-                </div>
-              )}
-            </div>
-          )}
-          <p className="text-[10px] text-muted-foreground">
-            GPS charge la ville, commune, quartier et avenue depuis le
-            catalogue. Vous pouvez corriger ou ajouter un nom manquant — il
-            est alors enregistré pour les prochaines fois.
-          </p>
-        </div>
-      )}
+      {roomy ? null : locator}
 
       <div className="space-y-2">
         <Label htmlFor="addr-commune">Commune</Label>
@@ -554,6 +566,14 @@ export function KinshasaAddressForm({
             <option key={c.name} value={c.name} />
           ))}
         </datalist>
+        {roomy ? (
+          <PlaceChips
+            label="Communes proposées"
+            names={communes.map((c) => c.name)}
+            text={value.commune}
+            onPick={(commune) => patch({ commune, quartier: "", avenue: "" })}
+          />
+        ) : null}
       </div>
 
       <div className="space-y-2">
@@ -572,6 +592,14 @@ export function KinshasaAddressForm({
             <option key={q} value={q} />
           ))}
         </datalist>
+        {roomy ? (
+          <PlaceChips
+            label="Quartiers proposés"
+            names={matchCommune(value.commune, communes)?.quartiers ?? []}
+            text={value.quartier}
+            onPick={(quartier) => patch({ quartier })}
+          />
+        ) : null}
       </div>
 
       <div className="space-y-2">

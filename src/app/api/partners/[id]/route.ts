@@ -16,14 +16,14 @@ export function GET(_req: Request, ctx: Ctx) {
     const [partner, zones] = await Promise.all([
       partnerDetail(id, { manage: true }),
       withDbRetry(() =>
-        prisma.deliveryZone.findMany({ select: { id: true, commune: true }, orderBy: { commune: "asc" } }),
+        prisma.deliveryZone.findMany({ select: { id: true, commune: true, cityId: true }, orderBy: { commune: "asc" } }),
       ),
     ]);
     if (!partner) return jsonError(404, "Partenaire introuvable", "NOT_FOUND");
     // `memberRole` : owner ou manager (null pour l'équipe ShipShop) — l'app
     // n'affiche les actions d'owner qu'à qui peut les faire ; le serveur
-    // les vérifie de toute façon.
-    return NextResponse.json({ partner, zones, role: access.role, memberRole: access.memberRole });
+    // les vérifie de toute façon. `detailed` : voir GET /api/partners.
+    return NextResponse.json({ partner, zones, role: access.role, memberRole: access.memberRole, detailed: true });
   });
 }
 

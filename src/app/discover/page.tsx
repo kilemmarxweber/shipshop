@@ -65,6 +65,9 @@ import {
     Footprints,
     ShoppingBag,
     Sparkles,
+    SprayCan,
+    Bubbles,
+    Droplets,
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -108,6 +111,9 @@ const CATEGORY_ICON: Record<string, LucideIcon> = {
   Maison: Home,
   Gaming: Gamepad2,
   Beauté: Sparkles,
+  Parfum: SprayCan,
+  Savon: Bubbles,
+  Lotion: Droplets,
   Auto: Car,
   Livres: BookOpen,
   Sport: Dumbbell,

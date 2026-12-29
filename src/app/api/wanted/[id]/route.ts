@@ -3,7 +3,7 @@ import { getSession } from "@/lib/session";
 import { sweepWanted } from "@/lib/wanted-timeout";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { CATEGORIES, categoryFilter } from "@/lib/categories";
+import { CATEGORIES, categoryFilter, LEGACY_FASHION, storedCategory } from "@/lib/categories";
 import { enforceApiSecurity } from "@/lib/security";
 import { OPEN_SHOP } from "@/lib/shop-open";
 import { WANTED_QUANTITY_MAX } from "@/lib/wanted";
@@ -20,7 +20,8 @@ const patchSchema = z.union([
       title: z.string().trim().min(2).max(120),
       description: z.string().trim().max(2000).nullable(),
       images: z.array(z.string().min(1)).max(12),
-      category: z.enum(CATEGORIES.map((c) => c.id) as [string, ...string[]]),
+      // « Mode » : une ancienne demande la garde tant qu'on ne la change pas.
+      category: z.enum([...(CATEGORIES.map((c) => c.id) as [string, ...string[]]), LEGACY_FASHION]),
       budgetCents: z.number().int().min(100),
       condition: z.enum(["NEW_SHOP", "USED"]),
       quantity: z.number().int().min(1).max(WANTED_QUANTITY_MAX).nullable(),
@@ -276,8 +277,9 @@ export async function PATCH(
           };
         }
         const merged = { ...request, ...next };
-        const needId = await needIdFor(tx, merged);
-        await tx.wantedRequest.update({ where: { id }, data: { ...next, needId } });
+        const category = storedCategory(merged.category, merged.title);
+        const needId = await needIdFor(tx, { ...merged, category });
+        await tx.wantedRequest.update({ where: { id }, data: { ...next, category, needId } });
         // L'auteur n'est jamais compté parmi les intéressés de son article.
         await tx.wantedInterest.deleteMany({ where: { userId: session.user.id, needId } });
         await refreshNeeds(tx, [request.needId, needId]);
