@@ -773,7 +773,7 @@ async function refundOrderInternal(
     throw new Error("Commande déjà remboursée");
   }
   if (await tx.lossClaim.count({ where: { OR: [{ orderId }, { replacementOrderId: orderId }] } })) {
-    throw new Error("Colis perdu ou remplacé : le dossier est suivi par ShipShop");
+    throw new Error("Colis perdu ou remplacé : le dossier est suivi par Kwetu Shop");
   }
   // Colis chez le livreur : la boutique ne l'annule plus, il faut d'abord
   // qu'il revienne (« retour » du livreur, ou scan de retour en boutique).
@@ -1060,7 +1060,7 @@ export async function cancelOrderByVendor(
 }
 
 /**
- * Verse le transport, moins la part ShipShop : au livreur, ou à sa société
+ * Verse le transport, moins la part Kwetu Shop : au livreur, ou à sa société
  * s'il travaille pour un partenaire. Idempotent par commande.
  */
 export async function releaseShippingToCourier(tx: Tx, orderId: string) {

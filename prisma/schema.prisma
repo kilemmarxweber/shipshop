@@ -1,4 +1,4 @@
-// Chip Shop — Prisma schema (Better Auth + domain)
+// Kwetu Shop — Prisma schema (Better Auth + domain)
 
 generator client {
   provider = "prisma-client"
@@ -692,7 +692,7 @@ model Soundtrack {
   energy         Int?
   /// Le fichier est déjà coupé au refrain : 0 pour la bibliothèque.
   hookMs         Int        @default(0)
-  /// CC0, CC-BY-4.0… (null = création ShipShop ou import utilisateur)
+  /// CC0, CC-BY-4.0… (null = création Kwetu Shop ou import utilisateur)
   license        String?
   licenseUrl     String?
   /// Page d'origine du son (crédit CC BY).
@@ -1034,7 +1034,7 @@ model OrderIssue {
   @@map("order_issue")
 }
 
-/// Remboursement APRÈS remise, décidé par l'équipe ShipShop sur un
+/// Remboursement APRÈS remise, décidé par l'équipe Kwetu Shop sur un
 /// signalement (« Signaler un souci »). Montants figés à la décision.
 /// PENDING_FUNDS : le portefeuille du vendeur ne couvre pas encore ce qu'il
 /// a reçu pour la vente ; l'acheteur est remboursé dès qu'il le couvre
@@ -1049,7 +1049,7 @@ model OrderRefund {
   buyerId             String
   /// Vendeur payé à la remise (portefeuille repris)
   sellerUserId        String
-  /// Membre de l'équipe ShipShop qui a décidé
+  /// Membre de l'équipe Kwetu Shop qui a décidé
   decidedById         String
   note                String?
   currency            String
@@ -1544,7 +1544,7 @@ model ShopDeliveryRate {
   @@map("shop_delivery_rate")
 }
 
-/// Partenaire de livraison : créé par l'équipe ShipShop, il ajoute ses livreurs.
+/// Partenaire de livraison : créé par l'équipe Kwetu Shop, il ajoute ses livreurs.
 /// Statut : actif (isActive), suspendu (isActive = false), terminé (endedAt).
 model CourierCompany {
   id                  String                 @id @default(cuid())
@@ -1631,7 +1631,7 @@ enum CompanyEntryKind {
   LOSS_CHARGE
 }
 
-/// Compte ShipShop qui gère un partenaire de livraison (ajoute ses livreurs).
+/// Compte Kwetu Shop qui gère un partenaire de livraison (ajoute ses livreurs).
 model CourierCompanyMember {
   id            String         @id @default(cuid())
   companyId     String
@@ -1705,10 +1705,10 @@ model Courier {
   lastLat                       Float?
   lastLng                       Float?
   lastSeenAt                    DateTime?
-  /// Compte ShipShop créé pour le livreur par une organisation (mot de passe
+  /// Compte Kwetu Shop créé pour le livreur par une organisation (mot de passe
   /// provisoire). null : le livreur a son propre compte (ou pas encore).
   accountProvisionedAt          DateTime?
-  /// Partenaire qui a créé le compte ; null avec une date : l'équipe ShipShop.
+  /// Partenaire qui a créé le compte ; null avec une date : l'équipe Kwetu Shop.
   accountProvisionedByCompanyId String?
   accountProvisionedByCompany   CourierCompany? @relation("CourierAccountProvider", fields: [accountProvisionedByCompanyId], references: [id], onDelete: SetNull)
   createdAt                     DateTime        @default(now())
@@ -3036,7 +3036,7 @@ model NotificationPreference {
   @@map("notification_preference")
 }
 
-// ─── Messaging plateforme (config owner Chip Shop) ─────────────────
+// ─── Messaging plateforme (config owner Kwetu Shop) ─────────────────
 
 enum WhatsappProvider {
   klambo
@@ -3192,8 +3192,10 @@ model PlatformFeeSettings {
   transferExternalCinetPayBps Int      @default(300)
   transferInternalFeeBps      Int      @default(0)
   saleFeeBpsDefault           Int      @default(500)
-  /// Part ShipShop sur le prix course (reste = coursier). Défaut 10 %.
+  /// Part Kwetu Shop sur le prix course (reste = coursier). Défaut 10 %.
   shippingFeeBps              Int      @default(1000)
+  /// Heures avant que les retraits reprennent seuls après un changement de numéro ou d'e-mail.
+  contactHoldHours            Int      @default(24)
   updatedAt                   DateTime @updatedAt
 
   @@map("platform_fee_settings")
@@ -3212,7 +3214,7 @@ model PlatformTreasury {
 model PlatformFee {
   id                  String          @id @default(cuid())
   kind                PlatformFeeKind
-  /// Crédit treasury (= net ShipShop).
+  /// Crédit treasury (= net Kwetu Shop).
   amountCents         Int
   currency            String          @default("USD")
   amountUsdCents      Int
@@ -3860,7 +3862,7 @@ model ShipDeal {
   /// Avance vendeur (boutique vérifiée) : prix net crédité au portefeuille
   /// vendeur dès le paiement de la précommande, pour préparer la commande.
   sellerAdvanceCents       Int?
-  /// Commission ShipShop retenue sur l'avance (enregistrée à la remise)
+  /// Commission Kwetu Shop retenue sur l'avance (enregistrée à la remise)
   sellerAdvanceFeeCents    Int?
   sellerAdvanceFeeBps      Int?
   sellerAdvancedAt         DateTime?
@@ -4645,7 +4647,7 @@ model LossClaim {
   buyerRefundedAt    DateTime?
   cededToCompanyId   String?
   settledAt          DateTime?
-  /// Facture avancée par ShipShop (paidBy PLATFORM) puis remboursée avec 50 % d'amende
+  /// Facture avancée par Kwetu Shop (paidBy PLATFORM) puis remboursée avec 50 % d'amende
   repaidAt           DateTime?
   penaltyCents       Int            @default(0)
   repaymentReference String?

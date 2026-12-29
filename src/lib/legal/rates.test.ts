@@ -36,9 +36,9 @@ for (const expected of [
   "| Plus de 10 000 $ | 5,6 %",
   "| Dépôt par Mobile Money | 2,5 % (frais",
   "| Retrait des Recharges ou des gains de livraison | 3 %",
-  "| Envoi vers un autre compte ShipShop | 1 %",
-  "| Envoi hors ShipShop | 7 %",
-  "ShipShop retient 12 % des frais de livraison",
+  "| Envoi vers un autre compte Kwetu Shop | 1 %",
+  "| Envoi hors Kwetu Shop | 7 %",
+  "Kwetu Shop retient 12 % des frais de livraison",
 ]) assert.ok(text.includes(expected), expected);
 // Date affichée : celle du changement ; version inchangée (rien à accepter de nouveau).
 assert.equal(cgu.updatedAt, "2027-02-03");

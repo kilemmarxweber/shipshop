@@ -32,7 +32,7 @@ export async function ensureTreasury(tx: Tx) {
 export async function creditTreasury(
   tx: Tx,
   input: {
-    /** Montant crédité en treasury (= net ShipShop). */
+    /** Montant crédité en treasury (= net Kwetu Shop). */
     amountCents: number;
     currency: string;
     kind: PlatformFeeLedgerKind;
@@ -245,7 +245,7 @@ export async function reverseShippingFee(tx: Tx, orderId: string) {
 }
 
 /**
- * ShipShop prend à sa charge une part d'un remboursement qu'il ne peut pas
+ * Kwetu Shop prend à sa charge une part d'un remboursement qu'il ne peut pas
  * reprendre (ex. commission déjà dépensée par un créateur) : sortie de
  * trésorerie écrite et tracée, jamais un crédit sans contrepartie.
  */

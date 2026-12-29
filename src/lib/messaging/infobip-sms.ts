@@ -8,7 +8,16 @@ export class InfobipSmsError extends Error {
 }
 
 export const DEFAULT_INFOBIP_BASE_URL = "https://l2gerd.api.infobip.com";
+/**
+ * Expéditeur affiché sur les SMS : reste l'ancien nom tant qu'Infobip et les
+ * opérateurs n'ont pas accepté le nouveau, sinon les codes par SMS sont
+ * refusés. Se change ensuite dans Admin → Messagerie (11 caractères au plus).
+ */
 export const DEFAULT_INFOBIP_SENDER = "ShipShop";
+
+/** Les bases les plus anciennes gardent « ChipShop », jamais déclaré chez Infobip. */
+export const currentSmsSender = (sender: string) =>
+  /^chip ?shop$/i.test(sender.trim()) ? DEFAULT_INFOBIP_SENDER : sender;
 
 export function infobipDestination(phone: string) {
   const digits = phone.replace(/\D/g, "");

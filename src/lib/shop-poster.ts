@@ -71,7 +71,7 @@ export function shopPosterHtml(data: ShopPosterData, text: ShopPosterText, origi
     .join("");
 
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"/>
-<title>${escapeHtml(data.name)} · ShipShop</title>
+<title>${escapeHtml(data.name)} · Kwetu Shop</title>
 <style>
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -111,7 +111,7 @@ ${logo ? `<img class="logo" src="${escapeHtml(logo)}" alt=""/>` : ""}</div>
 <div class="body">
 <div class="intro"><div class="txt"><div class="title">${escapeHtml(text.scan)}</div><div class="pitch">${escapeHtml(posterPitch(data, text.pitch))}</div></div>
 <img class="mascot" src="${escapeHtml(mascot)}" alt=""/></div>
-<div class="qrwrap"><div class="qrbox"><img src="${escapeHtml(qr)}" alt="QR"/><div class="dot">S</div></div>
+<div class="qrwrap"><div class="qrbox"><img src="${escapeHtml(qr)}" alt="QR"/><div class="dot">K</div></div>
 <div class="url">${escapeHtml(posterShortUrl(data.url))}</div></div>
 <div class="steps">${steps}</div>
 </div>

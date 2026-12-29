@@ -456,7 +456,7 @@ function PublishInner() {
         });
       }
       toast.success("Publication réussie", {
-        description: `« ${publishedTitle} » est maintenant visible pour les acheteurs sur ShipShop.`,
+        description: `« ${publishedTitle} » est maintenant visible pour les acheteurs sur Kwetu Shop.`,
         duration: 6000,
       });
       resetPublishForm();

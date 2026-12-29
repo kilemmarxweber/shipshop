@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { basename } from "node:path";
 import { DELIVERY_STAGES, currentStage, type DeliveryStage } from "./delivery/stages";
 import { dictionaries } from "./i18n/dictionaries";
 import { ORDER_STEPS, isTransitStepActive, orderStep, type OrderStep } from "./order-step";
@@ -88,8 +89,9 @@ for (const locale of ["fr", "en", "pt"] as const) {
   }
 }
 
-// Même fichier dans l'app, quand elle est à côté.
-for (const app of ["../ShipShop-audit", "../ShipShop"]) {
+// Même fichier dans l'app jumelle, à côté : shop ↔ ShipShop, shop-audit ↔ ShipShop-audit.
+const twin = `../${basename(process.cwd()).replace(/^shop/, "ShipShop")}`;
+for (const app of [twin, "../ShipShop"]) {
   const copy = `${app}/src/order-step.ts`;
   if (!existsSync(copy)) continue;
   const read = (path: string) => readFileSync(path, "utf8").replaceAll("\r\n", "\n");

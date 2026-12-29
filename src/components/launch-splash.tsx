@@ -14,7 +14,7 @@ const SEEN_KEY = "shipshop.launch-seen";
 const LAUNCH_CSS = ".launch-splash{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#0a0a0f;transition:opacity 260ms ease-out}.launch-splash[data-leaving]{opacity:0;pointer-events:none}html[data-launch=\"seen\"] .launch-splash{display:none}.launch-splash-logo{width:min(300px,62vw);height:auto;aspect-ratio:1;object-fit:contain}.launch-splash-credit{position:absolute;left:24px;right:24px;bottom:max(28px,calc(env(safe-area-inset-bottom) + 24px));margin:0;text-align:center;font-family:var(--font-dm-sans),system-ui,sans-serif;font-size:16px;font-weight:600;letter-spacing:0.4px;color:rgb(255 255 255 / 0.72)}@media (prefers-reduced-motion:reduce){.launch-splash{transition:none}}";
 
 /**
- * Écran de lancement : logo ShipShop au centre, « From Klambocore » en bas.
+ * Écran de lancement : logo Kwetu Shop au centre, « From Klambocore » en bas.
  *
  * - Rendu côté serveur : visible dès le premier affichage, avant le JS.
  * - Une fois par session d'onglet : le script inline marque `<html>` et la
@@ -65,7 +65,7 @@ export function LaunchSplash() {
         className="launch-splash"
         data-leaving={phase === "leaving" ? "" : undefined}
         role="status"
-        aria-label="ShipShop · From Klambocore"
+        aria-label="Kwetu Shop · From Klambocore"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img

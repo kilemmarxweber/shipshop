@@ -438,7 +438,7 @@ function VendorOrders({ scan }: { scan: boolean }) {
             ) : null}
             {awaitingClient ? (
               <p className="font-semibold text-amber-600 dark:text-amber-400">
-                Remis : le client doit confirmer dans ShipShop
+                Remis : le client doit confirmer dans Kwetu Shop
               </p>
             ) : null}
             {redeemed ? <p className="font-semibold text-trust">Livré, confirmé par le client</p> : null}

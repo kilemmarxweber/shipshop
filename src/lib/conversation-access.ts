@@ -3,7 +3,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 
 /**
  * Inbox vendeur : propriétaire de la boutique, ou collègue invité par ce
- * propriétaire. Pas l'org Chip Shop entière (tous les comptes y sont membres).
+ * propriétaire. Pas l'org Kwetu Shop entière (tous les comptes y sont membres).
  */
 export async function shopIdsForSellerInbox(userId: string) {
   const { isOwner } = await assertChipShopOwner(userId);
@@ -47,7 +47,7 @@ async function shopOwnerIdsForStaff(userId: string): Promise<string[]> {
 }
 
 /**
- * Conversations où ce compte est l'acheteur ou la boutique. L'équipe ShipShop
+ * Conversations où ce compte est l'acheteur ou la boutique. L'équipe Kwetu Shop
  * voit toutes les autres, mais elles ne lui sont pas adressées : ses lectures
  * ne comptent pas et rien n'y est « non lu » pour elle.
  */

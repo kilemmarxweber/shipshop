@@ -33,7 +33,7 @@ async function post(body: object) {
   return data;
 }
 
-/** Équipe ShipShop : ouvre une ville. Position et province viennent de la recherche. */
+/** Équipe Kwetu Shop : ouvre une ville. Position et province viennent de la recherche. */
 export function AddCityButton({
   country,
   search,
@@ -152,7 +152,7 @@ const COUNTRY_FIELDS = [
   ["dialCode", "Indicatif", "+241"],
 ] as const;
 
-/** Équipe ShipShop : ajoute un pays absent de la liste. */
+/** Équipe Kwetu Shop : ajoute un pays absent de la liste. */
 export function AddCountryButton({ onAdded }: { onAdded: (iso2: string) => void }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<Record<string, string>>({});

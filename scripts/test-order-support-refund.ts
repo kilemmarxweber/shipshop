@@ -290,7 +290,7 @@ async function main() {
     assert.equal(await bal(courierUser.id), before.courier);
   });
 
-  await step("livreur payé sans course et argent déjà dépensé : ShipShop absorbe, aucun solde négatif", async () => {
+  await step("livreur payé sans course et argent déjà dépensé : Kwetu Shop absorbe, aucun solde négatif", async () => {
     const start = await bal(courierUser.id);
     if (start) await drain(courierUser.id, start);
     const before = { buyer: await bal(buyer.id), treasury: await treasury("USD") };

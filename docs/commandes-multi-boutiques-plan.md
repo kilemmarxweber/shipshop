@@ -6,7 +6,7 @@ Constats tirés de la lecture du code, le 2026-12-23. Étapes 1, 1 bis (tarifs),
 
 ## 0. État de départ
 
-Des changements non commités existent dans `shop` et `ShipShop` :
+Des changements non commités existent dans `shop` et `Kwetu Shop` :
 - verrouillage des remises (codes réservés à l'acheteur, étiquette obligatoire, annulation bloquée) ;
 - transport sur devis quand une route est fermée ;
 - QR panier unique et facture panier (`/api/checkouts/[id]`, écran `orders/checkout/[id]`) ;
@@ -71,10 +71,10 @@ Au scan d'une collecte, en une transaction, le serveur vérifie : la signature d
 
 **Tarif (fait).** Au moment de l'achat (`lib/shipping.ts`) :
 1. la boutique a un livreur à elle, disponible dans la ville : son tarif (sinon celui de la zone), et le transport lui revient ;
-2. sinon : ShipShop choisit la société du livreur le mieux placé (libre, proche, dans la zone) parmi celles qui ont une grille (`CompanyDeliveryRate`), et applique son tarif. Si elle n'a plus personne, la relance en prend une autre sans changer le prix ;
+2. sinon : Kwetu Shop choisit la société du livreur le mieux placé (libre, proche, dans la zone) parmi celles qui ont une grille (`CompanyDeliveryRate`), et applique son tarif. Si elle n'a plus personne, la relance en prend une autre sans changer le prix ;
 3. aucune société avec grille : tarif de zone.
 
-ShipShop prélève le même pourcentage dans tous les cas (`shippingFeeBps`). La grille se saisit dans l'espace de la société, onglet « Tarifs ». Les précommandes ShipDeal gardent le prix figé à la création de l'offre et n'imposent pas la société.
+Kwetu Shop prélève le même pourcentage dans tous les cas (`shippingFeeBps`). La grille se saisit dans l'espace de la société, onglet « Tarifs ». Les précommandes ShipDeal gardent le prix figé à la création de l'offre et n'imposent pas la société.
 
 **Tournée (remplacée par les missions, voir `multi-livreurs-plan.md`).** Dès deux boutiques d'une même ville dans un panier (hors boutiques qui livrent elles-mêmes) : un seul livreur et un seul frais, calculé sur le trajet boutique 1 → boutique 2 → client (`lib/delivery/round.ts`, `Order.roundId`).
 - Frais partagé à parts égales ; une boutique qui annule fait rembourser sa part, le livreur touche les parts restantes.
@@ -96,7 +96,7 @@ API (`shop/src`) :
 - `app/api/checkouts/[id]`, `app/api/courier/*` : vues globales et mission.
 - Nouveau : `lib/missions/*`, `api/missions/*`.
 
-Mobile (`ShipShop`) : `courier/CourierScreen`, `courier/ParcelScanScreen`, `seller/SellerOrdersScreen`, `seller/HandoverSteps`, `orders/CartInvoiceScreen`, `orders/OrderScreen`, `src/handover.ts`.
+Mobile (`Kwetu Shop`) : `courier/CourierScreen`, `courier/ParcelScanScreen`, `seller/SellerOrdersScreen`, `seller/HandoverSteps`, `orders/CartInvoiceScreen`, `orders/OrderScreen`, `src/handover.ts`.
 
 Web : `components/courier/*`, `app/shops/orders`, `app/orders/[id]`.
 

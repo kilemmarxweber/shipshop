@@ -459,7 +459,7 @@ export function EventTicketSettings() {
           Vente de billets
         </h2>
         <p className="text-sm text-muted-foreground">
-          Sur demande d’un artiste ou d’une organisation. Commission ShipShop (%
+          Sur demande d’un artiste ou d’une organisation. Commission Kwetu Shop (%
           ou montant) → compte de revenu plateforme.
         </p>
       </div>
@@ -810,7 +810,7 @@ export function EventTicketSettings() {
           )}
           {sales ? (
             <p className="text-sm text-muted-foreground">
-              GMV {formatMoney(sales.gmv, selected?.currency)} · ShipShop{" "}
+              GMV {formatMoney(sales.gmv, selected?.currency)} · Kwetu Shop{" "}
               {formatMoney(sales.platformRevenue, selected?.currency)} · dû org{" "}
               {formatMoney(sales.organizerDue, selected?.currency)} · versé{" "}
               {formatMoney(sales.organizerPaid, selected?.currency)} ·{" "}

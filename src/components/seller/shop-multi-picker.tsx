@@ -26,7 +26,7 @@ export function ShopMultiPicker({
   value: string[];
   onChange: (ids: string[]) => void;
   allLabel: string;
-  /** Vue ShipShop : plusieurs vendeurs, on précise à qui est la boutique. */
+  /** Vue Kwetu Shop : plusieurs vendeurs, on précise à qui est la boutique. */
   showOwner: boolean;
   className?: string;
 }) {

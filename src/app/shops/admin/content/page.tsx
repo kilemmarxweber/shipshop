@@ -118,7 +118,7 @@ export default function AdminContentPage() {
   if (!allowed) {
     return (
       <p className="px-4 py-12 text-center text-sm text-muted-foreground">
-        Réservé à l’owner ShipShop.
+        Réservé à l’owner Kwetu Shop.
       </p>
     );
   }

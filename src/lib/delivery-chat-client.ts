@@ -98,5 +98,5 @@ export function whatsappHref(phone: string, text?: string) {
 }
 
 export function chatIntro(title: string) {
-  return `Bonjour, je vous écris au sujet de ma commande ShipShop « ${title} ».`;
+  return `Bonjour, je vous écris au sujet de ma commande Kwetu Shop « ${title} ».`;
 }

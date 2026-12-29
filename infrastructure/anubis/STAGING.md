@@ -17,7 +17,7 @@ Internet
 ## 0. Prérequis
 
 - Ubuntu 22.04/24.04, accès `sudo`
-- ShipShop déjà sur PM2 port **3000**
+- Kwetu Shop déjà sur PM2 port **3000**
 - Nginx + Certbot déjà OK
 - Repo à jour sur le VPS (fichiers sous `infrastructure/anubis/`)
 - `TRUST_PROXY=1` dans le `.env` de l’app
@@ -108,7 +108,7 @@ sudo nginx -t && sudo systemctl reload nginx
 ## 5. Redis ?
 
 Redis local **n’est pas requis** pour Anubis staging (`store: memory`).  
-Le rate-limit API ShipShop reste sur **Postgres** (`ApiThrottle`).  
+Le rate-limit API Kwetu Shop reste sur **Postgres** (`ApiThrottle`).  
 Redis pourra servir plus tard (sessions Anubis multi-instances) si tu scales.
 
 ## 6. Après validation staging

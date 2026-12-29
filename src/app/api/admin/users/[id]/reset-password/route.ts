@@ -1,6 +1,7 @@
 import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 import { hashPassword } from "better-auth/crypto";
+import { getAppName } from "@/lib/app-name";
 import { runInBackground } from "@/lib/background";
 import { assertChipShopOwner } from "@/lib/kyc";
 import { canResetPassword } from "@/lib/org-access";
@@ -43,7 +44,7 @@ export async function POST(
   const { isOwner, role } = await assertChipShopOwner(session.user.id);
   if (!isOwner) {
     return NextResponse.json(
-      { error: "Réservé à l'owner ou à un admin ShipShop" },
+      { error: "Réservé à l'owner ou à un admin Kwetu Shop" },
       { status: 403 },
     );
   }
@@ -142,7 +143,7 @@ export async function POST(
       await Promise.all([
         sendDirectEmail({
           to: user.email,
-          subject: `${process.env.NEXT_PUBLIC_APP_NAME || "ShipShop"} — nouveau mot de passe`,
+          subject: `${getAppName()} — nouveau mot de passe`,
           title: "Nouveau mot de passe",
           text: body,
           html: passwordResetHtml({

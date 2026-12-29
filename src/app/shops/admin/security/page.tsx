@@ -1,6 +1,7 @@
 "use client";
 
 import { PageLoader } from "@/components/page-loader";
+import { ContactChangesPanel } from "@/components/security/contact-changes-panel";
 import { UnblockPanel } from "@/components/security/unblock-panel";
 import { Button } from "@/components/ui/button";
 import { useConfirmDialog } from "@/components/use-confirm-dialog";
@@ -253,7 +254,7 @@ export default function AdminSecurityPage() {
   if (!allowed) {
     return (
       <div className="px-5 py-16 text-center text-sm text-muted-foreground">
-        Réservé à l&apos;owner ou à un admin ShipShop.
+        Réservé à l&apos;owner ou à un admin Kwetu Shop.
       </div>
     );
   }
@@ -357,6 +358,8 @@ export default function AdminSecurityPage() {
             .join(" · ")}
         </p>
       ) : null}
+
+      <ContactChangesPanel />
 
       <h2 className="mt-8 font-heading text-sm font-bold">
         Restrictions actives

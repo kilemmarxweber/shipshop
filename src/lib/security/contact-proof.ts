@@ -13,6 +13,7 @@ import {
   generateOtpCode,
   hashOtp,
   parseAttemptCount,
+  passwordResetTtlMinutes,
   registerOtpFailure,
 } from "@/lib/password-reset";
 import { prisma, withDbRetry } from "@/lib/prisma";
@@ -136,20 +137,21 @@ async function sendCode(
   });
   if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   const code = generateOtpCode();
+  const minutes = passwordResetTtlMinutes();
   await prisma.$transaction([
     prisma.verification.deleteMany({
       where: { identifier: { in: [codeId(scope, userId), attemptsId(scope, userId)] } },
     }),
     prisma.verification.create({
-      data: { identifier: codeId(scope, userId), value: hashOtp(code), expiresAt: expiresAtFromNow() },
+      data: { identifier: codeId(scope, userId), value: hashOtp(code), expiresAt: expiresAtFromNow(minutes) },
     }),
   ]);
   const message = {
-    subject: "ShipShop — code de vérification",
+    subject: "Kwetu Shop — code de vérification",
     title: input.title,
     text:
-      `ShipShop — code de vérification\n\nBonjour ${user.name},\nTon code est : ${code}\n` +
-      `Il sert à ${input.purpose}. Ne le donne à personne.`,
+      `Kwetu Shop — code de vérification\n\nBonjour ${user.name},\nTon code est : ${code}\n` +
+      `Il sert à ${input.purpose} et expire dans ${minutes} minutes. Ne le donne à personne.`,
     code,
   };
   const emailOnly = input.byEmail && hasRealEmail(user.email);
@@ -166,6 +168,7 @@ async function sendCode(
   }
   return NextResponse.json({
     sent: true,
+    expiresInMinutes: minutes,
     /** Affiché à l'écran : adresse masquée, ou null si le code est parti au téléphone. */
     email: delivery.sent.includes("email") ? maskEmail(user.email) : null,
   });
@@ -235,10 +238,10 @@ export async function noticeContactChange(previous: {
   await sendSecurityCode({
     phone: previous.phone,
     email: previous.email,
-    subject: "ShipShop — coordonnées modifiées",
+    subject: "Kwetu Shop — coordonnées modifiées",
     title: "Coordonnées modifiées",
     text:
-      `Bonjour ${previous.name},\nLe numéro ou l'e-mail de ton compte ShipShop vient d'être modifié.\n` +
+      `Bonjour ${previous.name},\nLe numéro ou l'e-mail de ton compte Kwetu Shop vient d'être modifié.\n` +
       `Si ce n'est pas toi, contacte le support tout de suite.`,
   });
 }

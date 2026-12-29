@@ -16,7 +16,7 @@ function ownOrgMember(userId: string) {
   };
 }
 
-/** Admin / owner plateforme Chip Shop. */
+/** Admin / owner plateforme Kwetu Shop. */
 export async function requirePlatformDeliveryAdmin(userId: string) {
   const { isOwner, role } = await assertChipShopOwner(userId);
   if (!isOwner) {
@@ -79,7 +79,7 @@ export async function listManagedShops(userId: string) {
 }
 
 /**
- * Modifier un livreur : équipe ShipShop (tout), ou responsable du partenaire
+ * Modifier un livreur : équipe Kwetu Shop (tout), ou responsable du partenaire
  * auquel il appartient (`partner`, champs limités). Une boutique ne gère pas
  * les livreurs, même ceux qui lui sont rattachés.
  */
@@ -104,6 +104,6 @@ export async function courierManageAccess(userId: string, courierId: string) {
   return {
     ok: false as const,
     status: 403,
-    error: "Les livreurs sont gérés par ShipShop ou leur partenaire",
+    error: "Les livreurs sont gérés par Kwetu Shop ou leur partenaire",
   };
 }

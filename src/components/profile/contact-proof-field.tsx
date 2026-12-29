@@ -1,6 +1,8 @@
 "use client";
 
+import { CodeCountdown } from "@/components/code-countdown";
 import { Input } from "@/components/ui/input";
+import { noteCodeSent } from "@/lib/code-expiry";
 import { fetchJson } from "@/lib/fetch-json";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -23,8 +25,10 @@ export async function sendProofCode() {
   const { res, data } = await fetchJson<{ error?: string }>("/api/profile/security-code", {
     method: "POST",
   });
-  if (res.ok) toast.success("Code envoyé sur tes coordonnées actuelles");
-  else toast.error(data?.error ?? "Envoi impossible");
+  if (res.ok) {
+    noteCodeSent("contact-change", data);
+    toast.success("Code envoyé sur tes coordonnées actuelles");
+  } else toast.error(data?.error ?? "Envoi impossible");
 }
 
 export function ContactProofField({
@@ -58,6 +62,7 @@ export function ContactProofField({
         className={className}
         autoFocus
       />
+      {password ? null : <CodeCountdown codeKey="contact-change" />}
       {password ? null : (
         <button
           type="button"

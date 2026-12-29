@@ -9,7 +9,7 @@ export const instant = false;
 
 export const metadata: Metadata = {
   ...studioMetadata,
-  title: "ShipShop Studio",
+  title: "Kwetu Shop Studio",
 };
 
 export const viewport: Viewport = studioViewport;

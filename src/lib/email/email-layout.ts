@@ -1,11 +1,13 @@
 import { getEmailLogoSrc } from "./email-logo";
 
+import { getAppName } from "@/lib/app-name";
+import { currentBrand } from "@/lib/brand";
 import { escapeHtml } from "@/lib/html-escape";
 
 export { escapeHtml };
 
 /**
- * Couleurs ShipShop (mêmes valeurs que l'app : BRAND dans src/theme.ts).
+ * Couleurs Kwetu Shop (mêmes valeurs que l'app : BRAND dans src/theme.ts).
  * Les e-mails n'ont pas de variables CSS : tout est écrit en clair, en ligne.
  */
 export const EMAIL_COLORS = {
@@ -41,18 +43,14 @@ const MONO = "'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace";
 export type EmailTone = "brand" | "success" | "warning" | "danger";
 
 const TONE: Record<EmailTone, { tint: string; line: string; fg: string; badge: string }> = {
-  brand: { tint: C.orangeTint, line: C.orangeLine, fg: "#B34700", badge: "ShipShop" },
+  brand: { tint: C.orangeTint, line: C.orangeLine, fg: "#B34700", badge: "Kwetu Shop" },
   success: { tint: C.greenTint, line: C.greenLine, fg: C.greenDeep, badge: "✓ Confirmé" },
   warning: { tint: C.amberTint, line: C.amberLine, fg: C.amber, badge: "⚠ Sécurité" },
   danger: { tint: C.redTint, line: C.redLine, fg: C.red, badge: "⚠ Urgent" },
 };
 
 export function appDisplayName() {
-  return (
-    process.env.APP_NAME?.trim() ||
-    process.env.NEXT_PUBLIC_APP_NAME?.trim() ||
-    "ShipShop"
-  );
+  return getAppName();
 }
 
 export function publicAppUrl() {
@@ -64,8 +62,7 @@ export function publicAppUrl() {
 }
 
 export function getEmailContactInfo() {
-  const name =
-    process.env.CONTACT_NAME?.trim() || appDisplayName();
+  const name = currentBrand(process.env.CONTACT_NAME?.trim() || appDisplayName());
   const email =
     process.env.CONTACT_EMAIL?.trim() ||
     process.env.SMTP_USER?.trim() ||
@@ -143,7 +140,7 @@ type EmailLayoutInput = {
   preheader?: string;
 };
 
-/** Mot « ShipShop » : « Ship » en blanc, « Shop » en vert (comme le site). */
+/** Mot « Kwetu Shop » : « Kwetu » en blanc, « Shop » en vert (comme le site). */
 function wordmark(appName: string) {
   const at = appName.toLowerCase().lastIndexOf("shop");
   if (at <= 0) {
@@ -254,9 +251,9 @@ export function emailLayoutHtml(input: EmailLayoutInput): string {
 </html>`;
 }
 
-/** Première ligne « ShipShop — … » : déjà dans le titre et l'en-tête. */
+/** Première ligne « Kwetu Shop — … » : déjà dans le titre et l'en-tête. */
 function isBrandLine(line: string) {
-  return /^\s*ship\s*shop\s*[—–-]/i.test(line);
+  return /^\s*(?:kwetu|ship)\s*shop\s*[—–-]/i.test(line);
 }
 
 /** Durée de validité d'un code lue dans le texte (« expire dans 10 minutes »). */
@@ -267,7 +264,7 @@ function minutesIn(text: string) {
 
 /**
  * Enveloppe un texte simple (même texte que SMS / WhatsApp) dans la mise en
- * page ShipShop. `code` : affiché en grand, et retiré des lignes de texte.
+ * page Kwetu Shop. `code` : affiché en grand, et retiré des lignes de texte.
  */
 export function wrapTextEmail(input: {
   title: string;
@@ -298,6 +295,6 @@ export function wrapTextEmail(input: {
     bodyHtml,
     cta: input.cta,
     tone: input.tone,
-    preheader: input.preheader ?? (code ? `Ton code ShipShop : ${code}` : first),
+    preheader: input.preheader ?? (code ? `Ton code Kwetu Shop : ${code}` : first),
   });
 }

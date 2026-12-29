@@ -153,7 +153,7 @@ export function QrScanCamera({
           </p>
           <p className="text-sm leading-5 text-muted-foreground">
             {state === "denied"
-              ? "Autorise la caméra pour ShipShop dans les réglages du navigateur, puis réessaie. Tu peux aussi saisir le code."
+              ? "Autorise la caméra pour Kwetu Shop dans les réglages du navigateur, puis réessaie. Tu peux aussi saisir le code."
               : "Ouvre cette page sur un téléphone, ou saisis le code écrit sous le QR."}
           </p>
           <ShipButton

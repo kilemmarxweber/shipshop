@@ -93,17 +93,13 @@ export function useTopBar() {
 }
 
 function BrandLabel({ name }: { name: string }) {
-  const compact = name.replace(/\s+/g, "") || "ShipShop";
-  const shopAt = compact.toLowerCase().lastIndexOf("shop");
-  const prefix = shopAt > 0 ? compact.slice(0, shopAt) : compact;
-  const shop = shopAt >= 0 ? compact.slice(shopAt) : "";
+  const shopAt = name.toLowerCase().lastIndexOf("shop");
+  const prefix = shopAt > 0 ? name.slice(0, shopAt) : name;
+  const shop = shopAt > 0 ? name.slice(shopAt) : "";
   return (
     <>
-      <span className="text-trust md:hidden">shop</span>
-      <span className="hidden md:inline">
-        {prefix}
-        <span className="text-trust">{shop}</span>
-      </span>
+      {prefix}
+      <span className="text-trust">{shop}</span>
     </>
   );
 }
@@ -234,7 +230,7 @@ export function AppShell({
     >
       <div className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-transparent">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/shipshop-fox.png" alt="" className="size-8 object-contain" />
+        <img src="/kwetu-shop-logo.png" alt="" className="size-8 object-contain" />
       </div>
       {iconOnly ? null : (
         <span className="font-heading truncate text-lg font-bold tracking-tight whitespace-nowrap">

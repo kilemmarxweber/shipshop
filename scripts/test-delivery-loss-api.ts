@@ -243,7 +243,7 @@ async function main() {
     assert.equal(next.shippingCents, 500);
     assert.equal(next.courierId, courierA!.id);
     assert.equal(await wallet(first.owner.id), 1000 - (await feeOf(run1.id, "SALE")));
-    assert.ok((await feeOf(run1.id, "SALE")) > 0, "commission ShipShop absente");
+    assert.ok((await feeOf(run1.id, "SALE")) > 0, "commission Kwetu Shop absente");
     assert.equal(await feeOf(run1.id, "SHIPPING"), 0);
     assert.equal(await balance(companyA.id), 1000, "frais de livraison versés deux fois");
     assert.equal(await wallet(buyer.id), 0);
@@ -321,7 +321,7 @@ async function main() {
     assert.equal(claim.status, "REFUNDED");
     assert.equal(await wallet(buyer.id), buyerBefore + 1500);
     const runShare = await feeOf(run.id, "SHIPPING");
-    assert.ok(runShare > 0, "part ShipShop sur la course absente");
+    assert.ok(runShare > 0, "part Kwetu Shop sur la course absente");
     assert.equal(await balance(companyA.id), before - 1000 - runShare);
     assert.equal(await wallet(first.owner.id), sellerBefore + 1000 - (await feeOf(run.id, "SALE")));
     await runLossJob(later());
@@ -344,7 +344,7 @@ async function main() {
     assert.deepEqual([can(ready.id), can(moving.id), can(failedRun.id)], [true, false, false]);
   });
 
-  await step("facture réglée hors application : confirmée par ShipShop seulement", async () => {
+  await step("facture réglée hors application : confirmée par Kwetu Shop seulement", async () => {
     await prisma.courierCompanyEntry.create({
       data: { companyId: companyA.id, kind: "WITHDRAWAL", amountCents: -(await balance(companyA.id)), currency: "USD" },
     });
@@ -369,7 +369,7 @@ async function main() {
     assert.equal(await told(buyer.id, "BUYER_LOSS_REFUNDED", gone.title), 1, "client prévenu deux fois");
   });
 
-  await step("facture impayée après le délai : ShipShop paie et suspend ; retour avec 50 % d'amende", async () => {
+  await step("facture impayée après le délai : Kwetu Shop paie et suspend ; retour avec 50 % d'amende", async () => {
     const gone = await mkProduct(first.shop.id, `${tag} dernier`, 1000, 0);
     const run = await newRun(gone.id);
     assert.equal((await declare(run.id)).status, 200);

@@ -3,6 +3,7 @@
  * pas lié au matériel) : il sert à avertir et à révoquer, pas à remplacer le PIN.
  */
 import { createHash } from "node:crypto";
+import { currentBrand } from "@/lib/brand";
 import { prisma } from "@/lib/prisma";
 import { walletSecurityNotice } from "@/lib/security/wallet-pin/notices";
 
@@ -37,7 +38,7 @@ export async function isRevoked(userId: string, deviceHash: string | null) {
   return Boolean(row?.revokedAt);
 }
 
-const APP_LABEL = "Application ShipShop";
+const APP_LABEL = "Application Kwetu Shop";
 
 /** Nom que le téléphone se donne, envoyé par l'application (encodé). */
 function phoneName(req: Request) {
@@ -78,7 +79,7 @@ export function deviceLabel(req: Request) {
 
 /** Un nom précis remplace l'ancien ; le nom général ne l'efface pas. */
 export const betterLabel = (next: string, stored: string | null) =>
-  next === APP_LABEL && stored ? stored : next;
+  next === APP_LABEL && stored ? currentBrand(stored) : next;
 
 /** Après une opération réussie : ce que cet appareil a fait en dernier. */
 export async function noteDeviceAction(userId: string, deviceHash: string | null, action: string) {

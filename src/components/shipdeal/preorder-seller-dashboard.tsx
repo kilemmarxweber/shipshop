@@ -187,11 +187,11 @@ const UNAVAILABLE_FROM = ["SUPPLY_PENDING", "SUPPLYING", "PARTIALLY_RECEIVED"];
 
 const BLOCK_MESSAGE: Record<string, string> = {
   FEATURE_OFF:
-    "La précommande n’est pas encore ouverte sur ShipShop. Les précommandes déjà payées restent gérables ici.",
+    "La précommande n’est pas encore ouverte sur Kwetu Shop. Les précommandes déjà payées restent gérables ici.",
   SHOP_NOT_VERIFIED:
     "Boutique non vérifiée : la précommande est réservée aux vendeurs dont l’identité a été contrôlée.",
   PILOT_OFF:
-    "Précommande non activée pour cette boutique (programme pilote). L’équipe ShipShop l’active sur demande.",
+    "Précommande non activée pour cette boutique (programme pilote). L’équipe Kwetu Shop l’active sur demande.",
 };
 
 type View = "deals" | "needs" | "supplies";

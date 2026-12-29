@@ -51,7 +51,7 @@ export async function proposeCouriers(input: {
   limit?: number;
   /** Tarif d'une société facturé : seuls ses livreurs. */
   companyId?: string | null;
-  /** Sociétés parmi lesquelles ShipShop choisit (celles qui ont un tarif). */
+  /** Sociétés parmi lesquelles Kwetu Shop choisit (celles qui ont un tarif). */
   companyIds?: string[];
   /** Tarif de la boutique facturé : seuls ses livreurs. */
   shopOnly?: boolean;

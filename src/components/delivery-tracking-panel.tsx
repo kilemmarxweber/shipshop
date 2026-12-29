@@ -137,7 +137,7 @@ export function DeliveryTrackingPanel({
 
   async function share() {
     if (!view) return;
-    const text = `Ma commande ShipShop #${view.order.ref} chez ${view.shop.name} : ${view.stageLabel}.`;
+    const text = `Ma commande Kwetu Shop #${view.order.ref} chez ${view.shop.name} : ${view.stageLabel}.`;
     try {
       if (navigator.share) {
         await navigator.share({ text });

@@ -53,7 +53,7 @@ function dateWhere({ state, from, to }: DeliveryParams): Prisma.OrderWhereInput 
 
 type Dated = Parameters<typeof orderRateDate>[0];
 
-/** Part ShipShop sur la livraison, au taux en vigueur le jour de la commande. */
+/** Part Kwetu Shop sur la livraison, au taux en vigueur le jour de la commande. */
 export async function shippingFeeRate() {
   const rates = await loadFeeRates().catch(() => null);
   return (order: Dated) => rates?.(orderRateDate(order)).shippingFeeBps ?? SHIPPING_FEE_BPS_DEFAULT;

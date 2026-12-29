@@ -4,7 +4,7 @@ import { fetchJson } from "@/lib/fetch-json";
 import { authClient } from "@/lib/auth-client";
 import { useEffect, useState } from "react";
 
-/** `platform` : équipe ShipShop ; `partner` : gère une société de livraison. */
+/** `platform` : équipe Kwetu Shop ; `partner` : gère une société de livraison. */
 export type PartnerRole = "platform" | "partner" | "none";
 
 let memory: { userId: string; role: PartnerRole } | null = null;

@@ -62,7 +62,7 @@ export function CinetPayReturnView({ appName }: { appName: string }) {
   const title = loading
     ? "Vérification du paiement"
     : noSession
-      ? "Retournez dans ShipShop"
+      ? "Retournez dans Kwetu Shop"
       : posted
       ? "Paiement confirmé"
       : failed
@@ -74,7 +74,7 @@ export function CinetPayReturnView({ appName }: { appName: string }) {
   return (
     <main className="mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center px-6 py-16 text-center">
       <img
-        src="/shipshop-fox.png"
+        src="/kwetu-shop-logo.png"
         alt={appName}
         className="h-16 w-16 object-contain"
       />
@@ -88,7 +88,7 @@ export function CinetPayReturnView({ appName }: { appName: string }) {
           : noSession
             ? "Fermez cette page pour revenir à l'application. Le résultat du paiement s'affiche dans votre portefeuille."
             : posted
-            ? "CinetPay a accepté la transaction. Le montant est sur le portefeuille ShipShop."
+            ? "CinetPay a accepté la transaction. Le montant est sur le portefeuille Kwetu Shop."
             : failed
               ? "CinetPay a refusé la transaction. Aucun montant n'a été crédité."
               : data?.error

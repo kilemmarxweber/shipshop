@@ -88,7 +88,7 @@ export async function POST(req: Request) {
       if (!isOwner) {
         return NextResponse.json(
           {
-            error: "L'activation des précommandes se fait par l'équipe ShipShop",
+            error: "L'activation des précommandes se fait par l'équipe Kwetu Shop",
             code: "PLATFORM_ONLY",
           },
           { status: 403 },

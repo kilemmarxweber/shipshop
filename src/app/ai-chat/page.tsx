@@ -63,11 +63,11 @@ type ChatReply = {
 
 /** Mêmes questions que l'app. */
 const QUICK_TOPICS = [
-  "C’est quoi ShipShop ?",
+  "C’est quoi Kwetu Shop ?",
   "Comment acheter ?",
   "Quels moyens de paiement ?",
   "Comment se passe la livraison ?",
-  "Comment vendre sur ShipShop ?",
+  "Comment vendre sur Kwetu Shop ?",
   "Comment fonctionne Je cherche ?",
 ];
 
@@ -264,7 +264,7 @@ function AiChat() {
         {/* eslint-disable-next-line @next/next/no-img-element -- petite image locale */}
         <img src="/ai/robot.webp" alt="" className="size-10 shrink-0 rounded-full bg-card object-contain p-0.5" />
         <div className="min-w-0 flex-1">
-          <h1 className="font-heading text-base leading-tight font-extrabold">Assistant ShipShop</h1>
+          <h1 className="font-heading text-base leading-tight font-extrabold">Assistant Kwetu Shop</h1>
           <p className={cn("text-xs font-semibold", busy ? "text-primary" : "text-emerald-500")}>
             {busy ? "écrit…" : "En ligne · réponse immédiate"}
           </p>
@@ -286,10 +286,10 @@ function AiChat() {
         {empty ? (
           <div className="flex flex-col items-center px-1 pb-3 text-center">
             {/* eslint-disable-next-line @next/next/no-img-element -- petite image locale */}
-            <img src="/ai/robot.webp" alt="Assistant ShipShop" className="h-36 w-auto object-contain" />
+            <img src="/ai/robot.webp" alt="Assistant Kwetu Shop" className="h-36 w-auto object-contain" />
             <p className="font-heading text-2xl font-extrabold">Bonjour !</p>
             <p className="text-sm">Je suis votre assistant</p>
-            <p className="text-sm font-extrabold">ShipShop 🤖</p>
+            <p className="text-sm font-extrabold">Kwetu Shop 🤖</p>
             <p className="mt-1 text-xs text-muted-foreground">
               Posez-moi une question, trouvez un produit
               <br />

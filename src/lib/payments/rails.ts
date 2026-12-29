@@ -1,5 +1,5 @@
 /**
- * Rails argent ShipShop
+ * Rails argent Kwetu Shop
  *
  * - Achat / panier : solde interne uniquement (provider INTERNAL).
  *   CinetPay n'est jamais appelé.

@@ -261,7 +261,7 @@ export default function ShipDealPayPage() {
         </div>
         <div>
           <p className="text-xs uppercase tracking-wide text-zinc-500">
-            ShipShop
+            Kwetu Shop
           </p>
           <h1 className="text-xl font-semibold text-zinc-900">
             {preorder ? "ShipDeal privé · Précommande" : "ShipDeal privé"}

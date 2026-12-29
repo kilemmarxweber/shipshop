@@ -123,7 +123,7 @@ export async function GET(
       contactEmail: shopEmail,
       ...rest
     } = shop;
-    // « Vérifiée » = identité du vendeur contrôlée (KYC approuvé par ShipShop).
+    // « Vérifiée » = identité du vendeur contrôlée (KYC approuvé par Kwetu Shop).
     const verified = ownerRow?.sellerKyc?.status === "APPROVED";
     const owner = ownerRow
       ? { id: ownerRow.id, name: ownerRow.name, phone: reachablePhone(ownerRow.phone), image: ownerRow.image }

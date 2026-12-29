@@ -125,7 +125,7 @@ export async function POST() {
               subject: "Ta demande de suppression de compte",
               text:
                 `Bonjour ${name},\n\n` +
-                "Nous avons reçu ta demande de suppression de compte ShipShop. " +
+                "Nous avons reçu ta demande de suppression de compte Kwetu Shop. " +
                 "Tu recevras un e-mail quand ce sera fait.\n\n" +
                 "Tu as changé d’avis, ou la demande ne vient pas de toi ? " +
                 "Ouvre l’app, puis Paramètres → Compte → Supprimer mon compte " +

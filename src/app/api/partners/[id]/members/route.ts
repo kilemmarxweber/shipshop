@@ -5,7 +5,7 @@ import { addMemberSchema, addPartnerMember, isPartnerOwner } from "@/lib/people/
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** POST { phone, role } — donne l'accès à l'espace partenaire (owner du partenaire ou équipe ShipShop). */
+/** POST { phone, role } — donne l'accès à l'espace partenaire (owner du partenaire ou équipe Kwetu Shop). */
 export function POST(req: Request, ctx: Ctx) {
   return peopleRoute("write", async (userId) => {
     const { id } = await ctx.params;

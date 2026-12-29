@@ -14,7 +14,7 @@ export async function GET() {
   const { isOwner } = await assertChipShopOwner(session.user.id);
   if (!isOwner) {
     return NextResponse.json(
-      { error: "Réservé à l'owner ou à un admin ShipShop" },
+      { error: "Réservé à l'owner ou à un admin Kwetu Shop" },
       { status: 403 },
     );
   }

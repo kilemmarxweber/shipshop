@@ -63,7 +63,7 @@ export default function PinResetCancelPage() {
         </h1>
         <p aria-live="polite" className="text-sm text-muted-foreground">
           {view.kind === "pending"
-            ? `${view.at ? `Un nouveau code PIN sera actif le ${activeAt(view.at)}.` : "Un nouveau code PIN attend la validation de l’équipe ShipShop."} Si tu n’as rien demandé, annule : ton code actuel reste valable.`
+            ? `${view.at ? `Un nouveau code PIN sera actif le ${activeAt(view.at)}.` : "Un nouveau code PIN attend la validation de l’équipe Kwetu Shop."} Si tu n’as rien demandé, annule : ton code actuel reste valable.`
             : view.kind === "kept"
               ? "Ton code PIN actuel reste valable. Si tu n’avais rien demandé, change aussi ton mot de passe."
               : view.kind === "expired"

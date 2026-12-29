@@ -10,6 +10,7 @@ import {
   sendProofCode,
   type ProofMethod,
 } from "@/components/profile/contact-proof-field";
+import { clearCode } from "@/lib/code-expiry";
 import { EmailClaimSheet } from "@/components/profile/email-claim-sheet";
 import { ProfileAvatar } from "@/components/profile/settings-ui";
 import { Input } from "@/components/ui/input";
@@ -142,7 +143,7 @@ export function EditProfileForm({
       return;
     }
     if (birthChanged && birthTooYoung) {
-      toast.error(`Il faut au moins ${sellerMin} ans pour vendre sur ShipShop.`);
+      toast.error(`Il faut au moins ${sellerMin} ans pour vendre sur Kwetu Shop.`);
       return;
     }
     setSaving(true);
@@ -190,6 +191,7 @@ export function EditProfileForm({
       .catch(() => undefined);
     await onSaved().catch(() => undefined);
     setSaving(false);
+    clearCode("contact-change");
     toast.success(data.review ?? "Profil mis à jour");
     leave();
   }
@@ -284,7 +286,7 @@ export function EditProfileForm({
       ) : null}
       {summary.contactReview ? (
         <p className="text-[13px] leading-[18px] text-muted-foreground">
-          En attente de validation par ShipShop :{" "}
+          En attente de validation par Kwetu Shop :{" "}
           {[
             summary.contactReview.email,
             summary.contactReview.phone === null ? "numéro retiré" : summary.contactReview.phone,

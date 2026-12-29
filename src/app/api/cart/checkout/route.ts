@@ -149,7 +149,7 @@ function asPayload(value: unknown): CheckoutPayload | null {
   return row;
 }
 
-/** Achats : solde ShipShop uniquement. CinetPay = dépôt / retrait. */
+/** Achats : solde Kwetu Shop uniquement. CinetPay = dépôt / retrait. */
 async function handlePOST(req: Request) {
   const session = await getSession();
   if (!session) {

@@ -1,6 +1,13 @@
 import { strict as assert } from "node:assert";
 import { findOperation } from "@/lib/security/wallet-pin/operations";
-import { attemptsLeft, lockFor, requestFingerprint, weakPinReason } from "@/lib/security/wallet-pin/rules";
+import {
+  attemptsLeft,
+  BLOCKED_UNTIL,
+  isBlocked,
+  lockFor,
+  requestFingerprint,
+  weakPinReason,
+} from "@/lib/security/wallet-pin/rules";
 import { scrubValue } from "@/lib/monitoring/sentry-scrub";
 
 // PIN trop simples.
@@ -49,5 +56,9 @@ assert.deepEqual(scrubValue({ pin: "2580", currentPin: "1357", "x-wallet-pin": "
   "x-wallet-pin": "[Filtered]",
   shippingCents: 5,
 });
+
+// Un compte bloqué par l'admin ne se libère jamais seul.
+assert.equal(isBlocked(BLOCKED_UNTIL), true);
+assert.equal(isBlocked(new Date(Date.now() + 168 * 3_600_000)), false);
 
 console.log("wallet-pin rules OK");

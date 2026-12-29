@@ -350,7 +350,7 @@ export default function WantedDetailPage() {
     }
     if (rail === "OFF_PLATFORM" && !waiver) {
       toast.error(
-        "Sans paiement ShipShop, pas de preuve ni de remboursement. Cochez l’avertissement.",
+        "Sans paiement Kwetu Shop, pas de preuve ni de remboursement. Cochez l’avertissement.",
       );
       return;
     }
@@ -400,7 +400,7 @@ export default function WantedDetailPage() {
     setAccepting(null);
     notifyWantedUpdated(id);
     if (data?.paymentRail === "OFF_PLATFORM") {
-      toast.success("Offre acceptée hors ShipShop — pas de remboursement");
+      toast.success("Offre acceptée hors Kwetu Shop — pas de remboursement");
       void load();
       return;
     }
@@ -696,14 +696,14 @@ export default function WantedDetailPage() {
             </p>
           ) : null}
           <p className="text-xs text-muted-foreground">
-            Paiement ShipShop = traces, QR et argent bloqué jusqu’à la remise, comme en boutique.
-            Sans paiement ShipShop, pas de preuve ni de remboursement.
+            Paiement Kwetu Shop = traces, QR et argent bloqué jusqu’à la remise, comme en boutique.
+            Sans paiement Kwetu Shop, pas de preuve ni de remboursement.
           </p>
           <div className="flex flex-wrap gap-2">
             {(
               [
                 ["PICKUP", "Je vais le chercher"],
-                ["DELIVERY", "Livreur ShipShop"],
+                ["DELIVERY", "Livreur Kwetu Shop"],
                 ["SELLER_DROP", "Le vendeur apporte"],
               ] as const
             ).map(([value, label]) => (
@@ -723,14 +723,14 @@ export default function WantedDetailPage() {
               variant={rail === "SHIPSHOP" ? "default" : "outline"}
               onClick={() => setRail("SHIPSHOP")}
             >
-              Payer sur ShipShop
+              Payer sur Kwetu Shop
             </Button>
             <Button
               size="sm"
               variant={rail === "OFF_PLATFORM" ? "default" : "outline"}
               onClick={() => setRail("OFF_PLATFORM")}
             >
-              Hors ShipShop
+              Hors Kwetu Shop
             </Button>
           </div>
           {rail === "SHIPSHOP" ? (
@@ -747,7 +747,7 @@ export default function WantedDetailPage() {
                 checked={waiver}
                 onChange={(e) => setWaiver(e.target.checked)}
               />
-              Je comprends : pas de trace ShipShop = pas de remboursement.
+              Je comprends : pas de trace Kwetu Shop = pas de remboursement.
             </label>
           )}
           {intent === "DELIVERY" ? (

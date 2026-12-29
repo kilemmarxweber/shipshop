@@ -10,7 +10,7 @@ export function SettlementLines({ settlement }: { settlement: Settlement }) {
     <dl className="rounded-xl border border-border bg-background/50 px-3 py-2 text-[11px] leading-5">
       <Row label="Brut" value={money(settlement.grossCents)} />
       <Row
-        label={`Commission ShipShop ${ratePct(settlement.feeBps)}`}
+        label={`Commission Kwetu Shop ${ratePct(settlement.feeBps)}`}
         value={`− ${money(settlement.commissionCents)}`}
       />
       {settlement.creatorCents > 0 ? (

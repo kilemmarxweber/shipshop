@@ -538,6 +538,120 @@ async function main() {
     assert.equal((await confirmed(alice, PIN, ticketPath, ticketBody)).status, 200);
   });
 
+  const REVIEW = "/api/admin/security/contact-changes";
+  const boss = await signUp("Admin Revue");
+  const { org } = await assertChipShopOwner(boss.id);
+  await prisma.member.create({
+    data: { id: randomUUID(), userId: boss.id, organizationId: org.id, role: "admin", createdAt: new Date() },
+  });
+  const review = async (userId: string) =>
+    (await call(boss, "GET", REVIEW)).data.items.find((item: { userId: string }) => item.userId === userId);
+  const decide = (action: string, userId: string, reason = "appel à l'ancien numéro") =>
+    call(boss, "POST", REVIEW, { action, userId, reason });
+  const holdOf = async (userId: string) =>
+    (await prisma.financialPin.findUniqueOrThrow({ where: { userId } })).withdrawHoldUntil;
+  const move = (actor: Actor, suffix: string) =>
+    call(actor, "PATCH", "/api/profile", { phone: `+24383${stamp}${suffix}`, currentPassword: PASSWORD });
+  const hoursFromNow = (date: Date | null) => (date!.getTime() - Date.now()) / 3_600_000;
+
+  await check("admin : voit l'ancien et le nouveau numéro ; les autres sont refusés", async () => {
+    assert.equal((await call(alice, "GET", REVIEW)).status, 403);
+    assert.equal((await call(null, "GET", REVIEW)).status, 401);
+    assert.equal((await call(alice, "POST", REVIEW, { action: "release", userId: alice.id, reason: "moi" })).status, 403);
+    const item = await review(alice.id);
+    assert.equal(item.status, "held");
+    assert.equal(item.change.before.phone, alice.phone);
+    assert.equal(item.change.after.phone, `+24383${stamp}77`);
+    assert.equal(item.change.proof, "password");
+  });
+
+  await check("admin : autorise, le transfert repasse tout de suite", async () => {
+    assert.equal((await decide("release", alice.id, "x")).status, 400);
+    assert.equal((await decide("release", alice.id)).status, 200);
+    assert.equal((await confirmed(alice, PIN, TRANSFER, transferBody)).status, 200);
+    const item = await review(alice.id);
+    assert.equal(item.status, "released_by_admin");
+    assert.equal(item.decision.actorName, "Admin Revue");
+    assert.equal((await decide("release", alice.id)).data.code, "NO_HOLD");
+  });
+
+  await check("admin : bloque ; un nouveau changement ne raccourcit pas ; puis autorise", async () => {
+    assert.equal((await decide("block", alice.id)).status, 200);
+    assert.equal((await move(alice, "78")).status, 200);
+    assert.ok((await holdOf(alice.id))!.getUTCFullYear() >= 9998);
+    const refused = await challenge(alice, TRANSFER, transferBody);
+    assert.equal(refused.data.code, "WITHDRAWAL_HOLD");
+    assert.equal(refused.data.review, true);
+    const blocked = await review(alice.id);
+    assert.equal(blocked.status, "blocked");
+    // Posé avant le dernier changement, le blocage garde son auteur.
+    assert.equal(blocked.decision.actorName, "Admin Revue");
+    assert.equal((await decide("release", alice.id)).status, 200);
+    assert.equal(await holdOf(alice.id), null);
+  });
+
+  await check("délai réglé par l'admin ; libération seule une fois passé", async () => {
+    for (const hours of [0, 169, 1.5]) {
+      assert.equal((await call(boss, "POST", REVIEW, { action: "set_delay", hours })).status, 400, String(hours));
+    }
+    assert.equal((await call(alice, "POST", REVIEW, { action: "set_delay", hours: 1 })).status, 403);
+    assert.equal((await call(boss, "POST", REVIEW, { action: "set_delay", hours: 2 })).status, 200);
+    assert.equal((await call(boss, "GET", REVIEW)).data.holdHours, 2);
+    assert.equal((await move(alice, "79")).status, 200);
+    const hours = hoursFromNow(await holdOf(alice.id));
+    assert.ok(hours > 1.9 && hours <= 2, String(hours));
+    // Le temps passe.
+    await prisma.financialPin.update({ where: { userId: alice.id }, data: { withdrawHoldUntil: new Date(Date.now() - 1_000) } });
+    assert.equal((await confirmed(alice, PIN, TRANSFER, transferBody)).status, 200);
+    assert.equal((await review(alice.id)).status, "released");
+    await call(boss, "POST", REVIEW, { action: "set_delay", hours: 24 });
+  });
+
+  await check("code PIN créé après un changement : la suspension s'applique quand même", async () => {
+    const dan = await signUp("Dan Pin");
+    assert.equal((await move(dan, "81")).status, 200);
+    assert.equal((await review(dan.id)).status, "no_pin");
+    assert.equal((await decide("block", dan.id)).data.code, "PIN_NOT_SET");
+    const made = await call(dan, "POST", "/api/wallet/pin", { pin: "2580", confirmPin: "2580", currentPassword: PASSWORD });
+    assert.ok(made.status < 300, JSON.stringify(made.data));
+    assert.ok(hoursFromNow(await holdOf(dan.id)) > 23);
+    assert.equal((await review(dan.id)).status, "held");
+  });
+
+  await check("admin : ne décide pas pour son propre compte", async () => {
+    assert.equal((await decide("release", boss.id)).data.code, "OWN_ACCOUNT");
+    assert.equal((await decide("block", boss.id)).data.code, "OWN_ACCOUNT");
+  });
+
+  await check("code envoyé : sa validité est annoncée, et il est refusé une fois expiré", async () => {
+    const eve = await signUp("Eve Code");
+    const place = async (identifier: string, expiresInMs: number) => {
+      await prisma.verification.deleteMany({ where: { identifier } });
+      await prisma.verification.create({
+        data: { identifier, value: hashOtp("246810"), expiresAt: new Date(Date.now() + expiresInMs) },
+      });
+    };
+    const asked = await call(null, "POST", "/api/auth/password-reset/request", { identifier: eve.phone });
+    assert.equal(asked.data.expiresInMinutes, 15);
+    const confirmReset = () =>
+      call(null, "POST", "/api/auth/password-reset/confirm", {
+        identifier: eve.phone, code: "246810", password: PASSWORD, confirmPassword: PASSWORD,
+      });
+    await place(`pwd-reset:${eve.id}`, -1_000);
+    assert.equal((await confirmReset()).data.code, "OTP_EXPIRED");
+    await place(`pwd-reset:${eve.id}`, 60_000);
+    assert.equal((await confirmReset()).status, 200);
+
+    const back = await signInAgain(eve);
+    const made = await call(back, "POST", "/api/wallet/pin", { pin: PIN, confirmPin: PIN, currentPassword: PASSWORD });
+    assert.ok(made.status < 300, JSON.stringify(made.data));
+    const proofs = { currentPassword: PASSWORD, securityCode: "246810" };
+    await place(`pin-proof:${eve.id}`, -1_000);
+    assert.equal((await reset(back, "1357", proofs)).data.code, "OWNER_PROOF_INVALID");
+    await place(`pin-proof:${eve.id}`, 60_000);
+    assert.equal((await reset(back, "1357", proofs)).status, 200);
+  });
+
   await check("historique : changements tracés, sans aucun PIN", async () => {
     const events = await prisma.securityEvent.findMany({ where: { userId: alice.id } });
     const text = JSON.stringify(events);

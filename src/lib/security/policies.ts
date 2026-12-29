@@ -1,5 +1,5 @@
 /**
- * Quotas anti-scraping adaptés au contexte ShipShop :
+ * Quotas anti-scraping adaptés au contexte Kwetu Shop :
  * - feed mobile scroll rapide → catalogues auth plus permissifs
  * - recherche / énumération → plus strict
  * - portefeuille / commandes → strict (auth obligatoire côté route)

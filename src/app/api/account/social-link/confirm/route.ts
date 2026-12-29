@@ -83,7 +83,7 @@ async function registerFailure(value: string, expiresAt: Date) {
 /**
  * Relie Google/Facebook au compte existant une fois la preuve donnée, puis
  * ouvre une session dessus. Preuves acceptées :
- * - quick : adresse vérifiée par Google ET par le compte ShipShop ;
+ * - quick : adresse vérifiée par Google ET par le compte Kwetu Shop ;
  * - code : code reçu sur l'e-mail du compte ;
  * - password : mot de passe du compte.
  */
@@ -171,7 +171,7 @@ export async function POST(req: Request) {
     return fail(
       409,
       "PROVIDER_ALREADY_LINKED",
-      `Ce compte ${label} est déjà relié à un autre compte ShipShop.`,
+      `Ce compte ${label} est déjà relié à un autre compte Kwetu Shop.`,
     );
   }
 

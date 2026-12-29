@@ -1,5 +1,5 @@
 /**
- * Niveau de confiance d'une boutique (port de `shopTrust`, ShipShop mobile).
+ * Niveau de confiance d'une boutique (port de `shopTrust`, Kwetu Shop mobile).
  * - Non vérifiée (KYC vendeur non approuvé) : pas d'étoiles.
  * - Vérifiée : 3 étoiles.
  * - Vérifiée + beaucoup de ventes + beaucoup de réductions : 5 étoiles.

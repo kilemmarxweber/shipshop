@@ -49,7 +49,7 @@ const EXPIRY_CHOICES = [
 const RULES: Record<Mode, string[]> = {
   IN_STOCK: [
     "Le prix négocié ne dépasse jamais le prix public.",
-    "Offre personnelle : seul ce client peut la payer, dans ShipShop.",
+    "Offre personnelle : seul ce client peut la payer, dans Kwetu Shop.",
     "Payée, elle devient une commande normale : argent bloqué jusqu’à la remise, QR de remise, commission.",
   ],
   PREORDER: [

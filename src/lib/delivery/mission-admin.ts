@@ -1,5 +1,5 @@
 /**
- * Affectation manuelle des missions : équipe ShipShop (tout), ou société de
+ * Affectation manuelle des missions : équipe Kwetu Shop (tout), ou société de
  * livraison (ses missions, entre ses livreurs).
  */
 import { collectAsOrders, MISSION_STATUS_LABEL, missionReference, missionStatus, splitMission, mergeMissions, type MissionStop } from "@/lib/delivery/mission";
@@ -128,7 +128,7 @@ export async function listMissions(input: { companyId?: string }) {
     couriers: couriers.map((courier) => ({
       id: courier.id,
       name: courier.name,
-      team: courier.company?.legalName ?? courier.shop?.name ?? "ShipShop",
+      team: courier.company?.legalName ?? courier.shop?.name ?? "Kwetu Shop",
       /** Courses en cours. */
       busy: busy.get(courier.id) ?? 0,
     })),
@@ -165,7 +165,7 @@ export async function runMissionAction(missionId: string, input: MissionAction, 
     return { missionId: split.missionId };
   }
   // Regrouper ou annuler change ce que le client a payé : équipe seulement.
-  if (companyId) throw new DeliveryError("Réservé à l'équipe ShipShop", 403);
+  if (companyId) throw new DeliveryError("Réservé à l'équipe Kwetu Shop", 403);
   if (input.action === "merge") {
     try {
       const moved = await prisma.$transaction((tx) =>

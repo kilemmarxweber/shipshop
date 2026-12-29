@@ -7,7 +7,7 @@ import { getSession } from "@/lib/session";
 import { hasShipment, SHIPMENT_ORDER_ERROR } from "@/lib/shipments/plan";
 
 /**
- * Étape 2 — le client confirme la réception dans Chip Shop.
+ * Étape 2 — le client confirme la réception dans Kwetu Shop.
  * C’est seulement ici que le statut passe à DELIVERED / PICKED_UP.
  */
 export async function POST(

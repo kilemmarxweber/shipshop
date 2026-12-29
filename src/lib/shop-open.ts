@@ -9,7 +9,7 @@ export const SHOP_CLOSED_CODE = "SHOP_CLOSED";
 export function closedShopMessage(shop: { suspendedAt?: Date | null }) {
   return shop.suspendedAt
     ? "Cette boutique est suspendue : aucun article ne peut y être mis en vente tant qu’un remboursement est en attente."
-    : "Cette boutique est désactivée : aucun article ne peut y être mis en vente. Contacte ShipShop.";
+    : "Cette boutique est désactivée : aucun article ne peut y être mis en vente. Contacte Kwetu Shop.";
 }
 
 /**
@@ -28,5 +28,5 @@ export async function closedSellerMessage(userId: string) {
   if (!shop) return null;
   return shop.suspendedAt
     ? "Ta boutique est suspendue : règle le remboursement en attente avant d’en ouvrir une autre."
-    : "Ta boutique a été désactivée : tu ne peux pas en ouvrir une autre. Contacte ShipShop.";
+    : "Ta boutique a été désactivée : tu ne peux pas en ouvrir une autre. Contacte Kwetu Shop.";
 }

@@ -23,7 +23,7 @@ const shipshopTheme = buildLegacyTheme({
 
 export default defineConfig({
   name: "shipshop",
-  title: "ShipShop",
+  title: "Kwetu Shop",
   projectId,
   dataset,
   basePath: "/studio",

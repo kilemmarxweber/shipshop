@@ -10,7 +10,7 @@ import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { deviceHashFrom, isRevoked, noteDeviceAction, trustDevice } from "@/lib/security/wallet-pin/device";
 import { operationOf, type OperationKey } from "@/lib/security/wallet-pin/operations";
 import { blockedReason, findPin, verifyPin } from "@/lib/security/wallet-pin/pin";
-import { requestFingerprint, type Amount } from "@/lib/security/wallet-pin/rules";
+import { isBlocked, requestFingerprint, type Amount } from "@/lib/security/wallet-pin/rules";
 import {
   consumeChallenge,
   overLimit,
@@ -34,10 +34,12 @@ export function walletPinFailure(error: unknown) {
 
 export const holdError = (until: Date) =>
   new WalletPinError(
-    "Retraits suspendus 24 h après un changement de numéro ou d'e-mail",
+    isBlocked(until)
+      ? "Retraits suspendus : le support vérifie le changement de numéro ou d'e-mail"
+      : "Retraits suspendus après un changement de numéro ou d'e-mail",
     "WITHDRAWAL_HOLD",
     423,
-    { until: until.toISOString() },
+    { until: until.toISOString(), review: isBlocked(until) },
   );
 
 export const revokedError = () =>

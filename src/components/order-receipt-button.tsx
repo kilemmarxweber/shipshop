@@ -42,7 +42,7 @@ export function OrderReceiptButton({ order, className }: { order: Order; classNa
   async function onExport(kind: "pdf" | "png") {
     if (!html || exporting) return;
     setExporting(kind);
-    const file = `recu-shipshop-${data.ref}`;
+    const file = `recu-kwetu-shop-${data.ref}`;
     try {
       if (kind === "pdf") await exportHtmlAsPdf(html, file, title);
       else await exportHtmlAsImage(html, file, title);

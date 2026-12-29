@@ -184,7 +184,7 @@ async function main() {
     `   Net course : ${money(courierTxn?.amountCents ?? 0, currency)} (pot Courses ${money(getBucketCents(courierWallet ?? {}, "COURIER", currency), currency)})`,
   );
   console.log(`   COURIER_PAYOUT metadata:`, courierTxn?.metadata);
-  console.log("\n3) ShipShop (trésor)");
+  console.log("\n3) Kwetu Shop (trésor)");
   console.log(
     `   SALE     ${sale ? money(sale.amountCents, sale.currency) : "—"}  (${sale?.amountUsdCents ?? 0} cents USD)`,
   );

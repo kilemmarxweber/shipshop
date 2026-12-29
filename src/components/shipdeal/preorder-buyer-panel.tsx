@@ -354,7 +354,7 @@ export function PreorderBuyerPanel<T extends BuyerPreorderDeal>({
               : deal.refundDueAt
                 ? ` Remboursement en attente : la boutique doit d’abord rendre l’avance reçue${
                     deal.refundDueDeadline ? `, au plus tard le ${formatDay(deal.refundDueDeadline)}` : ""
-                  }. Vous serez remboursé en entier, automatiquement, sur votre portefeuille. Passé ce délai, la boutique est suspendue et le support ShipShop suit votre dossier.`
+                  }. Vous serez remboursé en entier, automatiquement, sur votre portefeuille. Passé ce délai, la boutique est suspendue et le support Kwetu Shop suit votre dossier.`
                 : " Le remboursement est en cours."}
         </p>
       ) : null}

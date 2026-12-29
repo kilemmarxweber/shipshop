@@ -109,7 +109,7 @@ async function main() {
     data: {
       conversationId: thread.id,
       senderId: old.id,
-      body: "❤️ Nouveau like Chip Shop",
+      body: "❤️ Nouveau like Kwetu Shop",
       kind: `product_like:${product.id}`,
     },
   });
@@ -146,7 +146,7 @@ async function main() {
     assert.equal(await badge(), 1);
   });
 
-  await step("lecture par l'équipe ShipShop : toujours non lu pour la boutique", async () => {
+  await step("lecture par l'équipe Kwetu Shop : toujours non lu pour la boutique", async () => {
     const { ensureSystemOrganization } = await import("../src/lib/system-org");
     const system = await ensureSystemOrganization();
     const team = await mkUser("team");

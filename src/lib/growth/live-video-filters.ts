@@ -220,7 +220,7 @@ export function resolveLiveVideoFilter(id: string | null | undefined) {
   if (!id || id === "natural" || id === "none" || id === "naturel") {
     return LIVE_VIDEO_FILTERS[0];
   }
-  // Compat IDs mobile ShipShop
+  // Compat IDs mobile Kwetu Shop
   const aliases: Record<string, string> = {
     doux: "soft",
     noir: "cinema",

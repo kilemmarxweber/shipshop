@@ -43,7 +43,7 @@ const patchSchema = z.object({
   idBackUrl: z.string().max(500).optional().nullable(),
 });
 
-/** Ce qu'un partenaire peut changer seul ; le reste revient à ShipShop. */
+/** Ce qu'un partenaire peut changer seul ; le reste revient à Kwetu Shop. */
 const PARTNER_FIELDS = new Set([
   "name",
   "phone",
@@ -81,7 +81,7 @@ export async function PATCH(
       const refused = Object.keys(body).filter((key) => !PARTNER_FIELDS.has(key));
       if (refused.length > 0) {
         return NextResponse.json(
-          { error: "Champ réservé à l'équipe ShipShop", fields: refused },
+          { error: "Champ réservé à l'équipe Kwetu Shop", fields: refused },
           { status: 403 },
         );
       }
@@ -186,11 +186,11 @@ export async function DELETE(
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status });
   }
-  // Supprimer la fiche reste réservé à l'équipe ShipShop ; un partenaire
+  // Supprimer la fiche reste réservé à l'équipe Kwetu Shop ; un partenaire
   // retire le livreur de sa flotte (le compte et l'historique restent).
   if (access.role !== "platform") {
     return NextResponse.json(
-      { error: "Suppression réservée à l'équipe ShipShop" },
+      { error: "Suppression réservée à l'équipe Kwetu Shop" },
       { status: 403 },
     );
   }

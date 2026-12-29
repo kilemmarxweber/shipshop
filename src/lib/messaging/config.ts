@@ -1,6 +1,7 @@
 import { BRAND, currentBrand } from "@/lib/brand";
 import { decryptSecret, encryptSecret, maskApiKey } from "@/lib/crypto";
 import {
+  currentSmsSender,
   DEFAULT_INFOBIP_BASE_URL,
   DEFAULT_INFOBIP_SENDER,
 } from "@/lib/messaging/infobip-sms";
@@ -32,7 +33,7 @@ export async function ensureMessagingSetup() {
     config: {
       ...config,
       brandPrefix: currentBrand(config.brandPrefix),
-      smsSender: currentBrand(config.smsSender),
+      smsSender: currentSmsSender(config.smsSender),
     },
   };
 }

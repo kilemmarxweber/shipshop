@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import type Mail from "nodemailer/lib/mailer";
+import { getAppName } from "@/lib/app-name";
 import { buildEmailLogoAttachment } from "./email-logo";
 
 let transporter: Mail | null = null;
@@ -13,13 +14,9 @@ export function isSmtpConfigured() {
 }
 
 export function getDefaultMailFrom() {
-  const appName =
-    process.env.APP_NAME?.trim() ||
-    process.env.NEXT_PUBLIC_APP_NAME?.trim() ||
-    "ShipShop";
   const smtpUser = process.env.SMTP_USER?.trim();
   if (!smtpUser) return undefined;
-  return `${appName} <${smtpUser}>`;
+  return `${getAppName()} <${smtpUser}>`;
 }
 
 function createTransporter() {

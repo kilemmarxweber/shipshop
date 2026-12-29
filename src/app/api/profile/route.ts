@@ -1,4 +1,3 @@
-import { holdWithdrawals } from "@/lib/security/wallet-pin/pin";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma, withDbRetry } from "@/lib/prisma";
@@ -14,7 +13,8 @@ import { getSession } from "@/lib/session";
 import { runInBackground } from "@/lib/background";
 import { closeReview, findReview, needsReview } from "@/lib/security/account-review";
 import { CONTACT_REVIEW_MESSAGE, sendContactToReview } from "@/lib/security/account-review-actions";
-import { noticeContactChange, refuseWithoutContactProof } from "@/lib/security/contact-proof";
+import { hasPassword, noticeContactChange, refuseWithoutContactProof } from "@/lib/security/contact-proof";
+import { recordContactChange, type ProofKind } from "@/lib/security/contact-review";
 import { changesContact, needsContactProof } from "@/lib/security/contact-rules";
 import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { CURRENT_TERMS_VERSION, needsTermsAcceptance } from "@/lib/terms";
@@ -235,9 +235,11 @@ export async function PATCH(req: Request) {
       const pending = await refusePendingPasswordChange(session.user.id);
       if (pending) return pending;
     }
+    let proof: ProofKind = "none";
     if (needsContactProof(before, next)) {
       const refused = await refuseWithoutContactProof(session.user.id, body);
       if (refused) return refused;
+      proof = (await hasPassword(session.user.id)) ? "password" : "code";
     }
     const emailChanged = changesContact(before, { email: body.email });
     /** PIN changé il y a moins de 48 h : un admin valide, le reste du profil s'enregistre. */
@@ -279,8 +281,8 @@ export async function PATCH(req: Request) {
     );
     if (contactChanged && !review) {
       await closeReview(session.user.id, "contact");
-      // Avec un PIN : sorties d'argent suspendues 24 h.
-      await holdWithdrawals(session.user.id);
+      // Avec un PIN : sorties d'argent suspendues, visibles par l'admin.
+      await recordContactChange({ userId: session.user.id, name: user.name, before, after: user, proof });
       runInBackground("avis coordonnées", () => noticeContactChange(before));
     }
     const needsEmail = isPlaceholderEmail(user.email);

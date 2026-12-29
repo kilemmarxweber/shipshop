@@ -99,7 +99,7 @@ function statusLine(partner: Detail) {
 /**
  * Fiche partenaire : A. informations, B. livreurs, C. activité, D. gestion.
  * Vue boutique (`shopId`) en lecture seule ; vue gestion pour l'équipe
- * ShipShop et les responsables du partenaire.
+ * Kwetu Shop et les responsables du partenaire.
  */
 export function PartnerDetail({
   partner,
@@ -213,7 +213,7 @@ export function PartnerDetail({
         <ManagePartner partner={partner} manage={manage} />
       ) : (
         <Muted>
-          Ce partenaire et ses livreurs sont gérés par l’équipe ShipShop et le partenaire lui-même.
+          Ce partenaire et ses livreurs sont gérés par l’équipe Kwetu Shop et le partenaire lui-même.
         </Muted>
       )}
     </>
@@ -322,7 +322,7 @@ function ManagePartner({ partner, manage }: { partner: Detail; manage: PartnerMa
   function askRemove(memberId: string, name: string) {
     setPending({
       title: "Retirer ce responsable ?",
-      message: `${name} n’aura plus accès à l’espace partenaire. Son compte ShipShop n’est pas supprimé.`,
+      message: `${name} n’aura plus accès à l’espace partenaire. Son compte Kwetu Shop n’est pas supprimé.`,
       label: "Retirer",
       destructive: true,
       run: async () => {
@@ -377,14 +377,14 @@ function ManagePartner({ partner, manage }: { partner: Detail; manage: PartnerMa
         </>
       ) : (
         <Muted>
-          La suspension, la réactivation et la fin du partenariat se décident avec l’équipe ShipShop.
+          La suspension, la réactivation et la fin du partenariat se décident avec l’équipe Kwetu Shop.
         </Muted>
       )}
 
       <SectionTitle label="Responsables du partenaire" />
       <Card>
         {partner.members.length === 0 ? (
-          <Muted>Aucun responsable : l’équipe ShipShop gère seule.</Muted>
+          <Muted>Aucun responsable : l’équipe Kwetu Shop gère seule.</Muted>
         ) : (
           partner.members.map((member) => (
             <div key={member.id} className="flex items-center gap-2.5">

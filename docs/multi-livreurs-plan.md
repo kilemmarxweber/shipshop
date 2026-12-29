@@ -45,10 +45,10 @@ Les commandes sans mission gardent le parcours actuel.
 ## 5. Affectation
 
 1. Les boutiques hors de la ville du client suivent le parcours entre villes.
-2. Dans la ville, ShipShop compare les découpages possibles (tous jusqu'à 5 boutiques) avec les distances et durées routières.
+2. Dans la ville, Kwetu Shop compare les découpages possibles (tous jusqu'à 5 boutiques) avec les distances et durées routières.
 3. Il écarte ceux sans livreur disponible, hors zone ou dépassant la capacité (poids connu seulement).
 4. Il prend le moins cher, et sépare aussi quand la tournée unique retarde trop le client par rapport à des courses séparées. Ce retard admis est un réglage, pas une distance fixe.
-5. ShipShop peut fusionner, séparer et affecter à la main.
+5. Kwetu Shop peut fusionner, séparer et affecter à la main.
 
 Cela remplace la règle « une ville = un livreur ».
 
@@ -60,7 +60,7 @@ OSRM est ici le serveur public de démonstration : pour la production, il faut u
 - Avant paiement : nombre de missions, boutiques, trajets, coût de chacune, total à payer maintenant.
 - Entre villes : estimation affichée avant paiement, montant ferme après pesée (comme aujourd'hui).
 - Versements et commission : règles actuelles, au moment de la réception de chaque article.
-- **À décider** : entre villes, le transport est versé en entier à la boutique, sans commission (`payTransportToShop`), car c’est elle qui remet le colis au transporteur et le paie. Le garder, ou payer le transporteur par ShipShop ?
+- **À décider** : entre villes, le transport est versé en entier à la boutique, sans commission (`payTransportToShop`), car c’est elle qui remet le colis au transporteur et le paie. Le garder, ou payer le transporteur par Kwetu Shop ?
 
 ## 7. QR et autorisations
 
@@ -69,7 +69,7 @@ OSRM est ici le serveur public de démonstration : pour la production, il faut u
 
 Un QR identique affiché dans toutes les boutiques et scanné par le livreur ne dirait pas au serveur dans quelle boutique il se trouve.
 
-Changement de droits proposé : une boutique ne change le livreur que d'une mission ne contenant que ses articles. Les missions partagées sont gérées par ShipShop ou la société de livraison.
+Changement de droits proposé : une boutique ne change le livreur que d'une mission ne contenant que ses articles. Les missions partagées sont gérées par Kwetu Shop ou la société de livraison.
 
 ## 8. Incidents
 
@@ -79,7 +79,7 @@ Changement de droits proposé : une boutique ne change le livreur que d'une miss
 | Réaffectation | Ligne `MissionAssignment` |
 | Collecte et livraison partielles | Déjà gérées par colis et par article |
 | Retard | Alerte existante, affichée par mission |
-| Colis manquant | Signalement par le livreur, boutique et ShipShop prévenus |
+| Colis manquant | Signalement par le livreur, boutique et Kwetu Shop prévenus |
 | Transfert après retrait | Le nouveau livreur scanne le colis ; les deux noms restent |
 | Échec | Parcours actuel (incident, retour) |
 

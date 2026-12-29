@@ -1,6 +1,6 @@
 # Politique d’utilisation ShipRewards (vendeurs)
 
-Cette page explique **comment** utiliser les réductions ShipShop et **ce que vous gagnez**. Ce n’est pas un conseil fiscal.
+Cette page explique **comment** utiliser les réductions Kwetu Shop et **ce que vous gagnez**. Ce n’est pas un conseil fiscal.
 
 ## Créer une réduction
 
@@ -30,7 +30,7 @@ Exemple : article 100 $, −20 $ → client paie 80 $ ; vous recevez **2 $ ShipC
 
 ## Arrêt et clawback
 
-Vous pouvez **arrêter** une promo. Les commandes déjà payées au prix vert restent au prix vert. Si une vente est annulée ou remboursée après crédit, ShipShop **reprend** le ShipCash et les points liés à cette vente.
+Vous pouvez **arrêter** une promo. Les commandes déjà payées au prix vert restent au prix vert. Si une vente est annulée ou remboursée après crédit, Kwetu Shop **reprend** le ShipCash et les points liés à cette vente.
 
 ## Statuts
 

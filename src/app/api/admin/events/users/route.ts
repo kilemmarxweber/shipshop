@@ -1,3 +1,4 @@
+import { currentBrand } from "@/lib/brand";
 import { reachablePhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 import { requirePlatformSession } from "@/lib/tickets/auth";
@@ -77,7 +78,7 @@ export async function GET(req: Request) {
         email: owner.email,
         phone: reachablePhone(owner.phone),
         kind: "ORGANIZATION",
-        orgName: shop.organization.name,
+        orgName: currentBrand(shop.organization.name),
         shopName: shop.name,
       });
     }
@@ -91,7 +92,7 @@ export async function GET(req: Request) {
         email: owner.email,
         phone: reachablePhone(owner.phone),
         kind: "ORGANIZATION",
-        orgName: org.name,
+        orgName: currentBrand(org.name),
       });
       if (users.length >= 12) break;
     }

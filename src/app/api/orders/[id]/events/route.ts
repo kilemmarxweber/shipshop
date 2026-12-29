@@ -76,7 +76,7 @@ export async function POST(
       return NextResponse.json(
         {
           error:
-            "QR déjà scanné — attendez la confirmation du client dans ShipShop",
+            "QR déjà scanné — attendez la confirmation du client dans Kwetu Shop",
         },
         { status: 409 },
       );

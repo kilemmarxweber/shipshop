@@ -10,7 +10,7 @@ import {
 
 type Ctx = { params: Promise<{ id: string; memberId: string }> };
 
-/** PATCH { role: owner | manager } — owner du partenaire ou équipe ShipShop. */
+/** PATCH { role: owner | manager } — owner du partenaire ou équipe Kwetu Shop. */
 export function PATCH(req: Request, ctx: Ctx) {
   return peopleRoute("write", async (userId) => {
     const { id, memberId } = await ctx.params;
@@ -23,7 +23,7 @@ export function PATCH(req: Request, ctx: Ctx) {
   });
 }
 
-/** DELETE — retire l'accès à l'espace partenaire ; le compte ShipShop reste. */
+/** DELETE — retire l'accès à l'espace partenaire ; le compte Kwetu Shop reste. */
 export function DELETE(_req: Request, ctx: Ctx) {
   return peopleRoute("write", async (userId) => {
     const { id, memberId } = await ctx.params;

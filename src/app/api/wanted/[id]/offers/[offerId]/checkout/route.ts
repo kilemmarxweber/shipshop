@@ -81,7 +81,7 @@ async function handlePOST(
     return NextResponse.json(
       {
         error:
-          "Sans paiement ShipShop, pas de preuve ni de remboursement. Cochez l’avertissement.",
+          "Sans paiement Kwetu Shop, pas de preuve ni de remboursement. Cochez l’avertissement.",
       },
       { status: 400 },
     );
@@ -271,7 +271,7 @@ async function handlePOST(
       return NextResponse.json(
         {
           error:
-            "Sans paiement ShipShop, pas de preuve ni de remboursement. Cochez l’avertissement.",
+            "Sans paiement Kwetu Shop, pas de preuve ni de remboursement. Cochez l’avertissement.",
         },
         { status: 400 },
       );

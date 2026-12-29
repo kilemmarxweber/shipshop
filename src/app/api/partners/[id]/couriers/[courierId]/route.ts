@@ -39,10 +39,10 @@ export function PATCH(req: Request, ctx: Ctx) {
  * POST { action, reason? }
  * - `remove_from_partner` (le livreur redevient indépendant, compte et
  *   historique gardés) ou `release_shop` (rendu à la plateforme) ;
- * - `create_account` : compte ShipShop pour un livreur qui n'en a pas ;
+ * - `create_account` : compte Kwetu Shop pour un livreur qui n'en a pas ;
  * - `reset_password` : nouveau mot de passe provisoire (owner, compte créé par
  *   le partenaire uniquement) ;
- * - `suspend` / `reactivate` : équipe ShipShop.
+ * - `suspend` / `reactivate` : équipe Kwetu Shop.
  * Le mot de passe provisoire n'est renvoyé qu'une fois, dans `credentials`.
  */
 export function POST(req: Request, ctx: Ctx) {

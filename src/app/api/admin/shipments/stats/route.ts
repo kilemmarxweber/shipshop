@@ -3,7 +3,7 @@ import { requirePlatformDeliveryAdmin } from "@/lib/delivery-access";
 import { getSession } from "@/lib/session";
 import { loadShipmentStats, STATS_PERIODS } from "@/lib/shipments/stats";
 
-/** GET ?days=30 — statistiques des expéditions, pour l'équipe ShipShop. */
+/** GET ?days=30 — statistiques des expéditions, pour l'équipe Kwetu Shop. */
 export async function GET(req: Request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });

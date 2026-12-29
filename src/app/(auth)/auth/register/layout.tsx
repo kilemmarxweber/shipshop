@@ -1,8 +1,8 @@
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
-  title: "Créer un compte · ShipShop",
-  description: "Créez votre compte ShipShop pour acheter en sécurité et ouvrir votre boutique.",
+  title: "Créer un compte · Kwetu Shop",
+  description: "Créez votre compte Kwetu Shop pour acheter en sécurité et ouvrir votre boutique.",
   path: "/auth/register",
 });
 

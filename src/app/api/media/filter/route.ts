@@ -19,7 +19,7 @@ const VIDEO_EXT = /\.(mp4|webm|mov|m4v|mkv|avi|3gp)$/i;
 const PREVIEW_MAX = 720;
 const FINAL_MAX = 2048;
 
-/** Photo envoyée sur ShipShop (jamais une URL externe ni une vidéo). */
+/** Photo envoyée sur Kwetu Shop (jamais une URL externe ni une vidéo). */
 async function sourcePath(url: string | null) {
   const relative = relativeUploadPathFromUrl(url);
   if (!relative || VIDEO_EXT.test(relative)) return null;

@@ -58,12 +58,12 @@ export function AuthScreen({
         <div className="flex min-w-0 items-center gap-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/shipshop-fox.png"
+            src="/kwetu-shop-logo.png"
             alt=""
             className="size-[42px] shrink-0 object-contain [@media(max-height:760px)]:size-9"
           />
           <span className="truncate font-heading text-xl font-extrabold tracking-tight">
-            <span className="text-primary">Ship</span>
+            <span className="text-primary">Kwetu</span>{" "}
             <span className="text-trust">Shop</span>
           </span>
         </div>

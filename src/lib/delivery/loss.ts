@@ -1,7 +1,7 @@
 /**
  * Colis perdu ou abîmé entre les mains d'une société de livraison. Règles
- * validées par le responsable ShipShop :
- * - la société valide la perte, ShipShop est informé ; 24 h plus tard son
+ * validées par le responsable Kwetu Shop :
+ * - la société valide la perte, Kwetu Shop est informé ; 24 h plus tard son
  *   portefeuille est débité, ou une facture lui est adressée s'il est vide ;
  * - la boutique est payée pour le colis perdu ; le même article est racheté
  *   au prix de la commande initiale : à la même boutique, sinon à une autre
@@ -9,11 +9,11 @@
  * - la société garde les frais de livraison et livre elle-même le
  *   remplacement, ou les laisse à la société à qui elle cède la course ;
  * - article introuvable : l'acheteur est remboursé de tout, la société paie,
- *   part ShipShop sur la course comprise ;
+ *   part Kwetu Shop sur la course comprise ;
  * - colis d'une autre ville : la société ne paie pas le transport, mais le même
  *   article repart sans que l'acheteur le repaie (un article qu'il ajoute est
  *   une autre commande, avec son propre transport) ;
- * - facture impayée après quelques jours : ShipShop peut la payer et suspend
+ * - facture impayée après quelques jours : Kwetu Shop peut la payer et suspend
  *   la société, qui revient en remboursant le tout avec 50 % d'amende.
  */
 import { randomUUID } from "node:crypto";
@@ -59,7 +59,7 @@ export function lossDelayMs() {
   return (Number.isFinite(hours) && hours >= 0 ? hours : 24) * 3_600_000;
 }
 
-/** Délai laissé à la société avant que ShipShop puisse payer à sa place. */
+/** Délai laissé à la société avant que Kwetu Shop puisse payer à sa place. */
 export function lossInvoiceDelayMs() {
   const days = Number(process.env.DELIVERY_LOSS_INVOICE_DAYS);
   return (Number.isFinite(days) && days >= 0 ? days : 7) * 86_400_000;
@@ -69,7 +69,7 @@ export const LOSS_PENALTY_PERCENT = 50;
 export const LOSS_SUSPENSION_REASON = "Facture de colis perdu impayée";
 const penaltyOf = (cents: number) => Math.round((cents * LOSS_PENALTY_PERCENT) / 100);
 
-/** Factures avancées par ShipShop et pas encore remboursées. */
+/** Factures avancées par Kwetu Shop et pas encore remboursées. */
 const unpaidAdvance = { paidBy: "PLATFORM", repaidAt: null } as const;
 
 export const LOSS_TYPES = ["LOST", "DAMAGED"] as const;
@@ -171,11 +171,11 @@ async function findReplacement(tx: Tx, order: LossOrder) {
   );
 }
 
-/** À la charge de la société : le prix payé par le client, plus la part ShipShop sur la course si tout est remboursé. */
+/** À la charge de la société : le prix payé par le client, plus la part Kwetu Shop sur la course si tout est remboursé. */
 const lossCost = (order: { productCents: number }, replaced: boolean, runFeeCents: number) =>
   order.productCents + (replaced ? 0 : runFeeCents);
 
-/** Part ShipShop sur la course, due même quand tout est remboursé. */
+/** Part Kwetu Shop sur la course, due même quand tout est remboursé. */
 async function runFee(order: LossOrder) {
   if (order.shippingCents <= 0) return 0;
   const settings = (await loadFeeRates())(orderRateDate(order));
@@ -194,7 +194,7 @@ async function companyUserIds(companyId: string) {
   return members.map((member) => member.userId);
 }
 
-/** Société et équipe ShipShop : cloche, push et e-mail, une fois par événement. */
+/** Société et équipe Kwetu Shop : cloche, push et e-mail, une fois par événement. */
 const notify = (userIds: string[], key: string, title: string, body: string, href: string) =>
   sendImportant(userIds, {
     eventType: "DELIVERY_LOSS",
@@ -458,7 +458,7 @@ async function createReplacementOrder(
       handoverId: handover.id,
       zoneId: order.zoneId,
       courierId: courier?.courier.id ?? null,
-      // Payé par ShipShop : la société est suspendue, une autre livrera.
+      // Payé par Kwetu Shop : la société est suspendue, une autre livrera.
       deliveryCompanyId: sent ? null : deliveryCompanyId,
       distanceKm: sameShop ? order.distanceKm : null,
       courierDistanceKm: courier?.eta.distanceKm ?? null,
@@ -507,7 +507,7 @@ export type SettleResult = "REPLACED" | "REFUNDED" | "INVOICED" | "SKIPPED";
 
 /**
  * Règle un dossier : débit du portefeuille (ou facture), puis remplacement ou
- * remboursement. `payment` : ShipShop confirme que la facture est payée, ou la
+ * remboursement. `payment` : Kwetu Shop confirme que la facture est payée, ou la
  * paie lui-même et suspend la société.
  */
 export async function settleLoss(
@@ -527,7 +527,7 @@ export async function settleLoss(
     advance &&
     (found.status !== "INVOICED" || !found.invoicedAt || found.invoicedAt.getTime() + lossInvoiceDelayMs() > Date.now())
   ) {
-    throw new LossError("ShipShop ne peut payer qu'une facture restée impayée après le délai");
+    throw new LossError("Kwetu Shop ne peut payer qu'une facture restée impayée après le délai");
   }
 
   // Le livreur est cherché hors transaction.
@@ -611,7 +611,7 @@ export async function settleLoss(
         });
       }
 
-      // La boutique est payée pour le colis perdu, commission ShipShop prise.
+      // La boutique est payée pour le colis perdu, commission Kwetu Shop prise.
       await releaseEscrowToSeller(tx, order.id);
       let replacementOrderId: string | null = null;
       if (replacement) {
@@ -660,7 +660,7 @@ export async function settleLoss(
       await companyUserIds(outcome.claim.companyId),
       `loss-suspended:${claimId}`,
       "Société suspendue",
-      `ShipShop a payé votre facture de ${formatMoney(outcome.cost, outcome.claim.currency)}. Pour reprendre : ${formatMoney(outcome.cost + penaltyOf(outcome.cost), outcome.claim.currency)}, amende de ${LOSS_PENALTY_PERCENT} % comprise.`,
+      `Kwetu Shop a payé votre facture de ${formatMoney(outcome.cost, outcome.claim.currency)}. Pour reprendre : ${formatMoney(outcome.cost + penaltyOf(outcome.cost), outcome.claim.currency)}, amende de ${LOSS_PENALTY_PERCENT} % comprise.`,
       "/partner",
     );
   }
@@ -837,7 +837,7 @@ const CLAIM_SELECT = {
   },
 } satisfies Prisma.LossClaimSelect;
 
-/** Dossiers d'une société, ou tous pour ShipShop (`companyId` null). */
+/** Dossiers d'une société, ou tous pour Kwetu Shop (`companyId` null). */
 export async function listLossClaims(companyId: string | null) {
   const claims = await withDbRetry(() =>
     prisma.lossClaim.findMany({
@@ -850,12 +850,12 @@ export async function listLossClaims(companyId: string | null) {
   const limit = Date.now() - lossInvoiceDelayMs();
   return claims.map((claim) => ({
     ...claim,
-    /** Facture que ShipShop peut désormais payer. */
+    /** Facture que Kwetu Shop peut désormais payer. */
     overdue: claim.status === "INVOICED" && Boolean(claim.invoicedAt && claim.invoicedAt.getTime() <= limit),
   }));
 }
 
-/** Ce que chaque société doit à ShipShop pour reprendre, par monnaie. */
+/** Ce que chaque société doit à Kwetu Shop pour reprendre, par monnaie. */
 export async function lossDebts(companyId: string | null) {
   const rows = await withDbRetry(() =>
     prisma.lossClaim.findMany({
@@ -890,7 +890,7 @@ export async function lossReserved(tx: Tx, companyId: string, currency: string) 
 }
 
 /**
- * La société revient : tout ce que ShipShop a avancé, plus 50 % d'amende, payé
+ * La société revient : tout ce que Kwetu Shop a avancé, plus 50 % d'amende, payé
  * hors application (`reference`) ou pris sur son portefeuille.
  */
 export async function reinstateCompany(companyId: string, reference: string | null, actorUserId: string) {
@@ -901,7 +901,7 @@ export async function reinstateCompany(companyId: string, reference: string | nu
         throw new LossError("Des factures sont encore ouvertes : réglez-les d'abord");
       }
       const claims = await tx.lossClaim.findMany({ where: { companyId, ...unpaidAdvance } });
-      if (claims.length === 0) throw new LossError("Cette société ne doit rien à ShipShop");
+      if (claims.length === 0) throw new LossError("Cette société ne doit rien à Kwetu Shop");
       for (const claim of claims) {
         const currency = parseCurrency(claim.currency);
         const penalty = penaltyOf(claim.amountCents);
@@ -914,7 +914,7 @@ export async function reinstateCompany(companyId: string, reference: string | nu
             data: { companyId, kind: "LOSS_CHARGE", amountCents: -total, currency, orderId: claim.orderId },
           });
         }
-        // L'avance revient en trésorerie ; l'amende est un revenu de ShipShop.
+        // L'avance revient en trésorerie ; l'amende est un revenu de Kwetu Shop.
         await ensureTreasury(tx);
         const key = currency === "CDF" ? "cdfCents" : currency === "KW" ? "kwCents" : "usdCents";
         await tx.platformTreasury.update({ where: { id: "chipshop" }, data: { [key]: { increment: claim.amountCents } } });
@@ -943,7 +943,7 @@ export async function reinstateCompany(companyId: string, reference: string | nu
     await companyUserIds(companyId),
     `loss-reinstated:${companyId}:${Date.now()}`,
     "Paiement reçu",
-    "La somme due à ShipShop est réglée.",
+    "La somme due à Kwetu Shop est réglée.",
     "/partner",
   );
 }
@@ -975,5 +975,5 @@ export async function lossEligibleOrders(companyId: string) {
 }
 
 export async function requirePlatform(userId: string) {
-  if (!(await assertChipShopOwner(userId)).isOwner) throw new LossError("Réservé à l'équipe ShipShop", 403);
+  if (!(await assertChipShopOwner(userId)).isOwner) throw new LossError("Réservé à l'équipe Kwetu Shop", 403);
 }
