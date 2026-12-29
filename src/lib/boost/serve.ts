@@ -13,6 +13,7 @@
 import { randomUUID } from "node:crypto";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { loadBoostConfig, type BoostConfig } from "@/lib/boost/config";
+import { categoryFilter } from "@/lib/categories";
 import {
   planSponsoredSlots,
   type BoostCampaign,
@@ -254,11 +255,13 @@ export async function serveBoosts(input: {
 
   const viewer = input.identity.viewer;
   const organicIds = new Set(input.organic.map((p) => p.id));
+  // Un ancien article « Mode » boosté reste servi avec le filtre « Vêtements ».
+  const wanted = input.category ? categoryFilter(input.category) : null;
   // Historique seulement pour les campagnes qui pourraient être servies.
   const candidates = campaigns.filter(
     (c) =>
       !(input.identity.userId && c.ownerUserId === input.identity.userId) &&
-      (!input.category || c.category === input.category),
+      (!wanted || wanted.includes(c.category ?? "")),
   );
   if (!candidates.length) return empty;
   const state = await loadViewerState(

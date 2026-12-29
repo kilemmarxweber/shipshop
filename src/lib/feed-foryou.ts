@@ -14,6 +14,7 @@
  * Pagination : curseur `fy:<graine>:<offset>`. Même graine → même ordre,
  * donc pas de doublon entre les pages d'une même session.
  */
+import { categoryFilter } from "@/lib/categories";
 import { feedRankScore, type GeoPoint } from "@/lib/feed-rank";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { haversineKm } from "@/lib/shipping";
@@ -130,7 +131,7 @@ export async function loadForYouPool(input: {
           .slice(0, n)
           .map(([k]) => k)
       : [];
-  const tasteCategories = topKeys(taste?.categories, 4);
+  const tasteCategories = topKeys(taste?.categories, 4).flatMap(categoryFilter);
   const tasteShops = topKeys(taste?.shopIds, 8);
   const tasteOr = [
     ...(tasteCategories.length ? [{ category: { in: tasteCategories } }] : []),

@@ -1,3 +1,4 @@
+import { categoryFamily } from "@/lib/categories";
 import type { UserLocale } from "@/lib/user-locale";
 
 type MoodCopy = Record<UserLocale, string>;
@@ -80,7 +81,7 @@ const FALLBACK_LOOK = {
 
 export function categoryLook(category?: string | null) {
   if (!category) return FALLBACK_LOOK;
-  return CATEGORY_LOOK[category] ?? FALLBACK_LOOK;
+  return CATEGORY_LOOK[categoryFamily(category)] ?? FALLBACK_LOOK;
 }
 
 export function categoryMood(

@@ -73,10 +73,22 @@ export const DEFAULT_INTENT: SoundIntent = {
   energy: 2,
 };
 
+const FASHION: SoundIntent = {
+  genres: ["afrobeats", "amapiano", "afro-house"],
+  moods: ["festif", "chic"],
+  energy: 3,
+};
+
 /** Ambiance attendue selon la catégorie de l'article (catalog-category). */
 export const INTENT_BY_CATEGORY: Record<string, SoundIntent> = {
-  Mode: { genres: ["afrobeats", "amapiano", "afro-house"], moods: ["festif", "chic"], energy: 3 },
+  Mode: FASHION,
+  Vêtements: FASHION,
+  Chaussures: FASHION,
+  "Sacs & bijoux": FASHION,
   Beauté: { genres: ["rnb", "zouk", "chill"], moods: ["doux", "romantique", "chic"], energy: 1 },
+  Parfum: { genres: ["rnb", "zouk", "chill"], moods: ["doux", "romantique", "chic"], energy: 1 },
+  Savon: { genres: ["rnb", "zouk", "chill"], moods: ["doux", "romantique", "chic"], energy: 1 },
+  Lotion: { genres: ["rnb", "zouk", "chill"], moods: ["doux", "romantique", "chic"], energy: 1 },
   Coiffure: { genres: ["rnb", "afrobeats", "zouk"], moods: ["doux", "chic"], energy: 2 },
   Tech: { genres: ["afro-house", "hiphop", "cinematic"], moods: ["urbain", "energique"], energy: 2 },
   Gaming: { genres: ["hiphop", "afro-house", "cinematic"], moods: ["energique", "urbain"], energy: 3 },

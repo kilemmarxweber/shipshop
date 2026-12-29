@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { storedCategory } from "@/lib/categories";
 import { getAppConfig } from "@/lib/content-source";
 import { assertCanManageShop } from "@/lib/shop-access";
 import { prisma, withDbRetry } from "@/lib/prisma";
@@ -261,7 +262,9 @@ export async function PATCH(
               : {}),
             ...(body.currency !== undefined ? { currency: body.currency } : {}),
             ...(body.quantity !== undefined ? { quantity: body.quantity } : {}),
-            ...(body.category !== undefined ? { category: body.category } : {}),
+            ...(body.category !== undefined
+              ? { category: storedCategory(body.category, body.title ?? existing.title) }
+              : {}),
             ...(nextImages !== undefined ? { images: nextImages } : {}),
             ...(body.colors !== undefined ? { colors: body.colors } : {}),
             ...(body.sizes !== undefined ? { sizes: body.sizes } : {}),

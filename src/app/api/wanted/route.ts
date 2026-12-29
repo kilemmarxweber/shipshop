@@ -1,4 +1,4 @@
-import { CATEGORIES } from "@/lib/categories";
+import { CATEGORIES, categoryFilter, LEGACY_FASHION, storedCategory } from "@/lib/categories";
 import {
     decodeTimeIdCursor,
     pageFromRows,
@@ -25,7 +25,8 @@ const itemSchema = z.object({
   title: z.string().trim().min(2).max(120),
   description: z.string().trim().max(2000).optional().nullable(),
   images: z.array(z.string().min(1)).max(12).default([]),
-  category: z.enum(categoryIds),
+  // « Mode » reste accepté : les anciennes versions de l'app l'envoient encore.
+  category: z.enum([...categoryIds, LEGACY_FASHION]),
   budgetCents: z.number().int().min(100),
   currency: z.string().min(3).max(8).default("USD"),
   condition: z.enum(["NEW_SHOP", "USED"]),
@@ -145,7 +146,7 @@ export async function GET(req: Request) {
           where: {
             status: "OPEN",
             expiresAt: { gt: new Date() },
-            ...(category ? { category } : {}),
+            ...(category ? { category: { in: categoryFilter(category) } } : {}),
             ...(condition === "NEW_SHOP" || condition === "USED"
               ? { condition }
               : {}),
@@ -247,7 +248,7 @@ export async function POST(req: Request) {
               title: item.title,
               description: item.description?.trim() || null,
               images: item.images,
-              category: item.category,
+              category: storedCategory(item.category, item.title),
               budgetCents: item.budgetCents,
               currency: item.currency,
               condition: item.condition,

@@ -1,4 +1,4 @@
-import { CATEGORIES } from "@/lib/categories";
+import { CATEGORIES, categoryFamily } from "@/lib/categories";
 
 export const BASE_CATEGORIES = CATEGORIES.map((item) => item.id);
 
@@ -22,15 +22,15 @@ const STYLE_BY_CATEGORY: Record<string, CatalogStyle> = {
 };
 
 const LABEL_CATEGORY: { category: string; words: string[] }[] = [
+  { category: "Parfum", words: ["perfume", "fragrance"] },
+  { category: "Savon", words: ["soap"] },
+  { category: "Lotion", words: ["lotion"] },
   {
     category: "Beauté",
     words: [
       "cosmetic",
       "makeup",
       "lipstick",
-      "perfume",
-      "fragrance",
-      "lotion",
       "skincare",
       "mascara",
       "nail polish",
@@ -42,7 +42,15 @@ const LABEL_CATEGORY: { category: string; words: string[] }[] = [
     words: ["hair", "hairstyle", "wig", "barber", "salon"],
   },
   {
-    category: "Mode",
+    category: "Chaussures",
+    words: ["shoe", "sneaker", "boot", "footwear", "sandal", "high heels"],
+  },
+  {
+    category: "Sacs & bijoux",
+    words: ["handbag", "purse", "bag", "backpack", "sunglass", "jewelry", "watch", "wallet", "luggage"],
+  },
+  {
+    category: "Vêtements",
     words: [
       "clothing",
       "apparel",
@@ -53,20 +61,8 @@ const LABEL_CATEGORY: { category: string; words: string[] }[] = [
       "skirt",
       "jacket",
       "coat",
-      "shoe",
-      "sneaker",
-      "boot",
-      "handbag",
-      "purse",
-      "bag",
-      "backpack",
       "hat",
-      "sunglass",
       "fashion",
-      "jewelry",
-      "watch",
-      "wallet",
-      "luggage",
       "scarf",
     ],
   },
@@ -151,7 +147,7 @@ export type PixelStats = {
 
 export function styleForCategory(category: string): CatalogStyle {
   return (
-    STYLE_BY_CATEGORY[category] ?? {
+    STYLE_BY_CATEGORY[categoryFamily(category)] ?? {
       style: "lifestyle",
       soundQuery: "pop",
       modelId: "vitrine",
@@ -177,8 +173,7 @@ export function categoryFromPixels(stats: PixelStats) {
   if (stats.food > 0.26 && stats.vivid > 0.32) return "Aliment";
   if (stats.green > 0.32) return "Maison";
   if (stats.blue > 0.36 && stats.bright < 0.62) return "Tech";
-  if (stats.hueBins >= 4 && stats.vivid > 0.2) return "Mode";
-  return "Mode";
+  return "Vêtements";
 }
 
 export function isKnownCategory(category: string, extras: string[] = []) {

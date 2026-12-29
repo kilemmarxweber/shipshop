@@ -466,11 +466,17 @@ export type Messages = {
   categories: {
     Tech: string;
     Mode: string;
+    Vêtements: string;
+    Chaussures: string;
+    "Sacs & bijoux": string;
     Aliment: string;
     Coiffure: string;
     Maison: string;
     Gaming: string;
     Beauté: string;
+    Parfum: string;
+    Savon: string;
+    Lotion: string;
     Auto: string;
     Livres: string;
     Sport: string;
@@ -1334,11 +1340,17 @@ const fr: Messages = {
   categories: {
     Tech: "Tech",
     Mode: "Mode",
+    Vêtements: "Vêtements",
+    Chaussures: "Chaussures",
+    "Sacs & bijoux": "Sacs & bijoux",
     Aliment: "Aliment",
     Coiffure: "Coiffure",
     Maison: "Maison",
     Gaming: "Gaming",
-    Beauté: "Beauté",
+    Beauté: "Beauté & soins",
+    Parfum: "Parfum",
+    Savon: "Savon",
+    Lotion: "Lotion",
     Auto: "Auto",
     Livres: "Livres",
     Sport: "Sport",
@@ -2208,11 +2220,17 @@ const en: Messages = {
   categories: {
     Tech: "Tech",
     Mode: "Fashion",
+    Vêtements: "Clothing",
+    Chaussures: "Shoes",
+    "Sacs & bijoux": "Bags & jewellery",
     Aliment: "Food",
     Coiffure: "Hair",
     Maison: "Home",
     Gaming: "Gaming",
-    Beauté: "Beauty",
+    Beauté: "Beauty & care",
+    Parfum: "Perfume",
+    Savon: "Soap",
+    Lotion: "Lotion",
     Auto: "Auto",
     Livres: "Books",
     Sport: "Sports",
@@ -3080,11 +3098,17 @@ const pt: Messages = {
   categories: {
     Tech: "Tech",
     Mode: "Moda",
+    Vêtements: "Roupa",
+    Chaussures: "Calçado",
+    "Sacs & bijoux": "Malas e joias",
     Aliment: "Alimentação",
     Coiffure: "Cabelo",
     Maison: "Casa",
     Gaming: "Gaming",
-    Beauté: "Beleza",
+    Beauté: "Beleza e cuidados",
+    Parfum: "Perfume",
+    Savon: "Sabonete",
+    Lotion: "Loção",
     Auto: "Auto",
     Livres: "Livros",
     Sport: "Desporto",

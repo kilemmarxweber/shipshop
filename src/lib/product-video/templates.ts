@@ -176,6 +176,8 @@ export function isTemplateId(id: unknown): id is TemplateId {
   return typeof id === "string" && MONTAGE_TEMPLATES.some((tpl) => tpl.id === id);
 }
 
+const FASHION = ["Mode", "Vêtements", "Chaussures", "Sacs & bijoux"];
+
 /** Modèle proposé d'office selon la catégorie, la promo et le nombre de photos. */
 export function defaultTemplateId(input: {
   category?: string | null;
@@ -185,10 +187,13 @@ export function defaultTemplateId(input: {
   if ((input.promoPercent ?? 0) >= 10) return "flash-promo";
   if (input.imageCount === 1) {
     if (input.category === "Aliment") return "marche";
-    return input.category === "Mode" ? "defile" : "details";
+    return FASHION.includes(input.category ?? "") ? "defile" : "details";
   }
   switch (input.category) {
     case "Mode":
+    case "Vêtements":
+    case "Chaussures":
+    case "Sacs & bijoux":
     case "Auto":
       return "defile";
     case "Aliment":
@@ -199,6 +204,9 @@ export function defaultTemplateId(input: {
     case "Maison":
       return input.imageCount >= 4 ? "catalogue" : "vitrine";
     case "Beauté":
+    case "Parfum":
+    case "Savon":
+    case "Lotion":
     case "Coiffure":
     case "Tech":
     case "Livres":

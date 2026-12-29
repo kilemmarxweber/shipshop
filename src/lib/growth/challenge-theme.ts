@@ -56,7 +56,7 @@ export function challengeTheme(
 ): ChallengeTheme {
   const key = normalize(category);
   if (/mode|vetement|habit|chaussure|sac|wax/.test(key)) return THEMES.mode;
-  if (/beaut|cosmet|maquill|parfum|soin/.test(key)) return THEMES.beaute;
+  if (/beaut|cosmet|maquill|parfum|savon|lotion|soin/.test(key)) return THEMES.beaute;
   if (/maison|deco|meuble|cuisine/.test(key)) return THEMES.maison;
   if (/tech|phone|telephon|electro|informat/.test(key)) return THEMES.tech;
   if (/aliment|food|nourrit|boisson|resto/.test(key)) return THEMES.alimentation;

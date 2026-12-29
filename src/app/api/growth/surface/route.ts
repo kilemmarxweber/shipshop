@@ -1,3 +1,4 @@
+import { categoryFamily } from "@/lib/categories";
 import { packCatalog } from "@/lib/growth/campaign-packs";
 import { listActiveChallenges } from "@/lib/growth/challenge";
 import { firstVisualUrl, isProbablyVideo } from "@/lib/growth/challenge-look";
@@ -46,10 +47,10 @@ function pickHighlights(products: HighlightProduct[]) {
       (product) =>
         product.images.some(isProbablyVideo) || Boolean(product.soundtrack),
     ),
-    take((product) => product.category === "Mode"),
+    take((product) => categoryFamily(product.category) === "Mode"),
     take((product) => product.category === "Beauté"),
     take(
-      (product) => product.category !== "Mode" && product.category !== "Beauté",
+      (product) => categoryFamily(product.category) !== "Mode" && product.category !== "Beauté",
     ),
   ].filter((row): row is HighlightProduct => Boolean(row));
 
@@ -280,8 +281,8 @@ export async function GET(req: Request) {
     );
     const productCovers = cue?.image ? [cue.image] : [];
     const fallbackCovers = [
-      ...catalog.filter((product) => product.category === challenge.category),
-      ...catalog.filter((product) => product.category !== challenge.category),
+      ...catalog.filter((product) => categoryFamily(product.category) === categoryFamily(challenge.category)),
+      ...catalog.filter((product) => categoryFamily(product.category) !== categoryFamily(challenge.category)),
     ]
       .map((product) => firstVisualUrl(product.images))
       .filter((url): url is string => Boolean(url));

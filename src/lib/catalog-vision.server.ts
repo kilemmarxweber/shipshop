@@ -211,7 +211,7 @@ function decide(
     const name = cleanCategoryName(category) ?? category;
     return { category: name, known: isKnownCategory(name, extras) };
   }
-  const fromPixels = pixels ? categoryFromPixels(pixels) : "Mode";
+  const fromPixels = pixels ? categoryFromPixels(pixels) : "Vêtements";
   return { category: fromPixels, known: true };
 }
 

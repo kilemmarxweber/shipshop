@@ -1,3 +1,4 @@
+import { categoryFilter } from "@/lib/categories";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { reopenUnpaidWantedMatches } from "@/lib/wanted-timeout";
@@ -107,7 +108,7 @@ export async function GET(
           status: "ACTIVE",
           wantedRequestId: null,
           shop: OPEN_SHOP,
-          category: request.category,
+          category: { in: categoryFilter(request.category) },
         },
         select: {
           id: true,

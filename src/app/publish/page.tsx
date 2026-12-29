@@ -1,6 +1,9 @@
 "use client";
 
 import { BackButton } from "@/components/back-button";
+import { CategoryPicker } from "@/components/category-picker";
+import { MediaThumb } from "@/components/media-thumb";
+import { SELL_CARD, SELL_CTA, SellSteps } from "@/components/sell-steps";
 import { useBackNav, useLeaveGuard, usePageBack } from "@/components/back-nav-context";
 import { useI18n, type MessagePath } from "@/components/i18n-provider";
 import { EMPTY_ADDRESS, type AddressState } from "@/components/kinshasa-address-form";
@@ -27,7 +30,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { NoShopNotice } from "@/components/no-shop-notice";
 import { composeAddress } from "@/lib/address";
 import { reverseGeocode } from "@/lib/browser-geolocation";
-import { CATEGORIES } from "@/lib/categories";
 import { fetchJson } from "@/lib/fetch-json";
 import {
     formatMeasures,
@@ -35,7 +37,8 @@ import {
     pickMeasures,
     type ProductMeasures,
 } from "@/lib/product-measures";
-import { APP_CURRENCIES, parseCurrency, type AppCurrency } from "@/lib/money";
+import { APP_CURRENCIES, formatMoney, parseCurrency, type AppCurrency } from "@/lib/money";
+import { isVideoUrl } from "@/lib/media";
 import {
     LOCAL_SOUNDTRACK_ID,
     normalizeMotions,
@@ -49,44 +52,31 @@ import { noShopReason, useWorkAccount } from "@/lib/use-work-account";
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
 import {
-    BookOpen,
-    Car,
+    ArrowRight,
     Check,
     ChevronDown,
     Clapperboard,
-    Cpu,
-    Dumbbell,
-    Footprints,
-    BedDouble,
-    Gamepad2,
-    Home,
-    ShoppingBag,
-    ArrowRight,
+    FileText,
+    Minus,
     Palette,
+    Pencil,
+    Plus,
+    Rocket,
     Search,
-    Shirt,
-    Sparkles,
+    ShieldCheck,
+    ShoppingBag,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-const CATEGORY_ICON: Record<string, LucideIcon> = {
-  Tech: Cpu,
-  Mode: Shirt,
-  Maison: Home,
-  Gaming: Gamepad2,
-  Beauté: Sparkles,
-  Auto: Car,
-  Livres: BookOpen,
-  Sport: Dumbbell,
-};
-
 const CLOTHING_SIZES = PRESET_SIZES.filter((s) =>
   ["XS", "S", "M", "L", "XL", "XXL", "Unique"].includes(s),
 );
 const SHOE_SIZES = PRESET_SIZES.filter((s) => /^\d+$/.test(s));
+/** Catégories où une taille n'a pas de sens. */
+const UNSIZED = ["Tech", "Aliment", "Beauté", "Parfum", "Savon", "Lotion", "Coiffure", "Livres", "Gaming"];
 
 /** Chiffres + au plus un point décimal (max 2 décimales). */
 function sanitizePriceInput(raw: string) {
@@ -111,10 +101,12 @@ type Shop = {
   owner?: { name: string } | null;
 };
 
-/* Mêmes surtitre et bouton principal que l'app. */
+/* Surtitre du choix « Publier », champs et boutons ronds : comme l'app. */
 const KICKER = "text-xs font-extrabold tracking-[1.2px] text-primary uppercase";
-const CTA =
-  "h-12 w-full rounded-full bg-gradient-to-r from-[#FF6600] to-[#FF7A00] font-extrabold text-black hover:brightness-110";
+const SELL_LABEL = "text-xs font-bold text-muted-foreground";
+const SELL_FIELD = "h-[52px] rounded-2xl border-border bg-muted";
+const SELL_ROUND =
+  "grid size-10 shrink-0 cursor-pointer place-items-center rounded-full border border-border bg-muted";
 
 function PublishInner() {
   const router = useRouter();
@@ -142,7 +134,7 @@ function PublishInner() {
   const [price, setPrice] = useState("");
   const [currency, setCurrency] = useState<AppCurrency>("USD");
   const [quantity, setQuantity] = useState("1");
-  const [category, setCategory] = useState("Tech");
+  const [category, setCategory] = useState("");
   const [description, setDescription] = useState("");
   const [address, setAddress] = useState<AddressState>(EMPTY_ADDRESS);
   const [colors, setColors] = useState<string[]>([]);
@@ -174,6 +166,12 @@ function PublishInner() {
       if (prev?.audioUrl) URL.revokeObjectURL(prev.audioUrl);
     };
   }, []);
+
+  // Chaque étape commence en haut, même si la précédente était défilée.
+  const topRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (step > 1) topRef.current?.scrollIntoView({ block: "start" });
+  }, [step]);
 
   usePageBack({
     onBack: step > 1 ? () => setStep((s) => s - 1) : undefined,
@@ -342,7 +340,7 @@ function PublishInner() {
       setImages([]);
       setPrice("");
       setQuantity("1");
-      setCategory("Tech");
+      setCategory("");
       setDescription("");
       setAddress(EMPTY_ADDRESS);
       setColors([]);
@@ -477,27 +475,39 @@ function PublishInner() {
 
   const hasMontageSound = Boolean(soundtrackId || localClip);
 
+  const cover = images.find((url) => !isVideoUrl(url));
+  const picked = colors.length + sizes.length;
+  const shown = sizeGroups(category, sizes);
+
+  function stepQuantity(delta: number) {
+    const next = (Number.parseInt(quantity, 10) || 0) + delta;
+    setQuantity(String(Math.max(1, Math.min(100_000, next))));
+  }
+
+  function continueToPublish() {
+    const invalid = !title.trim()
+      ? "Indiquez un titre"
+      : !price
+        ? "Indiquez un prix"
+        : !category
+          ? "Choisissez une catégorie"
+          : measuresError(measures);
+    if (invalid) toast.error(invalid);
+    else setStep(3);
+  }
+
   return (
-    <div className="tablet-grow mx-auto w-full max-w-lg px-5 pt-2 pb-6">
-      <BackButton
-        inline
-        fixed={false}
-        onBack={step > 1 ? () => setStep(step - 1) : undefined}
-        fallbackHref="/publish"
-      />
-      <div className="mt-1 mb-4 flex gap-1.5">
-        {[1, 2, 3].map((s) => (
-          <div
-            key={s}
-            className={cn(
-              "h-1.5 flex-1 rounded-full",
-              s < step && "bg-trust",
-              s === step && "bg-primary",
-              s > step && "bg-surface-2",
-            )}
-          />
-        ))}
-      </div>
+    <div ref={topRef} className="sell-pane tablet-grow mx-auto flex w-full max-w-lg flex-col gap-3 px-4 pt-2 pb-6">
+      {step > 1 ? (
+        <>
+          <div className="flex items-center">
+            <BackButton inline fixed={false} onBack={() => setStep(step - 1)} fallbackHref="/publish" />
+            <h1 className="flex-1 text-center text-lg font-extrabold">Vendre un article</h1>
+            <span className="size-11 shrink-0" aria-hidden />
+          </div>
+          <SellSteps step={step === 3 ? 3 : 2} disabled={loading} onStep={setStep} />
+        </>
+      ) : null}
 
       {step === 1 && (
         <>
@@ -611,467 +621,293 @@ function PublishInner() {
       )}
 
       {step === 2 && (
-        <div className="space-y-4">
-          <div>
-            <p className={KICKER}>Prix · 2/3</p>
-            <h1 className="mt-1 text-[26px] leading-8 font-extrabold">Prix &amp; détails</h1>
-          </div>
-          <div className="space-y-2">
-            <Label>{t("publish.titleProduct")}</Label>
+        <>
+          <section className={SELL_CARD}>
+            <h2 className="text-[17px] font-extrabold">Ton article</h2>
+            <div className="flex gap-2 overflow-x-auto">
+              {images.map((url, index) => (
+                <MediaThumb
+                  key={`${url}-${index}`}
+                  src={url}
+                  className="size-16 shrink-0 rounded-[14px] object-cover"
+                />
+              ))}
+              <button
+                type="button"
+                onClick={() => setStep(1)}
+                aria-label="Modifier les photos"
+                className="flex size-16 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[14px] border border-dashed border-[#FF5A1F] bg-muted"
+              >
+                <Pencil className="size-4 text-[#FF5A1F]" aria-hidden />
+                <span className="text-[10px] font-extrabold">Modifier</span>
+              </button>
+            </div>
+
+            <Label htmlFor="sell-title" className={SELL_LABEL}>
+              {t("publish.titleProduct")}
+            </Label>
             <Input
+              id="sell-title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Nom d'article ou produit"
-              className="h-12 rounded-2xl bg-surface-2"
+              className={SELL_FIELD}
             />
-          </div>
-          {/* Comme l'app : prix, devises et quantité sur la même ligne. */}
-          <div className="flex items-center gap-1.5">
-            <Input
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              pattern="[0-9]*[.]?[0-9]{0,2}"
-              value={price}
-              onChange={(e) => setPrice(sanitizePriceInput(e.target.value))}
-              onPaste={(e) => {
-                e.preventDefault();
-                const text = e.clipboardData.getData("text");
-                setPrice(sanitizePriceInput(text));
-              }}
-              placeholder="Prix"
-              aria-label="Prix"
-              className="h-12 min-w-0 flex-[1.2] rounded-2xl bg-surface-2 font-heading text-lg font-bold"
-            />
-            {APP_CURRENCIES.map((code) => (
-              <button
-                key={code}
-                type="button"
-                aria-pressed={code === currency}
-                onClick={() => {
-                  if (code === currency) return;
-                  setCurrency(code);
-                  setPrice("");
+
+            <p className={SELL_LABEL}>Prix</p>
+            <div className="flex h-[52px] items-center gap-1.5 rounded-2xl border border-border bg-muted pr-2 transition focus-within:border-[#FF5A1F]">
+              <input
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                value={price}
+                onChange={(e) => setPrice(sanitizePriceInput(e.target.value))}
+                onPaste={(e) => {
+                  e.preventDefault();
+                  setPrice(sanitizePriceInput(e.clipboardData.getData("text")));
                 }}
-                className={cn(
-                  "h-12 shrink-0 rounded-xl border px-2.5 text-sm font-bold transition",
-                  code === currency
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-surface-2 text-muted-foreground hover:border-primary/40",
-                )}
-              >
-                {code}
-              </button>
-            ))}
-            <Input
-              type="number"
-              min="1"
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-              placeholder="Qté"
-              aria-label="Quantité"
-              className="h-12 min-w-20 flex-1 rounded-2xl bg-surface-2 text-center font-heading text-lg font-bold"
-            />
-          </div>
-
-          {/* Même tiroir que les couleurs et tailles : la carte montre le choix. */}
-          <details className="group overflow-hidden rounded-2xl border border-border bg-surface transition hover:border-primary/30">
-            <summary className="flex cursor-pointer list-none items-center gap-3 px-3.5 py-3.5 marker:content-none [&::-webkit-details-marker]:hidden">
-              {CATEGORIES.filter((c) => c.id === category).map((c) => {
-                const Icon = CATEGORY_ICON[c.id] ?? Sparkles;
-                return (
-                  <span
-                    key={c.id}
-                    className={cn("grid size-11 shrink-0 place-items-center rounded-xl text-white", c.fill)}
-                  >
-                    <Icon className="size-5" strokeWidth={1.75} />
-                  </span>
-                );
-              })}
-              <span className="min-w-0 flex-1 text-left">
-                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  {t("publish.category")}
-                  <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">
-                    {t(`categories.${category}` as MessagePath)}
-                  </span>
-                </span>
-                <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">
-                  {t("publish.categoryHint")}
-                </span>
-              </span>
-              <ChevronDown
-                className="size-5 shrink-0 text-muted-foreground transition group-open:rotate-180"
-                aria-hidden
+                placeholder="Prix"
+                aria-label="Prix"
+                className="h-full min-w-0 flex-1 bg-transparent px-3.5 font-heading text-[22px] font-extrabold outline-none"
               />
-            </summary>
-            <div className="border-t border-border/70 px-3.5 py-4">
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {CATEGORIES.map((c) => {
-                  const Icon = CATEGORY_ICON[c.id] ?? Sparkles;
-                  const selected = category === c.id;
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={(e) => {
-                        setCategory(c.id);
-                        e.currentTarget.closest("details")?.removeAttribute("open");
-                      }}
-                      className={cn(
-                        "group relative flex flex-col items-start gap-2 overflow-hidden rounded-2xl border p-3 text-left transition active:scale-[0.98]",
-                        selected
-                          ? "border-primary/50 bg-primary/10 ring-2 ring-primary/35"
-                          : "border-border bg-surface hover:border-primary/35 hover:bg-surface-2",
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "grid size-10 place-items-center rounded-xl text-white",
-                          c.fill,
-                        )}
-                      >
-                        <Icon className="size-5" strokeWidth={1.75} />
-                      </span>
-                      <span className="text-[13px] font-semibold tracking-tight text-foreground">
-                        {t(`categories.${c.id}` as MessagePath)}
-                      </span>
-                      {selected ? (
-                        <span className="absolute top-2.5 right-2.5 size-2 rounded-full bg-primary" />
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
+              {APP_CURRENCIES.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  aria-pressed={code === currency}
+                  onClick={() => {
+                    if (code === currency) return;
+                    setCurrency(code);
+                    setPrice("");
+                  }}
+                  className={cn(
+                    "h-9 min-w-12 shrink-0 cursor-pointer rounded-full px-2.5 text-xs font-extrabold transition",
+                    code === currency ? "bg-[#FF5A1F] text-white" : "text-muted-foreground",
+                  )}
+                >
+                  {code}
+                </button>
+              ))}
             </div>
-          </details>
 
-          <div className="rounded-2xl border border-border bg-surface p-3.5">
-            <ProductMeasuresFields
-              value={measures}
-              onChange={(changed) =>
-                setMeasures((prev) => ({ ...prev, ...changed }))
-              }
-            />
-          </div>
-
-          <details
-            className={cn(
-              "group overflow-hidden rounded-2xl border transition",
-              colors.length > 0 || sizes.length > 0
-                ? "border-primary/35 bg-primary/5"
-                : "border-border bg-surface hover:border-primary/30",
-            )}
-          >
-            <summary className="flex cursor-pointer list-none items-center gap-3 px-3.5 py-3.5 marker:content-none [&::-webkit-details-marker]:hidden">
-              <span
-                className={cn(
-                  "grid size-11 shrink-0 place-items-center rounded-xl",
-                  colors.length > 0 || sizes.length > 0
-                    ? "bg-primary/15 text-primary"
-                    : "bg-muted text-foreground",
-                )}
-              >
-                <Palette className="size-5" strokeWidth={1.75} />
-              </span>
-              <span className="min-w-0 flex-1 text-left">
-                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  {t("publish.moreOptions")}
-                  {colors.length + sizes.length > 0 ? (
-                    <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">
-                      {colors.length + sizes.length}{" "}
-                      {t("publish.optionsSelected")}
-                    </span>
-                  ) : null}
-                </span>
-                <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">
-                  {t("publish.moreOptionsHint")}
-                </span>
-                {colors.length > 0 ? (
-                  <span className="mt-2 flex items-center gap-1.5">
-                    {colors.slice(0, 6).map((c) => (
-                      <span
-                        key={c}
-                        className="size-4 rounded-full border border-white/25 shadow-sm"
-                        style={{ backgroundColor: colorHex(c) }}
-                        title={c}
-                      />
-                    ))}
-                    {colors.length > 6 ? (
-                      <span className="text-[10px] font-semibold text-muted-foreground">
-                        +{colors.length - 6}
-                      </span>
-                    ) : null}
-                  </span>
-                ) : null}
-              </span>
-              <ChevronDown
-                className="size-5 shrink-0 text-muted-foreground transition group-open:rotate-180"
-                aria-hidden
+            <div className="flex items-center gap-2">
+              <p className={cn(SELL_LABEL, "flex-1")}>Quantité en stock</p>
+              <button type="button" onClick={() => stepQuantity(-1)} aria-label="Retirer un exemplaire" className={SELL_ROUND}>
+                <Minus className="size-4" aria-hidden />
+              </button>
+              <input
+                type="number"
+                min="1"
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+                aria-label="Quantité"
+                className="h-10 w-16 rounded-[14px] border border-border bg-muted text-center text-base font-extrabold outline-none [appearance:textfield] focus:border-[#FF5A1F] [&::-webkit-inner-spin-button]:appearance-none"
               />
-            </summary>
+              <button type="button" onClick={() => stepQuantity(1)} aria-label="Ajouter un exemplaire" className={SELL_ROUND}>
+                <Plus className="size-4" aria-hidden />
+              </button>
+            </div>
+          </section>
 
-            <div className="space-y-5 border-t border-border/70 px-3.5 py-4">
-              <section className="space-y-2.5">
-                <div>
-                  <Label className="text-sm font-semibold">
-                    {t("publish.colors")}
-                  </Label>
-                  <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground">
-                    {t("publish.colorsHint")}
-                  </p>
-                </div>
+          <section className={SELL_CARD}>
+            <div className="flex items-center gap-2">
+              <h2 className="flex-1 text-[17px] font-extrabold">{t("publish.category")}</h2>
+              <span className={cn("text-xs font-extrabold", category ? "text-trust" : "text-[#FF5A1F]")}>
+                {category ? t(`categories.${category}` as MessagePath) : "Obligatoire"}
+              </span>
+            </div>
+            <CategoryPicker value={category} onChange={setCategory} />
+          </section>
+
+          <section className={SELL_CARD}>
+            <h2 className="text-[17px] font-extrabold">Détails (facultatif)</h2>
+            <Textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Confort, style et élégance"
+              aria-label="Description"
+              className="min-h-[84px] rounded-2xl border-border bg-muted"
+            />
+
+            <details
+              className={cn(
+                "group overflow-hidden rounded-2xl border bg-muted",
+                picked > 0 ? "border-[#FF5A1F]" : "border-border",
+              )}
+            >
+              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 px-3.5 marker:content-none [&::-webkit-details-marker]:hidden">
+                <Palette className="size-5 text-[#FF5A1F]" aria-hidden />
+                <span className="min-w-0 flex-1 text-[13.5px] font-extrabold">
+                  {shown.clothing || shown.shoes || shown.bed ? "Couleurs et tailles" : t("publish.colors")}
+                  {picked > 0 ? ` · ${picked}` : ""}
+                </span>
+                <ChevronDown className="size-4 shrink-0 text-muted-foreground transition group-open:rotate-180" aria-hidden />
+              </summary>
+              <div className="space-y-3 border-t border-border px-3 py-3">
                 <div className="grid grid-cols-4 gap-2">
                   {PRESET_COLORS.map((c) => {
                     const selected = colors.includes(c.name);
-                    const light =
-                      c.name === "Blanc" ||
-                      c.name === "Or" ||
-                      c.name === "Argent";
                     return (
                       <button
                         key={c.name}
                         type="button"
-                        title={c.name}
+                        aria-pressed={selected}
                         onClick={() => toggleColor(c.name)}
                         className={cn(
-                          "group/swatch flex flex-col items-center gap-1.5 rounded-2xl border p-2.5 transition active:scale-[0.97]",
-                          selected
-                            ? "border-primary/50 bg-primary/10 ring-2 ring-primary/30"
-                            : "border-border bg-surface-2 hover:border-primary/35",
+                          "flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border bg-card p-2",
+                          selected ? "border-[#FF5A1F] bg-[#FF5A1F]/15" : "border-border",
                         )}
                       >
-                        <span className="relative grid size-9 place-items-center">
-                          <span
-                            className={cn(
-                              "size-9 rounded-full shadow-inner",
-                              light
-                                ? "border border-black/15"
-                                : "border border-white/15",
-                            )}
-                            style={{ backgroundColor: colorHex(c.name) }}
-                          />
-                          {selected ? (
-                            <span
-                              className={cn(
-                                "absolute inset-0 grid place-items-center rounded-full",
-                                light
-                                  ? "bg-black/25 text-white"
-                                  : "bg-black/35 text-white",
-                              )}
-                            >
-                              <Check className="size-3.5" strokeWidth={3} />
-                            </span>
-                          ) : null}
+                        <span
+                          className="grid size-7 place-items-center rounded-full border border-black/15 dark:border-white/15"
+                          style={{ backgroundColor: colorHex(c.name) }}
+                        >
+                          {selected ? <Check className="size-3.5 text-white drop-shadow" strokeWidth={3} aria-hidden /> : null}
                         </span>
-                        <span className="text-[11px] font-semibold tracking-tight text-foreground">
-                          {c.name}
-                        </span>
+                        <span className="text-[10px] font-bold">{c.name}</span>
                       </button>
                     );
                   })}
                 </div>
-              </section>
-
-              <section className="space-y-3">
-                <div>
-                  <Label className="text-sm font-semibold">
-                    {t("publish.sizes")}
-                  </Label>
-                  <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground">
-                    {t("publish.sizesHint")}
-                  </p>
-                </div>
-
-                <div className="space-y-2">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                    <Shirt className="size-3.5" strokeWidth={2} />
-                    {t("publish.sizesClothing")}
-                  </p>
-                  <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
-                    {CLOTHING_SIZES.map((s) => {
-                      const selected = sizes.includes(s);
-                      return (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => toggleSize(s)}
-                          className={cn(
-                            "flex h-11 items-center justify-center rounded-xl border text-[13px] font-bold transition active:scale-[0.97]",
-                            selected
-                              ? "border-primary bg-primary text-white shadow-sm"
-                              : "border-border bg-surface-2 text-foreground hover:border-primary/40 hover:bg-surface",
-                          )}
-                        >
-                          {s}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                    <Footprints className="size-3.5" strokeWidth={2} />
-                    {t("publish.sizesShoes")}
-                  </p>
-                  <div className="grid grid-cols-5 gap-2">
-                    {SHOE_SIZES.map((s) => {
-                      const selected = sizes.includes(s);
-                      return (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => toggleSize(s)}
-                          className={cn(
-                            "flex h-10 items-center justify-center rounded-xl border text-[12px] font-bold transition active:scale-[0.97]",
-                            selected
-                              ? "border-primary bg-primary text-white shadow-sm"
-                              : "border-border bg-surface-2 text-foreground hover:border-primary/40 hover:bg-surface",
-                          )}
-                        >
-                          {s}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                    <BedDouble className="size-3.5" strokeWidth={2} />
-                    {t("publish.sizesBed")}
-                  </p>
-                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                    {BED_SIZES.map((s) => {
-                      const selected = sizes.includes(s);
-                      return (
-                        <button
-                          key={s}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => toggleSize(s)}
-                          className={cn(
-                            "flex h-10 items-center justify-center rounded-xl border text-[12px] font-bold transition active:scale-[0.97]",
-                            selected
-                              ? "border-primary bg-primary text-white shadow-sm"
-                              : "border-border bg-surface-2 text-foreground hover:border-primary/40 hover:bg-surface",
-                          )}
-                        >
-                          {s.replace(" cm", "")}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </section>
-
-              <div className="space-y-2">
-                <Label>Description</Label>
-                <Textarea
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="min-h-24 bg-surface-2"
-                />
+                {[
+                  { label: t("publish.sizesClothing"), list: CLOTHING_SIZES, visible: shown.clothing },
+                  { label: t("publish.sizesShoes"), list: SHOE_SIZES, visible: shown.shoes },
+                  { label: t("publish.sizesBed"), list: [...BED_SIZES], visible: shown.bed },
+                ]
+                  .filter((group) => group.visible)
+                  .map((group) => (
+                    <div key={group.label} className="space-y-2">
+                      <p className={SELL_LABEL}>{group.label}</p>
+                      <div className="flex flex-wrap gap-2">
+                        {group.list.map((size) => {
+                          const selected = sizes.includes(size);
+                          return (
+                            <button
+                              key={size}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() => toggleSize(size)}
+                              className={cn(
+                                "cursor-pointer rounded-full border px-3 py-2 text-xs font-bold",
+                                selected ? "border-[#FF5A1F] bg-[#FF5A1F]/15" : "border-border bg-card text-muted-foreground",
+                              )}
+                            >
+                              {size.replace(" cm", "")}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
               </div>
-              <div className="space-y-2">
-                <Label>Localisation boutique</Label>
-                <p className="rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-muted-foreground">
-                  {composeAddress(address) || "Position de la boutique"}
-                </p>
-              </div>
-            </div>
-          </details>
-          <div>
-            <Button
-              className={CTA}
-              disabled={!price || !title.trim()}
-              onClick={() => {
-                const invalid = measuresError(measures);
-                if (invalid) toast.error(invalid);
-                else setStep(3);
-              }}
-            >
-              Suivant
-            </Button>
-          </div>
-        </div>
+            </details>
+
+            <ProductMeasuresFields
+              value={measures}
+              onChange={(changed) => setMeasures((prev) => ({ ...prev, ...changed }))}
+            />
+            <p className="text-xs text-muted-foreground">
+              Localisation boutique · {composeAddress(address) || "Position de la boutique"}
+            </p>
+          </section>
+
+          <button type="button" onClick={continueToPublish} className={SELL_CTA}>
+            Continuer
+            <ArrowRight className="size-[18px]" aria-hidden />
+          </button>
+        </>
       )}
 
       {step === 3 && (
-        <div className="space-y-4">
-          <div>
-            <p className={KICKER}>Poster · 3/3</p>
-            <h1 className="mt-1 text-[26px] leading-8 font-extrabold">Poster</h1>
-          </div>
-          <div className="rounded-2xl border border-border bg-surface p-4">
-            <p className="font-semibold">{title}</p>
-            <p className="mt-1 font-heading text-2xl font-bold text-trust">
-              {price} {currency} · stock {quantity}
-            </p>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {category} · {composeAddress(address)} · {images.length || 0}{" "}
-              média{(images.length || 0) !== 1 ? "s" : ""}
-            </p>
-            {colors.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {colors.map((c) => (
-                  <span
-                    key={c}
-                    className="size-5 rounded-full border border-white/20"
-                    style={{ backgroundColor: colorHex(c) }}
-                    title={c}
-                  />
+        <>
+          <section className="overflow-hidden rounded-[22px] border border-border bg-card">
+            {cover ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={cover} alt="" className="h-[300px] w-full bg-muted object-contain" />
+            ) : null}
+            <div className="space-y-2 p-3.5">
+              <p className="text-xs font-bold text-trust">{activeShop?.name}</p>
+              <p className="text-xl font-extrabold">{title.trim() || "Sans titre"}</p>
+              <p className="font-heading text-2xl font-extrabold text-[#FF5A1F]">
+                {formatMoney(Math.round(Number.parseFloat(price || "0") * 100), currency)}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  t(`categories.${category}` as MessagePath),
+                  `Stock ${quantity}`,
+                  `${images.length} média${images.length > 1 ? "s" : ""}`,
+                  ...(hasMontageSound ? ["Avec son"] : []),
+                ].map((tag) => (
+                  <span key={tag} className="rounded-full bg-muted px-2.5 py-1 text-[11.5px] font-bold">
+                    {tag}
+                  </span>
                 ))}
               </div>
-            )}
-            {sizes.length > 0 && (
-              <p className="mt-2 text-xs text-muted-foreground">
-                Tailles : {sizes.join(", ")}
-              </p>
-            )}
-            {formatMeasures(measures) && (
-              <p className="mt-2 text-xs text-muted-foreground">
-                Poids et dimensions : {formatMeasures(measures)}
-              </p>
-            )}
-            {description && (
-              <p className="mt-3 text-sm text-muted-foreground">{description}</p>
-            )}
-          </div>
-          <div className="rounded-xl border border-trust/30 bg-trust/10 p-3 text-xs text-trust">
-            Tu vends en vidéo. L&apos;argent de l&apos;acheteur est bloqué
-            jusqu&apos;à la réception.
-          </div>
-          <div className="flex flex-col gap-2">
-            <div className="flex gap-2">
-              <Button
-                variant="secondary"
-                className="flex-1"
-                onClick={() => setStep(2)}
-              >
-                Retour
-              </Button>
-              <Button
-                variant="outline"
-                className="flex-[2] border-white/20"
-                disabled={loading || mediaBusy}
-                onClick={() => saveProduct("DRAFT")}
-              >
-                {loading ? "…" : "Enregistrer brouillon"}
-              </Button>
+              {composeAddress(address) ? (
+                <p className="text-xs text-muted-foreground">{composeAddress(address)}</p>
+              ) : null}
+              {colors.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {colors.map((c) => (
+                    <span
+                      key={c}
+                      className="size-5 rounded-full border border-black/15 dark:border-white/20"
+                      style={{ backgroundColor: colorHex(c) }}
+                      title={c}
+                    />
+                  ))}
+                </div>
+              )}
+              {sizes.length > 0 && (
+                <p className="text-xs text-muted-foreground">Tailles : {sizes.join(", ")}</p>
+              )}
+              {formatMeasures(measures) && (
+                <p className="text-xs text-muted-foreground">
+                  Poids et dimensions : {formatMeasures(measures)}
+                </p>
+              )}
+              {description.trim() && <p className="text-sm leading-5">{description.trim()}</p>}
             </div>
-            <Button
-              className={CTA}
-              disabled={loading || mediaBusy}
-              onClick={() => saveProduct("ACTIVE")}
-            >
-              {loading ? "Publication…" : "Publier maintenant"}
-            </Button>
+          </section>
+
+          <div className="flex items-start gap-2 rounded-[14px] bg-trust/15 p-3 text-xs leading-[17px]">
+            <ShieldCheck className="size-4 shrink-0 text-trust" aria-hidden />
+            <p>Tu vends en vidéo. L&apos;argent de l&apos;acheteur est bloqué jusqu&apos;à la réception.</p>
           </div>
-        </div>
+
+          <button
+            type="button"
+            className={SELL_CTA}
+            disabled={loading || mediaBusy}
+            onClick={() => saveProduct("ACTIVE")}
+          >
+            <Rocket className="size-[18px]" aria-hidden />
+            {loading ? "Publication…" : "Publier maintenant"}
+          </button>
+          <button
+            type="button"
+            disabled={loading || mediaBusy}
+            onClick={() => saveProduct("DRAFT")}
+            className="flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-border bg-card text-sm font-extrabold disabled:cursor-default disabled:opacity-45"
+          >
+            <FileText className="size-[18px]" aria-hidden />
+            Enregistrer en brouillon
+          </button>
+        </>
       )}
     </div>
   );
+}
+
+/** Tailles utiles à la catégorie ; une taille déjà cochée reste visible. */
+function sizeGroups(category: string, picked: string[]) {
+  const unsized = UNSIZED.includes(category);
+  return {
+    clothing:
+      (!unsized && category !== "Chaussures") || picked.some((s) => CLOTHING_SIZES.includes(s as never)),
+    shoes: (!unsized && category !== "Vêtements") || picked.some((s) => SHOE_SIZES.includes(s as never)),
+    bed: !category || category === "Maison" || picked.some((s) => (BED_SIZES as readonly string[]).includes(s)),
+  };
 }
 
 function ChoiceCard({

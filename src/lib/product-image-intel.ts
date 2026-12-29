@@ -23,7 +23,7 @@ const MIN_SHORT_SIDE = 1200;
 export function hintFromSellCategory(category: string): ProductImageCategoryHint {
   const key = category.trim().toLowerCase();
   if (/robe|jupe|pantalon|long/.test(key)) return "robes";
-  if (/chemise|haut|t-?shirt|top|veste|tech|mode/.test(key)) return "hauts";
+  if (/v[eê]tement|chemise|haut|t-?shirt|top|veste|tech|mode/.test(key)) return "hauts";
   if (/chaussure|basket|talon|botte/.test(key)) return "chaussures";
   if (/sac|accessoire/.test(key)) return "sacs";
   if (/bijou|montre|collier/.test(key)) return "bijoux";

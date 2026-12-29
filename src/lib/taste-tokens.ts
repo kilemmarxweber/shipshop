@@ -1,3 +1,5 @@
+import { categoryFamily } from "@/lib/categories";
+
 const STOP = new Set([
   "the",
   "and",
@@ -95,7 +97,7 @@ export function tasteMatchScore(
 ) {
   if (!taste) return 0;
   let score = 0;
-  score += (taste.categories.get(product.category) ?? 0) * 2.4;
+  score += (taste.categories.get(categoryFamily(product.category)) ?? 0) * 2.4;
   score += (taste.shopIds.get(product.shopId) ?? 0) * 1.8;
   let tokenHits = 0;
   for (const token of tasteTokens(product.title)) {

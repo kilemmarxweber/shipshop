@@ -246,7 +246,7 @@ export default function ChallengesAdminPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [category, setCategory] = useState<string>("Mode");
+  const [category, setCategory] = useState<string>("Vêtements");
   const [city, setCity] = useState("Kinshasa");
   const [hours, setHours] = useState(24);
   const [focus, setFocus] = useState<ChallengeProductFocus>("none");
@@ -413,7 +413,7 @@ export default function ChallengesAdminPage() {
     setEditingId(null);
     setTitle("");
     setBody("");
-    setCategory("Mode");
+    setCategory("Vêtements");
     setCity("Kinshasa");
     setHours(24);
     setFocus("none");
@@ -471,7 +471,7 @@ export default function ChallengesAdminPage() {
     setEditingId(row.id);
     setTitle(row.title);
     setBody(row.body);
-    setCategory(row.category || "Mode");
+    setCategory(row.category || "Vêtements");
     setCity(row.city || "Kinshasa");
     setHours(24);
     const f = focusOf(row);
