@@ -10,6 +10,7 @@ import {
   sendProofCode,
   type ProofMethod,
 } from "@/components/profile/contact-proof-field";
+import { clearCode } from "@/lib/code-expiry";
 import { EmailClaimSheet } from "@/components/profile/email-claim-sheet";
 import { ProfileAvatar } from "@/components/profile/settings-ui";
 import { Input } from "@/components/ui/input";
@@ -180,6 +181,7 @@ export function EditProfileForm({
       .catch(() => undefined);
     await onSaved().catch(() => undefined);
     setSaving(false);
+    clearCode("contact-change");
     toast.success("Profil mis à jour");
     leave();
   }

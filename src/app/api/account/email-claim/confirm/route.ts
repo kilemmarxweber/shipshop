@@ -1,4 +1,4 @@
-import { holdWithdrawals } from "@/lib/security/wallet-pin/pin";
+import { recordContactChange } from "@/lib/security/contact-review";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -133,7 +133,7 @@ export async function POST(req: Request) {
   const email = gate.email;
 
   const current = await withDbRetry(() =>
-    prisma.user.findUnique({ where: { id: me }, select: { email: true } }),
+    prisma.user.findUnique({ where: { id: me }, select: { name: true, email: true, phone: true } }),
   );
   if (!current) return fail(401, "UNAUTHENTICATED", "Non authentifié");
   if (hasRealEmail(current.email)) {
@@ -155,7 +155,13 @@ export async function POST(req: Request) {
         data: { email, emailVerified: true },
       }),
     );
-    await holdWithdrawals(me);
+    await recordContactChange({
+      userId: me,
+      name: current.name,
+      before: current,
+      after: { phone: current.phone, email },
+      proof: "email_code",
+    });
     return NextResponse.json({ status: "updated", email });
   }
 

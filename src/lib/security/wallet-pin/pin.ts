@@ -9,7 +9,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { walletSecurityNotice } from "@/lib/security/wallet-pin/notices";
 import {
   attemptsLeft,
-  HOLD_MS,
+  isBlocked,
   lockFor,
   PIN_RE,
   RESET_DELAY_MS,
@@ -93,6 +93,7 @@ export async function pinStatus(userId: string) {
     attemptsLeft: attemptsLeft(row.failedAttempts),
     pendingResetAt: row.pendingAt?.toISOString() ?? null,
     withdrawHoldUntil: held?.toISOString() ?? null,
+    withdrawBlocked: held ? isBlocked(held) : false,
   };
 }
 
@@ -154,6 +155,9 @@ export async function createPin(userId: string, pin: string) {
   const hash = await hashPin(userId, pin);
   const done = await prisma.financialPin.createMany({ data: [{ userId, hash }], skipDuplicates: true });
   if (!done.count) throw new WalletPinError("Vous avez déjà un code PIN", "PIN_EXISTS", 409);
+  // Coordonnées changées juste avant : le délai vaut aussi pour ce nouveau code.
+  const until = await recentContactHold(userId);
+  if (until) await holdWithdrawals(userId, until);
 }
 
 export async function replacePin(userId: string, pin: string) {
@@ -188,10 +192,20 @@ export async function setFrozen(userId: string, frozen: boolean) {
   if (!done.count) throw new WalletPinError("Créez d'abord votre code PIN", "PIN_NOT_SET", 409);
 }
 
-/** Après un changement de numéro ou d'e-mail : le titulaire a le temps de réagir. */
-export async function holdWithdrawals(userId: string) {
+/** Après un changement de numéro ou d'e-mail : ne raccourcit jamais une suspension en cours. */
+export async function holdWithdrawals(userId: string, until: Date) {
   await prisma.financialPin.updateMany({
-    where: { userId },
-    data: { withdrawHoldUntil: new Date(Date.now() + HOLD_MS) },
+    where: { userId, OR: [{ withdrawHoldUntil: null }, { withdrawHoldUntil: { lt: until } }] },
+    data: { withdrawHoldUntil: until },
   });
+}
+
+async function recentContactHold(userId: string) {
+  const row = await prisma.securityEvent.findFirst({
+    where: { userId, type: "contact_changed" },
+    orderBy: { createdAt: "desc" },
+    select: { detail: true },
+  });
+  const until = new Date(String((row?.detail as { holdUntil?: string } | null)?.holdUntil));
+  return until > new Date() ? until : null;
 }

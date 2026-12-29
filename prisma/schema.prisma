@@ -3099,6 +3099,8 @@ model PlatformFeeSettings {
   saleFeeBpsDefault           Int      @default(500)
   /// Part ShipShop sur le prix course (reste = coursier). Défaut 10 %.
   shippingFeeBps              Int      @default(1000)
+  /// Heures avant que les retraits reprennent seuls après un changement de numéro ou d'e-mail.
+  contactHoldHours            Int      @default(24)
   updatedAt                   DateTime @updatedAt
 
   @@map("platform_fee_settings")

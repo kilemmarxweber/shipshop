@@ -510,6 +510,8 @@ async function anonymize(
     data: { phone: null },
   });
   await tx.withdrawal.updateMany({ ...mine, data: { phone: DELETED_VALUE } });
+  // Le journal des changements de contact recopie numéros et e-mails.
+  await tx.securityEvent.deleteMany({ where: { userId, type: "contact_changed" } });
   await tx.paymentAudit.updateMany({
     where: { actorUserId: userId },
     data: { ip: null },

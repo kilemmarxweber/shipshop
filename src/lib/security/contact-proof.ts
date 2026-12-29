@@ -12,6 +12,7 @@ import {
   generateOtpCode,
   hashOtp,
   parseAttemptCount,
+  passwordResetTtlMinutes,
   registerOtpFailure,
 } from "@/lib/password-reset";
 import { prisma, withDbRetry } from "@/lib/prisma";
@@ -133,12 +134,13 @@ async function sendCode(
   });
   if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   const code = generateOtpCode();
+  const minutes = passwordResetTtlMinutes();
   await prisma.$transaction([
     prisma.verification.deleteMany({
       where: { identifier: { in: [codeId(scope, userId), attemptsId(scope, userId)] } },
     }),
     prisma.verification.create({
-      data: { identifier: codeId(scope, userId), value: hashOtp(code), expiresAt: expiresAtFromNow() },
+      data: { identifier: codeId(scope, userId), value: hashOtp(code), expiresAt: expiresAtFromNow(minutes) },
     }),
   ]);
   const delivery = await sendSecurityCode({
@@ -149,13 +151,13 @@ async function sendCode(
     title: input.title,
     text:
       `ShipShop — code de vérification\n\nBonjour ${user.name},\nTon code est : ${code}\n` +
-      `Il sert à ${input.purpose}. Ne le donne à personne.`,
+      `Il sert à ${input.purpose} et expire dans ${minutes} minutes. Ne le donne à personne.`,
     code,
   });
   if (!delivery.sent.length) {
     return refusal(503, "CODE_NOT_SENT", "Le code n'a pas pu être envoyé. Réessayez.", "code");
   }
-  return NextResponse.json({ sent: true });
+  return NextResponse.json({ sent: true, expiresInMinutes: minutes });
 }
 
 /** Code pour le PIN : création sans mot de passe, ou PIN oublié. */

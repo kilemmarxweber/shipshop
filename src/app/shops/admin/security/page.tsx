@@ -1,6 +1,7 @@
 "use client";
 
 import { PageLoader } from "@/components/page-loader";
+import { ContactChangesPanel } from "@/components/security/contact-changes-panel";
 import { Button } from "@/components/ui/button";
 import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { authClient } from "@/lib/auth-client";
@@ -265,6 +266,8 @@ export default function AdminSecurityPage() {
             .join(" · ")}
         </p>
       ) : null}
+
+      <ContactChangesPanel />
 
       <h2 className="mt-8 font-heading text-sm font-bold">
         Restrictions actives

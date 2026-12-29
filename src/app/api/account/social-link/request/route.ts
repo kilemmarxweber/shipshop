@@ -12,7 +12,6 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { logSecurityEvent } from "@/lib/security/security-events";
 import {
   LINK_PROVIDER_LABEL,
-  SOCIAL_LINK_TTL_MINUTES,
   isTicket,
   maskEmail,
   readSocialLink,
@@ -74,6 +73,8 @@ export async function POST(req: Request) {
   if (!limited.allowed) return passwordResetRateLimited(limited);
 
   const code = generateOtpCode();
+  // Le code s'éteint avec le lien, ouvert avant cet envoi.
+  const expiresInSeconds = Math.max(0, Math.floor((found.expiresAt.getTime() - Date.now()) / 1000));
   await withDbRetry(() =>
     prisma.$transaction([
       prisma.verification.update({
@@ -100,7 +101,7 @@ export async function POST(req: Request) {
           `ShipShop — relier ${label}\n\n` +
           `Bonjour ${user.name},\n` +
           `Ton code pour relier ${label} à ton compte ShipShop : ${code}\n` +
-          `Il expire dans ${SOCIAL_LINK_TTL_MINUTES} minutes.\n\n` +
+          `Il expire dans ${Math.max(1, Math.ceil(expiresInSeconds / 60))} minutes.\n\n` +
           `Si tu n'as rien demandé, ignore ce message : sans ce code, rien n'est relié.`,
         code,
         tone: "warning",
@@ -123,6 +124,6 @@ export async function POST(req: Request) {
   return NextResponse.json({
     sent: true,
     emailHint: maskEmail(user.email),
-    expiresInMinutes: SOCIAL_LINK_TTL_MINUTES,
+    expiresInSeconds,
   });
 }
