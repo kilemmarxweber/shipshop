@@ -17,7 +17,7 @@ const MOTION_CLASS: Record<Motion, string> = {
   idle: "",
 };
 
-/** Petit mascotte-renard (bouton central et page d'erreur). */
+/** Petit mascotte-renard (page d'erreur). */
 export function FoxEmoji({
   className,
   motion = "idle",

@@ -1,7 +1,6 @@
 "use client";
 
 import { BackButton } from "@/components/back-button";
-import { FoxEmoji } from "@/components/fox-emoji";
 import { FoxScrollAdOverlay } from "@/components/fox-scroll-ad-overlay";
 import { useI18n } from "@/components/i18n-provider";
 import { NewListingFlash } from "@/components/new-listing-flash";
@@ -70,12 +69,7 @@ function needsFlatFab(pathname: string) {
 function PublishFab({ flat }: { flat: boolean }) {
   return (
     <span className={cn("app-tabbar-fab", flat && "app-tabbar-fab-flat")} aria-hidden>
-      <span className="app-tabbar-fab-layer app-tabbar-fab-fox">
-        <FoxEmoji className={flat ? "size-10" : "size-[52px]"} alt="" />
-      </span>
-      <span className="app-tabbar-fab-layer app-tabbar-fab-plus">
-        <Plus className={cn("text-white", flat ? "size-6" : "size-[30px]")} strokeWidth={2.6} />
-      </span>
+      <Plus className={cn("text-white", flat ? "size-6" : "size-[30px]")} strokeWidth={2.6} />
     </span>
   );
 }

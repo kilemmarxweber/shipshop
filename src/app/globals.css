@@ -433,18 +433,15 @@
 }
 
 .app-tabbar-fab {
-  position: relative;
   display: grid;
   width: 56px;
   height: 56px;
   margin-top: -12px;
   place-items: center;
-  overflow: hidden;
-  border: 2px solid #ff5722;
+  border: 2px solid #fff;
   border-radius: 999px;
-  background: #fff;
+  background: #ff5722;
   box-shadow: 0 6px 12px rgba(255, 87, 34, 0.4);
-  animation: tab-fab-skin 3.34s ease-in-out infinite;
 }
 
 /* Panier, commande, billet, fiche : le bouton tient dans la barre (QR et total restent lisibles). */
@@ -453,83 +450,6 @@
   height: 44px;
   margin-top: 8px;
   box-shadow: none;
-}
-
-.app-tabbar-fab-layer {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-}
-
-.app-tabbar-fab-fox {
-  animation: tab-fab-fox 3.34s ease-in-out infinite;
-}
-
-.app-tabbar-fab-plus {
-  animation: tab-fab-plus 3.34s ease-in-out infinite;
-}
-
-@keyframes tab-fab-skin {
-  0%,
-  41.9% {
-    background: #fff;
-    border-color: #ff5722;
-  }
-  57.5%,
-  84.4% {
-    background: #ff5722;
-    border-color: #fff;
-  }
-  100% {
-    background: #fff;
-    border-color: #ff5722;
-  }
-}
-
-@keyframes tab-fab-fox {
-  0%,
-  41.9% {
-    opacity: 1;
-    transform: scale(1) rotate(0deg);
-  }
-  57.5%,
-  84.4% {
-    opacity: 0;
-    transform: scale(0.35) rotate(90deg);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1) rotate(0deg);
-  }
-}
-
-@keyframes tab-fab-plus {
-  0%,
-  41.9% {
-    opacity: 0;
-    transform: scale(0.35) rotate(-80deg);
-  }
-  57.5%,
-  84.4% {
-    opacity: 1;
-    transform: scale(1) rotate(0deg);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(0.35) rotate(-80deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-tabbar-fab,
-  .app-tabbar-fab-fox,
-  .app-tabbar-fab-plus {
-    animation: none;
-  }
-  .app-tabbar-fab-plus {
-    opacity: 0;
-  }
 }
 
 .live-burst-bit {

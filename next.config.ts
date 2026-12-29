@@ -32,6 +32,9 @@ const nextConfig: NextConfig = {
     // GC Turbopack en prod seulement — en `next dev` il peut paniquer
     // (stale TaskId / already-collected) après un build.
     turbopackGc: process.env.NODE_ENV === "production",
+    // Le cache disque de `next build` a déjà ressorti une ancienne feuille de style
+    // (globals.css modifié, CSS de production inchangé) : chaque build repart des sources.
+    turbopackFileSystemCacheForBuild: false,
     // Node 24 : workerThreads peut abort (N-API / fsevents). childProcesses = défaut sûr.
     turbopackPluginRuntimeStrategy: "childProcesses",
   },
