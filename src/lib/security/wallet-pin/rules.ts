@@ -5,8 +5,13 @@ export const PIN_RE = /^\d{4}$/;
 export const CHALLENGE_TTL_MS = 2 * 60_000;
 /** PIN oublié : délai avant que le nouveau serve. */
 export const RESET_DELAY_MS = 24 * 3_600_000;
-/** Sorties d'argent suspendues après un changement de numéro ou d'e-mail. */
-export const HOLD_MS = 24 * 3_600_000;
+/** Sorties d'argent suspendues après un changement de numéro ou d'e-mail (réglable par l'admin). */
+export const HOLD_HOURS_DEFAULT = 24;
+export const HOLD_HOURS_MIN = 1;
+export const HOLD_HOURS_MAX = 168;
+/** Échéance d'un compte bloqué par l'admin : pas de libération automatique. */
+export const BLOCKED_UNTIL = new Date("9999-01-01T00:00:00.000Z");
+export const isBlocked = (until: Date) => until.getTime() >= BLOCKED_UNTIL.getTime();
 
 /** Essais comptés depuis le dernier PIN juste → durée de blocage. */
 const LOCKS: Record<number, number> = { 5: 15 * 60_000, 7: 3_600_000, 9: 24 * 3_600_000 };

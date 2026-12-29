@@ -17,9 +17,11 @@ export function walletSecurityNotice(input: {
   message?: boolean;
   /** Bouton de l'e-mail. */
   link?: { href: string; label: string };
+  /** `false` quand l'appelant a déjà tracé l'événement avec son détail. */
+  log?: boolean;
 }) {
   const { userId, title, body } = input;
-  logSecurityEvent({ type: input.event, severity: input.severity ?? "low", userId });
+  if (input.log !== false) logSecurityEvent({ type: input.event, severity: input.severity ?? "low", userId });
   runInBackground("alerte portefeuille", async () => {
     await createAppNotice({ userId, title, body, href: "/wallet" });
     if (!input.message) return;

@@ -7,6 +7,7 @@ import {
   sendProofCode,
   type ProofMethod,
 } from "@/components/profile/contact-proof-field";
+import { CodeCountdown } from "@/components/code-countdown";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -16,6 +17,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { authClient } from "@/lib/auth-client";
+import { clearCode, noteCodeSent, useCodeCountdown } from "@/lib/code-expiry";
 import { fetchJson } from "@/lib/fetch-json";
 import { loginHref } from "@/lib/safe-next";
 import { Mail } from "lucide-react";
@@ -54,6 +56,7 @@ export function EmailClaimSheet({
   const [busy, setBusy] = useState(false);
   const [proofMethod, setProofMethod] = useState<ProofMethod | null>(null);
   const [proof, setProof] = useState("");
+  const otp = useCodeCountdown("email-claim");
 
   function reset() {
     setStep("email");
@@ -87,6 +90,10 @@ export function EmailClaimSheet({
       return;
     }
     setEmail(value);
+    noteCodeSent("email-claim", data);
+    // La preuve a servi : son code est consommé.
+    clearCode("contact-change");
+    setCode("");
     setStep("code");
     toast.success(`Code envoyé à ${value}`);
   }
@@ -111,6 +118,7 @@ export function EmailClaimSheet({
       toast.error(data?.error ?? "Vérification impossible");
       return;
     }
+    clearCode("email-claim");
     reset();
     onClose();
     if (data?.status === "merged") {
@@ -184,10 +192,11 @@ export function EmailClaimSheet({
               className="h-12 text-center text-xl tracking-[0.4em]"
             />
           )}
+          {step === "code" ? <CodeCountdown codeKey="email-claim" /> : null}
           {step === "email" && proofMethod ? (
             <ContactProofField method={proofMethod} value={proof} onChange={setProof} className="h-12" />
           ) : null}
-          <Button type="submit" disabled={busy} className="h-12 w-full bg-trust text-base font-extrabold text-trust-foreground hover:bg-trust/85">
+          <Button type="submit" disabled={busy || (step === "code" && otp.expired)} className="h-12 w-full bg-trust text-base font-extrabold text-trust-foreground hover:bg-trust/85">
             {busy ? "…" : step === "email" ? "Recevoir le code" : "Vérifier"}
           </Button>
         </form>

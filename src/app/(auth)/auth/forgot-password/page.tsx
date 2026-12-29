@@ -6,12 +6,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { BackButton } from "@/components/back-button";
+import { CodeCountdown } from "@/components/code-countdown";
 import { useI18n } from "@/components/i18n-provider";
 import { PhoneField } from "@/components/phone-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { clearCode, noteCodeSent, useCodeCountdown } from "@/lib/code-expiry";
 import { fetchJson } from "@/lib/fetch-json";
 
 type RequestResponse = {
@@ -46,6 +48,7 @@ export default function ForgotPasswordPage() {
     const timer = setTimeout(() => setWait((left) => left - 1), 1000);
     return () => clearTimeout(timer);
   }, [wait]);
+  const otp = useCodeCountdown("password-reset");
 
   useEffect(() => {
     const preset = searchParams.get("identifier");
@@ -72,6 +75,8 @@ export default function ForgotPasswordPage() {
 
     toast.success(t("auth.otpSent"));
     setWait(RESEND_S);
+    noteCodeSent("password-reset", data);
+    setCode("");
     setStep("confirm");
   }
 
@@ -111,6 +116,7 @@ export default function ForgotPasswordPage() {
       return;
     }
 
+    clearCode("password-reset");
     // Changé depuis le compte : le serveur a fermé toutes les sessions, celle-ci aussi.
     await authClient.signOut().catch(() => undefined);
     toast.success("Mot de passe mis à jour. Connecte-toi avec le nouveau mot de passe.");
@@ -161,6 +167,7 @@ export default function ForgotPasswordPage() {
               className="h-11 bg-muted text-center tracking-[0.35em]"
               placeholder="000000"
             />
+            <CodeCountdown codeKey="password-reset" valid={t("auth.otpValidFor")} expired={t("auth.otpExpired")} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="new-password">{t("auth.newPassword")}</Label>
@@ -184,7 +191,7 @@ export default function ForgotPasswordPage() {
           </div>
           <Button
             type="submit"
-            disabled={busy}
+            disabled={busy || otp.expired}
             className="h-12 w-full bg-gradient-to-r from-[#ff5722] to-[#ff7a45] text-base font-bold"
           >
             {busy ? t("auth.resetting") : t("auth.resetPassword")}

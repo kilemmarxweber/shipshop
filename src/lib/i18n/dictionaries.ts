@@ -57,6 +57,7 @@ export type Messages = {
     otpCode: string;
     otpInvalid: string;
     otpExpired: string;
+    otpValidFor: string;
     newPassword: string;
     confirmPassword: string;
     passwordMismatch: string;
@@ -923,6 +924,7 @@ const fr: Messages = {
     otpCode: "Code OTP",
     otpInvalid: "Code OTP invalide",
     otpExpired: "Code OTP expiré — redemande un nouveau code",
+    otpValidFor: "Code valable encore {time}",
     newPassword: "Nouveau mot de passe",
     confirmPassword: "Confirmer le mot de passe",
     passwordMismatch: "Les mots de passe ne correspondent pas",
@@ -1806,6 +1808,7 @@ const en: Messages = {
     otpCode: "OTP code",
     otpInvalid: "Invalid OTP code",
     otpExpired: "OTP expired — request a new code",
+    otpValidFor: "Code valid for {time}",
     newPassword: "New password",
     confirmPassword: "Confirm password",
     passwordMismatch: "Passwords do not match",
@@ -2683,6 +2686,7 @@ const pt: Messages = {
     otpCode: "Código OTP",
     otpInvalid: "Código OTP inválido",
     otpExpired: "OTP expirado — peça um novo código",
+    otpValidFor: "Código válido por {time}",
     newPassword: "Nova palavra-passe",
     confirmPassword: "Confirmar palavra-passe",
     passwordMismatch: "As palavras-passe não coincidem",

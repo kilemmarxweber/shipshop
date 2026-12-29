@@ -12,9 +12,10 @@ import {
   type ReviewKind,
 } from "@/lib/security/account-review";
 import { noticeContactChange } from "@/lib/security/contact-proof";
+import { recordContactChange } from "@/lib/security/contact-review";
 import { logSecurityEvent } from "@/lib/security/security-events";
 import { walletSecurityNotice } from "@/lib/security/wallet-pin/notices";
-import { holdWithdrawals, pinToReview } from "@/lib/security/wallet-pin/pin";
+import { pinToReview } from "@/lib/security/wallet-pin/pin";
 import { createCancelLink, endCancelLink } from "@/lib/security/wallet-pin/reset-link";
 
 export class ReviewError extends Error {
@@ -130,8 +131,9 @@ export async function decideReview(id: string, approve: boolean, adminId: string
   });
 
   if (review.kind === "pin") await endCancelLink(userId, approve ? pinAt : new Date());
-  if (before) {
-    await holdWithdrawals(userId);
+  if (before && review.kind === "contact") {
+    const { email = before.email, phone = before.phone } = review.value;
+    await recordContactChange({ userId, name: before.name, before, after: { email, phone }, proof: "admin" });
     runInBackground("avis coordonnées", () => noticeContactChange(before));
   }
   logSecurityEvent({
