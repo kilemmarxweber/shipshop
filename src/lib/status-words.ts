@@ -80,17 +80,17 @@ export function walletEntryWord(row: { type: string; reference?: string | null; 
   const detail = (row.metadata ?? {}) as { kind?: string; preorderAdvance?: boolean };
   switch (row.type) {
     case "PLATFORM_FEE":
-      if (detail.kind === "SHIPPRO") return "Abonnement ShipPro";
-      return row.reference?.startsWith("BOOST-") ? "ShipBoost" : "Service Kwetu Shop";
+      if (detail.kind === "SHIPPRO") return "Abonnement ShopPro";
+      return row.reference?.startsWith("BOOST-") ? "ShopBoost" : "Service Kwetu Shop";
     case "ESCROW_RELEASE":
       if (detail.preorderAdvance) return "Précommande encaissée";
       return detail.kind === "ticket" ? "Billet vendu" : "Vente encaissée";
     case "COURIER_PAYOUT":
       return "Course payée";
     case "SHIPCASH_REWARD":
-      return "ShipCash gagné";
+      return "ShopCash gagné";
     case "SHIPCASH_CLAWBACK":
-      return "ShipCash repris";
+      return "ShopCash repris";
     default:
       return "Mouvement";
   }

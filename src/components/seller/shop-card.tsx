@@ -420,7 +420,7 @@ export function ShopCard({
             {[
               shop.isActive === false ? "Hors ligne" : "",
               `${products} produit${products > 1 ? "s" : ""}`,
-              pro ? "ShipPro" : "",
+              pro ? "ShopPro" : "",
               showOwner ? shop.owner?.name : city,
             ]
               .filter(Boolean)
@@ -517,7 +517,7 @@ export function ShopCard({
           >
             <Star aria-hidden className="size-5 shrink-0 text-primary" />
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold">ShipPro</span>
+              <span className="block text-sm font-bold">ShopPro</span>
               <span className="block text-xs leading-[17px] text-muted-foreground">
                 {pro
                   ? `Actif jusqu’au ${new Date(shop.proUntil as string).toLocaleDateString("fr-FR")}`

@@ -143,7 +143,7 @@ export function SponsoredMark({
   return (
     <span
       ref={ref}
-      title="Produit mis en avant par le vendeur (ShipBoost)"
+      title="Produit mis en avant par le vendeur (ShopBoost)"
       className={cn(
         "inline-flex items-center gap-1 rounded-full bg-amber-400/95 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-black shadow-sm",
         className,

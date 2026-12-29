@@ -582,7 +582,7 @@ export function ProductCommerceTools({
       toast.error(data?.error ?? "Affiliation impossible");
       return;
     }
-    toast.success("Produit ajouté à ShipCreator — partage le lien de la fiche");
+    toast.success("Produit ajouté à ShopCreator — partage le lien de la fiche");
   }
 
   async function savePromo() {
@@ -632,7 +632,7 @@ export function ProductCommerceTools({
     <div className="space-y-2">
       {canManage ? (
         <>
-          <p className="text-[11px] font-semibold">Réduction ShipRewards</p>
+          <p className="text-[11px] font-semibold">Réduction ShopRewards</p>
           {activePromo ? (
             <div className="space-y-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-2">
               <p className="text-[11px] text-muted-foreground">
@@ -694,7 +694,7 @@ export function ProductCommerceTools({
           )}
           <div className="flex items-center gap-1.5 pt-2">
             <Zap className="size-3.5 fill-amber-400 text-amber-400" />
-            <p className="text-[12px] font-extrabold">ShipBoost</p>
+            <p className="text-[12px] font-extrabold">ShopBoost</p>
           </div>
           <ShipBoostStatus info={boostInfo.info} loading={boostInfo.loading} />
           <p className="text-[11px] font-semibold">Où le montrer ?</p>
@@ -929,7 +929,7 @@ export function ProductCommerceTools({
             disabled={busy}
             onBoosted={boostInfo.reload}
           />
-          <p className="text-[11px] font-semibold">ShipCreator (bps, 1000 = 10 %)</p>
+          <p className="text-[11px] font-semibold">ShopCreator (bps, 1000 = 10 %)</p>
           <div className="flex gap-2">
             <input
               type="number"

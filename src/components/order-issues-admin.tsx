@@ -431,7 +431,7 @@ function DecisionForm({
           <Row
             label={
               preview.shipCashCents > 0
-                ? "Repris à la boutique (dont ShipCash)"
+                ? "Repris à la boutique (dont ShopCash)"
                 : "Repris à la boutique"
             }
             value={formatMoney(preview.sellerDueCents, preview.currency)}

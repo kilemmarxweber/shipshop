@@ -319,7 +319,7 @@ function ShipAdsDrafts() {
   return (
     <section className="rounded-2xl border border-border bg-surface p-4">
       <h2 className="text-sm font-semibold">
-        ShipAds (brouillons){" "}
+        ShopAds (brouillons){" "}
         <Link href="/shops/admin/campaigns" className="text-primary">
           Packs Discovery / Engagement / Conversion
         </Link>

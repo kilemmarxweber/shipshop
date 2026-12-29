@@ -3,13 +3,13 @@
 **Type :** Évolution fonctionnelle majeure  
 **Statut :** Proposition à auditer et valider  
 **Plateformes concernées :** Web, Android et iOS  
-**Principe directeur :** ajouter l'achat anticipé ShipDeal sans modifier le fonctionnement des achats classiques sur stock réel.
+**Principe directeur :** ajouter l'achat anticipé ShopDeal sans modifier le fonctionnement des achats classiques sur stock réel.
 
 ---
 
 ## 1. Objectif
 
-Faire évoluer ShipDeal vers un système complet permettant à un acheteur de payer un produit à l'avance, d'attendre son approvisionnement ou sa préparation, puis de choisir comment le récupérer lorsqu'il est prêt :
+Faire évoluer ShopDeal vers un système complet permettant à un acheteur de payer un produit à l'avance, d'attendre son approvisionnement ou sa préparation, puis de choisir comment le récupérer lorsqu'il est prêt :
 
 - retrait en boutique ;
 - livraison, avec frais calculés et payés séparément.
@@ -33,7 +33,7 @@ Conserver le parcours actuel sans changement de règles métier :
 
 Créer un parcours dédié :
 
-1. L'acheteur choisit une offre ShipDeal.
+1. L'acheteur choisit une offre ShopDeal.
 2. Il accepte le prix ou conclut une négociation.
 3. Il paie le prix du produit à l'avance.
 4. Le vendeur gère l'approvisionnement.
@@ -46,7 +46,7 @@ Créer un parcours dédié :
 11. Les frais de livraison sont calculés et présentés avant acceptation.
 12. La remise est confirmée et la commande est clôturée.
 
-**Interdiction :** ne pas transformer implicitement une commande ShipDeal en commande classique. Le type d'achat et son historique doivent être conservés.
+**Interdiction :** ne pas transformer implicitement une commande ShopDeal en commande classique. Le type d'achat et son historique doivent être conservés.
 
 ---
 
@@ -60,7 +60,7 @@ Analyser notamment :
 - version et configuration Next.js, React Native et Expo ;
 - authentification, rôles et permissions ;
 - modèle actuel des commandes et de leurs articles ;
-- fonctionnement actuel de ShipDeal et de la négociation ;
+- fonctionnement actuel de ShopDeal et de la négociation ;
 - paiements, liens de paiement, webhooks et remboursements ;
 - stock, variantes, réservations et mouvements d'inventaire ;
 - livraison, transporteurs, livreurs et calcul des frais ;
@@ -94,7 +94,7 @@ Concevoir les changements à partir de l'audit. Réutiliser les modèles existan
 
 | Domaine | Responsabilité |
 |---|---|
-| Commandes ShipDeal | Informations de la réservation anticipée |
+| Commandes ShopDeal | Informations de la réservation anticipée |
 | Articles | Produit, variante, quantité et prix accepté |
 | Paiement produit | Référence, montant, état et preuve du paiement |
 | Approvisionnement | Fournisseur, quantités attendues et dates estimées |
@@ -136,7 +136,7 @@ Prévoir des migrations sûres, une stratégie de sauvegarde, des contraintes d'
 
 ---
 
-## 5. Phase 3 — Backend ShipDeal
+## 5. Phase 3 — Backend ShopDeal
 
 ### 5.1 Création et paiement anticipé
 
@@ -145,7 +145,7 @@ Prévoir des migrations sûres, une stratégie de sauvegarde, des contraintes d'
 1. vérifier que l'offre est active ;
 2. vérifier le prix convenu, y compris une éventuelle remise négociée ;
 3. vérifier les quantités et variantes commandables ;
-4. créer la commande ShipDeal ;
+4. créer la commande ShopDeal ;
 5. enregistrer le paiement avec une clé d'idempotence ;
 6. conserver le prix payé sans le recalculer à partir du prix courant du catalogue ;
 7. enregistrer le délai estimé ;
@@ -224,7 +224,7 @@ Ne pas autoriser le client ou le vendeur à imposer directement un état interdi
 
 ## 6. Phase 4 — Espace vendeur
 
-Créer une section dédiée ShipDeal dans l'espace vendeur, sans mélanger les commandes anticipées et les ventes classiques.
+Créer une section dédiée ShopDeal dans l'espace vendeur, sans mélanger les commandes anticipées et les ventes classiques.
 
 ### Tableau de bord
 
@@ -270,7 +270,7 @@ Prévoir l'envoi individuel même lorsqu'une action groupée est utilisée, ains
 
 ## 7. Phase 5 — Espace acheteur
 
-Ajouter une rubrique ShipDeal dans « Mes achats ».
+Ajouter une rubrique ShopDeal dans « Mes achats ».
 
 L'acheteur doit pouvoir :
 
@@ -387,7 +387,7 @@ Ajouter des tests unitaires, d'intégration, API, end-to-end et de non-régressi
 2. Déployer les migrations compatibles avec l'ancien code.
 3. Vérifier les commandes et stocks existants.
 4. Tester en environnement de staging.
-5. Activer ShipDeal 2.0 pour un groupe de boutiques pilotes.
+5. Activer ShopDeal 2.0 pour un groupe de boutiques pilotes.
 6. Vérifier paiements, stocks, attributions et notifications.
 7. Corriger les anomalies.
 8. Activer progressivement les autres vendeurs.
@@ -445,9 +445,9 @@ Ne jamais déclarer un test réussi s'il n'a pas été exécuté. Ne jamais supp
 - Lire le projet et sa documentation.
 - Cartographier les flux existants.
 - Identifier les composants réutilisables.
-- Comparer le fonctionnement actuel aux besoins ShipDeal 2.0.
+- Comparer le fonctionnement actuel aux besoins ShopDeal 2.0.
 - Produire le rapport d'audit et la proposition d'architecture.
 - Ne modifier aucun fichier, aucune migration, aucune configuration et aucune donnée.
 - Attendre la validation explicite avant de commencer la Phase 2.
 
-**Résultat attendu :** une évolution ShipDeal 2.0 intégrée proprement à Kwetu Shop, sans duplication inutile et sans régression des achats classiques.
+**Résultat attendu :** une évolution ShopDeal 2.0 intégrée proprement à Kwetu Shop, sans duplication inutile et sans régression des achats classiques.

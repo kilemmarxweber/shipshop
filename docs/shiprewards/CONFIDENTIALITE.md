@@ -8,16 +8,16 @@ Nous conservons identifiant, nom, téléphone / e-mail, langue, thème, et éven
 
 ## 2. Commandes et portefeuille
 
-Montants, statut, adresse de livraison, mouvements wallet (achats, retraits, **ShipCash**). Objectif : exécuter la vente, lutter contre la fraude, calculer commissions et récompenses. Ces journaux ne sont **pas** affichés aux autres acheteurs.
+Montants, statut, adresse de livraison, mouvements wallet (achats, retraits, **ShopCash**). Objectif : exécuter la vente, lutter contre la fraude, calculer commissions et récompenses. Ces journaux ne sont **pas** affichés aux autres acheteurs.
 
-## 3. Promotions ShipRewards
+## 3. Promotions ShopRewards
 
 Pour une promo : produit, pourcentage, dates, prix avant / après, palier.  
 Pour les points : solde boutique et historique de crédits.  
 Objectif : afficher le prix juste, attribuer les récompenses, empêcher les faux rabais (historique de prix 14 jours).
 
 **Public :** nom de boutique, titre produit, ancien/nouveau prix, % de remise, badge palier.  
-**Privé :** solde ShipPoints, ShipCash, quotas commission, raisons de clawback.
+**Privé :** solde ShopPoints, ShopCash, quotas commission, raisons de clawback.
 
 ## 4. Classements
 

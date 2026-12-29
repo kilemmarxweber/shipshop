@@ -180,7 +180,7 @@ export const TOPICS: KnowledgeTopic[] = [
   },
   {
     id: "wanted",
-    keys: [/je cherche|besoin|demande|wanted|shipneeds|introuvable|je ne trouve pas/],
+    keys: [/je cherche|besoin|demande|wanted|(?:ship|shop) ?needs\b|introuvable|je ne trouve pas/],
     answer: () =>
       "Je cherche : tu publies ce que tu veux (photo, budget, quartier) et les vendeurs te font des offres. Tu compares, tu discutes, puis tu acceptes la meilleure — le paiement reste protégé dans l’app.",
     links: [route("wanted", "Publier un besoin", "/(tabs)/publish?mode=wanted")],
@@ -191,9 +191,9 @@ export const TOPICS: KnowledgeTopic[] = [
   },
   {
     id: "deal",
-    keys: [/negoci|reduction|baisser (le )?prix|promo|shipdeal|remise|moins cher/],
+    keys: [/negoci|reduction|baisser (le )?prix|promo|(?:ship|shop) ?deal\b|remise|moins cher/],
     answer: () =>
-      "Oui ! Écris au vendeur depuis la page du produit : il peut t’envoyer un ShipDeal, une offre à prix spécial que tu acceptes en un geste. Les promos en cours sont aussi signalées sur les produits.",
+      "Oui ! Écris au vendeur depuis la page du produit : il peut t’envoyer un ShopDeal, une offre à prix spécial que tu acceptes en un geste. Les promos en cours sont aussi signalées sur les produits.",
     links: [route("inbox", "Mes messages", "/(tabs)/messages")],
     followUps: ["Comment contacter un vendeur ?", "Comment acheter un produit ?"],
   },
@@ -203,7 +203,7 @@ export const TOPICS: KnowledgeTopic[] = [
       /pre ?-?commande|precommander|achat anticipe|payer (a|en) l avance|paye d avance|pas encore en stock|reapprovisionn/,
     ],
     answer: () =>
-      "La précommande ShipDeal sert quand le produit n’est pas encore en stock. Seule une boutique vérifiée (identité du vendeur contrôlée) peut te l’envoyer, dans les messages.\n" +
+      "La précommande ShopDeal sert quand le produit n’est pas encore en stock. Seule une boutique vérifiée (identité du vendeur contrôlée) peut te l’envoyer, dans les messages.\n" +
       "• Tu paies le produit maintenant : la somme est versée à la boutique vérifiée pour préparer ta commande.\n" +
       "• La date de disponibilité est une estimation, pas une garantie : en cas de retard, tu reçois la nouvelle date.\n" +
       "• Quand ton colis est prêt, tu es prévenu et tu choisis : retrait en boutique, ou livraison avec des frais calculés à ce moment et payés à part.\n" +
@@ -215,22 +215,22 @@ export const TOPICS: KnowledgeTopic[] = [
   {
     id: "glossary",
     keys: [
-      /lexique|glossaire|que (veut dire|signifie)|shiprewards|shipcash|shippoints|shipboost|shippro|shipcreator|shipconnect|comptes? connectes?|shipwallet|shipneeds|sponsorise/,
+      /lexique|glossaire|que (veut dire|signifie)|(?:ship|shop) ?rewards\b|(?:ship|shop) ?cash\b|(?:ship|shop) ?points\b|(?:ship|shop) ?boost\b|(?:ship|shop) ?pro\b|(?:ship|shop) ?creator\b|(?:ship|shop) ?connect\b|comptes? connectes?|(?:ship|shop) ?wallet\b|(?:ship|shop) ?needs\b|sponsorise/,
     ],
     answer: (fees) =>
       "Les mots de Kwetu Shop :\n" +
-      "• ShipDeal : une offre à prix négocié que le vendeur t’envoie dans les messages.\n" +
-      "• ShipRewards : les récompenses des vendeurs qui baissent un prix avec l’outil Réduction (ShipPoints, ShipCash, mise en avant).\n" +
-      "• ShipCash : 10 % de la réduction, versé au vendeur quand le client confirme la réception.\n" +
-      "• ShipBoost : la mise en avant payante d’un produit dans le fil d’une zone (mention « Sponsorisé »).\n" +
-      "• ShipPro : l’abonnement vendeur optionnel, 10 $US pour 30 jours.\n" +
-      "• ShipCreator : la commission d’un créateur qui fait vendre un produit.\n" +
+      "• ShopDeal : une offre à prix négocié que le vendeur t’envoie dans les messages.\n" +
+      "• ShopRewards : les récompenses des vendeurs qui baissent un prix avec l’outil Réduction (ShopPoints, ShopCash, mise en avant).\n" +
+      "• ShopCash : 10 % de la réduction, versé au vendeur quand le client confirme la réception.\n" +
+      "• ShopBoost : la mise en avant payante d’un produit dans le fil d’une zone (mention « Sponsorisé »).\n" +
+      "• ShopPro : l’abonnement vendeur optionnel, 10 $US pour 30 jours.\n" +
+      "• ShopCreator : la commission d’un créateur qui fait vendre un produit.\n" +
       "• Comptes connectés : la connexion de tes comptes Google, TikTok, Facebook ou Instagram.\n" +
       (fees.salePct == null ? "" : `• Commission : ${fees.salePct} % par vente au plus, retenue à la réception.\n`) +
       "Tout est expliqué dans le Lexique.",
     links: [
       route("lexique", "Lexique Kwetu Shop", "/legal/lexique"),
-      route("shiprewards", "Programme ShipRewards", "/legal/shiprewards"),
+      route("shiprewards", "Programme ShopRewards", "/legal/shiprewards"),
     ],
     followUps: ["Comment vendre sur Kwetu Shop ?", "Puis-je négocier le prix ?"],
   },
@@ -250,7 +250,7 @@ export const TOPICS: KnowledgeTopic[] = [
     id: "contact",
     keys: [/contacter|ecrire (au|a un) vendeur|message|discuter|parler (au|a un) vendeur|whatsapp|numero du vendeur/],
     answer: () =>
-      "Pour parler à un vendeur, ouvre son produit ou sa boutique et touche Message. La conversation reste dans Kwetu Shop (plus sûr), et le vendeur peut t’y envoyer un ShipDeal.",
+      "Pour parler à un vendeur, ouvre son produit ou sa boutique et touche Message. La conversation reste dans Kwetu Shop (plus sûr), et le vendeur peut t’y envoyer un ShopDeal.",
     links: [route("inbox", "Mes messages", "/(tabs)/messages")],
     followUps: ["Puis-je négocier le prix ?", "Cette boutique est-elle vérifiée ?"],
   },

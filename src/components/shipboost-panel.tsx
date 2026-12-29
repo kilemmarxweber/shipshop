@@ -176,7 +176,7 @@ export function ShipBoostStatus({
           <span className="absolute -right-0.5 -top-0.5 size-2.5 animate-pulse rounded-full border-2 border-background bg-emerald-500" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-extrabold">ShipBoost actif</p>
+          <p className="text-sm font-extrabold">ShopBoost actif</p>
           <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
             <Clock3 className="size-3" />
             Reste {remaining(new Date(lastEnd).toISOString(), now)} · jusqu’au{" "}
@@ -294,7 +294,7 @@ export function ShipBoostCheckout({
       created?: number;
     }>(`/api/products/${productId}/boost`, {
       method: "POST",
-      pin: { title: "Lancer ShipBoost", amounts: [{ currency, cents: total }] },
+      pin: { title: "Lancer ShopBoost", amounts: [{ currency, cents: total }] },
       headers: {
         "Content-Type": "application/json",
         "Idempotency-Key": paymentIdempotencyKey(intent),
@@ -313,10 +313,10 @@ export function ShipBoostCheckout({
     const created = data?.created ?? 0;
     toast.success(
       ext && created
-        ? `ShipBoost : ${created} zone(s) lancée(s), ${ext} prolongée(s)`
+        ? `ShopBoost : ${created} zone(s) lancée(s), ${ext} prolongée(s)`
         : ext
-          ? `ShipBoost prolongé de ${boostPackLabel(pack.days)}`
-          : `ShipBoost lancé pour ${boostPackLabel(pack.days)} ⚡`,
+          ? `ShopBoost prolongé de ${boostPackLabel(pack.days)}`
+          : `ShopBoost lancé pour ${boostPackLabel(pack.days)} ⚡`,
     );
     onBoosted();
   }
@@ -419,7 +419,7 @@ export function ShipBoostCheckout({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Zap className="size-5 fill-amber-400 text-amber-400" />
-              Confirmer le ShipBoost
+              Confirmer le ShopBoost
             </DialogTitle>
             <DialogDescription>
               {productTitle ? `« ${productTitle} » ` : "Ce produit "}sera mis en avant

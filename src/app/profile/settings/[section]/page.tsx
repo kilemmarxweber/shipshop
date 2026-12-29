@@ -107,7 +107,7 @@ const ADMIN_LINKS: [string, string, LucideIcon][] = [
   ["/shops/admin/vendors", "Vendeurs & clients", UsersRound],
   ["/shops/admin/ledger", "Paiements", Banknote],
   ["/shops/admin/attention", "KPI attention", Activity],
-  ["/shops/admin/boost", "ShipBoost", Rocket],
+  ["/shops/admin/boost", "ShopBoost", Rocket],
   ["/shops/admin/campaigns", "Stories partenaires", Images],
   ["/shops/admin/challenges", "Challenges", Flag],
   ["/shops/admin/expansion", "Expansion", Map],
@@ -325,7 +325,7 @@ export default function SettingsSectionPage() {
                 href="/shops/users"
               />
               <SettingsRow icon={BarChart3} label="Rapports" href="/shops/reports" />
-              <SettingsRow icon={Rocket} label="ShipBoost" href="/seller/boost" />
+              <SettingsRow icon={Rocket} label="ShopBoost" href="/seller/boost" />
               <SettingsRow
                 icon={Store}
                 label={summary.isOwner ? "Toutes les boutiques" : "Mes boutiques"}

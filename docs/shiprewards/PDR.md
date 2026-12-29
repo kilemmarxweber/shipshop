@@ -1,11 +1,11 @@
-# PDR — ShipRewards (plan de réalisation / capability)
+# PDR — ShopRewards (plan de réalisation / capability)
 
 **Version :** 1.0  
 **Lié à :** [TDR.md](./TDR.md)
 
 ## 1. Capability
 
-Après livraison, un vendeur peut **créer une réduction en %** (période ou définitive) sur un produit ; l’acheteur voit **prix barré rouge + prix vert** ; la plateforme crédite **ShipPoints / visibilité à l’activation** et **ShipCash à la réception**, de façon **idempotente**.
+Après livraison, un vendeur peut **créer une réduction en %** (période ou définitive) sur un produit ; l’acheteur voit **prix barré rouge + prix vert** ; la plateforme crédite **ShopPoints / visibilité à l’activation** et **ShopCash à la réception**, de façon **idempotente**.
 
 ## 2. Invariants
 
@@ -28,7 +28,7 @@ Après livraison, un vendeur peut **créer une réduction en %** (période ou d�
 ## 4. Événements
 
 1. **Promo activée** (valide) → points palier + boost/badge + éventuellement grant commission 10 ventes.
-2. **Vente réceptionnée** (`releaseEscrowToSeller`) → ShipCash 10 % de la remise unitaire × quantité (1 ligne commande = 1 unité aujourd’hui).
+2. **Vente réceptionnée** (`releaseEscrowToSeller`) → ShopCash 10 % de la remise unitaire × quantité (1 ligne commande = 1 unité aujourd’hui).
 3. **Promo expirée / stop** → restauration du prix de référence si le prix courant est encore le prix promo.
 4. **Remboursement / annulation post-crédit** → clawback.
 
@@ -43,8 +43,8 @@ Après livraison, un vendeur peut **créer une réduction en %** (période ou d�
 
 - Vendeur : bloc Réduction (commerce tools + fiche produit).
 - Acheteur : `ProductPriceTag` (feed, shop, fiche, panier, sheet).
-- Profil : liens Confidentialité, Aide vendeur, ShipRewards, CGU.
-- `/shops/rewards` : palier, points, ShipCash du mois.
+- Profil : liens Confidentialité, Aide vendeur, ShopRewards, CGU.
+- `/shops/rewards` : palier, points, ShopCash du mois.
 
 ## 7. Phases
 
@@ -57,5 +57,5 @@ Après livraison, un vendeur peut **créer une réduction en %** (période ou d�
 
 - Faux rabais → historique 14 j obligatoire.
 - Double crédit → unique ledger + types wallet.
-- Coût plateforme → journaliser GMV promo vs ShipCash.
+- Coût plateforme → journaliser GMV promo vs ShopCash.
 - Rollback schéma : colonnes nullable ; désactiver routes promo suffit pour stopper les grants.

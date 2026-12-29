@@ -63,7 +63,7 @@ Le calcul doit être effectué côté serveur et historisé. Le net vendeur peut
 6. Afficher une miniature pour les articles qui n'ont qu'une vidéo, notamment panier, QR et suivi.
 7. Permettre de payer un article sans obliger à payer tout le panier, en conservant les autres articles.
 8. Empêcher l'achat de son propre article ou appliquer un avertissement et une règle métier explicite.
-9. Déplacer les outils vendeur (promotion, ShipBoost, ShipCreator) dans une zone dédiée.
+9. Déplacer les outils vendeur (promotion, ShopBoost, ShopCreator) dans une zone dédiée.
 10. Ajouter les suggestions de communes et corriger le champ « Point de repère ».
 11. Corriger le bouton flottant qui masque QR et total à payer.
 12. Éviter l'affichage temporaire d'un état déconnecté pendant le chargement de session.

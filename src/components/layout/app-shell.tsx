@@ -228,9 +228,9 @@ export function AppShell({
       onClick={(event) => onChromeNav(event, homeHref)}
       className="flex min-w-0 items-center gap-1.5 md:gap-2"
     >
-      <div className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-transparent">
+      <div className="grid size-8 min-[360px]:size-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-transparent">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/kwetu-shop-logo.png" alt="" className="size-8 object-contain" />
+        <img src="/kwetu-shop-logo.png" alt="" className="size-8 min-[360px]:size-9 object-contain" />
       </div>
       {iconOnly ? null : (
         <span className="font-heading truncate text-lg font-bold tracking-tight whitespace-nowrap">

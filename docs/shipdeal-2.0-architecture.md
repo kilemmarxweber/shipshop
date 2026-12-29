@@ -1,24 +1,24 @@
-# ShipDeal 2.0 — architecture et migration
+# ShopDeal 2.0 — architecture et migration
 
-Ce document décrit la précommande ShipDeal 2.0 : payer un produit à l'avance, attendre son approvisionnement, puis le retirer en boutique ou se le faire livrer.
+Ce document décrit la précommande ShopDeal 2.0 : payer un produit à l'avance, attendre son approvisionnement, puis le retirer en boutique ou se le faire livrer.
 
-Plan fonctionnel d'origine : [ShipShop_Plan_Mise_a_jour_ShipDeal_2.0.md](ShipShop_Plan_Mise_a_jour_ShipDeal_2.0.md). API ShipDeal existante : [shipdeal-api.md](shipdeal-api.md).
+Plan fonctionnel d'origine : [ShipShop_Plan_Mise_a_jour_ShipDeal_2.0.md](ShipShop_Plan_Mise_a_jour_ShipDeal_2.0.md). API ShopDeal existante : [shipdeal-api.md](shipdeal-api.md).
 
 ## 1. Deux circuits indépendants
 
 | Circuit | Où | Ce qui change |
 |---|---|---|
 | Achat classique (`REAL_STOCK`) | `purchaseProduct`, panier, `Order` | Rien. `Order.purchaseType = REAL_STOCK` par défaut. |
-| ShipDeal négocié sur stock (`ShipDeal.mode = IN_STOCK`) | `/deal/[token]`, `checkoutShipDeal` | Rien : c'est le comportement actuel, toujours par défaut. |
+| ShopDeal négocié sur stock (`ShipDeal.mode = IN_STOCK`) | `/deal/[token]`, `checkoutShipDeal` | Rien : c'est le comportement actuel, toujours par défaut. |
 | Précommande (`ShipDeal.mode = PREORDER`) | `src/lib/shipdeal-preorder/` | Nouveau parcours, décrit ci-dessous. |
 
-Une précommande n'est jamais transformée en commande classique sans le dire. La commande de remise (`Order`) n'est créée qu'au moment du retrait ou de la livraison. Elle porte `purchaseType = SHIPDEAL`, et le lien `ShipDeal.orderId` relie les deux. Tout l'historique reste sur le ShipDeal (`ship_deal_event`).
+Une précommande n'est jamais transformée en commande classique sans le dire. La commande de remise (`Order`) n'est créée qu'au moment du retrait ou de la livraison. Elle porte `purchaseType = SHIPDEAL`, et le lien `ShipDeal.orderId` relie les deux. Tout l'historique reste sur le ShopDeal (`ship_deal_event`).
 
 ## 2. Modèle de données
 
 | Responsabilité | Table / champ |
 |---|---|
-| Commande ShipDeal, article, prix accepté | `ship_deal` (existant). Prix figés `publicPriceCents` / `negotiatedCents` ; plus `mode`, `stage`, variante `optionColor` / `optionSize`, `allocatedQty`, dates estimée et réelle |
+| Commande ShopDeal, article, prix accepté | `ship_deal` (existant). Prix figés `publicPriceCents` / `negotiatedCents` ; plus `mode`, `stage`, variante `optionColor` / `optionSize`, `allocatedQty`, dates estimée et réelle |
 | Paiement du produit | `ship_deal_payment` avec `kind = PRODUCT`, `idempotencyKey` unique, `failureReason`, `refundedAt` |
 | Paiement de la livraison | `ship_deal_payment` avec `kind = DELIVERY` : référence distincte, jamais confondue avec le produit |
 | Approvisionnement | `ship_deal_supply` : lot par produit et variante, quantité attendue, fournisseur, date estimée, `etaHistory` |
@@ -71,7 +71,7 @@ Sorties : CANCEL_REQUESTED → CANCELLED → REFUNDED ; UNAVAILABLE → REFUNDED
 
 - **Paiement du produit** : à la précommande, depuis le portefeuille interne, comme tous les achats.
 - **Avance au vendeur vérifié** (`advance.ts`, migration `20261212140000_shipdeal_seller_advance`) : la précommande est réservée aux boutiques vérifiées, qui reçoivent le **prix net tout de suite** pour préparer la commande.
-  - Au paiement : commission calculée comme pour une vente (palier de volume, ShipRewards) et figée sur `ShipDeal` (`sellerAdvanceCents`, `sellerAdvanceFeeCents`, `sellerAdvanceFeeBps`, `sellerAdvancedAt`). Le net est crédité au compartiment Ventes du vendeur (`ESCROW_RELEASE`, référence `ADV-SD-…`, `metadata.preorderAdvance`). Il est retirable aussitôt.
+  - Au paiement : commission calculée comme pour une vente (palier de volume, ShopRewards) et figée sur `ShipDeal` (`sellerAdvanceCents`, `sellerAdvanceFeeCents`, `sellerAdvanceFeeBps`, `sellerAdvancedAt`). Le net est crédité au compartiment Ventes du vendeur (`ESCROW_RELEASE`, référence `ADV-SD-…`, `metadata.preorderAdvance`). Il est retirable aussitôt.
   - À la remise : `releaseEscrowToSeller` ne recrédite pas le vendeur. Il inscrit la commission figée en trésorerie (`PlatformFee` SALE de la commande de remise), puis paie le livreur et clôt la précommande.
   - Annulation, indisponible, ou commande de remise annulée : l'avance est reprise sur le portefeuille du vendeur (`ADJUSTMENT`, référence `ADV-CLW-…`, `sellerAdvanceReclaimedAt`), puis l'acheteur est remboursé en entier. La commission n'étant pas encore en trésorerie, rien d'autre à annuler.
   - Portefeuille vendeur insuffisant (`refund-due.ts`, migration `20261212160000_shipdeal_refund_due`) :
@@ -100,7 +100,7 @@ Elle ne fait **que des ajouts** :
 Aucune colonne existante n'est modifiée ni supprimée.
 
 Elle reprend aussi des données existantes :
-- `order.quantity` est rempli depuis l'offre ShipDeal liée, ou depuis les métadonnées du paiement (`wallet_transaction.metadata.quantity`) ;
+- `order.quantity` est rempli depuis l'offre ShopDeal liée, ou depuis les métadonnées du paiement (`wallet_transaction.metadata.quantity`) ;
 - `ship_deal_payment.currency` reçoit la monnaie de l'offre.
 
 ### Vérifications faites (12/12/2026)
@@ -169,12 +169,12 @@ PostgreSQL ne sait pas retirer une valeur d'un enum. Les valeurs ajoutées à `S
 ## 6. Avancement (phases 3 à 8)
 
 - **Phase 3 — backend : fait.** Création et paiement de la précommande, approvisionnement, réception, attribution, déclaration « prêt », retrait, livraison, remboursement, notifications avec `dedupeKey`. Code dans `src/lib/shipdeal-preorder/`, routes décrites dans `docs/shipdeal-api.md`.
-  - Cette phase corrige aussi les bugs relevés à l'audit : survente possible en cas d'achats simultanés, remise en stock d'une seule unité au remboursement, échec de paiement ShipDeal non tracé, notification « payé » en double, `status` non validé dans `GET /api/shipdeals`.
+  - Cette phase corrige aussi les bugs relevés à l'audit : survente possible en cas d'achats simultanés, remise en stock d'une seule unité au remboursement, échec de paiement ShopDeal non tracé, notification « payé » en double, `status` non validé dans `GET /api/shipdeals`.
   - Les attributions sont tracées dans `ship_deal_allocation`. Les types de mouvement `PREORDER_ALLOCATION` et `PREORDER_RELEASE` existent dans l'enum mais ne sont pas utilisés : `stock_movement` ne trace que le stock libre (`PREORDER_SURPLUS`, ventes, remboursements).
   - Test d'intégration : `pnpm test:shipdeal-preorder` (refuse une base qui n'est pas une base de test). 32 scénarios passés le 12/12/2026.
 - **Phases 4 et 5 — web : fait.**
   - Vendeur : onglet « Précommandes » de `/shops/shipdeals` (`?tab=preorders`, lien des notifications vendeur). On y trouve les alertes, le filtre par étape, les besoins par produit et variante, les lots (réception, contrôle, attribution, versement au stock, désattribution), « marquer prêt » en groupe, le devis de livraison, les annulations et le réglage « prêt automatique ». Composants : `src/components/shipdeal/`.
   - Acheteur : `/deal/<token>` (paiement de la précommande, puis suivi : étapes, date estimée, retard, retrait ou livraison, frais, demande d'annulation) et l'onglet « Précommandes » de `/orders`.
-  - Le web n'a pas d'écran de création d'offre ShipDeal : les offres se créent depuis une conversation dans l'app mobile.
-- Phases 4 et 5 — mobile : nouvel écran vendeur et onglet ShipDeal dans « Mes achats » (dépôt ShipShop).
+  - Le web n'a pas d'écran de création d'offre ShopDeal : les offres se créent depuis une conversation dans l'app mobile.
+- Phases 4 et 5 — mobile : nouvel écran vendeur et onglet ShopDeal dans « Mes achats » (dépôt ShipShop).
 - Phases 6 à 8 — vérification du retrait et de la livraison, tests de bout en bout, déploiement progressif sur des boutiques pilotes.

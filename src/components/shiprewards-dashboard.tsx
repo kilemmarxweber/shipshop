@@ -30,7 +30,7 @@ export function ShipRewardsDashboard({ shopId }: { shopId: string }) {
   return (
     <div className="mb-4 rounded-2xl border border-border bg-surface p-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-bold">ShipRewards</p>
+        <p className="text-xs font-bold">ShopRewards</p>
         <Link
           href="/help/vendeur/shiprewards"
           className="text-[11px] font-semibold text-primary"
@@ -44,11 +44,11 @@ export function ShipRewardsDashboard({ shopId }: { shopId: string }) {
           <p className="font-bold">{summary.sellerTier}</p>
         </div>
         <div>
-          <p className="text-muted-foreground">ShipPoints</p>
+          <p className="text-muted-foreground">ShopPoints</p>
           <p className="font-bold">{summary.pointsBalance}</p>
         </div>
         <div>
-          <p className="text-muted-foreground">ShipCash (mois)</p>
+          <p className="text-muted-foreground">ShopCash (mois)</p>
           <p className="font-bold">{formatMoney(summary.shipCashMonthCents)}</p>
         </div>
         <div>

@@ -212,7 +212,7 @@ export default function ShopsPage() {
   async function buyPro(shop: Shop) {
     const active = Boolean(shop.proUntil && new Date(shop.proUntil) > new Date());
     const ok = await confirm({
-      title: active ? "Prolonger ShipPro de 30 jours ?" : "Activer ShipPro ?",
+      title: active ? "Prolonger ShopPro de 30 jours ?" : "Activer ShopPro ?",
       description: `10 $US (convertis dans la devise de ${shop.name}) seront débités du portefeuille du propriétaire de la boutique.${active ? " Les 30 jours s'ajoutent à la date de fin actuelle." : ""}`,
       confirmLabel: active ? "Prolonger" : "Activer",
     });
@@ -225,7 +225,7 @@ export default function ShopsPage() {
     );
     if (!price.res.ok || !price.data?.currency) {
       setProBusyId(null);
-      toast.error(price.data?.error ?? "ShipPro impossible");
+      toast.error(price.data?.error ?? "ShopPro impossible");
       return;
     }
     const { res, data } = await fetchJson<{
@@ -235,7 +235,7 @@ export default function ShopsPage() {
       method: "POST",
       headers: { "Idempotency-Key": paymentIdempotencyKey(intent) },
       pin: {
-        title: "Payer ShipPro",
+        title: "Payer ShopPro",
         amounts: [{ currency: price.data.currency, cents: price.data.priceCents ?? 0 }],
       },
     });
@@ -244,13 +244,13 @@ export default function ShopsPage() {
     // la clé, le prochain essai ne débite pas deux fois.
     if (data) clearPaymentIdempotencyKey(intent);
     if (!res.ok) {
-      toast.error(data?.error ?? "ShipPro impossible");
+      toast.error(data?.error ?? "ShopPro impossible");
       return;
     }
     toast.success(
       data?.proUntil
-        ? `ShipPro actif jusqu'au ${new Date(data.proUntil).toLocaleDateString("fr-FR")}`
-        : "ShipPro activé 30 jours",
+        ? `ShopPro actif jusqu'au ${new Date(data.proUntil).toLocaleDateString("fr-FR")}`
+        : "ShopPro activé 30 jours",
     );
     loadSeller();
   }
@@ -337,7 +337,7 @@ export default function ShopsPage() {
             href="/shops/shipdeals"
             className="inline-flex h-7 items-center rounded-lg border border-border px-2.5 text-[0.8rem] font-medium whitespace-nowrap"
           >
-            ShipDeal
+            ShopDeal
           </Link>
           <Link
             href="/shops/reports"
@@ -349,7 +349,7 @@ export default function ShopsPage() {
             href="/seller/boost"
             className="inline-flex h-7 items-center rounded-lg border border-border px-2.5 text-[0.8rem] font-medium whitespace-nowrap"
           >
-            ShipBoost
+            ShopBoost
           </Link>
           <Link
             href="/shops/contacts"
@@ -441,7 +441,7 @@ export default function ShopsPage() {
                 href="/shops/admin/boost"
                 className="inline-flex h-7 items-center rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-[0.8rem] font-medium whitespace-nowrap text-primary"
               >
-                ShipBoost
+                ShopBoost
               </Link>
               <Link
                 href="/shops/admin/cis"

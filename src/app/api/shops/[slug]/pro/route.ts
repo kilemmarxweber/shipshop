@@ -79,7 +79,7 @@ async function handlePOST(
     console.error("[shippro]", error);
     return NextResponse.json(
       {
-        error: "ShipPro n'a pas pu être activé à cause d'une erreur technique. Réessaie dans un instant.",
+        error: "ShopPro n'a pas pu être activé à cause d'une erreur technique. Réessaie dans un instant.",
         code: "INTERNAL_ERROR",
       },
       { status: 500 },

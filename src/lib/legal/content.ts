@@ -91,19 +91,19 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         ]
       },
       {
-        "title": "Négocier avec un vendeur (ShipDeal)",
+        "title": "Négocier avec un vendeur (ShopDeal)",
         "body": [
           "1. Ouvre la page de la boutique et touche le bouton de message (« Message dans Kwetu Shop »).",
-          "2. Le vendeur peut t’envoyer un ShipDeal : un prix spécial, la quantité, la livraison et le total.",
+          "2. Le vendeur peut t’envoyer un ShopDeal : un prix spécial, la quantité, la livraison et le total.",
           "3. Accepte, refuse ou fais une contre-proposition, puis paie par le lien sécurisé.",
           "Ne paie jamais un vendeur en dehors de l’application : sans trace, pas de remboursement ni d’aide de Kwetu Shop."
         ]
       },
       {
-        "title": "Précommander un produit (ShipDeal précommande)",
+        "title": "Précommander un produit (ShopDeal précommande)",
         "body": [
           "Une boutique vérifiée peut te proposer un produit qui n’est pas encore en stock.",
-          "1. Le ShipDeal porte la mention « Précommande » et une date de disponibilité estimée (pas une garantie).",
+          "1. Le ShopDeal porte la mention « Précommande » et une date de disponibilité estimée (pas une garantie).",
           "2. Tu paies le produit maintenant : la somme est versée à la boutique vérifiée pour qu’elle prépare ta commande.",
           "3. Suis les étapes dans Profil > Mes commandes > Précommandes : approvisionnement, réception, colis prêt.",
           "4. Quand ton colis est prêt, choisis le retrait en boutique (QR de remise) ou la livraison : les frais te sont présentés, tu les acceptes et tu les paies à part.",
@@ -147,7 +147,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "3. Publie tes produits depuis l’onglet Publier : photos ou vidéo, prix, stock, options.",
           "4. Suis tes commandes dans Profil > Outils vendeur. Prépare, remets, et fais scanner le QR du client.",
           "5. Tes gains arrivent dans le compartiment Ventes à la confirmation de réception (commission de 5 % au plus) et se retirent gratuitement.",
-          "6. Pour vendre plus : promotions ShipRewards, ShipDeal, ShipBoost, stories, lives et ShipCreator. Réduction, ShipBoost et commission Créateur se règlent dans Profil > Paramètres > Ma boutique > Mes produits > « Promo & boost », ou depuis la fiche de ton produit (bloc « Promo et visibilité »). Tout est expliqué dans la Politique vendeur."
+          "6. Pour vendre plus : promotions ShopRewards, ShopDeal, ShopBoost, stories, lives et ShopCreator. Réduction, ShopBoost et commission Créateur se règlent dans Profil > Paramètres > Ma boutique > Mes produits > « Promo & boost », ou depuis la fiche de ton produit (bloc « Promo et visibilité »). Tout est expliqué dans la Politique vendeur."
         ]
       },
       {
@@ -214,33 +214,33 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     "updatedAt": "2026-12-29",
     "sections": [
       {
-        "title": "ShipDeal",
+        "title": "ShopDeal",
         "body": [
           "Une offre à prix négocié. Dans une conversation, le vendeur t’envoie un prix spécial pour un produit : prix, quantité, livraison, total, et parfois une date limite. Tu acceptes, tu refuses ou tu fais une contre-proposition. Tu paies par le lien sécurisé Kwetu Shop, et ton argent reste protégé comme pour un achat normal. Où : Messages, ou le bouton de message sur la page d’une boutique."
         ]
       },
       {
-        "title": "Précommande ShipDeal",
+        "title": "Précommande ShopDeal",
         "body": [
-          "Un ShipDeal pour un produit pas encore en stock, proposé seulement par une boutique vérifiée. Tu paies le produit maintenant : la somme est versée à la boutique vérifiée pour préparer ta commande. La date affichée est une estimation. Quand ton colis est prêt, tu es prévenu et tu choisis le retrait en boutique ou la livraison (frais calculés à ce moment, payés à part). Produit indisponible ou annulation acceptée : tu es remboursé en entier sur ton portefeuille, automatiquement, dès que la boutique a rendu la somme reçue (7 jours au plus, sinon elle est suspendue). Où : Profil > Mes commandes > Précommandes, ou le lien du ShipDeal dans Messages."
+          "Un ShopDeal pour un produit pas encore en stock, proposé seulement par une boutique vérifiée. Tu paies le produit maintenant : la somme est versée à la boutique vérifiée pour préparer ta commande. La date affichée est une estimation. Quand ton colis est prêt, tu es prévenu et tu choisis le retrait en boutique ou la livraison (frais calculés à ce moment, payés à part). Produit indisponible ou annulation acceptée : tu es remboursé en entier sur ton portefeuille, automatiquement, dès que la boutique a rendu la somme reçue (7 jours au plus, sinon elle est suspendue). Où : Profil > Mes commandes > Précommandes, ou le lien du ShopDeal dans Messages."
         ]
       },
       {
-        "title": "ShipRewards",
+        "title": "ShopRewards",
         "body": [
-          "Le programme qui récompense les vendeurs qui baissent leurs prix avec l’outil Réduction. Selon la réduction (Light 5 à 9 %, Standard 10 à 14 %, Forte 15 à 19 %, Flash 20 % et plus), le vendeur gagne des ShipPoints, du ShipCash et une mise en avant gratuite. Un simple changement de prix ne compte pas. Où : Profil > Aide et informations > Programme ShipRewards."
+          "Le programme qui récompense les vendeurs qui baissent leurs prix avec l’outil Réduction. Selon la réduction (Light 5 à 9 %, Standard 10 à 14 %, Forte 15 à 19 %, Flash 20 % et plus), le vendeur gagne des ShopPoints, du ShopCash et une mise en avant gratuite. Un simple changement de prix ne compte pas. Où : Profil > Aide et informations > Programme ShopRewards."
         ]
       },
       {
-        "title": "ShipCash",
+        "title": "ShopCash",
         "body": [
-          "L’argent gagné par un vendeur grâce à ShipRewards : 10 % du montant de la réduction accordée, versé quand le client confirme la réception. Exemple : produit à 100 $ vendu −20 % ; le client paie 80 $ ; le vendeur reçoit 2 $ de ShipCash. Il arrive dans le compartiment Ventes du portefeuille et il est repris si la commande est annulée ou remboursée."
+          "L’argent gagné par un vendeur grâce à ShopRewards : 10 % du montant de la réduction accordée, versé quand le client confirme la réception. Exemple : produit à 100 $ vendu −20 % ; le client paie 80 $ ; le vendeur reçoit 2 $ de ShopCash. Il arrive dans le compartiment Ventes du portefeuille et il est repris si la commande est annulée ou remboursée."
         ]
       },
       {
-        "title": "ShipPoints",
+        "title": "ShopPoints",
         "body": [
-          "Les points des boutiques. Chaque promotion officielle en rapporte (de 50 à 500 points). Ils font monter la boutique de palier : Bronze, Silver (1 000), Gold (5 000), Platinum (20 000), Legend (50 000). Les paliers Platinum et Legend paient 0,5 point de commission en moins. Les ShipPoints n’ont pas de valeur en argent."
+          "Les points des boutiques. Chaque promotion officielle en rapporte (de 50 à 500 points). Ils font monter la boutique de palier : Bronze, Silver (1 000), Gold (5 000), Platinum (20 000), Legend (50 000). Les paliers Platinum et Legend paient 0,5 point de commission en moins. Les ShopPoints n’ont pas de valeur en argent."
         ]
       },
       {
@@ -250,21 +250,21 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         ]
       },
       {
-        "title": "ShipBoost",
+        "title": "ShopBoost",
         "body": [
-          "La mise en avant payante d’un produit dans le fil « Pour toi » d’une zone (ville, commune, quartier ou avenue). Le produit apparaît environ une carte sur six avec la mention « Sponsorisé ». De 3 $US pour 1 jour à 800 $US pour 1 an. Le vendeur voit les vues et les clics. Où : dans l’application, Profil > Paramètres > Ma boutique > Mes produits > « Promo & boost », onglet « ShipBoost » ; aussi sur le site, page du produit."
+          "La mise en avant payante d’un produit dans le fil « Pour toi » d’une zone (ville, commune, quartier ou avenue). Le produit apparaît environ une carte sur six avec la mention « Sponsorisé ». De 3 $US pour 1 jour à 800 $US pour 1 an. Le vendeur voit les vues et les clics. Où : dans l’application, Profil > Paramètres > Ma boutique > Mes produits > « Promo & boost », onglet « ShopBoost » ; aussi sur le site, page du produit."
         ]
       },
       {
-        "title": "ShipPro",
+        "title": "ShopPro",
         "body": [
           "L’abonnement optionnel des vendeurs : 10 $US pour 30 jours, pour des outils étendus (rapports et analyses). Il n’est pas nécessaire pour vendre ni pour être visible. Où : Profil > Outils vendeur > Mes boutiques."
         ]
       },
       {
-        "title": "ShipCreator",
+        "title": "ShopCreator",
         "body": [
-          "Le programme qui rémunère les créateurs. Le vendeur fixe une commission sur un produit (jusqu’à 50 %) ; le créateur partage le lien du produit et touche cette commission quand la vente vient de son lien et que le client confirme la réception. Où : pour le vendeur, Profil > Paramètres > Ma boutique > Mes produits > « Promo & boost », onglet « ShipCreator »."
+          "Le programme qui rémunère les créateurs. Le vendeur fixe une commission sur un produit (jusqu’à 50 %) ; le créateur partage le lien du produit et touche cette commission quand la vente vient de son lien et que le client confirme la réception. Où : pour le vendeur, Profil > Paramètres > Ma boutique > Mes produits > « Promo & boost », onglet « ShopCreator »."
         ]
       },
       {
@@ -274,15 +274,15 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         ]
       },
       {
-        "title": "Je cherche (ShipNeeds)",
+        "title": "Je cherche (ShopNeeds)",
         "body": [
           "Tu ne trouves pas un produit ? Publie ton besoin (photo, budget, quartier) : les vendeurs te font des offres, tu compares, tu discutes, puis tu acceptes la meilleure. C’est gratuit et le paiement reste protégé. Où : onglet Publier > Je cherche."
         ]
       },
       {
-        "title": "Portefeuille (ShipWallet)",
+        "title": "Portefeuille (ShopWallet)",
         "body": [
-          "Ton argent dans Kwetu Shop, en USD et en CDF, rangé en trois compartiments : Recharges (l’argent que tu déposes pour acheter), Ventes (tes gains de vendeur et ton ShipCash, retrait gratuit) et Livraisons (tes gains de livreur). Dépôt et retrait par Mobile Money (M-Pesa, Orange Money, Airtel Money). Où : Profil > Portefeuille."
+          "Ton argent dans Kwetu Shop, en USD et en CDF, rangé en trois compartiments : Recharges (l’argent que tu déposes pour acheter), Ventes (tes gains de vendeur et ton ShopCash, retrait gratuit) et Livraisons (tes gains de livreur). Dépôt et retrait par Mobile Money (M-Pesa, Orange Money, Airtel Money). Où : Profil > Portefeuille."
         ]
       },
       {
@@ -361,9 +361,9 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
   },
   "shiprewards": {
     "slug": "shiprewards",
-    "title": "Programme ShipRewards",
-    "label": "Programme ShipRewards",
-    "intro": "Baisse un prix avec l’outil Réduction : tu gagnes des ShipPoints, du ShipCash à la réception et une mise en avant gratuite. Un simple changement de prix ne compte pas.",
+    "title": "Programme ShopRewards",
+    "label": "Programme ShopRewards",
+    "intro": "Baisse un prix avec l’outil Réduction : tu gagnes des ShopPoints, du ShopCash à la réception et une mise en avant gratuite. Un simple changement de prix ne compte pas.",
     "version": "1.2",
     "updatedAt": "2026-12-29",
     "sections": [
@@ -379,26 +379,26 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Barème",
         "body": [
-          "| Sans palier | Réduction : Moins de 5 % | Récompenses à l’activation : Le prix baisse, sans ShipPoints ni ShipCash",
-          "| Light | Réduction : 5 à 9 % | Récompenses à l’activation : 50 ShipPoints",
-          "| Standard | Réduction : 10 à 14 % | Récompenses à l’activation : 120 ShipPoints, 48 h de mise en avant, commission réduite de 1 point sur les 10 ventes suivantes",
-          "| Forte | Réduction : 15 à 19 % | Récompenses à l’activation : 250 ShipPoints, 72 h de mise en avant",
-          "| Flash | Réduction : 20 % et plus | Récompenses à l’activation : 500 ShipPoints, 72 h de mise en avant ; 3 promotions Flash par semaine au maximum",
+          "| Sans palier | Réduction : Moins de 5 % | Récompenses à l’activation : Le prix baisse, sans ShopPoints ni ShopCash",
+          "| Light | Réduction : 5 à 9 % | Récompenses à l’activation : 50 ShopPoints",
+          "| Standard | Réduction : 10 à 14 % | Récompenses à l’activation : 120 ShopPoints, 48 h de mise en avant, commission réduite de 1 point sur les 10 ventes suivantes",
+          "| Forte | Réduction : 15 à 19 % | Récompenses à l’activation : 250 ShopPoints, 72 h de mise en avant",
+          "| Flash | Réduction : 20 % et plus | Récompenses à l’activation : 500 ShopPoints, 72 h de mise en avant ; 3 promotions Flash par semaine au maximum",
           "• Une réduction de plus de 70 % est vérifiée par Kwetu Shop avant toute récompense.",
-          "• Le ShipCash s’ajoute à chaque vente en promotion, à la confirmation de remise."
+          "• Le ShopCash s’ajoute à chaque vente en promotion, à la confirmation de remise."
         ]
       },
       {
-        "title": "ShipCash et ShipPoints",
+        "title": "ShopCash et ShopPoints",
         "body": [
-          "• ShipCash : 10 % du montant de la réduction, crédité au compartiment Ventes quand le Client confirme la réception. Exemple : produit à 100 $, réduction de 20 % ; le Client paie 80 $ ; vous recevez 2 $ de ShipCash.",
-          "• ShipPoints : ils s’accumulent et font monter votre boutique de palier. Ils n’ont pas de valeur en argent.",
-          "| Bronze | ShipPoints : De 0 à 999 | Avantages : Palier de départ",
-          "| Silver | ShipPoints : À partir de 1 000 | Avantages : Badge Silver",
-          "| Gold | ShipPoints : À partir de 5 000 | Avantages : Badge Gold",
-          "| Platinum | ShipPoints : À partir de 20 000 | Avantages : Badge Platinum, commission réduite de 0,5 point",
-          "| Legend | ShipPoints : À partir de 50 000 | Avantages : Badge Legend, commission réduite de 0,5 point",
-          "• Vos ShipPoints, votre palier et votre ShipCash du mois s’affichent dans vos outils vendeur (carte ShipRewards).",
+          "• ShopCash : 10 % du montant de la réduction, crédité au compartiment Ventes quand le Client confirme la réception. Exemple : produit à 100 $, réduction de 20 % ; le Client paie 80 $ ; vous recevez 2 $ de ShopCash.",
+          "• ShopPoints : ils s’accumulent et font monter votre boutique de palier. Ils n’ont pas de valeur en argent.",
+          "| Bronze | ShopPoints : De 0 à 999 | Avantages : Palier de départ",
+          "| Silver | ShopPoints : À partir de 1 000 | Avantages : Badge Silver",
+          "| Gold | ShopPoints : À partir de 5 000 | Avantages : Badge Gold",
+          "| Platinum | ShopPoints : À partir de 20 000 | Avantages : Badge Platinum, commission réduite de 0,5 point",
+          "| Legend | ShopPoints : À partir de 50 000 | Avantages : Badge Legend, commission réduite de 0,5 point",
+          "• Vos ShopPoints, votre palier et votre ShopCash du mois s’affichent dans vos outils vendeur (carte ShopRewards).",
           "• Les meilleures offres de la semaine apparaissent dans un classement public, sans l’identité des acheteurs."
         ]
       },
@@ -406,7 +406,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "title": "Interdits et clawback",
         "body": [
           "• Interdit : gonfler un prix pour afficher une fausse réduction, acheter ses propres produits ou les faire acheter par un proche ou un second compte, créer des commandes fictives, promettre un autre prix que le prix vert.",
-          "• Clawback : si une commande est annulée, remboursée ou frauduleuse, Kwetu Shop reprend le ShipCash et les ShipPoints liés à cette vente.",
+          "• Clawback : si une commande est annulée, remboursée ou frauduleuse, Kwetu Shop reprend le ShopCash et les ShopPoints liés à cette vente.",
           "• En cas d’abus, Kwetu Shop peut suspendre la promotion, retirer les badges ou suspendre le compte (Politique d’utilisation).",
           "• Le cashback pour les Clients n’est pas encore proposé."
         ]
@@ -424,16 +424,16 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Article 1 – Objet",
         "body": [
-          "Les présentes conditions générales d’utilisation (les « CGU ») fixent les règles d’accès et d’utilisation de l’application mobile et du site Kwetu Shop, réseau social de commerce édité par ShipShop SARL (« Kwetu Shop », « nous »).",
+          "Les présentes conditions générales d’utilisation (les « CGU ») fixent les règles d’accès et d’utilisation de l’application mobile et du site Kwetu Shop, réseau social de commerce édité par Kwetu Shop SARL (« Kwetu Shop », « nous »).",
           "Kwetu Shop permet notamment :",
           "• de créer et gérer un compte, de suivre des boutiques et des créateurs ;",
           "• de découvrir des produits en photo, en vidéo, en story et en live ;",
-          "• d’acheter et de vendre des produits entre Vendeurs et Clients, y compris à un prix négocié (ShipDeal) ;",
-          "• de publier un besoin et de recevoir des offres (Je cherche, aussi appelé ShipNeeds) ;",
+          "• d’acheter et de vendre des produits entre Vendeurs et Clients, y compris à un prix négocié (ShopDeal) ;",
+          "• de publier un besoin et de recevoir des offres (Je cherche, aussi appelé ShopNeeds) ;",
           "• de payer via le Portefeuille Kwetu Shop et le Mobile Money, et de suivre les commandes et les livraisons ;",
-          "• de promouvoir des produits (outil Réduction, ShipRewards, ShipBoost, ShipCreator) et d’utiliser des outils vendeur (ShipPro, Comptes connectés) ;",
+          "• de promouvoir des produits (outil Réduction, ShopRewards, ShopBoost, ShopCreator) et d’utiliser des outils vendeur (ShopPro, Comptes connectés) ;",
           "• d’acheter des billets d’événements, de participer à des challenges et d’envoyer des cadeaux pendant les lives.",
-          "Principe du paiement Kwetu Shop : l’argent est bloqué à la commande, puis versé au Vendeur quand le Client confirme la réception. Seule exception : la précommande ShipDeal d’une boutique vérifiée (article 15)."
+          "Principe du paiement Kwetu Shop : l’argent est bloqué à la commande, puis versé au Vendeur quand le Client confirme la réception. Seule exception : la précommande ShopDeal d’une boutique vérifiée (article 15)."
         ]
       },
       {
@@ -443,20 +443,20 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• Utilisateur : toute personne qui crée un compte. Il peut être Client, Vendeur, Créateur, Livreur, ou plusieurs à la fois.",
           "• Client (ou Acheteur) : utilisateur qui commande et paie des produits, répond à une offre ou achète un billet.",
           "• Vendeur : utilisateur majeur qui ouvre une boutique sur Kwetu Shop et y publie des produits.",
-          "• Créateur : utilisateur qui publie des vidéos, fait des lives ou fait la promotion de produits via ShipCreator.",
-          "• Livreur : personne employée par ShipShop SARL, ou partenaire logistique autorisé, chargée d’acheminer les commandes.",
-          "• Portefeuille (ShipWallet) : l’espace de paiement de l’utilisateur dans l’application. Il comprend trois compartiments : Recharges (argent déposé), Ventes (gains de Vendeur) et Livraisons (gains de Livreur).",
+          "• Créateur : utilisateur qui publie des vidéos, fait des lives ou fait la promotion de produits via ShopCreator.",
+          "• Livreur : personne employée par Kwetu Shop SARL, ou partenaire logistique autorisé, chargée d’acheminer les commandes.",
+          "• Portefeuille (ShopWallet) : l’espace de paiement de l’utilisateur dans l’application. Il comprend trois compartiments : Recharges (argent déposé), Ventes (gains de Vendeur) et Livraisons (gains de Livreur).",
           "• Prestataire de paiement : CinetPay ou tout autre établissement agréé qui traite les paiements Mobile Money.",
           "• Solde bloqué : le montant payé par le Client, réservé jusqu’à la confirmation de remise, puis versé au Vendeur.",
           "• QR de remise : le code unique affiché dans l’application du Client et scanné à la remise pour confirmer la réception.",
           "• Commission : la rémunération de Kwetu Shop prélevée sur une vente payée via Kwetu Shop.",
-          "• Je cherche (ShipNeeds) : la fonction où un Client publie un besoin et reçoit des offres de Vendeurs.",
-          "• ShipDeal : une offre à prix négocié envoyée par un Vendeur à un Client dans la messagerie.",
+          "• Je cherche (ShopNeeds) : la fonction où un Client publie un besoin et reçoit des offres de Vendeurs.",
+          "• ShopDeal : une offre à prix négocié envoyée par un Vendeur à un Client dans la messagerie.",
           "• Outil Réduction : l’outil qui permet au Vendeur de créer une promotion officielle.",
-          "• ShipRewards : le programme qui récompense les promotions créées via l’outil Réduction, par des ShipPoints, du ShipCash et de la visibilité.",
-          "• ShipBoost : la mise en avant payante d’un produit dans le fil d’une zone.",
-          "• ShipPro : l’abonnement optionnel qui donne au Vendeur des outils étendus.",
-          "• ShipCreator : le programme qui rémunère un Créateur pour les ventes qu’il apporte.",
+          "• ShopRewards : le programme qui récompense les promotions créées via l’outil Réduction, par des ShopPoints, du ShopCash et de la visibilité.",
+          "• ShopBoost : la mise en avant payante d’un produit dans le fil d’une zone.",
+          "• ShopPro : l’abonnement optionnel qui donne au Vendeur des outils étendus.",
+          "• ShopCreator : le programme qui rémunère un Créateur pour les ventes qu’il apporte.",
           "• Comptes connectés : la connexion de comptes externes (Google, TikTok, Facebook, Instagram…) pour se connecter ou importer un catalogue.",
           "• Niveau de confiance : les étoiles affichées sur une boutique selon sa vérification et son activité (article 6).",
           "• Organisateur : l’artiste ou l’organisation pour qui Kwetu Shop vend des billets d’événement."
@@ -486,9 +486,9 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "title": "Article 5 – Catégories d’utilisateurs et rôle de Kwetu Shop",
         "body": [
           "5.1 Clients. Les Clients consultent les produits, passent des commandes, paient selon les moyens disponibles, suivent leurs livraisons, laissent des avis et peuvent publier un besoin (Je cherche).",
-          "5.2 Vendeurs. Les Vendeurs ouvrent une boutique, publient des produits, gèrent les commandes reçues et peuvent utiliser les outils vendeur (outil Réduction, ShipDeal, ShipBoost, ShipPro, ShipCreator, Comptes connectés, stories). Ils restent responsables de leurs produits, de leurs descriptions, de leur conformité et de leurs obligations de vendeur (article 6 et Politique vendeur).",
-          "5.3 Créateurs. Les Créateurs et artistes publient des vidéos, font des lives, peuvent recevoir des cadeaux et promouvoir des produits via ShipCreator (article 18).",
-          "5.4 Livreurs. Les livraisons sont assurées par des Livreurs employés par ShipShop SARL et, le cas échéant, par des partenaires logistiques autorisés. Les Livreurs respectent les procédures internes, prennent soin des colis et suivent les consignes de livraison et de sécurité.",
+          "5.2 Vendeurs. Les Vendeurs ouvrent une boutique, publient des produits, gèrent les commandes reçues et peuvent utiliser les outils vendeur (outil Réduction, ShopDeal, ShopBoost, ShopPro, ShopCreator, Comptes connectés, stories). Ils restent responsables de leurs produits, de leurs descriptions, de leur conformité et de leurs obligations de vendeur (article 6 et Politique vendeur).",
+          "5.3 Créateurs. Les Créateurs et artistes publient des vidéos, font des lives, peuvent recevoir des cadeaux et promouvoir des produits via ShopCreator (article 18).",
+          "5.4 Livreurs. Les livraisons sont assurées par des Livreurs employés par Kwetu Shop SARL et, le cas échéant, par des partenaires logistiques autorisés. Les Livreurs respectent les procédures internes, prennent soin des colis et suivent les consignes de livraison et de sécurité.",
           "5.5 Rôle de Kwetu Shop. Kwetu Shop est un intermédiaire. Le contrat de vente est conclu directement entre le Vendeur et le Client ; Kwetu Shop n’est ni le vendeur, ni le fabricant, ni le propriétaire des produits (sauf les billets vendus selon l’article 20). Kwetu Shop fournit l’application, la mise en relation, le blocage du paiement avec le Prestataire de paiement, le QR de remise, la livraison lorsqu’elle est choisie, le niveau de confiance des boutiques et la médiation en cas de litige."
         ]
       },
@@ -498,7 +498,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "Le Vendeur s’engage à :",
           "1. Vendre uniquement des produits qu’il possède ou qu’il est autorisé à vendre, dont la vente est légale dans le pays de vente et de livraison.",
           "2. Publier des annonces exactes et suffisamment détaillées : photos réelles, prix, état (neuf ou occasion), stock disponible, défauts connus, caractéristiques.",
-          "3. Tenir le stock et les prix à jour et honorer toute commande qu’il a acceptée, au prix affiché ou au prix du ShipDeal accepté.",
+          "3. Tenir le stock et les prix à jour et honorer toute commande qu’il a acceptée, au prix affiché ou au prix du ShopDeal accepté.",
           "4. Répondre aux messages et aux commandes dans les délais indiqués dans l’application (objectif : 10 minutes pour une réservation) et préparer le produit dans le délai annoncé.",
           "5. Respecter les droits des consommateurs et les règles applicables à ses produits.",
           "6. Ne jamais demander à un Client de payer hors de Kwetu Shop une commande passée ou négociée dans l’application, ni contourner la Commission.",
@@ -544,8 +544,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "| De 500 à 2 500 $ | 4,5 %",
           "| De 2 500 à 10 000 $ | 4 %",
           "| Plus de 10 000 $ | 3,5 %",
-          "5. Réductions de commission. Les Vendeurs Platinum et Legend du programme ShipRewards paient 0,5 point de moins. Une promotion Standard donne 1 point de moins sur les 10 ventes suivantes (Politique vendeur).",
-          "6. ShipCreator. Si le Vendeur a fixé une commission Créateur et que la vente vient du lien d’un Créateur, cette commission est aussi retenue sur le montant versé au Vendeur (article 18).",
+          "5. Réductions de commission. Les Vendeurs Platinum et Legend du programme ShopRewards paient 0,5 point de moins. Une promotion Standard donne 1 point de moins sur les 10 ventes suivantes (Politique vendeur).",
+          "6. ShopCreator. Si le Vendeur a fixé une commission Créateur et que la vente vient du lien d’un Créateur, cette commission est aussi retenue sur le montant versé au Vendeur (article 18).",
           "7. Frais du Portefeuille. Les frais en vigueur sont affichés avant chaque opération :",
           "| Dépôt par Mobile Money | 5 % (frais du Prestataire de paiement inclus)",
           "| Retrait des gains de ventes (compartiment Ventes) | Gratuit",
@@ -554,7 +554,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "| Envoi hors Kwetu Shop | 5 %",
           "| Montant minimum d’un dépôt ou d’un retrait | 5 $US ou 5 000 CDF",
           "8. Livraison. Kwetu Shop retient 10 % des frais de livraison.",
-          "9. Services payants pour Vendeurs. ShipBoost et ShipPro sont facturés au tarif affiché au moment de l’achat (article 17).",
+          "9. Services payants pour Vendeurs. ShopBoost et ShopPro sont facturés au tarif affiché au moment de l’achat (article 17).",
           "10. Kwetu Shop peut modifier ses tarifs, taux et frais en prévenant les utilisateurs concernés au moins 15 jours avant ; les commandes déjà passées restent au tarif d’origine."
         ]
       },
@@ -563,7 +563,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "body": [
           "1. Moyens de paiement. Le paiement se fait dans l’application, avant l’envoi : par Mobile Money (M-Pesa, Orange Money, Airtel Money) via CinetPay, ou avec le solde du Portefeuille. Le paiement en espèces à la livraison n’est pas proposé.",
           "2. Qui garde l’argent. Les paiements Mobile Money sont traités par le Prestataire de paiement. Kwetu Shop donne les instructions de blocage et de libération selon les CGU.",
-          "3. Compartiments. Le Portefeuille garde séparément les Recharges (argent déposé, pour vos achats), les Ventes (gains de Vendeur et ShipCash) et les Livraisons (gains de Livreur), en USD et en CDF.",
+          "3. Compartiments. Le Portefeuille garde séparément les Recharges (argent déposé, pour vos achats), les Ventes (gains de Vendeur et ShopCash) et les Livraisons (gains de Livreur), en USD et en CDF.",
           "4. Rechargement et retrait. L’utilisateur recharge son Portefeuille et retire son argent vers son numéro Mobile Money. Les frais (article 9) sont affichés avant l’opération.",
           "5. Blocage. À la commande, le montant total est débité et devient un Solde bloqué. Le Vendeur voit que la commande est payée mais ne peut pas encore retirer cet argent.",
           "6. Libération. Le Solde bloqué, moins la Commission, la commission Créateur éventuelle et les frais de livraison, est crédité au compartiment Ventes du Vendeur dès le scan du QR de remise ou la confirmation de réception. Si le Client ne confirme pas et n’ouvre pas de litige dans les 48 heures suivant une preuve de livraison valable, Kwetu Shop peut libérer le paiement au Vendeur.",
@@ -577,7 +577,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "title": "Article 11 – Livraison et remise",
         "body": [
           "1. La remise se fait par retrait en boutique, en main propre au rendez-vous convenu, ou par livraison. La livraison est optionnelle : si elle est choisie, son devis s’ajoute au total avant le paiement.",
-          "2. ShipShop SARL organise les livraisons par ses Livreurs et, le cas échéant, par des partenaires logistiques autorisés. Le Client suit le Livreur sur la carte pendant la course.",
+          "2. Kwetu Shop SARL organise les livraisons par ses Livreurs et, le cas échéant, par des partenaires logistiques autorisés. Le Client suit le Livreur sur la carte pendant la course.",
           "3. Les délais communiqués sont indicatifs sauf mention expresse contraire. Ils peuvent varier selon la destination, la disponibilité du produit, les contraintes logistiques et les formalités douanières.",
           "4. International. Pour une commande livrée hors de RDC, des droits, taxes ou frais d’importation peuvent être dus selon le pays de destination. Avant la validation, l’application indique qui doit les payer et, s’ils sont connus, leur montant. Le Vendeur s’assure que le produit peut être exporté et importé légalement.",
           "5. À la remise, le Client contrôle le produit, puis le Vendeur ou le Livreur scanne son QR de remise. Après le scan, la remise est considérée comme conforme, sauf vice caché signalé selon l’article 12.",
@@ -600,7 +600,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• Délai de remboursement : 3 jours ouvrables après la décision, hors délai propre au Prestataire de paiement.",
           "• Retours et échanges : le produit est retourné dans son état d’origine. Après la remise et la vérification de l’article, les frais de transport d’un retour ou d’une nouvelle livraison sont à la charge du Client, sauf accord contraire du Vendeur. Un Vendeur peut proposer un échange au lieu d’un remboursement si le Client l’accepte.",
           "• Produits exclus du retour, sauf défaut : denrées périssables, produits d’hygiène ouverts, produits personnalisés, billets (article 20).",
-          "• Le remboursement d’une somme déjà versée au Vendeur est repris sur son Portefeuille, avec le ShipCash et les ShipPoints liés à cette vente. Si son Portefeuille ne couvre pas cette somme, le Client est remboursé automatiquement dès qu’elle est disponible. D’ici là, les retraits, les transferts et les nouvelles précommandes du Vendeur sont bloqués. Après 7 jours, ses boutiques sont suspendues jusqu’au remboursement.",
+          "• Le remboursement d’une somme déjà versée au Vendeur est repris sur son Portefeuille, avec le ShopCash et les ShopPoints liés à cette vente. Si son Portefeuille ne couvre pas cette somme, le Client est remboursé automatiquement dès qu’elle est disponible. D’ici là, les retraits, les transferts et les nouvelles précommandes du Vendeur sont bloqués. Après 7 jours, ses boutiques sont suspendues jusqu’au remboursement.",
           "• Ces règles ne privent pas le Client des droits que lui donne la loi applicable ; une disposition légale impérative l’emporte."
         ]
       },
@@ -615,7 +615,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         ]
       },
       {
-        "title": "Article 14 – Je cherche (ShipNeeds)",
+        "title": "Article 14 – Je cherche (ShopNeeds)",
         "body": [
           "1. Un Client publie gratuitement un besoin (photo, budget, quartier) ; les Vendeurs y répondent par une offre (prix, délai, photos).",
           "2. Accepter une offre avec paiement Kwetu Shop crée une commande identique à une vente boutique : Solde bloqué, QR à la remise, Commission à la confirmation. Les articles 9 à 13 s’appliquent.",
@@ -626,49 +626,49 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         ]
       },
       {
-        "title": "Article 15 – ShipDeal (offres à prix négocié)",
+        "title": "Article 15 – ShopDeal (offres à prix négocié)",
         "body": [
-          "1. Un ShipDeal est une offre qu’un Vendeur envoie à un Client dans la messagerie, pour un produit de sa boutique. Il indique le prix unitaire négocié, la quantité, les frais de livraison éventuels, le total, une note et, le cas échéant, une date d’expiration.",
+          "1. Un ShopDeal est une offre qu’un Vendeur envoie à un Client dans la messagerie, pour un produit de sa boutique. Il indique le prix unitaire négocié, la quantité, les frais de livraison éventuels, le total, une note et, le cas échéant, une date d’expiration.",
           "2. Le prix négocié ne dépasse jamais le prix public du produit au moment de l’offre. Ce prix public est enregistré avec l’offre et ne change plus.",
           "3. Le Client peut accepter, refuser ou faire une contre-proposition ; le Vendeur peut y répondre. Le Vendeur peut annuler une offre tant qu’elle n’est pas payée. Une offre expirée ne peut plus être payée.",
-          "4. L’offre est personnelle : seul le Client destinataire peut la payer, par le lien sécurisé Kwetu Shop. Un ShipDeal payé sur un produit en stock devient aussitôt une commande normale : Solde bloqué, QR de remise, Commission. Les articles 9 à 13 s’appliquent. La précommande suit les points 6 à 9.",
+          "4. L’offre est personnelle : seul le Client destinataire peut la payer, par le lien sécurisé Kwetu Shop. Un ShopDeal payé sur un produit en stock devient aussitôt une commande normale : Solde bloqué, QR de remise, Commission. Les articles 9 à 13 s’appliquent. La précommande suit les points 6 à 9.",
           "5. Négocier dans l’application puis payer en dehors est interdit et n’ouvre aucune protection (article 10.8).",
-          "6. Précommande. Seule une boutique vérifiée (identité du Vendeur contrôlée et approuvée par Kwetu Shop) et autorisée par Kwetu Shop peut proposer un ShipDeal en précommande, pour un produit pas encore en stock.",
+          "6. Précommande. Seule une boutique vérifiée (identité du Vendeur contrôlée et approuvée par Kwetu Shop) et autorisée par Kwetu Shop peut proposer un ShopDeal en précommande, pour un produit pas encore en stock.",
           "7. Le Client paie le prix du produit à l’avance. Ce montant n’est pas bloqué jusqu’à la remise : dès le paiement, il est versé au Vendeur, moins la Commission, sur son Portefeuille, pour lui permettre de se procurer ou de fabriquer le produit. La date de disponibilité indiquée est une estimation, pas un engagement de délai ; le Vendeur informe le Client de tout retard.",
           "8. La commande de remise n’est créée que lorsque le colis est prêt : le Client choisit alors le retrait en boutique ou la livraison. Les frais de livraison sont calculés à ce moment, présentés au Client et payés séparément ; le produit n’est jamais facturé deux fois.",
           "9. Si le produit est indisponible, ou si le Vendeur accepte une demande d’annulation faite avant la remise, la somme versée au Vendeur est reprise sur son Portefeuille et le Client est remboursé de l’intégralité du prix payé dans son Portefeuille. Si le Portefeuille du Vendeur ne couvre pas cette somme, l’annulation est enregistrée et le remboursement du Client est mis en attente : le Vendeur dispose de 7 jours pour recharger son Portefeuille. Pendant ce délai, ses retraits, ses transferts et ses nouvelles précommandes sont bloqués. Dès que son Portefeuille couvre la somme, le Client est remboursé automatiquement. Passé ce délai, les boutiques du Vendeur sont suspendues jusqu’au remboursement du Client, sans préjudice des autres mesures prévues à l’article 25 et des recours du Client. Après la remise, les articles 9 à 13 s’appliquent."
         ]
       },
       {
-        "title": "Article 16 – Promotions, outil Réduction et ShipRewards",
+        "title": "Article 16 – Promotions, outil Réduction et ShopRewards",
         "body": [
           "1. Seules les promotions créées via l’outil Réduction sont des promotions officielles. Un simple changement de prix n’en est pas une et n’ouvre aucune récompense.",
-          "2. Le programme ShipRewards récompense ces promotions par des ShipPoints, du ShipCash et une mise en avant gratuite, selon le barème de la Politique vendeur.",
-          "3. ShipCash. Le ShipCash vaut 10 % du montant de la réduction. Il est crédité au compartiment Ventes du Vendeur seulement quand le Client confirme la réception. Exemple : un produit à 100 $ vendu avec 20 % de réduction ; le Client paie 80 $ ; le Vendeur reçoit 2 $ de ShipCash à la remise.",
-          "4. ShipPoints. Les ShipPoints font monter la boutique de palier (Bronze, Silver, Gold, Platinum, Legend) et donnent des badges et des avantages de commission. Ils n’ont pas de valeur en argent, ne sont ni retirables ni cessibles.",
-          "5. Abus. Faux rabais (prix gonflé avant la promotion), auto-achat, commandes fictives et fraudes entraînent, selon la gravité : reprise du ShipCash et des ShipPoints (clawback), suspension de la promotion ou du compte. Une commande annulée ou remboursée entraîne toujours la reprise du ShipCash et des ShipPoints liés.",
-          "6. Kwetu Shop peut modifier ou arrêter le programme en prévenant les Vendeurs ; le ShipCash déjà crédité reste acquis, sauf clawback.",
+          "2. Le programme ShopRewards récompense ces promotions par des ShopPoints, du ShopCash et une mise en avant gratuite, selon le barème de la Politique vendeur.",
+          "3. ShopCash. Le ShopCash vaut 10 % du montant de la réduction. Il est crédité au compartiment Ventes du Vendeur seulement quand le Client confirme la réception. Exemple : un produit à 100 $ vendu avec 20 % de réduction ; le Client paie 80 $ ; le Vendeur reçoit 2 $ de ShopCash à la remise.",
+          "4. ShopPoints. Les ShopPoints font monter la boutique de palier (Bronze, Silver, Gold, Platinum, Legend) et donnent des badges et des avantages de commission. Ils n’ont pas de valeur en argent, ne sont ni retirables ni cessibles.",
+          "5. Abus. Faux rabais (prix gonflé avant la promotion), auto-achat, commandes fictives et fraudes entraînent, selon la gravité : reprise du ShopCash et des ShopPoints (clawback), suspension de la promotion ou du compte. Une commande annulée ou remboursée entraîne toujours la reprise du ShopCash et des ShopPoints liés.",
+          "6. Kwetu Shop peut modifier ou arrêter le programme en prévenant les Vendeurs ; le ShopCash déjà crédité reste acquis, sauf clawback.",
           "7. Il n’y a pas encore de cashback pour les Clients."
         ]
       },
       {
-        "title": "Article 17 – ShipBoost et ShipPro",
+        "title": "Article 17 – ShopBoost et ShopPro",
         "body": [
-          "1. ShipBoost. Le Vendeur peut payer pour mettre un produit en avant dans le fil « Pour toi » d’une zone (ville, commune, quartier ou avenue). Le produit apparaît environ une carte sur six, avec la mention « Sponsorisé ». Le Vendeur voit le nombre de vues et de clics.",
-          "2. Le prix d’un ShipBoost dépend de sa durée (de 1 jour à 1 an, tarifs affichés dans l’application et dans la Politique vendeur). Il est débité du Portefeuille du Vendeur, dans la devise de la boutique. Racheter un pack pour la même zone prolonge la mise en avant.",
-          "3. Kwetu Shop peut refuser ou arrêter un ShipBoost pour un produit contraire aux règles. Un ShipBoost n’est pas remboursable une fois la diffusion commencée et ne garantit aucune vente.",
-          "4. ShipPro. ShipPro est un abonnement optionnel de 10 $US pour 30 jours, débité du Portefeuille du Vendeur et prolongeable. Il donne des outils de productivité étendus (rapports et analyses). Il n’est nécessaire ni pour vendre, ni pour être visible."
+          "1. ShopBoost. Le Vendeur peut payer pour mettre un produit en avant dans le fil « Pour toi » d’une zone (ville, commune, quartier ou avenue). Le produit apparaît environ une carte sur six, avec la mention « Sponsorisé ». Le Vendeur voit le nombre de vues et de clics.",
+          "2. Le prix d’un ShopBoost dépend de sa durée (de 1 jour à 1 an, tarifs affichés dans l’application et dans la Politique vendeur). Il est débité du Portefeuille du Vendeur, dans la devise de la boutique. Racheter un pack pour la même zone prolonge la mise en avant.",
+          "3. Kwetu Shop peut refuser ou arrêter un ShopBoost pour un produit contraire aux règles. Un ShopBoost n’est pas remboursable une fois la diffusion commencée et ne garantit aucune vente.",
+          "4. ShopPro. ShopPro est un abonnement optionnel de 10 $US pour 30 jours, débité du Portefeuille du Vendeur et prolongeable. Il donne des outils de productivité étendus (rapports et analyses). Il n’est nécessaire ni pour vendre, ni pour être visible."
         ]
       },
       {
-        "title": "Article 18 – ShipCreator, lives, cadeaux et badges",
+        "title": "Article 18 – ShopCreator, lives, cadeaux et badges",
         "body": [
-          "1. ShipCreator. Le Vendeur peut fixer, pour un produit, une commission Créateur de 0 à 50 % du prix. Un Créateur partage le lien du produit ; si la vente vient de ce lien, cette commission est retenue sur le montant versé au Vendeur à la confirmation de remise et créditée au Créateur. Aucune commission n’est due sur une commande annulée ou remboursée.",
+          "1. ShopCreator. Le Vendeur peut fixer, pour un produit, une commission Créateur de 0 à 50 % du prix. Un Créateur partage le lien du produit ; si la vente vient de ce lien, cette commission est retenue sur le montant versé au Vendeur à la confirmation de remise et créditée au Créateur. Aucune commission n’est due sur une commande annulée ou remboursée.",
           "2. Lives. Les Vendeurs et les Créateurs présentent des produits en direct ; le Client peut acheter sans quitter le live. Un achat fait pendant un live suit les mêmes règles qu’un achat boutique. Kwetu Shop peut interrompre un live contraire aux règles.",
           "3. Cadeaux. Pendant un live, ou à un compte Influenceur, un utilisateur peut envoyer un cadeau virtuel payé avec son Portefeuille : Spark (0,10 $US), Boost (0,50 $US), Crown (2 $US) ou un montant libre. Le Créateur reçoit 70 % du montant ; le reste revient à Kwetu Shop et à ses programmes communautaires. Un cadeau est un don : il ne donne droit à aucun produit et n’est pas remboursable, sauf fraude ou erreur technique.",
           "4. Badges. Le badge Actif est attribué chaque mois aux comptes qui ont au moins 12 jours d’activité et 20 interactions sur 30 jours. Le badge Influenceur est attribué aux comptes qui ont au moins 2 000 abonnés et une identité vérifiée ; il ouvre les cadeaux hors live et la publicité rémunérée. Une sanction grave dans les 30 derniers jours retire ces badges.",
           "5. Challenges et missions. Kwetu Shop et ses partenaires proposent des challenges et des missions (par exemple visiter des boutiques, partager un produit). Les règles et les récompenses sont indiquées dans chaque challenge. La triche entraîne la perte des récompenses.",
-          "6. Contenus sponsorisés. Les contenus payés par un Vendeur ou une marque partenaire (ShipBoost, campagnes en story, challenge ou fil) portent la mention « Sponsorisé »."
+          "6. Contenus sponsorisés. Les contenus payés par un Vendeur ou une marque partenaire (ShopBoost, campagnes en story, challenge ou fil) portent la mention « Sponsorisé »."
         ]
       },
       {
@@ -713,7 +713,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Article 23 – Propriété intellectuelle et contenus",
         "body": [
-          "1. Les éléments de ShipShop SARL (nom, marque, logo, mascotte renard, noms de services listés dans les Mentions légales, interface, textes, éléments graphiques, code) sont protégés. Toute utilisation sans autorisation écrite est interdite.",
+          "1. Les éléments de Kwetu Shop SARL (nom, marque, logo, mascotte renard, noms de services listés dans les Mentions légales, interface, textes, éléments graphiques, code) sont protégés. Toute utilisation sans autorisation écrite est interdite.",
           "2. L’utilisateur garde la propriété de ses photos, vidéos, stories, lives et textes. Il garantit en détenir les droits, y compris l’accord des personnes reconnaissables qui y apparaissent.",
           "3. En publiant sur Kwetu Shop, l’utilisateur accorde à Kwetu Shop une licence gratuite et non exclusive, pour le monde entier, pendant la durée de publication plus 12 mois, pour afficher, adapter (format, compression) et diffuser ces contenus dans l’application, sur le site et dans la promotion de Kwetu Shop. L’utilisateur peut demander le retrait d’un contenu des supports promotionnels futurs.",
           "4. Tout titulaire de droits peut signaler une contrefaçon à ShipShop@klambocore.com ; Kwetu Shop retire le contenu en cause après vérification."
@@ -728,7 +728,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Article 25 – Suspension, fermeture et suppression de compte",
         "body": [
-          "1. En cas de fraude, d’abus, de risque pour la sécurité, de manquement aux CGU ou d’obligation légale, Kwetu Shop peut, selon la gravité : avertir, retirer un contenu, baisser la visibilité de la boutique, retirer un badge, suspendre une promotion ou un ShipBoost, reprendre des récompenses, bloquer temporairement les retraits, restreindre, suspendre ou fermer le compte. Le barème figure dans la Politique d’utilisation.",
+          "1. En cas de fraude, d’abus, de risque pour la sécurité, de manquement aux CGU ou d’obligation légale, Kwetu Shop peut, selon la gravité : avertir, retirer un contenu, baisser la visibilité de la boutique, retirer un badge, suspendre une promotion ou un ShopBoost, reprendre des récompenses, bloquer temporairement les retraits, restreindre, suspendre ou fermer le compte. Le barème figure dans la Politique d’utilisation.",
           "2. Lorsque c’est approprié et légalement possible, Kwetu Shop informe l’utilisateur du motif et du moyen de contester, et lui laisse 7 jours pour s’expliquer, sauf urgence (fraude, sécurité, demande des autorités).",
           "3. En cas de fermeture, les commandes en cours sont terminées ou remboursées. Le solde disponible du Portefeuille est restitué à son titulaire, sauf montants retenus pour un litige, une fraude ou une demande légale.",
           "4. L’utilisateur peut supprimer son compte à tout moment : dans l’application ou sur le site (Profil > Paramètres > Compte > Supprimer mon compte, aussi accessible depuis Confidentialité), via la page publique https://shipshop.klambocore.com/legal/suppression-donnees, ou en écrivant à ShipShop@klambocore.com. Les commandes en cours, les litiges et le solde du Portefeuille doivent être réglés avant. Certaines données sont conservées pendant une durée limitée pour des obligations légales, comptables, la prévention de la fraude ou la gestion des litiges (voir la Politique de confidentialité)."
@@ -756,7 +756,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Article 29 – Contact",
         "body": [
-          "ShipShop SARL · E-mail : ShipShop@klambocore.com · E-mail secondaire : contact@klambocore.com · Siège : Kinshasa, RDC"
+          "Kwetu Shop SARL · E-mail : ShipShop@klambocore.com · E-mail secondaire : contact@klambocore.com · Siège : Kinshasa, RDC"
         ]
       }
     ]
@@ -765,7 +765,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     "slug": "utilisation",
     "title": "Politique d’utilisation",
     "label": "Politique d’utilisation",
-    "intro": "Cette politique dit ce qui est permis et interdit sur Kwetu Shop, et ce qui se passe en cas d’abus. Elle fait partie des Conditions générales d’utilisation (CGU) et s’applique aux Clients, aux Vendeurs, aux Créateurs et aux Livreurs. Les mots propres à Kwetu Shop (ShipDeal, ShipRewards, ShipBoost…) sont expliqués dans le Lexique Kwetu Shop.",
+    "intro": "Cette politique dit ce qui est permis et interdit sur Kwetu Shop, et ce qui se passe en cas d’abus. Elle fait partie des Conditions générales d’utilisation (CGU) et s’applique aux Clients, aux Vendeurs, aux Créateurs et aux Livreurs. Les mots propres à Kwetu Shop (ShopDeal, ShopRewards, ShopBoost…) sont expliqués dans le Lexique Kwetu Shop.",
     "version": "1.2",
     "updatedAt": "2026-12-29",
     "sections": [
@@ -803,7 +803,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "title": "3. Prix, promotions et avis",
         "body": [
           "• Le prix vert affiché est le prix facturé. L’ancien prix barré n’est jamais débité. Il est calculé par l’application à partir des prix pratiqués les 14 jours précédents : remonter un prix juste avant une promotion ne change pas le prix barré.",
-          "• Seules les promotions créées via l’outil Réduction ouvrent des récompenses ShipRewards. Un simple changement de prix n’en ouvre pas.",
+          "• Seules les promotions créées via l’outil Réduction ouvrent des récompenses ShopRewards. Un simple changement de prix n’en ouvre pas.",
           "• Sont interdits : les faux rabais (prix barré gonflé), l’auto-achat (acheter ses propres produits ou les faire acheter par un proche ou un second compte) et les commandes fictives.",
           "• Une réduction de plus de 70 % est vérifiée par Kwetu Shop avant toute récompense.",
           "• Un avis décrit une vraie commande. Les faux avis, les avis achetés et les avis laissés sur sa propre boutique sont interdits.",
@@ -811,16 +811,16 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         ]
       },
       {
-        "title": "4. Messages et ShipDeal",
+        "title": "4. Messages et ShopDeal",
         "body": [
           "• Les échanges avec un Vendeur restent dans la messagerie Kwetu Shop : c’est plus sûr et c’est la seule preuve en cas de litige.",
-          "• Un prix négocié s’envoie par un ShipDeal. Il est interdit d’envoyer un lien de paiement externe, un numéro Mobile Money personnel ou des coordonnées bancaires pour payer une commande.",
+          "• Un prix négocié s’envoie par un ShopDeal. Il est interdit d’envoyer un lien de paiement externe, un numéro Mobile Money personnel ou des coordonnées bancaires pour payer une commande.",
           "• Pas de relance insistante, pas de pression, pas de message groupé non sollicité.",
-          "• Le prix d’un ShipDeal ne dépasse jamais le prix public du produit."
+          "• Le prix d’un ShopDeal ne dépasse jamais le prix public du produit."
         ]
       },
       {
-        "title": "5. Je cherche (ShipNeeds)",
+        "title": "5. Je cherche (ShopNeeds)",
         "body": [
           "• Publiez un vrai besoin. Répondez avec une vraie offre (photos réelles, prix, délai).",
           "• Une offre acceptée avec paiement Kwetu Shop devient une commande normale : solde bloqué, QR à la remise, commission.",
@@ -838,11 +838,11 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         ]
       },
       {
-        "title": "7. ShipCreator et contenus sponsorisés",
+        "title": "7. ShopCreator et contenus sponsorisés",
         "body": [
           "• Un Créateur présente honnêtement les produits qu’il promeut et indique clairement qu’il touche une commission (par exemple « lien partenaire »).",
-          "• Il est interdit de générer de faux clics ou de fausses commandes, de passer commande par son propre lien, ou de publier un lien ShipCreator en spam.",
-          "• Un produit mis en avant par ShipBoost ou par une campagne partenaire respecte toutes les règles de cette politique ; il porte la mention « Sponsorisé »."
+          "• Il est interdit de générer de faux clics ou de fausses commandes, de passer commande par son propre lien, ou de publier un lien ShopCreator en spam.",
+          "• Un produit mis en avant par ShopBoost ou par une campagne partenaire respecte toutes les règles de cette politique ; il porte la mention « Sponsorisé »."
         ]
       },
       {
@@ -875,8 +875,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "Les photos et vidéos sont aussi analysées automatiquement pour détecter les contenus interdits. Un contenu peut être bloqué automatiquement ; vous pouvez contester auprès du support, et une personne de l’équipe réexamine la décision.",
           "Les sanctions dépendent de la gravité et de la répétition :",
           "| Légère | Exemples : Annonce incomplète, doublon, réponse lente, absence à un rendez-vous | Mesures possibles : Avertissement, retrait de l’annonce, baisse de visibilité",
-          "| Moyenne | Exemples : Prix ou stock non respecté, annulations répétées, demande de paiement hors application, faux avis, spam | Mesures possibles : Baisse de visibilité, suspension de promotion ou de ShipBoost, retrait d’un badge, suspension temporaire du compte",
-          "| Grave | Exemples : Faux rabais, auto-achat, commandes fictives, faux abonnés, triche aux challenges, fraude aux cadeaux ou à ShipCreator | Mesures possibles : Reprise des récompenses (clawback), suspension de promotion ou du compte, retrait des badges",
+          "| Moyenne | Exemples : Prix ou stock non respecté, annulations répétées, demande de paiement hors application, faux avis, spam | Mesures possibles : Baisse de visibilité, suspension de promotion ou de ShopBoost, retrait d’un badge, suspension temporaire du compte",
+          "| Grave | Exemples : Faux rabais, auto-achat, commandes fictives, faux abonnés, triche aux challenges, fraude aux cadeaux ou à ShopCreator | Mesures possibles : Reprise des récompenses (clawback), suspension de promotion ou du compte, retrait des badges",
           "| Très grave | Exemples : Fraude, arnaque, contrefaçon, produit interdit, menaces, usurpation d’identité, contenu exploitant des mineurs, atteinte à la sécurité de la Plateforme | Mesures possibles : Fermeture définitive, blocage des retraits le temps de l’enquête, signalement aux autorités",
           "Sauf urgence (fraude, sécurité, demande des autorités), Kwetu Shop informe l’utilisateur du motif et du moyen de contester, et lui laisse 7 jours pour s’expliquer. Les détails juridiques (fermeture de compte, solde du portefeuille, recours) figurent à l’article 25 des CGU."
         ]
@@ -887,14 +887,14 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     "slug": "confidentialite",
     "title": "Politique de confidentialité",
     "label": "Confidentialité",
-    "intro": "ShipShop SARL (« Kwetu Shop », « nous ») protège les données personnelles des utilisateurs de son application et de son site. Cette politique explique quelles données sont traitées, pourquoi, avec qui elles sont partagées, combien de temps elles sont gardées et comment exercer vos droits.",
+    "intro": "Kwetu Shop SARL (« Kwetu Shop », « nous ») protège les données personnelles des utilisateurs de son application et de son site. Cette politique explique quelles données sont traitées, pourquoi, avec qui elles sont partagées, combien de temps elles sont gardées et comment exercer vos droits.",
     "version": "1.2",
     "updatedAt": "2026-12-29",
     "sections": [
       {
         "title": "1. Responsable du traitement",
         "body": [
-          "• Responsable du traitement : ShipShop SARL",
+          "• Responsable du traitement : Kwetu Shop SARL",
           "• Adresse du siège : Kinshasa, République démocratique du Congo",
           "• Contact données personnelles : ShipShop@klambocore.com · contact secondaire : contact@klambocore.com",
           "• Cadre légal : Code du numérique de la RDC (ordonnance-loi n° 23/010 du 13 mars 2023) et, pour les utilisateurs d’autres pays, les lois de protection des données qui s’y appliquent."
@@ -915,11 +915,11 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• pièce d’identité, justificatif d’adresse, documents d’entreprise (RCCM, patente), photo de la boutique.",
           "# Commandes, messages et activité",
           "• historique et détails des commandes, statuts, scans de QR de remise, reçus ;",
-          "• messages échangés dans l’application, offres ShipDeal et contre-propositions ;",
+          "• messages échangés dans l’application, offres ShopDeal et contre-propositions ;",
           "• besoins et offres « Je cherche » ;",
           "• annonces, photos, vidéos, stories, lives, commentaires, avis ;",
           "• abonnements, j’aime, cadeaux envoyés et reçus, badges, missions et challenges ;",
-          "• ShipPoints, ShipCash, promotions et ShipBoost des Vendeurs, ventes apportées par un Créateur (ShipCreator) ;",
+          "• ShopPoints, ShopCash, promotions et ShopBoost des Vendeurs, ventes apportées par un Créateur (ShopCreator) ;",
           "• billets achetés et scans à l’entrée ;",
           "• questions posées à l’assistant Kwetu Shop ;",
           "• échanges avec le service client, réclamations et litiges ;",
@@ -944,10 +944,10 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "body": [
           "| Créer et gérer les comptes, connecter un compte Google, Facebook ou TikTok | Exécution du contrat (CGU), consentement",
           "| Vérifier l’âge et l’identité des Vendeurs | Obligation légale, exécution du contrat",
-          "| Afficher les produits, traiter les commandes, les ShipDeal et les offres « Je cherche » | Exécution du contrat",
+          "| Afficher les produits, traiter les commandes, les ShopDeal et les offres « Je cherche » | Exécution du contrat",
           "| Organiser et suivre les livraisons | Exécution du contrat",
           "| Faciliter et vérifier les paiements, bloquer et libérer les fonds | Exécution du contrat, obligation légale",
-          "| Calculer les commissions, ShipRewards, ShipCreator, badges et classements | Exécution du contrat",
+          "| Calculer les commissions, ShopRewards, ShopCreator, badges et classements | Exécution du contrat",
           "| Diffuser les lives, stories, cadeaux et challenges | Exécution du contrat",
           "| Répondre à l’assistance, traiter les litiges et réclamations | Exécution du contrat, intérêt légitime",
           "| Analyser automatiquement les photos et vidéos pour bloquer les contenus interdits | Intérêt légitime, obligation légale",
@@ -974,7 +974,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "body": [
           "• Public : nom et photo de profil, nom d’utilisateur, boutique, produits, prix, stories, vidéos, lives, commentaires, avis, badges, étoiles de confiance, nombre d’abonnés. Pour une promotion : nom de boutique, produit, ancien et nouveau prix, pourcentage de réduction, palier.",
           "• Visible seulement par l’autre partie d’une commande : nom, téléphone et lieu de remise.",
-          "• Privé : date de naissance, e-mail, téléphone, adresse, documents de vérification, solde et opérations du Portefeuille, ShipPoints, ShipCash, motifs de clawback, messages.",
+          "• Privé : date de naissance, e-mail, téléphone, adresse, documents de vérification, solde et opérations du Portefeuille, ShopPoints, ShopCash, motifs de clawback, messages.",
           "• Les classements des meilleures offres et les statistiques montrées aux Vendeurs n’affichent jamais l’identité des acheteurs."
         ]
       },
@@ -1081,7 +1081,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "15. Contact",
         "body": [
-          "ShipShop SARL · ShipShop@klambocore.com · contact@klambocore.com · Siège : Kinshasa, RDC"
+          "Kwetu Shop SARL · ShipShop@klambocore.com · contact@klambocore.com · Siège : Kinshasa, RDC"
         ]
       }
     ]
@@ -1090,7 +1090,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     "slug": "vendeur",
     "title": "Politique vendeur",
     "label": "Politique vendeur",
-    "intro": "Cette politique s’applique à toute personne qui vend sur Kwetu Shop. Elle fait partie des Conditions générales d’utilisation (CGU), avec la Politique d’utilisation. Elle explique comment ouvrir sa boutique, être payé, et utiliser les outils vendeur : outil Réduction et ShipRewards, ShipDeal, ShipBoost, ShipPro, ShipCreator et Comptes connectés.",
+    "intro": "Cette politique s’applique à toute personne qui vend sur Kwetu Shop. Elle fait partie des Conditions générales d’utilisation (CGU), avec la Politique d’utilisation. Elle explique comment ouvrir sa boutique, être payé, et utiliser les outils vendeur : outil Réduction et ShopRewards, ShopDeal, ShopBoost, ShopPro, ShopCreator et Comptes connectés.",
     "version": "1.2",
     "updatedAt": "2026-12-29",
     "sections": [
@@ -1127,7 +1127,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• À la confirmation de remise, le montant de la vente, moins la commission Kwetu Shop et la commission Créateur éventuelle, est crédité au compartiment Ventes de votre Portefeuille.",
           "• Commission : 5 % de base, puis 4,5 %, 4 % ou 3,5 % selon les ventes du mois de la boutique (barème à l’article 9 des CGU). Les paliers Platinum et Legend et les promotions Standard la réduisent encore.",
           "• Retirer vos gains de ventes vers Mobile Money est gratuit. Montant minimum : 5 $US ou 5 000 CDF.",
-          "• Une commande annulée ou remboursée après versement est reprise sur votre Portefeuille, avec le ShipCash et les ShipPoints liés.",
+          "• Une commande annulée ou remboursée après versement est reprise sur votre Portefeuille, avec le ShopCash et les ShopPoints liés.",
           "• Après la remise, seul le support Kwetu Shop peut accorder un remboursement, à la suite d’un souci signalé par le Client. Vous rendez exactement ce que vous avez reçu pour cette vente. Si votre Portefeuille ne couvre pas cette somme, vous avez 7 jours pour la réunir ; d’ici là, retraits, transferts et nouvelles précommandes sont bloqués, puis vos boutiques sont suspendues jusqu’au remboursement."
         ]
       },
@@ -1141,7 +1141,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         ]
       },
       {
-        "title": "ShipRewards – Créer une promotion",
+        "title": "ShopRewards – Créer une promotion",
         "body": [
           "• La réduction se crée dans l’application (Profil > Paramètres > Ma boutique > Mes produits, bouton « Promo & boost », ou sur la fiche de votre produit, bloc « Promo et visibilité ») ou sur le site Kwetu Shop (page du produit), onglet « Réduction ». Choisissez le pourcentage (1 à 90 %), puis une durée (de 24 heures à 30 jours) ou « Sans fin », et activez. Vous pouvez arrêter la promotion à tout moment.",
           "• Une seule promotion active par produit. Durée minimale : 1 heure.",
@@ -1150,50 +1150,50 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         ]
       },
       {
-        "title": "ShipRewards – Barème",
+        "title": "ShopRewards – Barème",
         "body": [
-          "| Sans palier | Réduction : Moins de 5 % | Récompenses à l’activation : Le prix baisse, sans ShipPoints ni ShipCash",
-          "| Light | Réduction : 5 à 9 % | Récompenses à l’activation : 50 ShipPoints",
-          "| Standard | Réduction : 10 à 14 % | Récompenses à l’activation : 120 ShipPoints, 48 h de mise en avant, commission réduite de 1 point sur les 10 ventes suivantes",
-          "| Forte | Réduction : 15 à 19 % | Récompenses à l’activation : 250 ShipPoints, 72 h de mise en avant",
-          "| Flash | Réduction : 20 % et plus | Récompenses à l’activation : 500 ShipPoints, 72 h de mise en avant ; 3 promotions Flash par semaine au maximum",
+          "| Sans palier | Réduction : Moins de 5 % | Récompenses à l’activation : Le prix baisse, sans ShopPoints ni ShopCash",
+          "| Light | Réduction : 5 à 9 % | Récompenses à l’activation : 50 ShopPoints",
+          "| Standard | Réduction : 10 à 14 % | Récompenses à l’activation : 120 ShopPoints, 48 h de mise en avant, commission réduite de 1 point sur les 10 ventes suivantes",
+          "| Forte | Réduction : 15 à 19 % | Récompenses à l’activation : 250 ShopPoints, 72 h de mise en avant",
+          "| Flash | Réduction : 20 % et plus | Récompenses à l’activation : 500 ShopPoints, 72 h de mise en avant ; 3 promotions Flash par semaine au maximum",
           "• Une réduction de plus de 70 % est vérifiée par Kwetu Shop avant toute récompense.",
-          "• Le ShipCash s’ajoute à chaque vente en promotion, à la confirmation de remise."
+          "• Le ShopCash s’ajoute à chaque vente en promotion, à la confirmation de remise."
         ]
       },
       {
-        "title": "ShipRewards – ShipCash et ShipPoints",
+        "title": "ShopRewards – ShopCash et ShopPoints",
         "body": [
-          "• ShipCash : 10 % du montant de la réduction, crédité au compartiment Ventes quand le Client confirme la réception. Exemple : produit à 100 $, réduction de 20 % ; le Client paie 80 $ ; vous recevez 2 $ de ShipCash.",
-          "• ShipPoints : ils s’accumulent et font monter votre boutique de palier. Ils n’ont pas de valeur en argent.",
-          "| Bronze | ShipPoints : De 0 à 999 | Avantages : Palier de départ",
-          "| Silver | ShipPoints : À partir de 1 000 | Avantages : Badge Silver",
-          "| Gold | ShipPoints : À partir de 5 000 | Avantages : Badge Gold",
-          "| Platinum | ShipPoints : À partir de 20 000 | Avantages : Badge Platinum, commission réduite de 0,5 point",
-          "| Legend | ShipPoints : À partir de 50 000 | Avantages : Badge Legend, commission réduite de 0,5 point",
-          "• Vos ShipPoints, votre palier et votre ShipCash du mois s’affichent dans vos outils vendeur (carte ShipRewards).",
+          "• ShopCash : 10 % du montant de la réduction, crédité au compartiment Ventes quand le Client confirme la réception. Exemple : produit à 100 $, réduction de 20 % ; le Client paie 80 $ ; vous recevez 2 $ de ShopCash.",
+          "• ShopPoints : ils s’accumulent et font monter votre boutique de palier. Ils n’ont pas de valeur en argent.",
+          "| Bronze | ShopPoints : De 0 à 999 | Avantages : Palier de départ",
+          "| Silver | ShopPoints : À partir de 1 000 | Avantages : Badge Silver",
+          "| Gold | ShopPoints : À partir de 5 000 | Avantages : Badge Gold",
+          "| Platinum | ShopPoints : À partir de 20 000 | Avantages : Badge Platinum, commission réduite de 0,5 point",
+          "| Legend | ShopPoints : À partir de 50 000 | Avantages : Badge Legend, commission réduite de 0,5 point",
+          "• Vos ShopPoints, votre palier et votre ShopCash du mois s’affichent dans vos outils vendeur (carte ShopRewards).",
           "• Les meilleures offres de la semaine apparaissent dans un classement public, sans l’identité des acheteurs."
         ]
       },
       {
-        "title": "ShipRewards – Interdits et clawback",
+        "title": "ShopRewards – Interdits et clawback",
         "body": [
           "• Interdit : gonfler un prix pour afficher une fausse réduction, acheter ses propres produits ou les faire acheter par un proche ou un second compte, créer des commandes fictives, promettre un autre prix que le prix vert.",
-          "• Clawback : si une commande est annulée, remboursée ou frauduleuse, Kwetu Shop reprend le ShipCash et les ShipPoints liés à cette vente.",
+          "• Clawback : si une commande est annulée, remboursée ou frauduleuse, Kwetu Shop reprend le ShopCash et les ShopPoints liés à cette vente.",
           "• En cas d’abus, Kwetu Shop peut suspendre la promotion, retirer les badges ou suspendre le compte (Politique d’utilisation).",
           "• Le cashback pour les Clients n’est pas encore proposé."
         ]
       },
       {
-        "title": "ShipDeal – Négocier un prix",
+        "title": "ShopDeal – Négocier un prix",
         "body": [
-          "• Dans une conversation avec un Client, créez un ShipDeal : produit, prix unitaire négocié, quantité, frais de livraison éventuels, note et date d’expiration (facultative).",
+          "• Dans une conversation avec un Client, créez un ShopDeal : produit, prix unitaire négocié, quantité, frais de livraison éventuels, note et date d’expiration (facultative).",
           "• Le prix négocié ne peut pas dépasser le prix public. Le Client accepte, refuse ou fait une contre-proposition ; vous pouvez répondre ou annuler tant que l’offre n’est pas payée.",
-          "• Le Client paie par le lien sécurisé Kwetu Shop ; un ShipDeal sur un produit en stock devient aussitôt une commande normale (solde bloqué, QR de remise, commission).",
-          "# Précommande ShipDeal (boutiques vérifiées uniquement)",
+          "• Le Client paie par le lien sécurisé Kwetu Shop ; un ShopDeal sur un produit en stock devient aussitôt une commande normale (solde bloqué, QR de remise, commission).",
+          "# Précommande ShopDeal (boutiques vérifiées uniquement)",
           "• La précommande permet de vendre un produit pas encore en stock : le Client paie le produit à l’avance, vous l’approvisionnez, puis il le retire en boutique ou se le fait livrer.",
           "• Elle est réservée aux boutiques vérifiées : votre identité vendeur (KYC) doit être approuvée, et l’équipe Kwetu Shop doit avoir activé la précommande pour votre boutique. Si la vérification est retirée, aucune nouvelle précommande ne peut être envoyée ni payée ; celles déjà payées vont jusqu’à la remise.",
-          "• Dans le ShipDeal, choisissez « Précommande » : variante exacte (couleur, taille), quantité, prix négocié et date de disponibilité estimée. Aucun frais de livraison à l’avance : ils sont calculés quand le colis est prêt et payés à part.",
+          "• Dans le ShopDeal, choisissez « Précommande » : variante exacte (couleur, taille), quantité, prix négocié et date de disponibilité estimée. Aucun frais de livraison à l’avance : ils sont calculés quand le colis est prêt et payés à part.",
           "• La date est une estimation, jamais une garantie. En cas de retard, indiquez la nouvelle date et le motif : le Client est prévenu.",
           "• Dès que le Client paie, le prix net (commission déduite) est versé sur votre portefeuille vendeur pour préparer la commande : achat ou fabrication du produit. Le prix du produit ne vous est pas versé une seconde fois à la remise.",
           "• Suivez tout dans l’espace vendeur, rubrique Précommandes : lots d’approvisionnement, réceptions (quantités reçues, acceptées, endommagées), attribution des unités à chaque Client, colis prêts.",
@@ -1204,10 +1204,10 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         ]
       },
       {
-        "title": "ShipBoost – Mettre un produit en avant",
+        "title": "ShopBoost – Mettre un produit en avant",
         "body": [
-          "• ShipBoost affiche votre produit dans le fil « Pour toi » d’une zone que vous choisissez (ville, commune, quartier ou avenue), environ une carte sur six, avec la mention « Sponsorisé ».",
-          "• Il s’achète dans l’application (Profil > Paramètres > Ma boutique > Mes produits, bouton « Promo & boost », ou sur la fiche de votre produit, bloc « Promo et visibilité ») ou sur le site Kwetu Shop (page du produit), onglet « ShipBoost », et se paie avec votre Portefeuille. Le prix est converti dans la devise de la boutique. Sans zone choisie, le boost couvre toutes les zones.",
+          "• ShopBoost affiche votre produit dans le fil « Pour toi » d’une zone que vous choisissez (ville, commune, quartier ou avenue), environ une carte sur six, avec la mention « Sponsorisé ».",
+          "• Il s’achète dans l’application (Profil > Paramètres > Ma boutique > Mes produits, bouton « Promo & boost », ou sur la fiche de votre produit, bloc « Promo et visibilité ») ou sur le site Kwetu Shop (page du produit), onglet « ShopBoost », et se paie avec votre Portefeuille. Le prix est converti dans la devise de la boutique. Sans zone choisie, le boost couvre toutes les zones.",
           "| 1 jour | 3 $US",
           "| 3 jours | 9 $US",
           "| 7 jours (le plus choisi) | 25 $US",
@@ -1220,17 +1220,17 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         ]
       },
       {
-        "title": "ShipPro – Outils étendus",
+        "title": "ShopPro – Outils étendus",
         "body": [
-          "• ShipPro est un abonnement optionnel : 10 $US pour 30 jours, payé avec votre Portefeuille (Outils vendeur > Mes boutiques). Le renouveler ajoute 30 jours.",
+          "• ShopPro est un abonnement optionnel : 10 $US pour 30 jours, payé avec votre Portefeuille (Outils vendeur > Mes boutiques). Le renouveler ajoute 30 jours.",
           "• Il donne des outils de productivité étendus (rapports et analyses). Il n’est nécessaire ni pour vendre, ni pour être visible."
         ]
       },
       {
-        "title": "ShipCreator – Vendre avec des créateurs",
+        "title": "ShopCreator – Vendre avec des créateurs",
         "body": [
-          "• Fixez une commission Créateur (de 0 à 50 % du prix) dans l’application (Profil > Paramètres > Ma boutique > Mes produits, bouton « Promo & boost », ou sur la fiche de votre produit, bloc « Promo et visibilité ») ou sur le site Kwetu Shop (page du produit), onglet « ShipCreator ». À 0 %, le produit n’est pas proposé aux créateurs.",
-          "• Un Créateur ajoute le produit à ShipCreator et partage le lien de la fiche. Si la vente vient de ce lien, sa commission est retenue sur votre versement, à la confirmation de remise.",
+          "• Fixez une commission Créateur (de 0 à 50 % du prix) dans l’application (Profil > Paramètres > Ma boutique > Mes produits, bouton « Promo & boost », ou sur la fiche de votre produit, bloc « Promo et visibilité ») ou sur le site Kwetu Shop (page du produit), onglet « ShopCreator ». À 0 %, le produit n’est pas proposé aux créateurs.",
+          "• Un Créateur ajoute le produit à ShopCreator et partage le lien de la fiche. Si la vente vient de ce lien, sa commission est retenue sur votre versement, à la confirmation de remise.",
           "• Aucune commission n’est due sur une commande annulée ou remboursée."
         ]
       },
@@ -1252,7 +1252,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Sanctions",
         "body": [
-          "Les manquements à cette politique sont traités selon le barème de la Politique d’utilisation (avertissement, baisse de visibilité, suspension de promotion ou de ShipBoost, clawback, suspension ou fermeture du compte)."
+          "Les manquements à cette politique sont traités selon le barème de la Politique d’utilisation (avertissement, baisse de visibilité, suspension de promotion ou de ShopBoost, clawback, suspension ou fermeture du compte)."
         ]
       }
     ]
@@ -1269,7 +1269,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "title": "Éditeur",
         "body": [
           "| Nom commercial | Kwetu Shop",
-          "| Dénomination sociale | ShipShop SARL",
+          "| Dénomination sociale | Kwetu Shop SARL",
           "| Forme juridique | Société à responsabilité limitée (SARL), régie par l’Acte uniforme OHADA relatif au droit des sociétés commerciales et du GIE",
           "| Siège social | Kinshasa, République démocratique du Congo",
           "| Associés fondateurs | Nathan Ifasane Ngambili Lokombe (fondateur) et Kilem Ndoy Yannick (CTO), à parts égales",
@@ -1316,15 +1316,15 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Propriété intellectuelle",
         "body": [
-          "La marque Kwetu Shop, son logo (maison orange avec un sac de courses blanc, sur un sourire vert), la mascotte, le slogan « La créativité devient une opportunité », l’interface, les textes, les éléments graphiques et le code de l’application appartiennent à ShipShop SARL.",
-          "Les noms ShipDeal, ShipRewards, ShipCash, ShipPoints, ShipBoost, ShipPro, ShipCreator, ShipNeeds, ShipWallet, ShipFeed et ShipStore désignent des services de ShipShop SARL. Leur sens est expliqué dans le Lexique Kwetu Shop.",
+          "La marque Kwetu Shop, son logo (maison orange avec un sac de courses blanc, sur un sourire vert), la mascotte, le slogan « La créativité devient une opportunité », l’interface, les textes, les éléments graphiques et le code de l’application appartiennent à Kwetu Shop SARL.",
+          "Les noms ShopDeal, ShopRewards, ShopCash, ShopPoints, ShopBoost, ShopPro, ShopCreator, ShopNeeds, ShopWallet, ShopFeed et ShopStore désignent des services de Kwetu Shop SARL. Leur sens est expliqué dans le Lexique Kwetu Shop.",
           "Toute reproduction ou utilisation sans autorisation écrite est interdite."
         ]
       },
       {
         "title": "Données personnelles",
         "body": [
-          "Le responsable du traitement est ShipShop SARL. Contact : ShipShop@klambocore.com. Le détail figure dans la Politique de confidentialité."
+          "Le responsable du traitement est Kwetu Shop SARL. Contact : ShipShop@klambocore.com. Le détail figure dans la Politique de confidentialité."
         ]
       },
       {

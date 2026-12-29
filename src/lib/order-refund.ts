@@ -654,7 +654,7 @@ export async function settleOrderRefund(
         orderId: order.id,
         orderRefundId: refund.id,
         shopId: order.shopId,
-        label: "ShipCash",
+        label: "ShopCash",
       },
     });
     await recordShipRewardsClawback(tx, order);

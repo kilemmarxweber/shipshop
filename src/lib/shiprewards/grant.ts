@@ -428,7 +428,7 @@ export async function grantShipCashOnEscrow(
         orderId: order.id,
         shopId: order.shopId,
         promoId: order.promoId,
-        label: "ShipCash",
+        label: "ShopCash",
       },
     },
   });

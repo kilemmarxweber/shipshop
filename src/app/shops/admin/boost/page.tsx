@@ -198,7 +198,7 @@ export default function BoostAdminPage() {
     <div className="mx-auto max-w-4xl space-y-4 px-4 py-5">
       <div>
         <h1 className="flex items-center gap-2 font-heading text-xl font-bold">
-          <Rocket className="size-5 text-primary" /> ShipBoost — supervision
+          <Rocket className="size-5 text-primary" /> ShopBoost — supervision
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Impressions = cartes réellement visibles. Opportunités = placements servis par le fil.

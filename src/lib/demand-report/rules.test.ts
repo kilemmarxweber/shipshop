@@ -60,7 +60,7 @@ test("prix unitaire moyen", () => {
   assert.equal(unitPrice(500, 0), null);
 });
 
-test("résumé : devises séparées, part ShipDeal, aimés non commandés", () => {
+test("résumé : devises séparées, part ShopDeal, aimés non commandés", () => {
   const s = summarizeProducts([
     { ...p("a", { likes: 3, normalOrders: 2, normalUnits: 3, normalCents: 3000, normalBoughtUnits: 1 }), currency: "USD" },
     { ...p("b", { likes: 5 }), currency: "USD" },

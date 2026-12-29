@@ -124,7 +124,7 @@ function SellerShipDeals() {
       <div className="flex items-end justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-wide text-[#00C853]">
-            ShipDeal
+            ShopDeal
           </p>
           <h1 className="text-2xl font-semibold text-zinc-900">
             {tab === "preorders" ? "Précommandes" : "Offres privées"}
@@ -171,7 +171,7 @@ function SellerShipDeals() {
         <PreorderSellerDashboard />
       ) : !deals.length ? (
         <p className="rounded-2xl border border-dashed border-zinc-200 p-8 text-center text-sm text-zinc-500">
-          Aucune offre ShipDeal pour le moment. Créez-en une depuis une
+          Aucune offre ShopDeal pour le moment. Créez-en une depuis une
           conversation acheteur.
         </p>
       ) : (

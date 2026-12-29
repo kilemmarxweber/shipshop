@@ -1,4 +1,4 @@
-# ShipDeal API
+# ShopDeal API
 
 Négociation privée par acheteur. **Le prix catalogue (`Product.priceCents`) n’est jamais modifié.**
 
@@ -63,7 +63,7 @@ Le body client **ne peut pas** imposer un montant différent.
 `DRAFT → PENDING → (COUNTERED) → ACCEPTED → PAID`  
 Sorties : `REJECTED`, `EXPIRED`, `CANCELLED`.
 
-## ShipDeal 2.0 — précommande (`mode: "PREORDER"`)
+## ShopDeal 2.0 — précommande (`mode: "PREORDER"`)
 
 Le client paie un produit **pas encore en stock**. La boutique, forcément vérifiée, reçoit le **prix net (commission déduite) dès le paiement** pour préparer la commande. En cas d'annulation ou de produit indisponible, ce montant est repris sur son portefeuille, puis le client est remboursé en entier. Si le portefeuille du vendeur ne couvre pas la reprise, l'annulation est enregistrée et le remboursement attend (`refundDue` dans la réponse) : le vendeur a 7 jours (`SHIPDEAL_REFUND_DUE_DAYS`) pour recharger. D'ici là, ses retraits, transferts et nouvelles précommandes renvoient `409 REFUND_DUE`. Le remboursement se fait automatiquement dès que le portefeuille couvre l'avance ; passé le délai, les boutiques du vendeur sont suspendues jusqu'au remboursement. Aucune commande n'existe avant que le colis soit prêt et que le client choisisse retrait ou livraison. Détails : `docs/shipdeal-2.0-architecture.md` (§ 4 Argent).
 

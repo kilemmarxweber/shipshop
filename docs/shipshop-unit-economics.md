@@ -2,9 +2,9 @@
 
 Ces scénarios servent à discuter le modèle. Ils **ne sont pas** des forecasts. Remplacer chaque hypothèse dès qu’il y a du GMV réel.
 
-**Moteur :** GMV → take rate transactionnel (cible 5 %, paliers 5 → 3,5 %) + ShipBoost + ShipPro optionnel + pubs plus tard.
+**Moteur :** GMV → take rate transactionnel (cible 5 %, paliers 5 → 3,5 %) + ShopBoost + ShopPro optionnel + pubs plus tard.
 
-**Ne pas monétiser :** compte, feed, follow, like, commentaire, message, publish, recherche, ShipNeeds, live standard.
+**Ne pas monétiser :** compte, feed, follow, like, commentaire, message, publish, recherche, ShopNeeds, live standard.
 
 ## Hypothèses communes (à infirmer)
 
@@ -19,8 +19,8 @@ Ces scénarios servent à discuter le modèle. Ils **ne sont pas** des forecasts
 
 - GMV : 20 000 $
 - Take rate : 5 % → 1 000 $
-- ShipBoost : 200 $
-- ShipPro : 100 $ (10 vendeurs × 10 $)
+- ShopBoost : 200 $
+- ShopPro : 100 $ (10 vendeurs × 10 $)
 - Ads : 0 $
 - **Revenus ~ 1 300 $** · monetization / GMV ~ 6,5 %
 
@@ -28,8 +28,8 @@ Ces scénarios servent à discuter le modèle. Ils **ne sont pas** des forecasts
 
 - GMV : 80 000 $
 - Take rate : 4,7 % (mix paliers) → 3 760 $
-- ShipBoost : 1 200 $
-- ShipPro : 400 $
+- ShopBoost : 1 200 $
+- ShopPro : 400 $
 - Ads : 400 $
 - **Revenus ~ 5 760 $** · ~ 7,2 % du GMV
 
@@ -37,8 +37,8 @@ Ces scénarios servent à discuter le modèle. Ils **ne sont pas** des forecasts
 
 - GMV : 250 000 $
 - Take rate : 4,3 % → 10 750 $
-- ShipBoost : 4 000 $
-- ShipPro : 1 200 $
+- ShopBoost : 4 000 $
+- ShopPro : 1 200 $
 - Ads : 3 000 $
 - **Revenus ~ 18 950 $** · ~ 7,6 % du GMV
 

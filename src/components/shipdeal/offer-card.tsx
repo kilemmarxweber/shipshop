@@ -98,7 +98,7 @@ export function ShipDealMessageCard({
           ) : (
             <Tag className="size-3.5" style={{ color: accent }} aria-hidden />
           )}
-          {preorder ? "Précommande ShipDeal" : "ShipDeal privé"}
+          {preorder ? "Précommande ShopDeal" : "ShopDeal privé"}
         </p>
         <span
           className="max-w-[9rem] truncate rounded-full px-2 py-0.5 text-[11px] font-medium"

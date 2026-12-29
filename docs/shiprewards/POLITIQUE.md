@@ -1,4 +1,4 @@
-# Politique d’utilisation ShipRewards (vendeurs)
+# Politique d’utilisation ShopRewards (vendeurs)
 
 Cette page explique **comment** utiliser les réductions Kwetu Shop et **ce que vous gagnez**. Ce n’est pas un conseil fiscal.
 
@@ -11,26 +11,26 @@ Cette page explique **comment** utiliser les réductions Kwetu Shop et **ce que 
 5. Vérifiez l’aperçu : ancien prix → nouveau prix, palier (Light / Standard / Forte / Flash).
 6. Activez. Le prix vert devient le prix de vente.
 
-Moins de 5 % : le prix s’affiche, **sans** ShipPoints ni ShipCash.
+Moins de 5 % : le prix s’affiche, **sans** ShopPoints ni ShopCash.
 
 ## Ce que vous gagnez
 
-- **ShipPoints** à l’activation (si palier ≥ Light).
+- **ShopPoints** à l’activation (si palier ≥ Light).
 - **Visibilité** selon le palier (badge, boost, catégorie, home Flash).
-- **ShipCash** = 10 % de la réduction **quand le client confirme la réception**.
+- **ShopCash** = 10 % de la réduction **quand le client confirme la réception**.
 - Promo Standard : −1 % de commission sur les **10 ventes suivantes** de la boutique.
 
-Exemple : article 100 $, −20 $ → client paie 80 $ ; vous recevez **2 $ ShipCash** à la réception, plus 500 ShipPoints à l’activation Flash.
+Exemple : article 100 $, −20 $ → client paie 80 $ ; vous recevez **2 $ ShopCash** à la réception, plus 500 ShopPoints à l’activation Flash.
 
 ## Interdit
 
 - Augmenter le prix juste avant pour simuler −20 %.
-- Vendre à votre propre compte pour récolter du ShipCash.
+- Vendre à votre propre compte pour récolter du ShopCash.
 - Promettre un prix différent du prix vert affiché.
 
 ## Arrêt et clawback
 
-Vous pouvez **arrêter** une promo. Les commandes déjà payées au prix vert restent au prix vert. Si une vente est annulée ou remboursée après crédit, Kwetu Shop **reprend** le ShipCash et les points liés à cette vente.
+Vous pouvez **arrêter** une promo. Les commandes déjà payées au prix vert restent au prix vert. Si une vente est annulée ou remboursée après crédit, Kwetu Shop **reprend** le ShopCash et les points liés à cette vente.
 
 ## Statuts
 

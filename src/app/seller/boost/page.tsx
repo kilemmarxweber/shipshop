@@ -49,7 +49,7 @@ const TABS: [Bucket, string, string][] = [
   [
     "active",
     "Actives",
-    "Aucune campagne en cours. Booste un article depuis sa page, avec « ShipBoost ».",
+    "Aucune campagne en cours. Booste un article depuis sa page, avec « ShopBoost ».",
   ],
   ["ended", "Terminées", "Aucune campagne terminée pour l’instant."],
   ["suspended", "Suspendues", "Aucune campagne suspendue."],
@@ -199,7 +199,7 @@ export default function BoostDashboardPage() {
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 px-4 pt-1.5 pb-10">
       <div>
-        <h1 className="font-heading text-[26px] leading-8 font-extrabold">ShipBoost</h1>
+        <h1 className="font-heading text-[26px] leading-8 font-extrabold">ShopBoost</h1>
         <p className="mt-1 text-xs leading-[18px] text-muted-foreground">
           Impressions visibles réelles (carte vue au moins 1 seconde), clients touchés et ventes
           attribuées. Les estimations ne sont jamais garanties.

@@ -14,6 +14,8 @@ assert.equal(
   "Confirmez la réception dans Kwetu Shop pour clôturer la commande : {{tracking_url}}",
 );
 assert.equal(currentBrand("Bienvenue sur ShipShop.\nÀ bientôt"), "Bienvenue sur Kwetu Shop.\nÀ bientôt");
+assert.equal(currentBrand("ShipShop SARL"), "Kwetu Shop SARL");
+assert.equal(currentBrand("Ton ShipDeal et tes ShipPoints (ShipPro)."), "Ton ShopDeal et tes ShopPoints (ShopPro).");
 
 // Adresses, codes QR, identifiant Android, société et noms choisis par l'équipe ne changent pas.
 for (const kept of [
@@ -23,7 +25,8 @@ for (const kept of [
   "com.kilemmarxweber.ShipShop",
   "SHIPSHOP-PARCEL:abc",
   "SHIPSHOP-TIX|v1|abc",
-  "ShipShop SARL",
+  "SHIPDEAL:abc:PRODUCT",
+  "/api/shipdeals/token/abc",
   "Ma Boutique",
   "Kwetu Shop",
 ]) {

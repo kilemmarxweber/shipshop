@@ -310,14 +310,14 @@ async function main() {
   });
 
   // ─── ShipCash et créateur ──────────────────────────────────────────
-  await step("promo + créateur : ShipCash et commission créateur repris, montants exacts", async () => {
+  await step("promo + créateur : ShopCash et commission créateur repris, montants exacts", async () => {
     const p = await mkProduct(main.shop.id, "USD", 1000);
     const before = { buyer: await bal(buyer.id), seller: await bal(main.seller.id), creator: await bal(creator.id), treasury: await treasury("USD") };
     const id = await buy({ productId: p.id, data: { attributedCreatorId: creator.id, compareAtCents: 8000, promoPercent: 38 } });
     await handOver(id);
     assert.equal(await bal(creator.id), before.creator + 500);
     const r = await decide((await report(id)).id);
-    assert.ok(r.plan.shipCashCents > 0, "ShipCash versé");
+    assert.ok(r.plan.shipCashCents > 0, "ShopCash versé");
     assert.equal(await bal(buyer.id), before.buyer);
     assert.equal(await bal(main.seller.id), before.seller);
     assert.equal(await bal(creator.id), before.creator);

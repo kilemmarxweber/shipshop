@@ -373,7 +373,7 @@ async function handlePOST(
         if (twice) throw new DuplicateBoostError();
       }
       if (walletCents(locked, currency) < totalCents) {
-        throw new Error("Solde vendeur insuffisant pour ShipBoost");
+        throw new Error("Solde vendeur insuffisant pour ShopBoost");
       }
       await authorizeSpend(tx, session.user.id, currency, totalCents);
       const next = walletCents(locked, currency) - totalCents;
@@ -494,7 +494,7 @@ async function handlePOST(
     }
     if (isInsufficientBoostBalance(error)) {
       return NextResponse.json(
-        { error: "Solde vendeur insuffisant pour ShipBoost" },
+        { error: "Solde vendeur insuffisant pour ShopBoost" },
         { status: 400 },
       );
     }

@@ -218,7 +218,7 @@ export default function ShipDealPayPage() {
   if (!session?.user) {
     return (
       <main className="mx-auto flex min-h-[70vh] max-w-lg flex-col justify-center gap-4 px-4 py-10">
-        <p className="text-lg font-semibold text-zinc-900">ShipDeal privé</p>
+        <p className="text-lg font-semibold text-zinc-900">ShopDeal privé</p>
         <p className="text-sm text-zinc-600">
           Connectez-vous avec le compte acheteur destinataire. La possession du
           lien ne suffit pas.
@@ -236,7 +236,7 @@ export default function ShipDealPayPage() {
   if (error || !deal) {
     return (
       <main className="mx-auto flex min-h-[70vh] max-w-lg flex-col justify-center gap-3 px-4 py-10">
-        <p className="text-lg font-semibold text-zinc-900">ShipDeal</p>
+        <p className="text-lg font-semibold text-zinc-900">ShopDeal</p>
         <p className="text-sm text-red-600">{error ?? "Offre introuvable"}</p>
         <Link
           href="/"
@@ -264,7 +264,7 @@ export default function ShipDealPayPage() {
             Kwetu Shop
           </p>
           <h1 className="text-xl font-semibold text-zinc-900">
-            {preorder ? "ShipDeal privé · Précommande" : "ShipDeal privé"}
+            {preorder ? "ShopDeal privé · Précommande" : "ShopDeal privé"}
           </h1>
         </div>
       </div>

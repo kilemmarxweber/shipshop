@@ -159,7 +159,7 @@ async function main() {
       shipdeal.checkoutShipDeal(t, { token, buyerId, fulfillmentType: "PICKUP", contactPhone: "+243810000001" }),
     );
 
-  console.log(`ShipDeal 2.0 — test d'intégration (${tag})`);
+  console.log(`ShopDeal 2.0 — test d'intégration (${tag})`);
 
   // ─── 1. Création de l'offre ────────────────────────────────────────
   await step("offre : flag serveur coupé → PREORDER_DISABLED", async () => {

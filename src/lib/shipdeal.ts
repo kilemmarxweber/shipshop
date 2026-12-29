@@ -436,7 +436,7 @@ export function chatCardBody(deal: {
   const pct = Number(deal.discountPercent);
   const preorder = deal.mode === "PREORDER";
   const lines = [
-    preorder ? "ShipDeal privé · Précommande" : "ShipDeal privé",
+    preorder ? "ShopDeal privé · Précommande" : "ShopDeal privé",
     `Prix initial : ${formatMoney(deal.publicPriceCents, currency)}`,
     `Réduction : –${formatMoney(deal.discountCents / Math.max(1, deal.quantity), currency)} (${pct} %)`,
     `Prix négocié : ${formatMoney(deal.negotiatedCents, currency)}`,
@@ -537,7 +537,7 @@ export async function createSellerOffer(
   }
   if (conversation.shop.ownerUserId !== input.sellerUserId) {
     throw shipDealError(
-      "Seul le vendeur peut créer une offre ShipDeal",
+      "Seul le vendeur peut créer une offre ShopDeal",
       "FORBIDDEN",
       403,
     );
@@ -766,7 +766,7 @@ export async function counterShipDeal(
       senderId: input.userId,
       shipDealId: deal.id,
       body: [
-        "Contre-proposition ShipDeal",
+        "Contre-proposition ShopDeal",
         `Proposition : ${formatMoney(amounts.negotiatedCents, parseCurrency(deal.currency))}`,
         input.note?.trim() || "",
       ]
@@ -832,7 +832,7 @@ export async function cancelShipDeal(
     conversationId: deal.conversationId,
     senderId: input.sellerUserId,
     shipDealId: deal.id,
-    body: "ShipDeal annulé par le vendeur. Le lien de paiement n’est plus valide.",
+    body: "ShopDeal annulé par le vendeur. Le lien de paiement n’est plus valide.",
   });
   return updated;
 }
@@ -938,7 +938,7 @@ export async function checkoutShipDeal(
       conversationId: deal.conversationId,
       senderId: input.buyerId,
       shipDealId: deal.id,
-      body: `Précommande ShipDeal payée · ${formatMoney(pre.payment.amountCents, parseCurrency(deal.currency))}`,
+      body: `Précommande ShopDeal payée · ${formatMoney(pre.payment.amountCents, parseCurrency(deal.currency))}`,
     });
     const paidDeal = await tx.shipDeal.findUniqueOrThrow({
       where: { id: deal.id },
@@ -1030,7 +1030,7 @@ export async function checkoutShipDeal(
     conversationId: deal.conversationId,
     senderId: input.buyerId,
     shipDealId: deal.id,
-    body: `ShipDeal payé · ${formatMoney(deal.totalCents, parseCurrency(deal.currency))} · commande ${purchased.order.id.slice(0, 8)}`,
+    body: `ShopDeal payé · ${formatMoney(deal.totalCents, parseCurrency(deal.currency))} · commande ${purchased.order.id.slice(0, 8)}`,
   });
 
   return {

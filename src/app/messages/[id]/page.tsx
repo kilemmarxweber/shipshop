@@ -461,7 +461,7 @@ function ChatInner() {
             Faire une offre
           </button>
           <span className="min-w-0 truncate text-[11px] text-muted-foreground">
-            ShipDeal privé ou précommande
+            ShopDeal privé ou précommande
           </span>
         </div>
       ) : null}

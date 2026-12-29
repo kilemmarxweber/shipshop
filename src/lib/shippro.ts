@@ -132,8 +132,8 @@ async function chargeShipPro(
     const usd = currency === "USD" ? "" : ` (10 $US en ${currency})`;
     throw new ShipProError(
       isOwner
-        ? `Solde insuffisant pour ShipPro : il faut ${formatMoney(priceCents, currency)}${usd}, ton portefeuille en contient ${formatMoney(available, currency)}. Recharge-le puis réessaie.`
-        : `Solde insuffisant pour ShipPro : il faut ${formatMoney(priceCents, currency)}${usd} dans le portefeuille du propriétaire de la boutique.`,
+        ? `Solde insuffisant pour ShopPro : il faut ${formatMoney(priceCents, currency)}${usd}, ton portefeuille en contient ${formatMoney(available, currency)}. Recharge-le puis réessaie.`
+        : `Solde insuffisant pour ShopPro : il faut ${formatMoney(priceCents, currency)}${usd} dans le portefeuille du propriétaire de la boutique.`,
       "INSUFFICIENT_BALANCE",
       400,
       isOwner
@@ -220,7 +220,7 @@ function idempotencyError(error: unknown) {
 
 function inProgress() {
   return new ShipProError(
-    "Activation ShipPro déjà en cours : patiente quelques secondes.",
+    "Activation ShopPro déjà en cours : patiente quelques secondes.",
     "IN_PROGRESS",
     409,
   );

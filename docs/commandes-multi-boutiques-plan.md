@@ -74,7 +74,7 @@ Au scan d'une collecte, en une transaction, le serveur vérifie : la signature d
 2. sinon : Kwetu Shop choisit la société du livreur le mieux placé (libre, proche, dans la zone) parmi celles qui ont une grille (`CompanyDeliveryRate`), et applique son tarif. Si elle n'a plus personne, la relance en prend une autre sans changer le prix ;
 3. aucune société avec grille : tarif de zone.
 
-Kwetu Shop prélève le même pourcentage dans tous les cas (`shippingFeeBps`). La grille se saisit dans l'espace de la société, onglet « Tarifs ». Les précommandes ShipDeal gardent le prix figé à la création de l'offre et n'imposent pas la société.
+Kwetu Shop prélève le même pourcentage dans tous les cas (`shippingFeeBps`). La grille se saisit dans l'espace de la société, onglet « Tarifs ». Les précommandes ShopDeal gardent le prix figé à la création de l'offre et n'imposent pas la société.
 
 **Tournée (remplacée par les missions, voir `multi-livreurs-plan.md`).** Dès deux boutiques d'une même ville dans un panier (hors boutiques qui livrent elles-mêmes) : un seul livreur et un seul frais, calculé sur le trajet boutique 1 → boutique 2 → client (`lib/delivery/round.ts`, `Order.roundId`).
 - Frais partagé à parts égales ; une boutique qui annule fait rembourser sa part, le livreur touche les parts restantes.

@@ -50,8 +50,8 @@ assert.equal(statusWord("ticket", "SOMETHING_NEW"), "Autre");
 assert.equal(statusWord("wallet", null), "Autre");
 
 // Portefeuille : le mot dit à quoi correspond la ligne.
-assert.equal(walletEntryWord({ type: "PLATFORM_FEE", reference: "BOOST-ab12", metadata: { days: 7 } }), "ShipBoost");
-assert.equal(walletEntryWord({ type: "PLATFORM_FEE", reference: "PRO-ab12", metadata: { kind: "SHIPPRO" } }), "Abonnement ShipPro");
+assert.equal(walletEntryWord({ type: "PLATFORM_FEE", reference: "BOOST-ab12", metadata: { days: 7 } }), "ShopBoost");
+assert.equal(walletEntryWord({ type: "PLATFORM_FEE", reference: "PRO-ab12", metadata: { kind: "SHIPPRO" } }), "Abonnement ShopPro");
 assert.equal(walletEntryWord({ type: "ESCROW_RELEASE", reference: null }), "Vente encaissée");
 assert.equal(walletEntryWord({ type: "ESCROW_RELEASE", metadata: { kind: "ticket" } }), "Billet vendu");
 for (const type of Object.values(WalletTxnType)) {

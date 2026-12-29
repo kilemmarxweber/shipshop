@@ -152,7 +152,7 @@ async function main() {
       for (const r of rows.filter((row) => row.reference?.startsWith("PRO-"))) {
         const taken = (r.metadata as { buckets?: Record<string, number> } | null)?.buckets ?? {};
         const takenSum = Object.values(taken).reduce((a, b) => a + b, 0);
-        assert.equal(takenSum, -r.amountCents, "pots débités ≠ montant ShipPro");
+        assert.equal(takenSum, -r.amountCents, "pots débités ≠ montant ShopPro");
       }
     }
   }
@@ -169,7 +169,7 @@ async function main() {
   const buy = (shopId: string, actorUserId: string, idempotencyKey?: string) =>
     pro.purchaseShipPro({ shopId, actorUserId, idempotencyKey, now: NOW });
 
-  console.log(`ShipPro — base ${dbName}, tag ${tag}`);
+  console.log(`ShopPro — base ${dbName}, tag ${tag}`);
 
   // ─── 0. Cause de l'erreur de production ────────────────────────────
   await step("cause : argent dans Recharges, Ventes vide → l'ancien débit du seul pot Ventes échouait", async () => {

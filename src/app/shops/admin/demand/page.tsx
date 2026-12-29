@@ -25,7 +25,7 @@ const SORTS: [Sort, string, (p: ProductRow) => number][] = [
   ["likes", "Plus aimés", (p) => p.likes],
   ["ordered", "Plus commandés", (p) => p.ordered],
   ["bought", "Plus achetés", (p) => p.bought],
-  ["shipdeal", "ShipDeal", (p) => p.deal.units],
+  ["shipdeal", "ShopDeal", (p) => p.deal.units],
 ];
 const OUTCOME: Record<string, [string, Tone]> = {
   reached: ["Objectif atteint", "good"],
@@ -109,20 +109,20 @@ export default function DemandReportPage() {
             <Kpi label="J’aime" value={count(report.summary.likes)} />
             <Kpi label="Commandés · prix normal" value={count(report.summary.normalUnits)} hint={`${count(report.summary.normalOrders)} commandes`} />
             <Kpi
-              label="Commandés · ShipDeal"
+              label="Commandés · ShopDeal"
               value={count(report.summary.dealUnits)}
               hint={`${report.summary.dealSharePct} % des unités${report.summary.dealDiscountPct != null ? ` · remise moy. ${report.summary.dealDiscountPct} %` : ""}`}
             />
             <Kpi
               label="Achetés (reçus)"
               value={count(report.summary.normalBoughtUnits + report.summary.dealBoughtUnits)}
-              hint={`normal ${count(report.summary.normalBoughtUnits)} · ShipDeal ${count(report.summary.dealBoughtUnits)}`}
+              hint={`normal ${count(report.summary.normalBoughtUnits)} · ShopDeal ${count(report.summary.dealBoughtUnits)}`}
             />
           </Grid>
           {report.summary.money.length > 0 ? (
             <Card title="Montants des articles">
               {report.summary.money.map((m) => (
-                <Line key={m.currency} label={`Prix normal ${formatMoney(m.normalCents, m.currency)}`} value={`ShipDeal ${formatMoney(m.dealCents, m.currency)}`} />
+                <Line key={m.currency} label={`Prix normal ${formatMoney(m.normalCents, m.currency)}`} value={`ShopDeal ${formatMoney(m.dealCents, m.currency)}`} />
               ))}
             </Card>
           ) : null}
@@ -130,7 +130,7 @@ export default function DemandReportPage() {
             <p className="flex gap-2 rounded-xl bg-amber-500/20 p-3 text-xs">
               <Lightbulb className="size-4 shrink-0" aria-hidden />
               {count(report.summary.likedNotOrdered)} produit(s) aimé(s) sur la période sans aucune commande :
-              demande à creuser (prix, stock, ShipDeal).
+              demande à creuser (prix, stock, ShopDeal).
             </p>
           ) : null}
           {report.categories.length > 0 ? (
@@ -167,7 +167,7 @@ export default function DemandReportPage() {
               ) : null}
               {p.deal.units > 0 ? (
                 <Line
-                  label={`ShipDeal · ${count(p.deal.units)} u.${p.deal.discountPct != null ? ` · −${p.deal.discountPct} %` : ""}`}
+                  label={`ShopDeal · ${count(p.deal.units)} u.${p.deal.discountPct != null ? ` · −${p.deal.discountPct} %` : ""}`}
                   value={p.deal.unitCents != null ? `${formatMoney(p.deal.unitCents, p.currency)} / u.` : "—"}
                 />
               ) : null}

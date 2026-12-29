@@ -178,14 +178,14 @@ async function main() {
   const boost = (days: number, headers: Record<string, string> = {}) =>
     call(bob, "POST", `/api/products/${product.id}/boost`, { days }, headers);
 
-  await check("ShipBoost sans clé (application installée) : double envoi débité une fois", async () => {
+  await check("ShopBoost sans clé (application installée) : double envoi débité une fois", async () => {
     await fund(bob.id, 100_000);
     const both = await Promise.all([boost(1), boost(1)]);
     assert.deepEqual(both.map((res) => res.status).sort(), [200, 409], JSON.stringify(both));
     const spent = 100_000 - (await balance(bob.id));
     assert.equal(spent, both.find((res) => res.status === 200)!.data.totalCents);
   });
-  await check("ShipBoost avec clé : le rejeu rend la même réponse sans débiter", async () => {
+  await check("ShopBoost avec clé : le rejeu rend la même réponse sans débiter", async () => {
     await fund(bob.id, 100_000);
     const same = key();
     const both = await Promise.all([boost(3, same), boost(3, same)]);

@@ -476,17 +476,17 @@ export default function ReportsPage() {
               </ul>
             ) : (
               <p className="mt-2 text-[11px] text-muted-foreground">
-                ShipNeeds reste gratuit — l&apos;intention d&apos;achat alimente
+                ShopNeeds reste gratuit — l&apos;intention d&apos;achat alimente
                 le reco.
               </p>
             )}
             {report.shopsPro ? (
               <p className="mt-2 text-[11px] text-trust">
-                ShipPro actif — outils étendus.
+                ShopPro actif — outils étendus.
               </p>
             ) : (
               <p className="mt-2 text-[11px] text-muted-foreground">
-                ShipPro est optionnel (productivité, pas l&apos;accès au
+                ShopPro est optionnel (productivité, pas l&apos;accès au
                 marché).
               </p>
             )}

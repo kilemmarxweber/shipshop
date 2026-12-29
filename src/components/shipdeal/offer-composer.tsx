@@ -58,7 +58,7 @@ const RULES: Record<Mode, string[]> = {
     "Annulation ou produit indisponible : ce montant est repris sur votre portefeuille et le client est remboursé en entier.",
     "La date est une estimation, pas une garantie : prévenez le client en cas de retard.",
     "Pas de livraison à l’avance : les frais sont calculés quand le colis est prêt et payés à part.",
-    "Suivez approvisionnement, réception et colis prêts dans Boutique › ShipDeals › Précommandes.",
+    "Suivez approvisionnement, réception et colis prêts dans Boutique › ShopDeals › Précommandes.",
   ],
 };
 
@@ -244,7 +244,7 @@ function OfferForm({
       setError(data?.error ?? "Création impossible");
       return;
     }
-    toast.success(preorder ? "Précommande envoyée" : "ShipDeal envoyé");
+    toast.success(preorder ? "Précommande envoyée" : "ShopDeal envoyé");
     onDone();
   }
 
@@ -421,7 +421,7 @@ function OfferForm({
 
       <div className="rounded-xl border border-border p-3">
         <p className="text-sm font-semibold">
-          {preorder ? "Consignes · précommande ShipDeal" : "Consignes · ShipDeal"}
+          {preorder ? "Consignes · précommande ShopDeal" : "Consignes · ShopDeal"}
         </p>
         <ul className="mt-1.5 space-y-1">
           {RULES[mode].map((rule) => (

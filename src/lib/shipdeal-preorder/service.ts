@@ -1189,11 +1189,11 @@ async function createHandoverOrder(
       note:
         input.type === "PICKUP"
           ? deal.sellerAdvancedAt
-            ? "Précommande ShipDeal prête — retrait en boutique. Prix déjà versé à la boutique vérifiée."
-            : "Précommande ShipDeal prête — retrait en boutique. Le vendeur est payé à la remise."
+            ? "Précommande ShopDeal prête — retrait en boutique. Prix déjà versé à la boutique vérifiée."
+            : "Précommande ShopDeal prête — retrait en boutique. Le vendeur est payé à la remise."
           : courierNote
-            ? `Précommande ShipDeal · livraison payée · ${courierNote}`
-            : "Précommande ShipDeal · livraison payée — en attente d'un livreur",
+            ? `Précommande ShopDeal · livraison payée · ${courierNote}`
+            : "Précommande ShopDeal · livraison payée — en attente d'un livreur",
       actorUserId: deal.buyerUserId,
     },
   });

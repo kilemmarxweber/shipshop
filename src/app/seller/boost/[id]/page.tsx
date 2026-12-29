@@ -121,7 +121,7 @@ export default function BoostReportPage() {
         </button>
       </div>
       <div>
-        <h1 className="font-heading text-xl font-bold">Rapport ShipBoost</h1>
+        <h1 className="font-heading text-xl font-bold">Rapport ShopBoost</h1>
         <p className="text-sm text-muted-foreground">
           {r.provisional ? "Provisoire : campagne en cours." : "Rapport final."}
         </p>
