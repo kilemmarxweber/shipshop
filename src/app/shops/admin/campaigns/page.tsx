@@ -25,6 +25,7 @@ import {
 } from "@/lib/growth/story-templates";
 import { refreshGrowthSurface } from "@/lib/growth/use-growth-surface";
 import { PartnerStoryFrame } from "@/components/growth/partner-story-frame";
+import { AdPayments, type AdPaymentRow } from "@/components/growth/ad-payments";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageLoader } from "@/components/page-loader";
@@ -52,6 +53,8 @@ type Campaign = {
   ctaUrl?: string | null;
   productId?: string | null;
   category?: string | null;
+  receivedCents?: number;
+  payments?: AdPaymentRow[];
 };
 
 type ProductHit = {
@@ -781,6 +784,12 @@ export default function CampaignsAdminPage() {
                       </div>
                     </div>
                   </div>
+                  <AdPayments
+                    campaignId={row.id}
+                    receivedCents={row.receivedCents ?? 0}
+                    payments={row.payments ?? []}
+                    onChange={load}
+                  />
                 </li>
               );
             })}

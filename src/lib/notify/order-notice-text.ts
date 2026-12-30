@@ -59,6 +59,11 @@ export const ORDER_NOTICES = [
   "COURIER_TRANSFER_OUT",
   "SHOP_COURIER_CHANGED",
   "SHOP_COURIER_ARRIVED",
+  // Demandes d'annulation décidées par Kwetu Shop
+  "PLATFORM_CANCEL_REQUEST",
+  "CANCEL_REQUEST_ACCEPTED",
+  "CANCEL_REQUEST_REJECTED",
+  "COURIER_CANCEL_RETURN",
 ] as const;
 
 export type OrderNotice = (typeof ORDER_NOTICES)[number];
@@ -247,6 +252,22 @@ const TEXTS: Record<UserLocale, Record<OrderNotice, Template>> = {
       title: "Nouvelle course",
       body: "{product} : à prendre chez {from}, à remettre chez {to}.",
     },
+    PLATFORM_CANCEL_REQUEST: {
+      title: "Demande d'annulation",
+      body: "{shop} · {product} : {reason}",
+    },
+    CANCEL_REQUEST_ACCEPTED: {
+      title: "Annulation acceptée",
+      body: "Votre demande pour {product} est acceptée.",
+    },
+    CANCEL_REQUEST_REJECTED: {
+      title: "Annulation refusée",
+      body: "Votre demande pour {product} est refusée : {reason}",
+    },
+    COURIER_CANCEL_RETURN: {
+      title: "Course annulée",
+      body: "Ne remettez pas {product} : rapportez-le à {shop}.",
+    },
   },
   en: {
     BUYER_ORDER_PAID: { title: "Order confirmed", body: "{product} at {shop}: payment received." },
@@ -405,6 +426,22 @@ const TEXTS: Record<UserLocale, Record<OrderNotice, Template>> = {
       body: "The trip for {product} is cancelled: its price is back in your wallet.",
     },
     COURIER_RUN_NEW: { title: "New delivery job", body: "{product}: collect from {from}, hand over to {to}." },
+    PLATFORM_CANCEL_REQUEST: {
+      title: "Cancellation request",
+      body: "{shop} · {product}: {reason}",
+    },
+    CANCEL_REQUEST_ACCEPTED: {
+      title: "Cancellation accepted",
+      body: "Your request for {product} is accepted.",
+    },
+    CANCEL_REQUEST_REJECTED: {
+      title: "Cancellation refused",
+      body: "Your request for {product} is refused: {reason}",
+    },
+    COURIER_CANCEL_RETURN: {
+      title: "Delivery cancelled",
+      body: "Do not hand over {product}: take it back to {shop}.",
+    },
   },
   pt: {
     BUYER_ORDER_PAID: {
@@ -569,6 +606,22 @@ const TEXTS: Record<UserLocale, Record<OrderNotice, Template>> = {
       body: "A viagem para {product} foi cancelada: o preço voltou à sua carteira.",
     },
     COURIER_RUN_NEW: { title: "Nova entrega", body: "{product}: recolher em {from}, entregar em {to}." },
+    PLATFORM_CANCEL_REQUEST: {
+      title: "Pedido de cancelamento",
+      body: "{shop} · {product}: {reason}",
+    },
+    CANCEL_REQUEST_ACCEPTED: {
+      title: "Cancelamento aceite",
+      body: "O seu pedido para {product} foi aceite.",
+    },
+    CANCEL_REQUEST_REJECTED: {
+      title: "Cancelamento recusado",
+      body: "O seu pedido para {product} foi recusado: {reason}",
+    },
+    COURIER_CANCEL_RETURN: {
+      title: "Entrega cancelada",
+      body: "Não entregue {product}: leve-o de volta a {shop}.",
+    },
   },
 };
 

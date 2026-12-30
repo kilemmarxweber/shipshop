@@ -905,6 +905,11 @@ async function refundOrderInternal(
       actorUserId: opts.actorUserId,
     },
   });
+  // Remboursée, quel que soit le chemin : plus de demande d'annulation ouverte.
+  await tx.orderCancelRequest.updateMany({
+    where: { orderId: order.id, status: { in: ["PENDING", "APPROVED"] } },
+    data: { status: "DONE", closedAt: new Date() },
+  });
 
   if (order.purchaseType === "SHIPDEAL") {
     // Remise d'une précommande : les unités sont dans le stock réservé, pas
@@ -940,6 +945,24 @@ async function refundOrderInternal(
     refundCents,
     shop: order.shop,
   };
+}
+
+/** Annulation décidée par l'équipe Kwetu Shop (demande d'annulation). */
+export async function cancelOrderByPlatform(
+  tx: Tx,
+  actorUserId: string,
+  orderId: string,
+  opts: { note: string; restoreStock: boolean },
+) {
+  const order = await tx.order.findUnique({ where: { id: orderId }, select: { buyerId: true } });
+  if (!order) throw new Error("Commande introuvable");
+  return refundOrderInternal(tx, orderId, {
+    buyerId: order.buyerId,
+    actorUserId,
+    toStatus: "CANCELLED",
+    note: opts.note,
+    restoreStock: opts.restoreStock,
+  });
 }
 
 /** Annulation client : remboursement + restore stock. */

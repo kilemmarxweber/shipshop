@@ -3,10 +3,17 @@
 import { mediaCoverUrl } from "@/lib/media";
 
 import { useI18n } from "@/components/i18n-provider";
+import { BAR_COLORS, STATUS_BAR_COLORS, StackedBars } from "@/components/reports/stacked-bars";
 import { ShopPicker } from "@/components/shop-picker";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { orderStatusLabel } from "@/lib/order-status-label";
+import {
+    REVENUE_GROUPS,
+    REVENUE_SOURCE_LABELS,
+    groupAmounts,
+    type RevenueSource,
+} from "@/lib/platform-revenue";
 import { statusWord } from "@/lib/status-words";
 import { cn, formatMoney } from "@/lib/utils";
 import {
@@ -49,6 +56,8 @@ type Report = {
     label: string;
     revenueCents: number;
     orders: number;
+    pendingCents: number;
+    lostCents: number;
   }[];
   weekdayHeat: { day: string; revenueCents: number; orders: number }[];
   hourHeat: {
@@ -126,44 +135,23 @@ type AttentionOrder = {
   buyer: { name: string };
 };
 
-function LineChart({ series }: { series: Report["series"] }) {
-  const w = 320;
-  const h = 120;
-  const pad = 8;
-  const max = Math.max(1, ...series.map((s) => s.revenueCents));
-  const points = series.map((s, i) => {
-    const x =
-      pad +
-      (series.length <= 1 ? w / 2 : (i / (series.length - 1)) * (w - pad * 2));
-    const y = h - pad - (s.revenueCents / max) * (h - pad * 2);
-    return `${x},${y}`;
-  });
-  const area = `M ${pad},${h - pad} L ${points.join(" L ")} L ${w - pad},${h - pad} Z`;
-
-  if (series.length === 0) {
-    return (
-      <p className="py-8 text-center text-xs text-muted-foreground">
-        Pas encore de ventes sur la période
-      </p>
-    );
-  }
-
+function SalesChart({ series }: { series: Report["series"] }) {
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="h-36 w-full" role="img">
-      <defs>
-        <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#ff5722" stopOpacity="0.35" />
-          <stop offset="100%" stopColor="#ff5722" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={area} fill="url(#revFill)" />
-      <polyline
-        fill="none"
-        stroke="#ff7a45"
-        strokeWidth="2"
-        points={points.join(" ")}
-      />
-    </svg>
+    <StackedBars
+      empty="Pas encore de ventes sur la période"
+      format={(value) => formatMoney(value, "USD")}
+      series={[
+        { label: "Remises", className: STATUS_BAR_COLORS.done },
+        { label: "En cours", className: STATUS_BAR_COLORS.pending },
+        { label: "Annulées ou remboursées", className: STATUS_BAR_COLORS.lost },
+      ]}
+      data={series.map((s) => ({
+        key: s.date,
+        label: s.label,
+        values: [s.revenueCents, s.pendingCents, s.lostCents],
+        note: s.orders > 0 ? `${s.orders} cmd remise${s.orders > 1 ? "s" : ""}` : undefined,
+      }))}
+    />
   );
 }
 
@@ -206,14 +194,9 @@ export default function ReportsPage() {
     "overview",
   );
   const [platform, setPlatform] = useState<{
-    summary: {
-      saleUsdCents: number;
-      shippingUsdCents: number;
-      withdrawalUsdCents: number;
-      totalUsdCents: number;
-      saleCount: number;
-      shippingCount: number;
-    };
+    totals: { netUsdCents: number };
+    bySource: { source: RevenueSource; shipshopNetUsdCents: number; count: number }[];
+    series: { key: string; label: string; netBySource: Partial<Record<RevenueSource, number>> }[];
     fees: {
       id: string;
       kind: string;
@@ -378,50 +361,59 @@ export default function ReportsPage() {
                   Export CSV
                 </a>
               </div>
-              <div className="mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-                <p>
-                  Commission ventes × {platform.summary.saleCount}
-                  <br />
-                  <span className="font-bold">
-                    {formatMoney(platform.summary.saleUsdCents, "USD")}
-                  </span>
-                </p>
-                <p>
-                  Livraisons (part SS) × {platform.summary.shippingCount}
-                  <br />
-                  <span className="font-bold">
-                    {formatMoney(platform.summary.shippingUsdCents, "USD")}
-                  </span>
-                </p>
-                <p>
-                  Retraits / versements
-                  <br />
-                  <span className="font-bold">
-                    {formatMoney(
-                      (platform.summary.withdrawalUsdCents ?? 0) +
-                        ((platform.summary as { depositUsdCents?: number })
-                          .depositUsdCents ?? 0),
-                      "USD",
-                    )}
-                  </span>
-                </p>
-                <p>
-                  Net Kwetu Shop
-                  <br />
-                  <span className="font-bold text-trust">
-                    {formatMoney(
-                      (platform as { totals?: { netUsdCents?: number } }).totals
-                        ?.netUsdCents ?? platform.summary.totalUsdCents,
-                      "USD",
-                    )}
-                  </span>
-                </p>
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                Net Kwetu Shop sur la période ({report.periodLabel})
+              </p>
+              <p className="text-2xl font-bold text-trust">
+                {formatMoney(platform.totals.netUsdCents, "USD")}
+              </p>
+              <div className="mt-2">
+                <StackedBars
+                  empty="Aucun gain sur la période"
+                  format={(value) => formatMoney(value, "USD")}
+                  series={REVENUE_GROUPS.map((group, i) => ({
+                    label: group.label,
+                    className: BAR_COLORS[i],
+                  }))}
+                  data={platform.series.map((point) => ({
+                    key: point.key,
+                    label: point.label,
+                    values: groupAmounts(point.netBySource),
+                  }))}
+                />
               </div>
+              <table className="mt-3 w-full text-xs">
+                <thead className="sr-only">
+                  <tr>
+                    <th>Source</th>
+                    <th>Opérations</th>
+                    <th>Net</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {platform.bySource
+                    .filter((row) => row.shipshopNetUsdCents > 0)
+                    .sort((a, b) => b.shipshopNetUsdCents - a.shipshopNetUsdCents)
+                    .map((row) => (
+                      <tr key={row.source} className="border-t border-border/60">
+                        <td className="py-1.5">
+                          {REVENUE_SOURCE_LABELS[row.source] ?? row.source}
+                        </td>
+                        <td className="py-1.5 text-right text-muted-foreground">
+                          × {row.count}
+                        </td>
+                        <td className="py-1.5 text-right font-bold tabular-nums">
+                          {formatMoney(row.shipshopNetUsdCents, "USD")}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
               <ul className="mt-3 max-h-40 space-y-1 overflow-auto text-[11px] text-muted-foreground">
                 {platform.fees.slice(0, 20).map((f) => (
                   <li key={f.id}>
                     {statusWord("fee", f.kind)} · {formatMoney(f.amountUsdCents, "USD")} ·{" "}
-                    {f.shopName ?? f.courierName ?? "—"}
+                    {f.shopName ?? f.courierName ?? new Date(f.createdAt).toLocaleDateString("fr-FR")}
                   </li>
                 ))}
               </ul>
@@ -546,11 +538,11 @@ export default function ReportsPage() {
           {tab === "overview" && (
             <div className="space-y-4">
               <section className="rounded-2xl border border-border bg-surface p-4">
-                <p className="mb-1 text-xs font-bold">Évolution du CA remis</p>
+                <p className="mb-1 text-xs font-bold">Situation des ventes</p>
                 <p className="mb-2 text-[10px] text-muted-foreground">
-                  {report.periodLabel}
+                  {report.periodLabel} · {period === "all" ? "par mois" : "par jour"} · en dollars
                 </p>
-                <LineChart series={report.series} />
+                <SalesChart series={report.series} />
               </section>
 
               <section className="rounded-2xl border border-border bg-surface p-4">

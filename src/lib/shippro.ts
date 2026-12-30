@@ -12,6 +12,7 @@
  * - un refus ou une erreur annule toute la transaction : aucun débit partiel.
  */
 import { authorizeSpend } from "@/lib/security/wallet-pin/spend";
+import { creditTreasury } from "@/lib/platform-ledger";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { lockWallet } from "@/lib/payments/ledger";
@@ -185,6 +186,16 @@ async function chargeShipPro(
       },
     },
     select: { id: true },
+  });
+  // Compté dans les gains Kwetu Shop.
+  await creditTreasury(tx, {
+    amountCents: priceCents,
+    currency,
+    kind: "PRO",
+    shopId: shop.id,
+    actorUserId: input.actorUserId,
+    fx: shopFxRates(shop),
+    sourceRef: `wtx:${row.id}`,
   });
   await tx.shop.update({ where: { id: shop.id }, data: { proUntil } });
 

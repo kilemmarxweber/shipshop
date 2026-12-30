@@ -23,6 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { fetchJson } from "@/lib/fetch-json";
 import { lossText, lossTitle, type LossView } from "@/lib/loss-view";
 import { CANCEL_REASONS, isOrderCancellable, type CancelReasonCode } from "@/lib/order-cancel";
+import { CancelRequestCard } from "@/components/cancel-request-card";
 import {
   ORDER_UPDATED_EVENT,
   ORDER_UPDATED_STORAGE_KEY,
@@ -577,6 +578,12 @@ function VendorOrders({ scan }: { scan: boolean }) {
             </button>
           ) : null}
         </div>
+        {/* Colis parti ou déjà remis : l'annulation se demande à Kwetu Shop. */}
+        {!canCancel && o.status !== "CANCELLED" && o.status !== "REFUNDED" ? (
+          <div className="mt-2">
+            <CancelRequestCard orderId={o.id} lazy={!withCourier} />
+          </div>
+        ) : null}
       </article>
     );
   }

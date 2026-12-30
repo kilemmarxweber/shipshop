@@ -2,6 +2,7 @@ import { hasActiveBadge } from "@/lib/growth/badges";
 import {
     CREATOR_GIFT_SHARE_BPS,
     GIFT_CATALOG,
+    PLATFORM_GIFT_SHARE_BPS,
     type GiftKind,
 } from "@/lib/growth/constants";
 import { parseCurrency } from "@/lib/money";
@@ -13,6 +14,7 @@ import {
     isUniqueConflict,
 } from "@/lib/payments/idempotent-op";
 import { creditWalletLocked, debitWalletLocked } from "@/lib/payments/ledger";
+import { creditTreasury } from "@/lib/platform-ledger";
 import { prisma } from "@/lib/prisma";
 
 export function giftByKind(kind: string) {
@@ -172,6 +174,14 @@ export async function sendCreatorGift(input: {
           status: "SUCCESS",
           metadata: { kind, fromUserId: input.fromUserId },
         },
+      });
+      // Part Kwetu Shop du cadeau, comptée dans les gains.
+      await creditTreasury(tx, {
+        amountCents: Math.round((amountCents * PLATFORM_GIFT_SHARE_BPS) / 10_000),
+        currency: "USD",
+        kind: "GIFT",
+        actorUserId: input.fromUserId,
+        sourceRef: `gift:${row.id}`,
       });
       const payload = {
         gift: row,

@@ -13,7 +13,11 @@ export type PlatformFeeLedgerKind =
   | "DEPOSIT"
   | "TRANSFER_EXTERNAL"
   | "TRANSFER_INTERNAL"
-  | "LOSS_PENALTY";
+  | "LOSS_PENALTY"
+  | "BOOST"
+  | "PRO"
+  | "GIFT"
+  | "ADS";
 
 function treasuryKey(currency: AppCurrency) {
   if (currency === "CDF") return "cdfCents" as const;
@@ -41,6 +45,9 @@ export async function creditTreasury(
     shopId?: string | null;
     courierId?: string | null;
     ticketId?: string | null;
+    /** Origine d'un gain sans commande (`wtx:`, `gift:`, `ads:`), unique. */
+    sourceRef?: string | null;
+    note?: string | null;
     actorUserId?: string | null;
     fx?: ReturnType<typeof shopFxRates>;
     grossFeeCents?: number;
@@ -95,6 +102,8 @@ export async function creditTreasury(
       shopId: input.shopId ?? null,
       courierId: input.courierId ?? null,
       ticketId: input.ticketId ?? null,
+      sourceRef: input.sourceRef ?? null,
+      note: input.note ?? null,
     },
   });
   await tx.paymentAudit.create({
