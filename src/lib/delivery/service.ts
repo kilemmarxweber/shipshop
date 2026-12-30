@@ -561,6 +561,12 @@ export async function applyCourierAction(input: CourierActionInput) {
     }),
   );
 
+  // Colis revenu : une annulation acceptée par Kwetu Shop rembourse le client.
+  if (input.action === "return" && !declaringReturn) {
+    const { settleCancelReturn } = await import("@/lib/cancel-request/settle");
+    await settleCancelReturn(order.id).catch((error) => console.error("[cancel-request] settle", error));
+  }
+
   // Notifications (après commit)
   const fresh = (await loadOrder(order.id)) ?? order;
   if (declaringReturn) {

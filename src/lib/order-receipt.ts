@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { CANCEL_ACCEPTED_MESSAGE, cancelAccepted } from "@/lib/cancel-request/guard";
 import { releaseEscrowToSeller } from "@/lib/checkout";
 
 /** Réception confirmée par le client : commande terminée, vendeur payé. */
@@ -14,6 +15,8 @@ export async function confirmReceiptInTx(
     where: { id: order.id, status: { notIn: ["CANCELLED", "REFUNDED", "FAILED"] } },
     data: { updatedAt: new Date() },
   });
+  // Annulation acceptée : le vendeur n'est pas payé pour un colis qui revient.
+  if (await cancelAccepted(tx, order.id)) throw new Error(CANCEL_ACCEPTED_MESSAGE);
   const claimed = open.count
     ? await tx.pickupReceipt.updateMany({
         where: { id: order.pickupReceiptId, redeemedAt: null },

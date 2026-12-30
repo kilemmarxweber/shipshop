@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { adPaymentsByCampaign } from "@/lib/ad-payments";
 import { assertChipShopOwner } from "@/lib/kyc";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
@@ -39,7 +40,18 @@ export async function GET() {
   const campaigns = await withDbRetry(() =>
     prisma.brandCampaign.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
   );
-  return NextResponse.json({ campaigns, packs: packCatalog() });
+  const payments = await adPaymentsByCampaign(campaigns.map((c) => c.id));
+  return NextResponse.json({
+    campaigns: campaigns.map((c) => {
+      const rows = payments.get(c.id) ?? [];
+      return {
+        ...c,
+        payments: rows,
+        receivedCents: rows.reduce((sum, row) => sum + row.amountCents, 0),
+      };
+    }),
+    packs: packCatalog(),
+  });
 }
 
 export async function POST(req: Request) {

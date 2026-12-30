@@ -1012,6 +1012,30 @@ enum OrderIssueStatus {
 
 /// Signalement client (taille / erreur) → message urgent vendeur
 
+/// Demande d'annulation décidée par l'équipe Kwetu Shop (colis parti ou déjà remis).
+model OrderCancelRequest {
+  id            String    @id @default(cuid())
+  orderId       String
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  requesterId   String
+  /// BUYER | SHOP | PLATFORM
+  requesterRole String
+  reason        String
+  restoreStock  Boolean   @default(true)
+  /// PENDING | APPROVED (attend le retour du colis) | DONE | REJECTED | WITHDRAWN
+  status        String    @default("PENDING")
+  decidedById   String?
+  decidedAt     DateTime?
+  decisionNote  String?
+  closedAt      DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([orderId])
+  @@map("order_cancel_request")
+}
+
 model OrderIssue {
   id             String           @id @default(cuid())
   orderId        String
@@ -2128,6 +2152,7 @@ model Order {
   deliveryMessages  DeliveryMessage[]
   parcelLabel       ParcelLabel?
   supportRefund     OrderRefund?
+  cancelRequests    OrderCancelRequest[]
   lossClaim         LossClaim?          @relation("LossOriginal")
   replacesClaim     LossClaim?          @relation("LossReplacement")
 
@@ -3166,6 +3191,14 @@ enum PlatformFeeKind {
   TRANSFER_INTERNAL
   /// Amende d'une société qui reprend après une facture de perte avancée
   LOSS_PENALTY
+  /// Mise en avant ShopBoost payée par un vendeur
+  BOOST
+  /// Abonnement ShopPro
+  PRO
+  /// Part plateforme sur les cadeaux aux créateurs
+  GIFT
+  /// Argent réellement reçu pour une campagne publicitaire
+  ADS
 }
 
 enum WalletBucket {
@@ -3234,6 +3267,10 @@ model PlatformFee {
   courierId           String?
   ticketId            String?
   ticket              Ticket?         @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  /// Origine d'un gain sans commande (`wtx:`, `gift:`, `ads:`) : jamais compté deux fois.
+  sourceRef           String?         @unique
+  /// Précision saisie à la main (paiement publicitaire reçu).
+  note                String?
   createdAt           DateTime        @default(now())
 
   @@unique([orderId, kind])

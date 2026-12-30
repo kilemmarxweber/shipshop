@@ -16,6 +16,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { recordCourierStep } from "@/lib/shipments/courier-step";
 import { lockShipment } from "@/lib/shipments/money";
+import { CANCEL_ACCEPTED_MESSAGE, cancelAccepted } from "@/lib/cancel-request/guard";
 import { SHIPMENT_ORDER_ERROR } from "@/lib/shipments/plan";
 import { canStaffShop } from "@/lib/shop-access";
 import { maybeCompleteShopHandover } from "@/lib/shop-handover";
@@ -212,6 +213,10 @@ async function scanOrder(input: {
     );
   }
 
+  if (await cancelAccepted(prisma, order.id)) {
+    return NextResponse.json({ error: CANCEL_ACCEPTED_MESSAGE }, { status: 409 });
+  }
+
   if (isClosed(order.status)) {
     return NextResponse.json(
       { error: `Commande déjà clôturée (${CLOSED_WORD[order.status] ?? "terminée"})` },
@@ -249,6 +254,8 @@ async function scanOrder(input: {
         },
         data: { updatedAt: new Date() },
       });
+      // Acceptée à l'instant : la commande est verrouillée, la réponse est sûre.
+      if (await cancelAccepted(tx, order.id)) throw new Error(CANCEL_ACCEPTED_MESSAGE);
       const claimed = open.count
         ? await tx.pickupReceipt.updateMany({
             where: { id: order.pickupReceipt!.id, scannedAt: null, redeemedAt: null },

@@ -1,4 +1,5 @@
 import { authorizeSpend } from "@/lib/security/wallet-pin/spend";
+import { creditTreasury } from "@/lib/platform-ledger";
 import { withWalletPin } from "@/lib/security/wallet-pin/guard";
 import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { NextResponse } from "next/server";
@@ -385,7 +386,7 @@ async function handlePOST(
           "COURIER",
         ]),
       });
-      await tx.walletTransaction.create({
+      const paid = await tx.walletTransaction.create({
         data: {
           walletId: locked.id,
           type: "PLATFORM_FEE",
@@ -402,6 +403,17 @@ async function handlePOST(
             zones: targetZones,
           },
         },
+        select: { id: true },
+      });
+      // Compté dans les gains Kwetu Shop.
+      await creditTreasury(tx, {
+        amountCents: totalCents,
+        currency,
+        kind: "BOOST",
+        shopId: product.shopId,
+        actorUserId: session.user.id,
+        fx,
+        sourceRef: `wtx:${paid.id}`,
       });
 
       // Même zone déjà boostée → on prolonge (stats conservées).

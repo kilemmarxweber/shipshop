@@ -8,6 +8,7 @@
  * retrait. La référence écrite sur le colis (SS-…) ne vaut pas preuve : tout le
  * monde peut la lire.
  */
+import { cancelAccepted } from "@/lib/cancel-request/guard";
 import { cartCode } from "@/lib/cart-handover";
 import { parseHandoverQrPayload } from "@/lib/handover";
 import { scheduleNotice } from "@/lib/notify/order-notices";
@@ -68,6 +69,8 @@ export async function checkPickupCode(who: Who, input: Proof) {
       const now = new Date();
       const items = unchecked(shipment);
       for (const order of items) {
+        // Annulation acceptée : cet article n'est plus remis, les autres si.
+        if (await cancelAccepted(tx, order.id)) continue;
         const claimed = await tx.pickupReceipt.updateMany({
           where: { id: order.pickupReceipt!.id, scannedAt: null, redeemedAt: null },
           data: { scannedAt: now },

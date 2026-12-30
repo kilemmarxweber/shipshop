@@ -42,6 +42,10 @@ export const STATUS_WORDS = {
     TRANSFER_EXTERNAL: "Envoi mobile money",
     TRANSFER_INTERNAL: "Envoi entre comptes",
     LOSS_PENALTY: "Pénalité de perte",
+    BOOST: "ShopBoost",
+    PRO: "Abonnement ShopPro",
+    GIFT: "Part sur les cadeaux",
+    ADS: "Publicité",
   },
   issue: {
     WRONG_SIZE: "Mauvaise taille",

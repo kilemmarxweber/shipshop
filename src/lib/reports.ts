@@ -1,5 +1,7 @@
 import type { OrderStatus, Prisma } from "@/generated/prisma/client";
 import { assertChipShopOwner } from "@/lib/kyc";
+import { shopFxRates, toUsdCents } from "@/lib/money";
+import { seriesKey } from "@/lib/platform-revenue";
 import { prisma, withDbRetry } from "@/lib/prisma";
 
 export type ReportPeriod = "7d" | "30d" | "90d" | "all";
@@ -95,10 +97,6 @@ export function orderDateFilter(
   return { createdAt: { gte: from } };
 }
 
-function dayKey(d: Date) {
-  return d.toISOString().slice(0, 10);
-}
-
 export type OrderRow = {
   id: string;
   status: OrderStatus;
@@ -120,45 +118,54 @@ export function productRevenue(o: OrderRow) {
   return o.productCents || o.amountCents || 0;
 }
 
+/**
+ * Situation des ventes par date : remises, en cours, annulées ou remboursées.
+ * Par jour, ou par mois pour « Tout » (avant : « Tout » s'arrêtait 120 jours
+ * après la première vente et perdait les plus récentes).
+ */
 export function buildSeries(orders: OrderRow[], from: Date | null, period: ReportPeriod) {
-  const completed = orders.filter((o) => COMPLETED.includes(o.status));
-  const map = new Map<string, { label: string; revenueCents: number; orders: number }>();
+  const monthly = period === "all";
+  // Date locale, comme les libellés et le début de période.
+  const keyOf = (date: Date) => seriesKey(date, monthly ? "month" : "day");
 
-  const start =
-    from ??
-    (completed.length
-      ? new Date(
-          Math.min(...completed.map((o) => o.createdAt.getTime())),
-        )
-      : new Date());
+  const start = new Date(
+    from ?? (orders.length ? Math.min(...orders.map((o) => o.createdAt.getTime())) : Date.now()),
+  );
   start.setHours(0, 0, 0, 0);
+  if (monthly) start.setDate(1);
 
-  const end = new Date();
-  end.setHours(0, 0, 0, 0);
-
+  const map = new Map<
+    string,
+    { label: string; revenueCents: number; orders: number; pendingCents: number; lostCents: number }
+  >();
+  const last = keyOf(new Date());
   const cursor = new Date(start);
-  const maxDays = period === "all" ? 120 : period === "90d" ? 90 : period === "7d" ? 7 : 30;
-  let n = 0;
-  while (cursor <= end && n < maxDays) {
-    const key = dayKey(cursor);
-    map.set(key, {
-      label: cursor.toLocaleDateString("fr-FR", {
-        day: "2-digit",
-        month: "short",
-      }),
+  for (let n = 0; n < 400 && keyOf(cursor) <= last; n += 1) {
+    map.set(keyOf(cursor), {
+      label: cursor.toLocaleDateString(
+        "fr-FR",
+        monthly ? { month: "short", year: "2-digit" } : { day: "2-digit", month: "short" },
+      ),
       revenueCents: 0,
       orders: 0,
+      pendingCents: 0,
+      lostCents: 0,
     });
-    cursor.setDate(cursor.getDate() + 1);
-    n += 1;
+    if (monthly) cursor.setMonth(cursor.getMonth() + 1);
+    else cursor.setDate(cursor.getDate() + 1);
   }
 
-  for (const o of completed) {
-    const key = dayKey(o.createdAt);
-    const row = map.get(key);
+  for (const o of orders) {
+    const row = map.get(keyOf(o.createdAt));
     if (!row) continue;
-    row.revenueCents += productRevenue(o);
-    row.orders += 1;
+    if (COMPLETED.includes(o.status)) {
+      row.revenueCents += productRevenue(o);
+      row.orders += 1;
+    } else if (CLOSED_BAD.includes(o.status)) {
+      row.lostCents += productRevenue(o);
+    } else {
+      row.pendingCents += productRevenue(o);
+    }
   }
 
   return [...map.entries()].map(([date, v]) => ({ date, ...v }));
@@ -256,7 +263,7 @@ export async function loadOrdersForShops(
   from: Date | null,
 ): Promise<OrderRow[]> {
   if (shopIds.length === 0) return [];
-  return withDbRetry(() =>
+  const rows = await withDbRetry(() =>
     prisma.order.findMany({
       where: {
         shopId: { in: shopIds },
@@ -280,16 +287,48 @@ export async function loadOrdersForShops(
             priceCents: true,
             quantity: true,
             images: true,
+            currency: true,
           },
         },
         shop: {
-          select: { id: true, name: true, ownerUserId: true },
+          select: { id: true, name: true, ownerUserId: true, fxCdfPerUsd: true, fxKwPerUsd: true },
         },
         buyer: { select: { id: true, name: true } },
       },
       orderBy: { createdAt: "desc" },
     }),
-  ) as Promise<OrderRow[]>;
+  );
+  return rows.map(toUsdOrder) as OrderRow[];
+}
+
+/**
+ * Les rapports additionnent des commandes de plusieurs monnaies et affichent des
+ * dollars : chaque montant est donc ramené en USD au taux de sa boutique.
+ */
+export function toUsdOrder<
+  T extends {
+    productCents: number;
+    shippingCents: number;
+    protectionFeeCents: number;
+    saleFeeCents: number;
+    totalCents: number;
+    amountCents: number;
+    product: { currency: string; priceCents: number };
+    shop: { fxCdfPerUsd: number; fxKwPerUsd: number };
+  },
+>(order: T): T {
+  const fx = shopFxRates(order.shop);
+  const usd = (cents: number) => toUsdCents(cents, order.product.currency, fx);
+  return {
+    ...order,
+    productCents: usd(order.productCents),
+    shippingCents: usd(order.shippingCents),
+    protectionFeeCents: usd(order.protectionFeeCents),
+    saleFeeCents: usd(order.saleFeeCents),
+    totalCents: usd(order.totalCents),
+    amountCents: usd(order.amountCents),
+    product: { ...order.product, priceCents: usd(order.product.priceCents) },
+  };
 }
 
 export async function loadProductStats(shopIds: string[], from: Date | null) {
@@ -306,7 +345,8 @@ export async function loadProductStats(shopIds: string[], from: Date | null) {
         status: true,
         images: true,
         shopId: true,
-        shop: { select: { name: true } },
+        currency: true,
+        shop: { select: { name: true, fxCdfPerUsd: true, fxKwPerUsd: true } },
       },
       orderBy: { updatedAt: "desc" },
     }),
@@ -336,15 +376,17 @@ export async function loadProductStats(shopIds: string[], from: Date | null) {
   );
 
   return products.map((p) => {
-    const sold = soldMap.get(p.id) ?? { soldQty: 0, soldCents: 0 };
+    const fx = shopFxRates(p.shop);
+    const raw = soldMap.get(p.id) ?? { soldQty: 0, soldCents: 0 };
+    const sold = { soldQty: raw.soldQty, soldCents: toUsdCents(raw.soldCents, p.currency, fx) };
     const stockQty = Math.max(0, p.quantity);
-    const unsoldCents = stockQty * p.priceCents;
+    const unsoldCents = toUsdCents(stockQty * p.priceCents, p.currency, fx);
     return {
       id: p.id,
       title: p.title,
       shopId: p.shopId,
       shopName: p.shop.name,
-      priceCents: p.priceCents,
+      priceCents: toUsdCents(p.priceCents, p.currency, fx),
       stockQty,
       status: p.status,
       image: p.images[0] ?? null,

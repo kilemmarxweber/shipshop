@@ -48,6 +48,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { DeliveryTrackingPanel } from "@/components/delivery-tracking-panel";
 import { ShipmentCard } from "@/components/shipments/shipment-card";
 import { ComplaintBlock } from "@/components/supervision/complaint-block";
+import { CancelRequestCard } from "@/components/cancel-request-card";
 import { OrderReceiptButton } from "@/components/order-receipt-button";
 import { receiptAvailable } from "@/lib/receipt";
 
@@ -549,6 +550,11 @@ function OrderInner() {
       {isBuyer && order.fulfillmentType === "DELIVERY" ? (
         <div className="mt-4">
           <ComplaintBlock orderId={order.id} />
+        </div>
+      ) : null}
+      {!canRefund ? (
+        <div className="mt-4">
+          <CancelRequestCard key={order.status} orderId={order.id} />
         </div>
       ) : null}
       {shipment ? <ShipmentCard shipment={shipment} onChanged={reloadOrder} /> : null}

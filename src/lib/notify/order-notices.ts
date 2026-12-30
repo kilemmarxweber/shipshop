@@ -801,3 +801,65 @@ export async function notifyPartner(
       })),
   );
 }
+
+/** Nouvelle demande d'annulation : l'équipe Kwetu Shop décide. */
+export async function notifyCancelRequest(requestId: string, orderId: string, reason: string) {
+  const [order, team] = await Promise.all([loadOrder(orderId), platformUserIds()]);
+  if (!order) return;
+  await send(
+    [...new Set(team)].map((userId) => ({
+      key: "PLATFORM_CANCEL_REQUEST" as const,
+      userId,
+      category: "orders" as const,
+      priority: "high" as const,
+      href: "/shops/admin/transactions?type=request",
+      data: { orderId: order.id, requestId },
+      dedupeKey: `cancel-request:${requestId}:${userId}`,
+      groupKey: "cancel-request",
+      email: true,
+      vars: () => ({ product: order.product.title, shop: order.shop.name, reason: reason.slice(0, 140) }),
+    })),
+  );
+}
+
+/** Décision rendue : la personne qui a demandé, et le livreur s'il doit rapporter le colis. */
+export async function notifyCancelDecision(input: {
+  requestId: string;
+  orderId: string;
+  requesterId: string;
+  accepted: boolean;
+  note: string;
+  /** Le livreur a encore le colis. */
+  courierUserId?: string | null;
+}) {
+  const order = await loadOrder(input.orderId);
+  if (!order) return;
+  const vars = () => ({ product: order.product.title, shop: order.shop.name, reason: input.note.slice(0, 140) });
+  await send([
+    {
+      key: input.accepted ? ("CANCEL_REQUEST_ACCEPTED" as const) : ("CANCEL_REQUEST_REJECTED" as const),
+      userId: input.requesterId,
+      category: "orders" as const,
+      priority: "high" as const,
+      href: `/orders/${order.id}`,
+      data: { orderId: order.id },
+      dedupeKey: `cancel-decision:${input.requestId}`,
+      email: true,
+      vars,
+    },
+    ...(input.courierUserId
+      ? [
+          {
+            key: "COURIER_CANCEL_RETURN" as const,
+            userId: input.courierUserId,
+            category: "delivery" as const,
+            priority: "critical" as const,
+            href: "/courier",
+            data: { orderId: order.id },
+            dedupeKey: `cancel-return:${input.requestId}`,
+            vars,
+          },
+        ]
+      : []),
+  ]);
+}

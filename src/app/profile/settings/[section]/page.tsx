@@ -26,6 +26,7 @@ import {
 } from "@/lib/use-account-summary";
 import {
   Activity,
+  ArrowLeftRight,
   Rocket,
   BadgeCheck,
   BarChart3,
@@ -105,6 +106,7 @@ const ADMIN_LINKS: [string, string, LucideIcon][] = [
   ["/shops/admin/products", "Modération produits", Shield],
   ["/shops/admin/users", "Tous les utilisateurs", UserRoundCog],
   ["/shops/admin/vendors", "Vendeurs & clients", UsersRound],
+  ["/shops/admin/transactions", "Suivi des transactions", ArrowLeftRight],
   ["/shops/admin/ledger", "Paiements", Banknote],
   ["/shops/admin/attention", "KPI attention", Activity],
   ["/shops/admin/boost", "ShopBoost", Rocket],
