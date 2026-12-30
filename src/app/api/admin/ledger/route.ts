@@ -4,6 +4,12 @@ import { assertChipShopOwner } from "@/lib/kyc";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import {
+  isOperationGroup,
+  OPERATION_GROUPS,
+  operationLabel,
+  operationOutgoing,
+} from "@/lib/payments/admin-operations";
+import {
   auditFromRequest,
   expireStaleMovements,
   flushNotifyOutbox,
@@ -18,6 +24,44 @@ const actionSchema = z.object({
   action: z.enum(["expire", "reject", "post"]),
   evidenceNote: z.string().max(500).optional(),
 });
+
+/** Les 200 dernières écritures, sans numéro de téléphone ni métadonnées. */
+async function listOperations(group: string, q: string) {
+  const rows = await prisma.walletTransaction.findMany({
+    where: {
+      ...(isOperationGroup(group) ? { type: { in: [...OPERATION_GROUPS[group]] } } : {}),
+      ...(q
+        ? {
+            OR: [
+              { reference: { contains: q, mode: "insensitive" } },
+              { wallet: { user: { name: { contains: q, mode: "insensitive" } } } },
+            ],
+          }
+        : {}),
+    },
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    select: {
+      id: true,
+      type: true,
+      status: true,
+      amountCents: true,
+      currency: true,
+      provider: true,
+      reference: true,
+      metadata: true,
+      createdAt: true,
+      wallet: { select: { user: { select: { name: true } } } },
+    },
+  });
+
+  return rows.map(({ metadata, wallet, ...row }) => ({
+    ...row,
+    label: operationLabel({ ...row, metadata }),
+    outgoing: operationOutgoing(row),
+    userName: wallet.user.name,
+  }));
+}
 
 export async function GET(req: Request) {
   const session = await getSession();
@@ -35,6 +79,13 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const status = url.searchParams.get("status") ?? undefined;
   const q = url.searchParams.get("q")?.trim() ?? "";
+
+  // Vue ajoutée à part : la réponse sans `view` reste celle d'avant.
+  if (url.searchParams.get("view") === "operations") {
+    return NextResponse.json({
+      operations: await listOperations(url.searchParams.get("group") ?? "", q),
+    });
+  }
 
   const movements = await prisma.moneyMovement.findMany({
     where: {

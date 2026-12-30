@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
+import { statusWord } from "@/lib/status-words";
 import { formatMoney } from "@/lib/utils";
 import { PageLoader } from "@/components/page-loader";
 import { usePromptDialog } from "@/components/use-prompt-dialog";
@@ -39,6 +40,38 @@ type Movement = {
   outbox: { eventKey: string; status: string; attempts: number }[];
 };
 
+type Operation = {
+  id: string;
+  label: string;
+  status: string;
+  amountCents: number;
+  currency: string;
+  provider: string;
+  reference: string | null;
+  createdAt: string;
+  outgoing: boolean;
+  userName: string;
+};
+
+const PROVIDERS: Record<string, string> = {
+  MPESA: "M-Pesa",
+  ORANGE: "Orange",
+  AIRTEL: "Airtel",
+  CARD: "Visa / Mastercard",
+  INTERNAL: "Solde Kwetu Shop",
+};
+
+const GROUPS: [string, string][] = [
+  ["", "Tout"],
+  ["purchases", "Achats"],
+  ["sales", "Ventes"],
+  ["refunds", "Remboursements"],
+  ["deposits", "Recharges"],
+  ["withdrawals", "Retraits"],
+  ["transfers", "Transferts"],
+  ["fees", "Services"],
+];
+
 export default function AdminLedgerPage() {
   const { data: session } = authClient.useSession();
   const [allowed, setAllowed] = useState<boolean | null>(null);
@@ -53,6 +86,11 @@ export default function AdminLedgerPage() {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const { prompt, PromptDialog } = usePromptDialog();
+  const [tab, setTab] = useState<"operations" | "movements">("operations");
+  const [group, setGroup] = useState("");
+  const [operations, setOperations] = useState<Operation[] | null>(null);
+  const [search, setSearch] = useState("");
+
 
   async function load() {
     const query = new URLSearchParams();
@@ -80,6 +118,25 @@ export default function AdminLedgerPage() {
     if (!session) return;
     void load();
   }, [session, status]);
+
+  useEffect(() => {
+    if (!session) return;
+    let stale = false;
+    const query = new URLSearchParams({ view: "operations", group, q: search });
+    void fetchJson<{ error?: string; operations?: Operation[] }>(
+      `/api/admin/ledger?${query.toString()}`,
+    ).then(({ res, data }) => {
+      if (stale) return;
+      if (!res.ok) {
+        if (res.status !== 403) toast.error(data?.error ?? "Paiements indisponibles");
+        return;
+      }
+      setOperations(data?.operations ?? []);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [session, group, search]);
 
   async function act(
     movementId: string,
@@ -128,48 +185,130 @@ export default function AdminLedgerPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-6">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="font-heading text-lg font-bold">Ledger paiements</h1>
+        <h1 className="font-heading text-lg font-bold">Paiements</h1>
         <Link href="/shops" className="text-sm text-muted-foreground">
           Retour
         </Link>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        Journal des mouvements. Poster manuellement seulement avec une preuve
-        caisse. Un POSTED ne se recrédite pas.
+        Tout l’argent qui circule sur Kwetu Shop.
+        {tab === "movements"
+          ? " Poster manuellement seulement avec une preuve caisse. Un POSTED ne se recrédite pas."
+          : ""}
       </p>
 
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Stat label="En attente" value={stats.waiting} />
-        <Stat label="Postés aujourd’hui" value={stats.postedToday} />
-        <Stat label="Expirés" value={stats.expired} />
-        <Stat label="Outbox morte" value={stats.deadOutbox} />
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <Button
+          type="button"
+          variant={tab === "operations" ? "default" : "secondary"}
+          onClick={() => setTab("operations")}
+        >
+          Toutes les opérations
+        </Button>
+        <Button
+          type="button"
+          variant={tab === "movements" ? "default" : "secondary"}
+          onClick={() => setTab("movements")}
+        >
+          Mobile Money{stats.waiting ? ` (${stats.waiting} en attente)` : ""}
+        </Button>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      {tab === "movements" ? (
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Stat label="En attente" value={stats.waiting} />
+          <Stat label="Postés aujourd’hui" value={stats.postedToday} />
+          <Stat label="Expirés" value={stats.expired} />
+          <Stat label="Outbox morte" value={stats.deadOutbox} />
+        </div>
+      ) : null}
+
+      <form
+        className="mt-4 flex flex-wrap gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void load();
+          setSearch(q.trim());
+        }}
+      >
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Réf., nom, clé"
+          placeholder={tab === "movements" ? "Réf., nom, clé" : "Nom ou référence"}
+          aria-label="Chercher un paiement"
           className="h-10 max-w-xs bg-surface-2"
         />
-        <Button type="button" variant="secondary" onClick={() => void load()}>
+        <Button type="submit" variant="secondary">
           Filtrer
         </Button>
         <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
+          value={tab === "movements" ? status : group}
+          onChange={(e) =>
+            tab === "movements" ? setStatus(e.target.value) : setGroup(e.target.value)
+          }
+          aria-label={tab === "movements" ? "Statut" : "Type d’opération"}
           className="h-10 rounded-lg border border-border bg-surface-2 px-2 text-sm"
         >
-          <option value="">Tous</option>
-          <option value="AWAITING_FUNDS">En attente</option>
-          <option value="POSTED">Posté</option>
-          <option value="EXPIRED">Expiré</option>
-          <option value="REJECTED">Rejeté</option>
-          <option value="FAILED">Échoué</option>
+          {tab === "movements" ? (
+            <>
+              <option value="">Tous</option>
+              <option value="AWAITING_FUNDS">En attente</option>
+              <option value="POSTED">Posté</option>
+              <option value="EXPIRED">Expiré</option>
+              <option value="REJECTED">Rejeté</option>
+              <option value="FAILED">Échoué</option>
+            </>
+          ) : (
+            GROUPS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))
+          )}
         </select>
-      </div>
+      </form>
 
-      <ul className="mt-6 space-y-3">
+      {tab === "operations" ? (
+        <ul className="mt-6 space-y-3">
+          {(operations ?? []).map((row) => (
+            <li
+              key={row.id}
+              className="rounded-xl border border-border bg-surface px-3 py-3 text-sm"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="font-medium">{row.label}</p>
+                <p
+                  className={`font-heading font-bold ${
+                    row.status !== "SUCCESS"
+                      ? "text-muted-foreground"
+                      : row.outgoing
+                        ? ""
+                        : "text-emerald-600"
+                  }`}
+                >
+                  {row.outgoing ? "−" : "+"}
+                  {formatMoney(Math.abs(row.amountCents), row.currency)}
+                </p>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                {row.userName} · {PROVIDERS[row.provider] ?? row.provider}
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                {new Date(row.createdAt).toLocaleString("fr-FR")}
+                {row.status !== "SUCCESS" ? ` · ${statusWord("wallet", row.status)}` : ""}
+                {row.reference ? ` · ${row.reference}` : ""}
+              </p>
+            </li>
+          ))}
+          {operations && operations.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              Aucun paiement
+            </p>
+          ) : null}
+        </ul>
+      ) : null}
+
+      <ul className={tab === "movements" ? "mt-6 space-y-3" : "hidden"}>
         {rows.map((m) => (
           <li
             key={m.id}
