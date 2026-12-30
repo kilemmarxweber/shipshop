@@ -30,7 +30,10 @@ export async function recordFunnelEvent(
   }
 }
 
-export async function loadFunnelSummary(shopIds: string[], from: Date | null) {
+export async function loadFunnelSummary(
+  shopIds: string[],
+  created: Prisma.DateTimeFilter | undefined,
+) {
   if (shopIds.length === 0) {
     return { feed: 0, product: 0, purchase: 0, cardToBuyBps: 0, feedToCardBps: 0 };
   }
@@ -49,7 +52,7 @@ export async function loadFunnelSummary(shopIds: string[], from: Date | null) {
       by: ["kind"],
       where: {
         productId: { in: productIds },
-        ...(from ? { createdAt: { gte: from } } : {}),
+        createdAt: created,
       },
       _count: { _all: true },
     }),
@@ -68,11 +71,11 @@ export async function loadFunnelSummary(shopIds: string[], from: Date | null) {
   };
 }
 
-export async function loadWantedIntent(from: Date | null) {
+export async function loadWantedIntent(created: Prisma.DateTimeFilter | undefined) {
   const rows = await withDbRetry(() =>
     prisma.wantedRequest.groupBy({
       by: ["category"],
-      where: from ? { createdAt: { gte: from } } : {},
+      where: { createdAt: created },
       _count: { _all: true },
       _avg: { budgetCents: true },
     }),

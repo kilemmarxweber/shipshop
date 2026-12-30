@@ -8,7 +8,7 @@ import {
   parseBucket,
 } from "@/lib/platform-revenue";
 import { prisma, withDbRetry } from "@/lib/prisma";
-import { parsePeriod, periodStart } from "@/lib/reports";
+import { reportRange } from "@/lib/reports";
 import { getSession } from "@/lib/session";
 import { NextResponse } from "next/server";
 
@@ -33,16 +33,15 @@ export async function GET(req: Request) {
   }
 
   const url = new URL(req.url);
-  const period = parsePeriod(url.searchParams.get("period"));
-  const bucket = parseBucket(url.searchParams.get("bucket"), period);
-  const from = periodStart(period);
+  const { period, from, to, created, tz } = reportRange(url.searchParams);
+  const bucket = parseBucket(url.searchParams.get("bucket"), period, from, to);
   const kind = url.searchParams.get("kind");
   const csv = url.searchParams.get("csv") === "1";
 
   const feeKind = kind && REVENUE_KINDS.includes(kind) ? (kind as PlatformFeeKind) : undefined;
   const where: Prisma.PlatformFeeWhereInput = {
     reversedAt: null,
-    ...(from ? { createdAt: { gte: from } } : {}),
+    createdAt: created,
     ...(feeKind ? { kind: feeKind } : {}),
   };
 
@@ -107,14 +106,19 @@ export async function GET(req: Request) {
     withDbRetry(() =>
       prisma.dailyChallenge.count({
         where: {
-          ...(from ? { createdAt: { gte: from } } : {}),
+          createdAt: created,
           sponsorCampaignId: { not: null },
         },
       }),
     ).catch(() => 0),
   ]);
 
-  const { total, bySource, series } = aggregateRevenue(all, { bucket, from });
+  const { total, bySource, series } = aggregateRevenue(all, {
+    bucket,
+    from,
+    to,
+    tz: period === "range" ? tz : undefined,
+  });
   // Défis sponsorisés : comptés pour mémoire, leur argent passe par la publicité.
   bySource.challenges.count = challenges;
   const net = (source: (typeof REVENUE_SOURCES)[number]) => bySource[source].shipshopNetUsdCents;

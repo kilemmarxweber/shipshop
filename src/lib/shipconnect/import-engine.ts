@@ -1,6 +1,7 @@
 import type { ExternalPlatform, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { assertCanManageShop } from "@/lib/shop-access";
+import { logStockChange } from "@/lib/stock-log";
 import type {
   FieldOwnership,
   NormalizedExternalProduct,
@@ -144,6 +145,13 @@ export async function importProductsToShop(input: {
           sizes: item.sizes,
           status,
         },
+      });
+
+      await logStockChange(prisma, {
+        shopId: created.shopId,
+        productId: created.id,
+        delta: created.quantity,
+        note: "Article importé",
       });
 
       await prisma.productExternalMapping.create({

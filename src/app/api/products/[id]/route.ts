@@ -8,6 +8,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { isOwnProduct } from "@/lib/own-product";
 import { loadFavoriteInfo } from "@/lib/product-favorites";
 import { pickMeasures } from "@/lib/product-measures";
+import { logStockChange } from "@/lib/stock-log";
 import { measuresShape } from "@/lib/product-measures.server";
 import { getSession } from "@/lib/session";
 import { APP_CURRENCIES } from "@/lib/money";
@@ -250,6 +251,11 @@ export async function PATCH(
       body.priceCents !== existing.priceCents;
     const product = await withDbRetry(() =>
       prisma.$transaction(async (tx) => {
+        // Lu ici : une vente a pu passer depuis la lecture du début.
+        const before =
+          body.quantity === undefined
+            ? null
+            : await tx.product.findUnique({ where: { id }, select: { quantity: true } });
         const updated = await tx.product.update({
           where: { id },
           data: {
@@ -295,6 +301,15 @@ export async function PATCH(
               shopId: updated.shopId,
               priceCents: updated.priceCents,
             },
+          });
+        }
+        if (before && body.quantity !== undefined) {
+          await logStockChange(tx, {
+            shopId: updated.shopId,
+            productId: updated.id,
+            delta: body.quantity - before.quantity,
+            actorUserId: session.user.id,
+            note: "Stock corrigé par la boutique",
           });
         }
         return updated;

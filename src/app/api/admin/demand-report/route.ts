@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { loadDemandReport } from "@/lib/demand-report/load";
 import { assertChipShopOwner } from "@/lib/kyc";
-import { parsePeriod, periodLabel, periodStart } from "@/lib/reports";
+import { reportRange } from "@/lib/reports";
 import { getSession } from "@/lib/session";
 
 /**
  * Rapport de la demande — réservé au propriétaire de la plateforme
  * (pas aux admins) : produits les plus aimés / commandés / achetés, prix
  * normal ou ShipDeal, objectifs des boosts, pubs et challenges.
- * GET ?period=7d|30d|90d|all
+ * GET ?period=7d|30d|90d|all, ou ?period=day&day=2026-12-29&tz=-60
  */
 export async function GET(req: Request) {
   const session = await getSession();
@@ -23,15 +23,14 @@ export async function GET(req: Request) {
     );
   }
 
-  const period = parsePeriod(new URL(req.url).searchParams.get("period"));
-  const from = periodStart(period);
+  const range = reportRange(new URL(req.url).searchParams);
   try {
-    const report = await loadDemandReport(from);
+    const report = await loadDemandReport(range);
     return NextResponse.json(
       {
-        period,
-        periodLabel: periodLabel(period),
-        from: from?.toISOString() ?? null,
+        period: range.period,
+        periodLabel: range.label,
+        from: range.from?.toISOString() ?? null,
         generatedAt: new Date().toISOString(),
         ...report,
       },

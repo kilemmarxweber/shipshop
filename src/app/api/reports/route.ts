@@ -7,9 +7,7 @@ import {
   loadOrdersForShops,
   loadProductStats,
   loadVendorBalances,
-  parsePeriod,
-  periodLabel,
-  periodStart,
+  reportRange,
   resolveReportScope,
   summarizeOrders,
 } from "@/lib/reports";
@@ -29,16 +27,15 @@ export async function GET(req: Request) {
 
   try {
     const url = new URL(req.url);
-    const period = parsePeriod(url.searchParams.get("period"));
+    const { period, label, from, to, created, tz } = reportRange(url.searchParams);
     const shopIdParam = url.searchParams.get("shopId");
-    const from = periodStart(period);
 
     const scope = await resolveReportScope(session.user.id);
     if (scope.shops.length === 0) {
       return NextResponse.json({
         role: scope.isOwner ? "owner" : "vendor",
         period,
-        periodLabel: periodLabel(period),
+        periodLabel: label,
         shops: [],
         summary: summarizeOrders([]),
         series: [],
@@ -74,18 +71,19 @@ export async function GET(req: Request) {
     const shopIds = shops.map((s) => s.id);
     const [orders, products, attention, balances, funnel, wantedIntent] =
       await Promise.all([
-      loadOrdersForShops(shopIds, from),
-      loadProductStats(shopIds, from),
-      loadAttentionItems(shopIds, from),
+      loadOrdersForShops(shopIds, created),
+      loadProductStats(shopIds, created),
+      loadAttentionItems(shopIds, created),
       loadVendorBalances(scope.isOwner ? scope.shops : shops),
-      loadFunnelSummary(shopIds, from),
-      loadWantedIntent(from),
+      loadFunnelSummary(shopIds, created),
+      loadWantedIntent(created),
     ]);
 
     const summary = summarizeOrders(orders);
-    const series = buildSeries(orders, from, period);
-    const weekdayHeat = buildWeekdayHeat(orders);
-    const hourHeat = buildHourHeat(orders);
+    const series = buildSeries(orders, from, period, { to, tz });
+    // Heures et jours d'achat à l'heure de l'appareil (tz), pas du serveur.
+    const weekdayHeat = buildWeekdayHeat(orders, tz);
+    const hourHeat = buildHourHeat(orders, period === "day" ? from : null, tz);
 
     // Liste vendeurs : owner = toutes boutiques ; vendeur = siennes
     const vendorShops = scope.isOwner ? scope.shops : shops;
@@ -93,7 +91,7 @@ export async function GET(req: Request) {
       scope.isOwner && shopIdParam
         ? await loadOrdersForShops(
             scope.shops.map((s) => s.id),
-            from,
+            created,
           )
         : orders;
 
@@ -157,7 +155,7 @@ export async function GET(req: Request) {
     return NextResponse.json({
       role: scope.isOwner ? "owner" : "vendor",
       period,
-      periodLabel: periodLabel(period),
+      periodLabel: label,
       from: from?.toISOString() ?? null,
       shops: scope.shops,
       selectedShopId: shopIdParam,

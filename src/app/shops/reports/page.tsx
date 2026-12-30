@@ -2,10 +2,13 @@
 
 import { mediaCoverUrl } from "@/lib/media";
 
+import { DateFilter } from "@/components/deliveries/date-filter";
+import { ExportButtons } from "@/components/reports/export-buttons";
 import { useI18n } from "@/components/i18n-provider";
 import { BAR_COLORS, STATUS_BAR_COLORS, StackedBars } from "@/components/reports/stacked-bars";
 import { ShopPicker } from "@/components/shop-picker";
 import { authClient } from "@/lib/auth-client";
+import { REPORT_DAYS, isByMonth, isOneDay, reportQuery, type DayFilter } from "@/lib/day-filter";
 import { fetchJson } from "@/lib/fetch-json";
 import { orderStatusLabel } from "@/lib/order-status-label";
 import {
@@ -26,11 +29,8 @@ import {
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-type Period = "7d" | "30d" | "90d" | "all";
-
 type Report = {
   role: "owner" | "vendor";
-  period: Period;
   periodLabel: string;
   shops: { id: string; name: string; slug: string }[];
   selectedShopId: string | null;
@@ -185,7 +185,9 @@ function BarRow({
 
 export default function ReportsPage() {
   const { data: session } = authClient.useSession();
-  const [period, setPeriod] = useState<Period>("30d");
+  const [filter, setFilter] = useState<DayFilter>({ key: "30d" });
+  const query = reportQuery(filter);
+  const oneDay = isOneDay(filter);
   const [shopId, setShopId] = useState("");
   const [report, setReport] = useState<Report | null>(null);
   const [loading, setLoading] = useState(true);
@@ -212,13 +214,19 @@ export default function ReportsPage() {
       setLoading(false);
       return;
     }
-    const key = `${session.user.id}:${period}:${shopId}`;
+    const key = `${session.user.id}:${query}:${shopId}`;
     // Retour sur la page : le contenu est déjà là, on le rafraîchit sans l'effacer.
-    if (loadedFor.current !== key) setLoading(true);
-    const q = new URLSearchParams({ period });
+    if (loadedFor.current !== key) {
+      setLoading(true);
+      setPlatform(null);
+    }
+    // Dates changées coup sur coup : seule la dernière réponse compte.
+    let alive = true;
+    const q = new URLSearchParams(query);
     if (shopId) q.set("shopId", shopId);
     fetchJson<Report & { error?: string }>(`/api/reports?${q}`)
       .then(({ res, data }) => {
+        if (!alive) return;
         if (!res.ok) {
           setReport(null);
           return;
@@ -226,36 +234,46 @@ export default function ReportsPage() {
         setReport(data as Report);
         if ((data as Report).role === "owner") {
           fetchJson<NonNullable<typeof platform>>(
-            `/api/reports/platform-fees?period=${period}`,
+            `/api/reports/platform-fees?${query}`,
           ).then(({ res, data: fees }) => {
-            if (res.ok) setPlatform(fees);
+            if (alive && res.ok) setPlatform(fees);
           });
         } else {
           setPlatform(null);
         }
       })
       .finally(() => {
+        if (!alive) return;
         loadedFor.current = key;
         setLoading(false);
       });
-  }, [session, period, shopId]);
+    return () => {
+      alive = false;
+    };
+  }, [session, query, shopId]);
 
   const weekdayMax = useMemo(
     () =>
       Math.max(1, ...(report?.weekdayHeat.map((d) => d.revenueCents) ?? [1])),
     [report],
   );
+  // Les 24 heures dans l'ordre (0 h → 23 h), même celles sans achat.
   const hourBusy = useMemo(() => {
     const hours = report?.hourHeat ?? [];
     const max = Math.max(1, ...hours.map((h) => h.orders));
-    return hours
-      .filter((h) => h.orders > 0)
-      .slice(0, 24)
-      .map((h) => ({
-        ...h,
-        intensity: h.orders / max,
-      }));
+    return Array.from({ length: 24 }, (_, hour) => {
+      const h = hours.find((row) => row.hour === hour);
+      const orders = h?.orders ?? 0;
+      return {
+        hour,
+        label: `${hour}h`,
+        orders,
+        revenueCents: h?.revenueCents ?? 0,
+        intensity: orders / max,
+      };
+    });
   }, [report]);
+  const hasHourSales = hourBusy.some((h) => h.orders > 0);
 
   if (!session) {
     return (
@@ -283,16 +301,6 @@ export default function ReportsPage() {
           </p>
         </div>
         <div className="flex w-full min-w-0 flex-col gap-2 sm:max-w-xs">
-          <select
-            value={period}
-            onChange={(e) => setPeriod(e.target.value as Period)}
-            className="h-9 w-full rounded-lg border border-border bg-surface-2 px-2 text-xs"
-          >
-            <option value="7d">7 jours</option>
-            <option value="30d">30 jours</option>
-            <option value="90d">90 jours</option>
-            <option value="all">Tout</option>
-          </select>
           <ShopPicker
             className="w-full max-w-xs"
             shops={report?.shops ?? []}
@@ -301,6 +309,27 @@ export default function ReportsPage() {
             onChange={setShopId}
           />
         </div>
+      </div>
+
+      <div className="mb-4 space-y-2">
+        <DateFilter
+          wrap
+          keys={REPORT_DAYS}
+          value={filter}
+          // Date effacée dans le champ : on garde le jour affiché.
+          onChange={(next) => (next.key === "day" && !next.day ? undefined : setFilter(next))}
+        />
+        {oneDay ? (
+          <p className="text-[11px] text-muted-foreground">
+            Commandes passées ce jour-là, dans leur état actuel. Le stock et les soldes sont ceux de maintenant.
+          </p>
+        ) : null}
+        {report ? (
+          <ExportButtons
+            report="seller"
+            query={`${query}${shopId ? `&shopId=${encodeURIComponent(shopId)}` : ""}`}
+          />
+        ) : null}
       </div>
 
       {loading || !report ? (
@@ -355,7 +384,7 @@ export default function ReportsPage() {
               <div className="flex items-center justify-between gap-2">
                 <p className="text-sm font-bold">Gains Kwetu Shop (ledger)</p>
                 <a
-                  href={`/api/reports/platform-fees?period=${period}&csv=1`}
+                  href={`/api/reports/platform-fees?${query}&csv=1`}
                   className="text-[11px] text-primary"
                 >
                   Export CSV
@@ -367,6 +396,9 @@ export default function ReportsPage() {
               <p className="text-2xl font-bold text-trust">
                 {formatMoney(platform.totals.netUsdCents, "USD")}
               </p>
+              <div className="mt-2">
+                <ExportButtons report="platform" query={query} />
+              </div>
               <div className="mt-2">
                 <StackedBars
                   empty="Aucun gain sur la période"
@@ -484,18 +516,24 @@ export default function ReportsPage() {
             )}
           </div>
 
-          {(report.insights.peakWeekday || report.insights.peakHour) && (
+          {(oneDay
+            ? report.insights.peakHourCents > 0
+            : report.insights.peakWeekday || report.insights.peakHour) && (
             <div className="mb-4 rounded-2xl border border-primary/25 bg-primary/10 px-4 py-3 text-xs">
               <p className="font-bold text-primary">
                 Pics d&apos;achats en ligne
               </p>
               <p className="mt-1 text-muted-foreground">
-                Meilleur jour :{" "}
-                <span className="font-semibold text-white">
-                  {report.insights.peakWeekday ?? "—"}
-                </span>{" "}
-                ({formatMoney(report.insights.peakWeekdayCents)}) · Heure forte
-                :{" "}
+                {oneDay ? null : (
+                  <>
+                    Meilleur jour :{" "}
+                    <span className="font-semibold text-white">
+                      {report.insights.peakWeekday ?? "—"}
+                    </span>{" "}
+                    ({formatMoney(report.insights.peakWeekdayCents)}) ·{" "}
+                  </>
+                )}
+                Heure forte :{" "}
                 <span className="font-semibold text-white">
                   {report.insights.peakHour ?? "—"}
                 </span>{" "}
@@ -540,48 +578,69 @@ export default function ReportsPage() {
               <section className="rounded-2xl border border-border bg-surface p-4">
                 <p className="mb-1 text-xs font-bold">Situation des ventes</p>
                 <p className="mb-2 text-[10px] text-muted-foreground">
-                  {report.periodLabel} · {period === "all" ? "par mois" : "par jour"} · en dollars
+                  {report.periodLabel} · {oneDay ? "par heure" : isByMonth(filter) ? "par mois" : "par jour"} · en dollars
                 </p>
                 <SalesChart series={report.series} />
               </section>
 
-              <section className="rounded-2xl border border-border bg-surface p-4">
-                <p className="mb-3 text-xs font-bold">Par jour de la semaine</p>
-                <div className="space-y-2.5">
-                  {report.weekdayHeat.map((d) => (
-                    <BarRow
-                      key={d.day}
-                      label={`${d.day} · ${d.orders} cmd`}
-                      value={d.revenueCents}
-                      max={weekdayMax}
-                    />
-                  ))}
-                </div>
-              </section>
-
-              <section className="rounded-2xl border border-border bg-surface p-4">
-                <p className="mb-3 text-xs font-bold">Heures d&apos;achat</p>
-                <div className="grid grid-cols-8 gap-1 sm:grid-cols-12">
-                  {hourBusy.map((h) => (
-                    <div
-                      key={h.hour}
-                      title={`${h.label} · ${h.orders} cmd · ${formatMoney(h.revenueCents)}`}
-                      className="flex flex-col items-center gap-1"
-                    >
-                      <div
-                        className="w-full rounded-sm bg-primary"
-                        style={{
-                          height: 28,
-                          opacity: 0.15 + h.intensity * 0.85,
-                        }}
-                      />
-                      <span className="text-[8px] text-muted-foreground">
-                        {h.hour}
-                      </span>
+              {/* Un seul jour : le graphique ci-dessus est déjà heure par heure. */}
+              {oneDay ? null : (
+                <>
+                  <section className="rounded-2xl border border-border bg-surface p-4">
+                    <p className="mb-3 text-xs font-bold">Par jour de la semaine</p>
+                    <div className="space-y-2.5">
+                      {report.weekdayHeat.map((d) => (
+                        <BarRow
+                          key={d.day}
+                          label={`${d.day} · ${d.orders} cmd`}
+                          value={d.revenueCents}
+                          max={weekdayMax}
+                        />
+                      ))}
                     </div>
-                  ))}
-                </div>
-              </section>
+                  </section>
+
+                  <section className="rounded-2xl border border-border bg-surface p-4">
+                    <p className="text-xs font-bold">Heures d&apos;achat</p>
+                    <p className="mb-3 text-[11px] text-muted-foreground">
+                      {hasHourSales
+                        ? "Ventes terminées par heure, de 0 h à 23 h (heure de ton appareil). Plus c’est foncé, plus il y a d’achats."
+                        : "Aucune vente terminée sur cette période."}
+                    </p>
+                    {/* 2 lignes de 12 : 0 h → 11 h, puis 12 h → 23 h */}
+                    <div className="grid grid-cols-12 gap-1">
+                      {hourBusy.map((h) => (
+                        <div
+                          key={h.hour}
+                          title={`${h.label} · ${h.orders} cmd · ${formatMoney(h.revenueCents)}`}
+                          className="flex min-w-0 flex-col items-center gap-1"
+                        >
+                          <div className="relative h-8 w-full overflow-hidden rounded-md bg-muted">
+                            {h.orders > 0 ? (
+                              <div
+                                className="absolute inset-0 bg-primary"
+                                style={{ opacity: 0.2 + h.intensity * 0.8 }}
+                              />
+                            ) : null}
+                            {h.orders > 0 ? (
+                              <span
+                                className={`relative flex h-full items-center justify-center text-[10px] font-bold ${
+                                  h.intensity > 0.5 ? "text-primary-foreground" : "text-foreground"
+                                }`}
+                              >
+                                {h.orders}
+                              </span>
+                            ) : null}
+                          </div>
+                          <span className="w-full text-center text-[10px] tabular-nums text-muted-foreground">
+                            {h.label}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                </>
+              )}
 
               {report.vendors.length > 0 && (
                 <section className="rounded-2xl border border-border bg-surface p-4">

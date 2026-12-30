@@ -34,6 +34,20 @@ assert.equal(parseBucket(null, "30d"), "day");
 assert.equal(parseBucket(null, "90d"), "day");
 assert.equal(parseBucket(null, "all"), "month");
 assert.equal(parseBucket("year", "all"), "year");
+assert.equal(parseBucket("month", "day"), "hour");
+// Période libre : par jour, puis par mois quand elle est longue.
+assert.equal(parseBucket(null, "range", new Date(2026, 11, 1), new Date(2026, 11, 16)), "day");
+assert.equal(parseBucket(null, "range", new Date(2026, 0, 1), new Date(2026, 11, 31)), "month");
+{
+  // Le graphique s'arrête au dernier jour choisi, pas à aujourd'hui.
+  const out = aggregateRevenue([], {
+    bucket: "day",
+    from: new Date(2026, 11, 1),
+    to: new Date(2026, 11, 4),
+    now: new Date(2026, 11, 30),
+  });
+  assert.deepEqual(out.series.map((point) => point.key), ["2026-12-01", "2026-12-02", "2026-12-03"]);
+}
 
 // « Tout » compte aussi les mois passés (avant : seulement le mois en cours).
 {
@@ -58,6 +72,17 @@ assert.equal(parseBucket("year", "all"), "year");
   assert.equal(week.series.length, 7);
   assert.equal(week.series[1].shipshopNetUsdCents, 40);
   assert.equal(week.series[1].label, "25 Déc");
+}
+
+// Un seul jour : 24 barres, comptées depuis minuit chez l'utilisateur.
+{
+  const from = new Date("2026-12-28T23:00:00Z");
+  const fees = [fee("SALE", 70, new Date("2026-12-28T23:05:00Z")), fee("ADS", 30, new Date("2026-12-29T14:00:00Z"))];
+  const day = aggregateRevenue(fees, { bucket: "hour", from, now });
+  assert.equal(day.series.length, 24);
+  assert.deepEqual(day.series[0].netBySource, { sale: 70 });
+  assert.deepEqual([day.series[15].label, day.series[15].netBySource], ["15h", { ads: 30 }]);
+  assert.equal(day.total.shipshopNetUsdCents, 100);
 }
 
 // Montants en CDF : le net affiché reste celui en USD enregistré.

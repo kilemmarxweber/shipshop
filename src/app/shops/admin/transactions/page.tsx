@@ -1,5 +1,6 @@
 "use client";
 
+import { ExportButtons } from "@/components/reports/export-buttons";
 import { PageLoader } from "@/components/page-loader";
 import { ShopPicker } from "@/components/shop-picker";
 import { TransactionDetail } from "@/components/admin-transactions/detail";
@@ -228,6 +229,20 @@ function TransactionsInner() {
       </div>
 
       {error ? <p className="mt-4 text-sm text-destructive">{error}</p> : null}
+
+      <div className="mt-3">
+        <ExportButtons
+          report="transactions"
+          query={new URLSearchParams({
+            type,
+            state,
+            period,
+            ...(from ? { from } : {}),
+            ...(to ? { to } : {}),
+            ...(shopId ? { shopId } : {}),
+          }).toString()}
+        />
+      </div>
 
       <ul className="mt-3 space-y-2">
         {rows.map((row) => (

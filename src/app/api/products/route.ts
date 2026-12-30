@@ -24,6 +24,7 @@ import {
     timeIdCursorWhere,
 } from "@/lib/list-cursor";
 import { APP_CURRENCIES, parseCurrency } from "@/lib/money";
+import { logStockChange } from "@/lib/stock-log";
 import {
     clampSoundtrackStartMs,
     LOCAL_SOUNDTRACK_ID,
@@ -1114,6 +1115,13 @@ export async function POST(req: Request) {
           shopId: created.shopId,
           priceCents: created.priceCents,
         },
+      });
+      await logStockChange(tx, {
+        shopId: created.shopId,
+        productId: created.id,
+        delta: created.quantity,
+        actorUserId: session.user.id,
+        note: "Article ajouté",
       });
       return created;
     });

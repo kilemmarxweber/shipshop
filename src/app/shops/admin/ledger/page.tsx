@@ -8,6 +8,7 @@ import { fetchJson } from "@/lib/fetch-json";
 import { statusWord } from "@/lib/status-words";
 import { formatMoney } from "@/lib/utils";
 import { PageLoader } from "@/components/page-loader";
+import { ExportButtons } from "@/components/reports/export-buttons";
 import { usePromptDialog } from "@/components/use-prompt-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -267,6 +268,15 @@ export default function AdminLedgerPage() {
           )}
         </select>
       </form>
+
+      {tab === "operations" ? (
+        <div className="mt-3">
+          <ExportButtons
+            report="payments"
+            query={`period=all&group=${group}&q=${encodeURIComponent(search)}`}
+          />
+        </div>
+      ) : null}
 
       {tab === "operations" ? (
         <ul className="mt-6 space-y-3">

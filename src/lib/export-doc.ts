@@ -21,14 +21,14 @@ const MAX_CANVAS_PX = 16_000_000;
 const TARGET_WIDTH_PX = 1800;
 const LOAD_TIMEOUT_MS = 10_000;
 
-export function safeFileName(value: string) {
+export function safeFileName(value: string, max = 60) {
   return (
     value
       .normalize("NFD")
       .replace(/[̀-ͯ]/g, "")
       .replace(/[^\w.-]+/g, "-")
       .replace(/^-+|-+$/g, "")
-      .slice(0, 60) || "kwetu-shop"
+      .slice(0, max) || "kwetu-shop"
   );
 }
 

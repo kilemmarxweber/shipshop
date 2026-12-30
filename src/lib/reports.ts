@@ -1,10 +1,17 @@
 import type { OrderStatus, Prisma } from "@/generated/prisma/client";
+import { DAILY_MAX_DAYS } from "@/lib/day-filter";
 import { assertChipShopOwner } from "@/lib/kyc";
 import { shopFxRates, toUsdCents } from "@/lib/money";
-import { seriesKey } from "@/lib/platform-revenue";
+import { DAY_HOURS, hourKey, hourOf, seriesKey } from "@/lib/platform-revenue";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { customRange } from "@/lib/report-custom-range";
 
-export type ReportPeriod = "7d" | "30d" | "90d" | "all";
+type RollingPeriod = "7d" | "30d" | "90d" | "all";
+/**
+ * « day » : un seul jour choisi (aujourd'hui, hier ou une date précise).
+ * « range » : du premier au dernier jour choisis.
+ */
+export type ReportPeriod = RollingPeriod | "day" | "range";
 
 export const COMPLETED: OrderStatus[] = ["DELIVERED", "PICKED_UP"];
 export const IN_PROGRESS: OrderStatus[] = [
@@ -18,14 +25,14 @@ export const IN_PROGRESS: OrderStatus[] = [
 ];
 export const CLOSED_BAD: OrderStatus[] = ["CANCELLED", "REFUNDED"];
 
-export function parsePeriod(raw: string | null): ReportPeriod {
+export function parsePeriod(raw: string | null): RollingPeriod {
   if (raw === "7d" || raw === "30d" || raw === "90d" || raw === "all") {
     return raw;
   }
   return "30d";
 }
 
-export function periodStart(period: ReportPeriod): Date | null {
+export function periodStart(period: RollingPeriod): Date | null {
   if (period === "all") return null;
   const days = period === "7d" ? 7 : period === "90d" ? 90 : 30;
   const d = new Date();
@@ -34,7 +41,7 @@ export function periodStart(period: ReportPeriod): Date | null {
   return d;
 }
 
-export function periodLabel(period: ReportPeriod) {
+export function periodLabel(period: RollingPeriod) {
   return (
     {
       "7d": "7 jours",
@@ -43,6 +50,83 @@ export function periodLabel(period: ReportPeriod) {
       all: "Tout",
     } as const
   )[period];
+}
+
+/** Entre deux instants, `to` exclu. Undefined : pas de limite. */
+function between(from: Date | null, to: Date | null): Prisma.DateTimeFilter | undefined {
+  if (!from && !to) return undefined;
+  return { ...(from ? { gte: from } : {}), ...(to ? { lt: to } : {}) };
+}
+
+/** Décalage de Kinshasa, si l'appareil n'envoie pas le sien. */
+const DEFAULT_TZ = -60;
+
+/** Heure (0–23) et jour (0 = dimanche) d'un instant, chez l'utilisateur. */
+export function localHour(date: Date, tz: number = DEFAULT_TZ) {
+  return new Date(date.getTime() - tz * 60_000).getUTCHours();
+}
+
+export function localWeekday(date: Date, tz: number = DEFAULT_TZ) {
+  return new Date(date.getTime() - tz * 60_000).getUTCDay();
+}
+
+/**
+ * Période demandée par un rapport : `period=7d|30d|90d|all`, une période libre
+ * (`period=range&from=…&to=…`, voir customRange), ou un seul jour
+ * avec `period=day&day=2026-12-29&tz=-60` (`tz` : getTimezoneOffset de
+ * l'appareil, pour que le jour commence à minuit chez l'utilisateur et non chez
+ * le serveur). `tz` sert aussi aux heures et jours d'achat de toutes les
+ * périodes. Une date illisible donne les 30 jours habituels : la réponse
+ * renvoie `period`, que l'écran compare à sa demande.
+ */
+export function reportRange(params: URLSearchParams) {
+  const raw = params.get("tz");
+  const tz = raw && Number.isInteger(Number(raw)) && Math.abs(Number(raw)) <= 840 ? Number(raw) : DEFAULT_TZ;
+  const day = params.get("day") ?? "";
+  const midnight = /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(`${day}T00:00:00Z`) : null;
+  if (
+    params.get("period") === "day" &&
+    midnight &&
+    !Number.isNaN(midnight.getTime()) &&
+    midnight.toISOString().startsWith(day)
+  ) {
+    const from = new Date(midnight.getTime() + tz * 60_000);
+    const to = new Date(from.getTime() + DAY_HOURS.length * 3_600_000);
+    return {
+      period: "day" as ReportPeriod,
+      label: midnight.toLocaleDateString("fr-FR", {
+        timeZone: "UTC",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }),
+      from: from as Date | null,
+      to: to as Date | null,
+      created: between(from, to),
+      tz,
+    };
+  }
+  const custom = customRange(params);
+  if (custom) {
+    return {
+      period: "range" as ReportPeriod,
+      label: custom.label,
+      from: custom.from as Date | null,
+      to: custom.to as Date | null,
+      created: between(custom.from, custom.to),
+      tz,
+    };
+  }
+  const period = parsePeriod(params.get("period"));
+  const from = periodStart(period);
+  return {
+    period: period as ReportPeriod,
+    label: periodLabel(period) as string,
+    from,
+    to: null as Date | null,
+    created: between(from, null),
+    tz,
+  };
 }
 
 /** Boutiques visibles selon le rôle. */
@@ -120,16 +204,33 @@ export function productRevenue(o: OrderRow) {
 
 /**
  * Situation des ventes par date : remises, en cours, annulées ou remboursées.
- * Par jour, ou par mois pour « Tout » (avant : « Tout » s'arrêtait 120 jours
- * après la première vente et perdait les plus récentes).
+ * Par heure pour un seul jour, par jour, ou par mois pour « Tout » (avant :
+ * « Tout » s'arrêtait 120 jours après la première vente et perdait les plus
+ * récentes) et pour une longue période libre. `end` : fin (exclue) et décalage
+ * de l'appareil d'une période libre.
  */
-export function buildSeries(orders: OrderRow[], from: Date | null, period: ReportPeriod) {
-  const monthly = period === "all";
+export function buildSeries(
+  orders: OrderRow[],
+  from: Date | null,
+  period: ReportPeriod,
+  end?: { to: Date | null; tz: number },
+) {
+  const to = period === "range" ? (end?.to ?? null) : null;
+  const monthly =
+    period === "all" ||
+    Boolean(from && to && Math.round((to.getTime() - from.getTime()) / 86_400_000) > DAILY_MAX_DAYS);
+  const dayStart = period === "day" ? from : null;
+  // Période libre : les jours de l'utilisateur, quel que soit le fuseau du serveur.
+  const clock = (date: Date) =>
+    period === "range" && end
+      ? new Date(date.getTime() + (date.getTimezoneOffset() - end.tz) * 60_000)
+      : date;
   // Date locale, comme les libellés et le début de période.
-  const keyOf = (date: Date) => seriesKey(date, monthly ? "month" : "day");
+  const keyOf = (date: Date) =>
+    dayStart ? hourKey(date, dayStart) : seriesKey(clock(date), monthly ? "month" : "day");
 
-  const start = new Date(
-    from ?? (orders.length ? Math.min(...orders.map((o) => o.createdAt.getTime())) : Date.now()),
+  const start = clock(
+    new Date(from ?? (orders.length ? Math.min(...orders.map((o) => o.createdAt.getTime())) : Date.now())),
   );
   start.setHours(0, 0, 0, 0);
   if (monthly) start.setDate(1);
@@ -138,21 +239,28 @@ export function buildSeries(orders: OrderRow[], from: Date | null, period: Repor
     string,
     { label: string; revenueCents: number; orders: number; pendingCents: number; lostCents: number }
   >();
-  const last = keyOf(new Date());
-  const cursor = new Date(start);
-  for (let n = 0; n < 400 && keyOf(cursor) <= last; n += 1) {
-    map.set(keyOf(cursor), {
-      label: cursor.toLocaleDateString(
-        "fr-FR",
-        monthly ? { month: "short", year: "2-digit" } : { day: "2-digit", month: "short" },
-      ),
-      revenueCents: 0,
-      orders: 0,
-      pendingCents: 0,
-      lostCents: 0,
-    });
-    if (monthly) cursor.setMonth(cursor.getMonth() + 1);
-    else cursor.setDate(cursor.getDate() + 1);
+  const addPoint = (key: string, label: string) =>
+    map.set(key, { label, revenueCents: 0, orders: 0, pendingCents: 0, lostCents: 0 });
+  if (dayStart) {
+    for (const hour of DAY_HOURS) addPoint(hour.key, hour.label);
+  } else {
+    // Le graphique s'arrête à la fin de la période, jamais après maintenant.
+    const now = new Date();
+    const last = keyOf(to && to < now ? new Date(to.getTime() - 1) : now);
+    const cursor = new Date(start);
+    // `cursor` est déjà dans le calendrier affiché : pas de second décalage.
+    const cursorKey = () => seriesKey(cursor, monthly ? "month" : "day");
+    for (let n = 0; n < 400 && cursorKey() <= last; n += 1) {
+      addPoint(
+        cursorKey(),
+        cursor.toLocaleDateString(
+          "fr-FR",
+          monthly ? { month: "short", year: "2-digit" } : { day: "2-digit", month: "short" },
+        ),
+      );
+      if (monthly) cursor.setMonth(cursor.getMonth() + 1);
+      else cursor.setDate(cursor.getDate() + 1);
+    }
   }
 
   for (const o of orders) {
@@ -171,7 +279,8 @@ export function buildSeries(orders: OrderRow[], from: Date | null, period: Repor
   return [...map.entries()].map(([date, v]) => ({ date, ...v }));
 }
 
-export function buildWeekdayHeat(orders: OrderRow[]) {
+/** `tz` : décalage de l'appareil (getTimezoneOffset), pas celui du serveur. */
+export function buildWeekdayHeat(orders: OrderRow[], tz: number = DEFAULT_TZ) {
   const buckets = Array.from({ length: 7 }, (_, i) => ({
     day: ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"][i]!,
     index: i,
@@ -179,7 +288,7 @@ export function buildWeekdayHeat(orders: OrderRow[]) {
     orders: 0,
   }));
   for (const o of orders.filter((x) => COMPLETED.includes(x.status))) {
-    const i = o.createdAt.getDay();
+    const i = localWeekday(o.createdAt, tz);
     buckets[i]!.revenueCents += productRevenue(o);
     buckets[i]!.orders += 1;
   }
@@ -191,7 +300,15 @@ export function buildWeekdayHeat(orders: OrderRow[]) {
   }));
 }
 
-export function buildHourHeat(orders: OrderRow[]) {
+/**
+ * Les 24 heures, toujours de 0 h à 23 h. `dayStart` : minuit du jour choisi
+ * chez l'utilisateur ; sinon l'heure de l'appareil (`tz`), pas celle du serveur.
+ */
+export function buildHourHeat(
+  orders: OrderRow[],
+  dayStart: Date | null = null,
+  tz: number = DEFAULT_TZ,
+) {
   const buckets = Array.from({ length: 24 }, (_, hour) => ({
     hour,
     label: `${String(hour).padStart(2, "0")}h`,
@@ -199,9 +316,10 @@ export function buildHourHeat(orders: OrderRow[]) {
     orders: 0,
   }));
   for (const o of orders.filter((x) => COMPLETED.includes(x.status))) {
-    const h = o.createdAt.getHours();
-    buckets[h]!.revenueCents += productRevenue(o);
-    buckets[h]!.orders += 1;
+    const bucket = buckets[dayStart ? hourOf(o.createdAt, dayStart) : localHour(o.createdAt, tz)];
+    if (!bucket) continue;
+    bucket.revenueCents += productRevenue(o);
+    bucket.orders += 1;
   }
   return buckets;
 }
@@ -260,14 +378,14 @@ export function summarizeOrders(orders: OrderRow[]) {
 
 export async function loadOrdersForShops(
   shopIds: string[],
-  from: Date | null,
+  created: Prisma.DateTimeFilter | undefined,
 ): Promise<OrderRow[]> {
   if (shopIds.length === 0) return [];
   const rows = await withDbRetry(() =>
     prisma.order.findMany({
       where: {
         shopId: { in: shopIds },
-        ...(from ? { createdAt: { gte: from } } : {}),
+        createdAt: created,
       },
       select: {
         id: true,
@@ -331,7 +449,10 @@ export function toUsdOrder<
   };
 }
 
-export async function loadProductStats(shopIds: string[], from: Date | null) {
+export async function loadProductStats(
+  shopIds: string[],
+  created: Prisma.DateTimeFilter | undefined,
+) {
   if (shopIds.length === 0) return [];
 
   const products = await withDbRetry(() =>
@@ -358,7 +479,7 @@ export async function loadProductStats(shopIds: string[], from: Date | null) {
       where: {
         shopId: { in: shopIds },
         status: { in: COMPLETED },
-        ...(from ? { createdAt: { gte: from } } : {}),
+        createdAt: created,
       },
       _count: { _all: true },
       _sum: { productCents: true, amountCents: true },
@@ -399,7 +520,10 @@ export async function loadProductStats(shopIds: string[], from: Date | null) {
   });
 }
 
-export async function loadAttentionItems(shopIds: string[], from: Date | null) {
+export async function loadAttentionItems(
+  shopIds: string[],
+  created: Prisma.DateTimeFilter | undefined,
+) {
   if (shopIds.length === 0) {
     return {
       cancelled: [] as AttentionOrder[],
@@ -409,12 +533,10 @@ export async function loadAttentionItems(shopIds: string[], from: Date | null) {
     };
   }
 
-  const dateFilter = from ? { createdAt: { gte: from } } : {};
-
   const [cancelled, refunded, failed, openIssues] = await Promise.all([
     withDbRetry(() =>
       prisma.order.findMany({
-        where: { shopId: { in: shopIds }, status: "CANCELLED", ...dateFilter },
+        where: { shopId: { in: shopIds }, status: "CANCELLED", createdAt: created },
         take: 40,
         orderBy: { updatedAt: "desc" },
         select: attentionOrderSelect,
@@ -422,7 +544,7 @@ export async function loadAttentionItems(shopIds: string[], from: Date | null) {
     ),
     withDbRetry(() =>
       prisma.order.findMany({
-        where: { shopId: { in: shopIds }, status: "REFUNDED", ...dateFilter },
+        where: { shopId: { in: shopIds }, status: "REFUNDED", createdAt: created },
         take: 40,
         orderBy: { updatedAt: "desc" },
         select: attentionOrderSelect,
@@ -430,7 +552,7 @@ export async function loadAttentionItems(shopIds: string[], from: Date | null) {
     ),
     withDbRetry(() =>
       prisma.order.findMany({
-        where: { shopId: { in: shopIds }, status: "FAILED", ...dateFilter },
+        where: { shopId: { in: shopIds }, status: "FAILED", createdAt: created },
         take: 20,
         orderBy: { updatedAt: "desc" },
         select: attentionOrderSelect,
@@ -441,7 +563,7 @@ export async function loadAttentionItems(shopIds: string[], from: Date | null) {
         where: {
           shopId: { in: shopIds },
           status: { in: ["OPEN", "SELLER_REPLIED"] },
-          ...(from ? { createdAt: { gte: from } } : {}),
+          createdAt: created,
         },
         take: 30,
         orderBy: { createdAt: "desc" },

@@ -2,7 +2,7 @@ import { loadBoostConfig } from "@/lib/boost/config";
 import { campaignGoal } from "@/lib/boost/engine";
 import { isVideoUrl } from "@/lib/media";
 import { prisma, withDbRetry } from "@/lib/prisma";
-import { CLOSED_BAD, COMPLETED } from "@/lib/reports";
+import { CLOSED_BAD, COMPLETED, type reportRange } from "@/lib/reports";
 import {
   boostOutcome,
   boughtUnits,
@@ -21,27 +21,28 @@ import {
 /** Lignes d'objectifs renvoyées au plus (les plus récentes d'abord). */
 const OBJECTIVE_LIMIT = 300;
 
+type Range = Pick<ReturnType<typeof reportRange>, "from" | "to" | "created">;
+
 /**
  * Rapport de la demande, toute la plateforme (owner uniquement : contrôlé
- * par la route). `from` null = depuis le début.
+ * par la route). `from` null = depuis le début, `to` null = jusqu'à maintenant.
  */
-export async function loadDemandReport(from: Date | null, now = new Date()) {
+export async function loadDemandReport(range: Range, now = new Date()) {
   const [products, objectives] = await Promise.all([
-    loadProducts(from),
-    loadObjectives(from, now),
+    loadProducts(range.created),
+    loadObjectives(range, now),
   ]);
   return { ...products, objectives };
 }
 
-async function loadProducts(from: Date | null) {
-  const createdSince = from ? { createdAt: { gte: from } } : {};
-  const paidSince = from ? { gte: from } : { not: null };
+async function loadProducts(created: Range["created"]) {
+  const paidAt = created ?? { not: null };
 
   const [likeGroups, orderGroups, dealGroups, dealBoughtGroups] = await Promise.all([
     withDbRetry(() =>
       prisma.productLike.groupBy({
         by: ["productId"],
-        where: createdSince,
+        where: { createdAt: created },
         _count: { _all: true },
       }),
     ),
@@ -50,7 +51,7 @@ async function loadProducts(from: Date | null) {
       prisma.order.groupBy({
         by: ["productId", "status"],
         where: {
-          ...createdSince,
+          createdAt: created,
           purchaseType: "REAL_STOCK",
           shipDeal: { is: null },
           status: { notIn: CLOSED_BAD },
@@ -63,7 +64,7 @@ async function loadProducts(from: Date | null) {
     withDbRetry(() =>
       prisma.shipDeal.groupBy({
         by: ["productId"],
-        where: { status: "PAID", paidAt: paidSince },
+        where: { status: "PAID", paidAt },
         _count: { _all: true },
         _sum: { quantity: true, totalCents: true, shippingCents: true },
         _avg: { publicPriceCents: true, discountPercent: true },
@@ -74,7 +75,7 @@ async function loadProducts(from: Date | null) {
         by: ["productId"],
         where: {
           status: "PAID",
-          paidAt: paidSince,
+          paidAt,
           OR: [
             { completedAt: { not: null } },
             { order: { is: { status: { in: COMPLETED } } } },
@@ -197,13 +198,15 @@ async function loadProducts(from: Date | null) {
   };
 }
 
-async function loadObjectives(from: Date | null, now: Date) {
+async function loadObjectives({ from, to, created }: Range, now: Date) {
   const endsSince = from ? { endsAt: { gte: from } } : {};
+  // Un jour passé ne montre pas ce qui a commencé après lui.
+  const begun = to && to < now ? { lt: to } : { lte: now };
 
   const [boosts, campaigns, challenges, cfg] = await Promise.all([
     withDbRetry(() =>
       prisma.shopBoost.findMany({
-        where: { startsAt: { lte: now }, ...endsSince },
+        where: { startsAt: begun, ...endsSince },
         orderBy: { startsAt: "desc" },
         take: OBJECTIVE_LIMIT + 1,
         select: {
@@ -232,7 +235,7 @@ async function loadObjectives(from: Date | null, now: Date) {
       prisma.brandCampaign.findMany({
         where: {
           status: { in: ["ACTIVE", "PAUSED", "ENDED"] },
-          createdAt: { lte: now },
+          createdAt: begun,
           ...(from
             ? { OR: [{ endsAt: { gte: from } }, { endsAt: null, status: { not: "ENDED" } }] }
             : {}),
@@ -257,7 +260,7 @@ async function loadObjectives(from: Date | null, now: Date) {
     ),
     withDbRetry(() =>
       prisma.dailyChallenge.findMany({
-        where: { programmed: true, startsAt: { lte: now }, ...endsSince },
+        where: { programmed: true, startsAt: begun, ...endsSince },
         orderBy: { startsAt: "desc" },
         take: OBJECTIVE_LIMIT + 1,
         select: {
@@ -283,7 +286,7 @@ async function loadObjectives(from: Date | null, now: Date) {
           by: ["challengeId"],
           where: {
             challengeId: { in: challengeRows.map((c) => c.id) },
-            ...(from ? { createdAt: { gte: from } } : {}),
+            createdAt: created,
           },
           _count: { _all: true },
         }),

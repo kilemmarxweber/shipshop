@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCommerceConnector } from "@/lib/shipconnect/connectors";
 import { upsertExternalProductSnapshot } from "@/lib/shipconnect/import-engine";
 import { resolveConnectionToken } from "@/lib/shipconnect/tokens";
+import { logStockChange } from "@/lib/stock-log";
 import type { FieldOwnership } from "@/lib/shipconnect/types";
 
 function ownershipOf(raw: unknown): FieldOwnership {
@@ -106,9 +107,26 @@ export async function runConnectionSync(input: {
       }
 
       if (Object.keys(patch).length) {
-        await prisma.product.update({
-          where: { id: mapping.productId },
-          data: patch,
+        await prisma.$transaction(async (tx) => {
+          const before =
+            patch.quantity === undefined
+              ? null
+              : await tx.product.findUnique({
+                  where: { id: mapping.productId },
+                  select: { quantity: true, shopId: true },
+                });
+          await tx.product.update({
+            where: { id: mapping.productId },
+            data: patch,
+          });
+          if (before && typeof remoteProduct.quantity === "number") {
+            await logStockChange(tx, {
+              shopId: before.shopId,
+              productId: mapping.productId,
+              delta: remoteProduct.quantity - before.quantity,
+              note: "Synchronisation avec la boutique externe",
+            });
+          }
         });
         await prisma.syncHistory.create({
           data: {

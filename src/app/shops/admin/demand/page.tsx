@@ -8,18 +8,19 @@
 import Link from "next/link";
 import { Lightbulb } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { DateFilter } from "@/components/deliveries/date-filter";
 import { PageLoader } from "@/components/page-loader";
+import { ExportButtons } from "@/components/reports/export-buttons";
+import { REPORT_DAYS, isOneDay, reportQuery, type DayFilter } from "@/lib/day-filter";
 import type { DemandReport } from "@/lib/demand-report/load";
 import { cn, formatMoney } from "@/lib/utils";
 
-type Period = "7d" | "30d" | "90d" | "all";
 type Report = DemandReport & { periodLabel: string };
 type ProductRow = Report["products"][number];
 type Tab = "products" | "boosts" | "campaigns" | "challenges";
 type Sort = "likes" | "ordered" | "bought" | "shipdeal";
 type Tone = "good" | "info" | "bad" | "warn" | "neutral";
 
-const PERIODS: [Period, string][] = [["7d", "7 jours"], ["30d", "30 jours"], ["90d", "90 jours"], ["all", "Tout"]];
 const TABS: [Tab, string][] = [["products", "Produits"], ["boosts", "Boosts"], ["campaigns", "Pubs"], ["challenges", "Challenges"]];
 const SORTS: [Sort, string, (p: ProductRow) => number][] = [
   ["likes", "Plus aimés", (p) => p.likes],
@@ -56,31 +57,32 @@ const day = (value: string | Date) =>
   new Date(value).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 
 export default function DemandReportPage() {
-  const [period, setPeriod] = useState<Period>("30d");
+  const [filter, setFilter] = useState<DayFilter>({ key: "30d" });
+  const query = reportQuery(filter);
   const [tab, setTab] = useState<Tab>("products");
   const [sort, setSort] = useState<Sort>("ordered");
   const [shown, setShown] = useState(10);
-  const [result, setResult] = useState<{ period: Period; report: Report | null; error: string | null } | null>(null);
+  const [result, setResult] = useState<{ query: string; report: Report | null; error: string | null } | null>(null);
 
   useEffect(() => {
     let alive = true;
-    fetch(`/api/admin/demand-report?period=${period}`, { cache: "no-store" })
+    fetch(`/api/admin/demand-report?${query}`, { cache: "no-store" })
       .then(async (res) => {
         const body = await res.json().catch(() => ({}));
         if (!alive) return;
         setResult({
-          period,
+          query,
           report: res.ok ? (body as Report) : null,
           error: res.ok ? null : (body.error ?? "Rapport indisponible."),
         });
       })
-      .catch(() => alive && setResult({ period, report: null, error: "Serveur indisponible." }));
+      .catch(() => alive && setResult({ query, report: null, error: "Serveur indisponible." }));
     return () => {
       alive = false;
     };
-  }, [period]);
+  }, [query]);
 
-  const current = result?.period === period ? result : null;
+  const current = result?.query === query ? result : null;
   const report = current?.report;
   const value = SORTS.find((s) => s[0] === sort)![2];
   const products = (report?.products ?? [])
@@ -97,7 +99,18 @@ export default function DemandReportPage() {
           Ce que les clients aiment, commandent et achètent, et les objectifs des boosts, pubs et challenges.
         </p>
       </div>
-      <Chips items={PERIODS} value={period} onChange={(v) => { setPeriod(v); setShown(10); }} />
+      <DateFilter
+        wrap
+        keys={REPORT_DAYS}
+        value={filter}
+        onChange={(next) => {
+          // Date effacée dans le champ : on garde le jour affiché.
+          if (next.key === "day" && !next.day) return;
+          setFilter(next);
+          setShown(10);
+        }}
+      />
+      {report ? <ExportButtons report="demand" query={query} /> : null}
       <Chips items={TABS} value={tab} onChange={(v) => { setTab(v); setShown(10); }} />
 
       {!current ? <PageLoader /> : null}
@@ -141,7 +154,7 @@ export default function DemandReportPage() {
             </Card>
           ) : null}
           <Chips items={SORTS.map(([k, l]) => [k, l] as [Sort, string])} value={sort} onChange={(v) => { setSort(v); setShown(10); }} />
-          {products.length === 0 ? <Empty>Aucun produit sur {report.periodLabel.toLowerCase()} pour ce classement.</Empty> : null}
+          {products.length === 0 ? <Empty>Aucun produit {isOneDay(filter) ? "le" : "sur"} {report.periodLabel.toLowerCase()} pour ce classement.</Empty> : null}
           {products.slice(0, shown).map((p, i) => (
             <Card key={p.id}>
               <div className="flex items-center gap-3">

@@ -1,11 +1,14 @@
 /**
  * Gains Kwetu Shop : regroupement des lignes `platform_fee` par source et par
- * date. La période choisit ce qu'on compte ; le pas (jour, mois, année) ne fait
+ * date. La période choisit ce qu'on compte ; le pas (heure, jour, mois, année) ne fait
  * que regrouper, il ne raccourcit jamais la période.
  */
+import { DAILY_MAX_DAYS } from "@/lib/day-filter";
 import type { ReportPeriod } from "@/lib/reports";
 
-export type RevenueBucket = "day" | "month" | "year";
+type DateBucket = "day" | "month" | "year";
+/** « hour » : seulement pour un jour choisi. */
+export type RevenueBucket = DateBucket | "hour";
 
 /** Familles du graphique : sept au plus, pour rester lisible. */
 export const REVENUE_GROUPS: { label: string; sources: string[] }[] = [
@@ -78,14 +81,37 @@ export function sourceFromKind(kind: string): RevenueSource {
   return SOURCE_BY_KIND[kind] ?? "other";
 }
 
-export function parseBucket(raw: string | null, period: ReportPeriod): RevenueBucket {
+export function parseBucket(
+  raw: string | null,
+  period: ReportPeriod,
+  from: Date | null = null,
+  to: Date | null = null,
+): RevenueBucket {
+  if (period === "day") return "hour";
   if (raw === "day" || raw === "month" || raw === "year") return raw;
+  if (period === "range" && from && to) {
+    return Math.round((to.getTime() - from.getTime()) / 86_400_000) > DAILY_MAX_DAYS ? "month" : "day";
+  }
   return period === "all" ? "month" : "day";
 }
 
 const MONTHS = ["Jan", "Fév", "Mar", "Avr", "Mai", "Jun", "Jul", "Aoû", "Sep", "Oct", "Nov", "Déc"];
 
-export function seriesKey(date: Date, bucket: RevenueBucket) {
+/** Heures d'un jour choisi, comptées depuis minuit chez l'utilisateur. */
+export const DAY_HOURS = Array.from({ length: 24 }, (_, hour) => {
+  const label = `${String(hour).padStart(2, "0")}h`;
+  return { key: label, label };
+});
+
+export function hourOf(date: Date, dayStart: Date) {
+  return Math.floor((date.getTime() - dayStart.getTime()) / 3_600_000);
+}
+
+export function hourKey(date: Date, dayStart: Date) {
+  return DAY_HOURS[hourOf(date, dayStart)]?.key ?? "";
+}
+
+export function seriesKey(date: Date, bucket: DateBucket) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
   if (bucket === "day") return `${y}-${m}-${String(date.getDate()).padStart(2, "0")}`;
@@ -93,7 +119,7 @@ export function seriesKey(date: Date, bucket: RevenueBucket) {
   return String(y);
 }
 
-export function seriesLabel(key: string, bucket: RevenueBucket) {
+export function seriesLabel(key: string, bucket: DateBucket) {
   if (bucket === "year") return key;
   const [y, m, d] = key.split("-");
   const month = MONTHS[Number(m) - 1] ?? m;
@@ -101,7 +127,7 @@ export function seriesLabel(key: string, bucket: RevenueBucket) {
 }
 
 /** Toutes les dates entre le début et aujourd'hui, pour que les trous restent visibles. */
-export function seriesKeys(from: Date, to: Date, bucket: RevenueBucket) {
+export function seriesKeys(from: Date, to: Date, bucket: DateBucket) {
   const cursor = new Date(from);
   cursor.setHours(0, 0, 0, 0);
   if (bucket !== "day") cursor.setDate(1);
@@ -161,9 +187,18 @@ function add(row: Amounts, usd: ReturnType<typeof feeUsd>) {
 
 export function aggregateRevenue(
   fees: RevenueFee[],
-  opts: { bucket: RevenueBucket; from: Date | null; now?: Date },
+  /**
+   * `to` exclu : fin d'une période libre. `tz` : décalage de l'appareil, pour
+   * ranger une période libre dans les jours de l'utilisateur.
+   */
+  opts: { bucket: RevenueBucket; from: Date | null; to?: Date | null; tz?: number; now?: Date },
 ) {
   const now = opts.now ?? new Date();
+  const { tz } = opts;
+  const clock = (date: Date) =>
+    tz === undefined ? date : new Date(date.getTime() + (date.getTimezoneOffset() - tz) * 60_000);
+  // Le graphique s'arrête à la fin de la période, jamais après maintenant.
+  const end = opts.to && opts.to < now ? new Date(opts.to.getTime() - 1) : now;
   const total = emptyAmounts();
   const bySource = Object.fromEntries(
     REVENUE_SOURCES.map((source) => [source, { source, ...emptyAmounts() }]),
@@ -172,12 +207,19 @@ export function aggregateRevenue(
   const start =
     opts.from ??
     fees.reduce((min, f) => (f.createdAt < min ? f.createdAt : min), now);
+  const { bucket } = opts;
+  const steps =
+    bucket === "hour"
+      ? DAY_HOURS
+      : seriesKeys(clock(start), clock(end), bucket).map((key) => ({ key, label: seriesLabel(key, bucket) }));
+  const keyOf = (date: Date) =>
+    bucket === "hour" ? hourKey(date, start) : seriesKey(clock(date), bucket);
   const series = new Map(
-    seriesKeys(start, now, opts.bucket).map((key) => [
+    steps.map(({ key, label }) => [
       key,
       {
         key,
-        label: seriesLabel(key, opts.bucket),
+        label,
         ...emptyAmounts(),
         /** Net par source, pour le graphique empilé. */
         netBySource: {} as Partial<Record<RevenueSource, number>>,
@@ -190,7 +232,7 @@ export function aggregateRevenue(
     const source = sourceFromKind(fee.kind);
     add(total, usd);
     add(bySource[source], usd);
-    const point = series.get(seriesKey(fee.createdAt, opts.bucket));
+    const point = series.get(keyOf(fee.createdAt));
     if (!point) continue;
     add(point, usd);
     point.netBySource[source] = (point.netBySource[source] ?? 0) + usd.net;
