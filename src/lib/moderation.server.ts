@@ -8,6 +8,7 @@ import { assertChipShopOwner } from "@/lib/kyc";
 import { extractVideoJpegFrames } from "@/lib/moderation-frames.server";
 import { getAppConfig } from "@/lib/content-source";
 import { prisma, withDbRetry } from "@/lib/prisma";
+import { CAN_REOPEN } from "@/lib/shop-open";
 
 export type ModerationVariant = "product" | "avatar" | "document";
 export type MediaKind = "image" | "video";
@@ -192,7 +193,8 @@ export async function reactivateUser(userId: string) {
         },
       });
       await tx.shop.updateMany({
-        where: { ownerUserId: userId },
+        // Un Business pas encore vérifié reste fermé.
+        where: { ownerUserId: userId, ...CAN_REOPEN },
         data: { isActive: true },
       });
     }),

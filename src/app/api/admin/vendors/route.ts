@@ -269,6 +269,15 @@ export async function PATCH(req: Request) {
     }
 
     if (body.action === "activate") {
+      if (shop.verification === "PENDING" || shop.verification === "REJECTED") {
+        return NextResponse.json(
+          {
+            error: "Ce Business attend sa vérification : valide-la depuis « Types de Business » avant de le remettre en ligne.",
+            code: "BUSINESS_NOT_VERIFIED",
+          },
+          { status: 409 },
+        );
+      }
       await withDbRetry(() =>
         prisma.shop.update({
           where: { id: shop.id },

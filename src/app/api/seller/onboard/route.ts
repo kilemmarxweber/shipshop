@@ -16,6 +16,14 @@ import {
 import { slugify } from "@/lib/utils";
 import { refuseWorkAccountShop } from "@/lib/work-account";
 import { closedSellerMessage, SHOP_CLOSED_CODE } from "@/lib/shop-open";
+import { shopContactBodySchema, shopContactData } from "@/lib/shop-contact";
+import { normalizeShopHours, shopHoursBodySchema } from "@/lib/shop-hours";
+import {
+  businessBodySchema,
+  businessCreateData,
+  businessErrorResponse,
+  noticeBusinessSubmitted,
+} from "@/lib/business/business.server";
 
 const schema = z
   .object({
@@ -28,11 +36,22 @@ const schema = z
     fxConfirmed: z.boolean().optional(),
     lat: z.number().min(-90).max(90).optional(),
     lng: z.number().min(-180).max(180).optional(),
+    /** Horaires, facultatifs : absents, ils se règlent plus tard. */
+    alwaysOpen: z.boolean().optional(),
+    hoursStart: z.string().nullable().optional(),
+    hoursEnd: z.string().nullable().optional(),
+    workDays: z.array(z.number().int().min(0).max(6)).max(7).optional(),
   })
   .merge(shopLocationBodySchema)
-  .merge(shopSocialBodySchema);
+  .merge(shopSocialBodySchema)
+  .merge(shopContactBodySchema)
+  .merge(businessBodySchema);
 
-/** Devenir vendeur : le compte est déjà member Kwetu Shop ; crée la boutique. */
+/**
+ * Devenir vendeur : le compte est déjà member Kwetu Shop ; crée la boutique.
+ * Avec un type de Business, ses champs sont contrôlés ; un type vérifié
+ * (pharmacie…) crée un Business fermé, en attente de l'équipe.
+ */
 export async function POST(req: Request) {
   const session = await getSession();
   if (!session) {
@@ -77,15 +96,27 @@ export async function POST(req: Request) {
 
     const socials = normalizeShopSocials(body);
 
-    const location = await shopLocationData(body, {
-      countryIso: await accountCountryIso(session.user.id),
-    });
+    const countryIso = await accountCountryIso(session.user.id);
+    const location = await shopLocationData(body, { countryIso });
     if (!("cityId" in location) || !location.cityId) {
       return NextResponse.json(
         { error: "Choisissez le pays et la ville de la boutique", code: "SHOP_CITY_REQUIRED" },
         { status: 400 },
       );
     }
+    const contact = shopContactData(body, countryIso);
+    let hours: ReturnType<typeof normalizeShopHours> | null = null;
+    if (body.alwaysOpen !== undefined) {
+      try {
+        hours = normalizeShopHours(shopHoursBodySchema.parse(body));
+      } catch {
+        return NextResponse.json(
+          { error: "Indiquez les jours et les heures, ou « toujours disponible »" },
+          { status: 400 },
+        );
+      }
+    }
+    const business = await businessCreateData(body);
 
     const shop = await withDbRetry(() =>
       prisma.shop.create({
@@ -104,16 +135,22 @@ export async function POST(req: Request) {
           facebookUrl: socials.facebookUrl,
           instagramUrl: socials.instagramUrl,
           xUrl: socials.xUrl,
+          ...contact,
+          ...(hours ?? {}),
           ...location,
+          ...business.data,
         },
       }),
     );
+    if (business.pending) noticeBusinessSubmitted(shop, shop.verificationSubmittedAt ?? shop.createdAt);
 
     return NextResponse.json(
-      { organization: org, shop },
+      { organization: org, shop, pending: business.pending },
       { status: 201 },
     );
   } catch (error) {
+    const known = businessErrorResponse(error);
+    if (known) return known;
     const message =
       error instanceof Error ? error.message : "Onboarding impossible";
     return NextResponse.json({ error: message }, { status: 400 });

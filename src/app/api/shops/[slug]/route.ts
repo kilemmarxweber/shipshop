@@ -21,6 +21,14 @@ import {
   SHOP_SOCIAL_SELECT,
   shopSocialBodySchema,
 } from "@/lib/shop-social";
+import {
+  businessBodySchema,
+  businessErrorResponse,
+  businessUpdateData,
+  noticeBusinessSubmitted,
+  SHOP_BUSINESS_TYPE_SELECT,
+  shopBusinessView,
+} from "@/lib/business/business.server";
 
 const updateSchema = z
   .object({
@@ -38,7 +46,8 @@ const updateSchema = z
   })
   .merge(shopLocationBodySchema)
   .merge(shopSocialBodySchema)
-  .merge(shopContactBodySchema);
+  .merge(shopContactBodySchema)
+  .merge(businessBodySchema);
 
 /** Profil public boutique (par slug) + stats catégories. */
 export async function GET(
@@ -63,6 +72,13 @@ export async function GET(
           isActive: true,
           contactPhone: true,
           contactEmail: true,
+          coverUrl: true,
+          mainCategories: true,
+          businessInfo: true,
+          verification: true,
+          verificationNote: true,
+          suspendedAt: true,
+          businessType: { select: SHOP_BUSINESS_TYPE_SELECT },
           ...SHOP_LOCATION_SELECT,
           ...SHOP_HOURS_SELECT,
           ...SHOP_SOCIAL_SELECT,
@@ -121,6 +137,11 @@ export async function GET(
       owner: ownerRow,
       contactPhone: shopPhone,
       contactEmail: shopEmail,
+      businessInfo,
+      businessType,
+      verification,
+      verificationNote,
+      suspendedAt,
       ...rest
     } = shop;
     // « Vérifiée » = identité du vendeur contrôlée (KYC approuvé par Kwetu Shop).
@@ -153,6 +174,11 @@ export async function GET(
     return NextResponse.json({
       shop: {
         ...rest,
+        // Type et réponses : pièces justificatives pour le vendeur seulement.
+        ...shopBusinessView(
+          { isActive, suspendedAt, verification, verificationNote, businessInfo, businessType },
+          { full: canManage },
+        ),
         owner,
         verified,
         productsCount: _count.products,
@@ -215,6 +241,7 @@ export async function PATCH(
     const countryIso = await accountCountryIso(shop.ownerUserId ?? session.user.id);
     const contact = shopContactData(body, countryIso);
     const location = await shopLocationData(body, { countryIso, current: shop });
+    const business = await businessUpdateData(shop, body);
 
     let hoursData: ReturnType<typeof normalizeShopHours> | undefined;
     if (body.alwaysOpen !== undefined) {
@@ -286,6 +313,7 @@ export async function PATCH(
           ...(body.xUrl !== undefined
             ? { xUrl: normalizeSocialLink("x", body.xUrl || null) }
             : {}),
+          ...business.data,
         },
         select: {
           id: true,
@@ -302,12 +330,42 @@ export async function PATCH(
           ...SHOP_LOCATION_SELECT,
           ...SHOP_HOURS_SELECT,
           ...SHOP_SOCIAL_SELECT,
+          isActive: true,
+          suspendedAt: true,
+          coverUrl: true,
+          mainCategories: true,
+          businessInfo: true,
+          verification: true,
+          verificationNote: true,
+          verificationSubmittedAt: true,
+          businessType: { select: SHOP_BUSINESS_TYPE_SELECT },
         },
       }),
     );
+    const {
+      businessInfo,
+      businessType,
+      verification,
+      verificationNote,
+      suspendedAt,
+      verificationSubmittedAt,
+      ...plain
+    } = updated;
+    if (business.resubmitted) noticeBusinessSubmitted(updated, verificationSubmittedAt ?? new Date());
 
-    return NextResponse.json({ shop: updated });
+    return NextResponse.json({
+      shop: {
+        ...plain,
+        ...shopBusinessView(
+          { isActive: plain.isActive, suspendedAt, verification, verificationNote, businessInfo, businessType },
+          { full: true },
+        ),
+      },
+      resubmitted: business.resubmitted,
+    });
   } catch (error) {
+    const known = businessErrorResponse(error);
+    if (known) return known;
     const message =
       error instanceof Error ? error.message : "Mise à jour impossible";
     return NextResponse.json({ error: message }, { status: 400 });

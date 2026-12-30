@@ -26,6 +26,7 @@
  */
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { formatMoney, parseCurrency } from "@/lib/money";
+import { CAN_REOPEN } from "@/lib/shop-open";
 import { preorderError, type Tx } from "./core";
 
 export const REFUND_OVERDUE_REASON = "PREORDER_REFUND_OVERDUE";
@@ -227,7 +228,7 @@ export async function reactivateSellerShopsIfClear(tx: Tx, ownerUserId: string, 
   });
   if (overdueTransports > 0) return 0;
   const result = await tx.shop.updateMany({
-    where: { ownerUserId, isActive: false, suspendedReason: REFUND_OVERDUE_REASON },
+    where: { ownerUserId, isActive: false, suspendedReason: REFUND_OVERDUE_REASON, ...CAN_REOPEN },
     data: { isActive: true, suspendedAt: null, suspendedReason: null },
   });
   return result.count;

@@ -16,6 +16,14 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { accountCountryIso, refuseUnderageSeller } from "@/lib/age.server";
 import { closedSellerMessage, SHOP_CLOSED_CODE } from "@/lib/shop-open";
+import {
+  businessBodySchema,
+  businessCreateData,
+  businessErrorResponse,
+  noticeBusinessSubmitted,
+  SHOP_BUSINESS_TYPE_SELECT,
+  shopBusinessView,
+} from "@/lib/business/business.server";
 
 const createSchema = z
   .object({
@@ -32,7 +40,8 @@ const createSchema = z
   })
   .merge(shopLocationBodySchema)
   .merge(shopSocialBodySchema)
-  .merge(shopContactBodySchema);
+  .merge(shopContactBodySchema)
+  .merge(businessBodySchema);
 
 export async function GET(req: Request) {
   const session = await getSession();
@@ -48,20 +57,39 @@ export async function GET(req: Request) {
 
   if (mine && session) {
     const { where, isPlatform } = await managedShopsWhere(session.user.id);
-    const shops = await prisma.shop.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      include: {
-        _count: { select: { products: true } },
-        owner: {
-          select: { id: true, name: true, email: true },
-        },
+    const include = {
+      _count: { select: { products: true } },
+      owner: {
+        select: { id: true, name: true, email: true },
       },
+      businessType: { select: SHOP_BUSINESS_TYPE_SELECT },
+    } as const;
+    const [rows, waitingRows] = await Promise.all([
+      prisma.shop.findMany({ where, orderBy: { createdAt: "desc" }, include }),
+      // Business en attente de vérification ou refusé : fermé, donc hors de
+      // la liste ci-dessus pour le vendeur, mais il doit le voir et le corriger.
+      isPlatform
+        ? Promise.resolve([])
+        : prisma.shop.findMany({
+            where: { ownerUserId: session.user.id, verification: { in: ["PENDING", "REJECTED"] } },
+            orderBy: { createdAt: "desc" },
+            include,
+          }),
+    ]);
+    const view = <T extends (typeof rows)[number]>(shop: T) => ({
+      ...shop,
+      ...shopBusinessView(shop, { full: true }),
     });
+    const shops = rows.map(view);
     // Boutique principale du compte : la plus ancienne dont il est propriétaire.
     const oldestFirst = [...shops].reverse();
     const main = oldestFirst.find((s) => s.ownerUserId === session.user.id) ?? oldestFirst[0];
-    return NextResponse.json({ shops, isPlatformOwner: isPlatform, mainShopId: main?.id ?? null });
+    return NextResponse.json({
+      shops,
+      pendingShops: waitingRows.map(view),
+      isPlatformOwner: isPlatform,
+      mainShopId: main?.id ?? null,
+    });
   }
 
   if (organizationId) {
@@ -144,6 +172,7 @@ export async function POST(req: Request) {
         { status: 400 },
       );
     }
+    const business = await businessCreateData(body);
 
     const shop = await prisma.shop.create({
       data: {
@@ -163,11 +192,15 @@ export async function POST(req: Request) {
         xUrl: socials.xUrl,
         ...contact,
         ...location,
+        ...business.data,
       },
     });
+    if (business.pending) noticeBusinessSubmitted(shop, shop.verificationSubmittedAt ?? shop.createdAt);
 
-    return NextResponse.json({ shop }, { status: 201 });
+    return NextResponse.json({ shop, pending: business.pending }, { status: 201 });
   } catch (error) {
+    const known = businessErrorResponse(error);
+    if (known) return known;
     const message = error instanceof Error ? error.message : "Erreur boutique";
     return NextResponse.json({ error: message }, { status: 400 });
   }

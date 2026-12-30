@@ -354,6 +354,24 @@ model Shop {
   /// PREORDER_REFUND_OVERDUE : levée seule quand la raison disparaît.
   suspendedAt             DateTime?
   suspendedReason         String?
+  /// Type d'établissement (restaurant, pharmacie…). Null : boutique créée
+  /// avant les types de Business, traitée comme une boutique générale.
+  businessTypeId          String?
+  businessType            BusinessType? @relation(fields: [businessTypeId], references: [id], onDelete: SetNull)
+  /// Bandeau de la page Business (fichier envoyé sur Kwetu Shop).
+  coverUrl                String?
+  /// Réponses aux champs propres au type (cuisine, licence…) : clé → valeur.
+  businessInfo            Json         @default("{}")
+  /// Catégories d'articles principales (identifiants de lib/categories).
+  mainCategories          String[]     @default([])
+  /// Vérification réglementaire (pharmacie…). En attente ou refusée :
+  /// isActive reste false, le Business ne publie et ne vend rien.
+  verification            ShopVerification @default(NOT_REQUIRED)
+  /// Motif du refus, montré au vendeur.
+  verificationNote        String?
+  verificationSubmittedAt DateTime?
+  verificationReviewedAt  DateTime?
+  verificationReviewedById String?
   createdAt               DateTime     @default(now())
   updatedAt               DateTime     @updatedAt
 
@@ -384,7 +402,47 @@ model Shop {
   @@index([organizationId])
   @@index([ownerUserId])
   @@index([cityId])
+  @@index([businessTypeId])
+  @@index([verification])
   @@map("shop")
+}
+
+/// Type d'établissement proposé par « Devenir Business ». L'équipe en ajoute,
+/// en retire ou change les champs depuis l'admin, sans toucher au code.
+model BusinessType {
+  /// Identifiant lisible et stable (« restaurant », « pharmacie »).
+  id                   String   @id
+  /// COMMERCE, FOOD, HEALTH ou OTHER (lib/business/fields.ts).
+  sector               String
+  label                String
+  description          String?
+  /// Nom d'icône Ionicons.
+  icon                 String   @default("storefront-outline")
+  /// Mots de recherche en plus du nom (« pharma », « médicament »).
+  keywords             String[] @default([])
+  sortOrder            Int      @default(0)
+  popular              Boolean  @default(false)
+  isActive             Boolean  @default(true)
+  /// Vrai : le Business attend la validation de l'équipe avant de vendre.
+  requiresVerification Boolean  @default(false)
+  /// Champs propres au type (définitions : lib/business/fields.ts).
+  fields               Json     @default("[]")
+  /// Catégories d'articles proposées d'office.
+  defaultCategories    String[] @default([])
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  shops Shop[]
+
+  @@index([sector, sortOrder])
+  @@map("business_type")
+}
+
+enum ShopVerification {
+  NOT_REQUIRED
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 /// Story vendeur (72 h, puis supprimée) : lancée au toucher de l’avatar boutique sur le mur.

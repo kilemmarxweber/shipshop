@@ -16,6 +16,8 @@
     "test:shipdeal-preorder": "node --import tsx scripts/test-shipdeal-preorder.ts",
     "test:shipboost": "node --import tsx scripts/test-shipboost.ts",
     "test:shippro": "node --import tsx scripts/test-shippro.ts",
+    "test:business": "node --import tsx src/lib/business/fields.test.ts",
+    "test:business-types": "node --import tsx scripts/test-business-types.ts",
     "test:order-refund": "node --import tsx scripts/test-order-refund.ts",
     "test:order-support-refund": "node --import tsx scripts/test-order-support-refund.ts",
     "test:logistics": "node --import tsx scripts/test-logistics.ts",
