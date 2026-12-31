@@ -266,7 +266,7 @@ export async function trackingRole(
 ): Promise<TrackingRole | null> {
   if (order.buyerId === userId) return "buyer";
   if (order.courier?.userId && order.courier.userId === userId) return "courier";
-  if (await canStaffShop(userId, order.shopId)) return "shop";
+  if (await canStaffShop(userId, order.shopId, "orders.read")) return "shop";
   const { isOwner } = await assertChipShopOwner(userId);
   return isOwner ? "admin" : null;
 }
@@ -624,7 +624,8 @@ export async function applyCourierAction(input: CourierActionInput) {
 
 /** Qui reprend le colis, et donc autorise son retour : boutique, Kwetu Shop, ou point de retrait partenaire. */
 async function takesBack(userId: string, order: DeliveryOrder) {
-  const access = await assertCanManageShop(userId, order.shopId);
+  // Comme la remise au livreur : propriétaire ou équipier qui gère les commandes.
+  const access = await assertCanManageShop(userId, order.shopId, "orders.manage");
   if (access.ok && access.isPlatform) return true;
   const shipmentId = order.handover?.shipment?.id;
   const companyId = shipmentId

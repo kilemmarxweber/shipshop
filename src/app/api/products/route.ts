@@ -273,6 +273,7 @@ export async function GET(req: Request) {
       }
       const { where: shopWhere, isPlatform } = await managedShopsWhere(
         session.user.id,
+        "catalog.read",
       );
       // Une seule fois par ouverture de liste, pas à chaque page de scroll.
       if (!isPlatform && !cursor) {
@@ -1014,7 +1015,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const access = await assertCanManageShop(session.user.id, shop.id);
+    const access = await assertCanManageShop(session.user.id, shop.id, "catalog.write");
     if (!access.ok) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
@@ -1235,7 +1236,7 @@ export async function PATCH(req: Request) {
     const body = bulkSchema.parse(await req.json());
     const nextStatus = body.action === "hide_products" ? "HIDDEN" : "ACTIVE";
 
-    const { where: shopWhere, isPlatform } = await managedShopsWhere(session.user.id);
+    const { where: shopWhere, isPlatform } = await managedShopsWhere(session.user.id, "catalog.write");
     if (nextStatus === "ACTIVE") {
       const closed = await withDbRetry(() =>
         prisma.product.findFirst({

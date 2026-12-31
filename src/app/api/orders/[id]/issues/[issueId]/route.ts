@@ -95,7 +95,7 @@ export async function PATCH(
 
     // Boutique (propriétaire) ou équipe Kwetu Shop : pas « membre de
     // l'organisation », que partagent tous les comptes de l'app.
-    const member = await canStaffShop(session.user.id, issue.order.shopId);
+    const member = await canStaffShop(session.user.id, issue.order.shopId, "orders.manage");
     if (!member) {
       return NextResponse.json({ error: "Réservé au vendeur" }, { status: 403 });
     }

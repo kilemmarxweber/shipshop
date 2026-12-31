@@ -80,7 +80,7 @@ const stateOf = (order: CancelOrder): CancelOrderState => ({
 async function roleFor(userId: string, order: CancelOrder): Promise<CancelRole> {
   if (order.buyerId === userId) return "BUYER";
   if ((await assertChipShopOwner(userId)).isOwner) return "PLATFORM";
-  if (await canStaffShop(userId, order.shopId)) return "SHOP";
+  if (await canStaffShop(userId, order.shopId, "orders.cancel")) return "SHOP";
   throw new CancelRequestError("Commande introuvable", 404);
 }
 

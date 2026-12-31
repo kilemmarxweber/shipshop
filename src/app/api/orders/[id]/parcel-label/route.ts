@@ -39,7 +39,7 @@ async function staffOrder(orderId: string) {
   // Entre villes, le partenaire de destination détient le colis.
   const companyId = order.handover?.shipment?.partner?.companyId;
   const holds =
-    (await canStaffShop(session.user.id, order.shopId)) ||
+    (await canStaffShop(session.user.id, order.shopId, "orders.manage")) ||
     (companyId
       ? Boolean(
           await prisma.courierCompanyMember.findUnique({

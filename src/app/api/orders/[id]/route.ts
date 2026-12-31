@@ -79,7 +79,7 @@ async function canViewOrder(userId: string, orderId: string) {
   if (!order) return null;
   if (order.buyerId === userId) return order;
   if (order.courier?.userId === userId) return order;
-  if (await canStaffShop(userId, order.shopId)) return order;
+  if (await canStaffShop(userId, order.shopId, "orders.read")) return order;
   return null;
 }
 
@@ -158,9 +158,10 @@ export async function GET(
     buyer: { ...order.buyer, phone: reachablePhone(order.buyer.phone) },
   };
   const complete = receipt ? { ...safe, pickupReceipt: receipt } : safe;
-  // La part Kwetu Shop n'est envoyée qu'à la boutique, jamais sur son propre achat.
+  // La part Kwetu Shop n'est envoyée qu'à la boutique (rôles qui voient les
+  // montants), jamais sur son propre achat.
   const isSeller =
-    order.buyerId !== session.user.id && (await canStaffShop(session.user.id, order.shopId));
+    order.buyerId !== session.user.id && (await canStaffShop(session.user.id, order.shopId, "sales.read"));
   const full = isSeller ? (await withSettlements([complete]))[0] : hideSaleFees(complete);
   return NextResponse.json({
     order:

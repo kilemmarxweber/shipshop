@@ -129,6 +129,9 @@ model User {
 
   deliveryMissions DeliveryMission[]
 
+  /// Équipes de boutiques dont le compte fait partie (invité ou actif).
+  shopTeams ShopMember[]
+
   @@unique([email])
   @@map("user")
 }
@@ -393,6 +396,8 @@ model Shop {
   shipDealSupplies ShipDealSupply[]
   stockMovements   StockMovement[]
   customerNotes    ShopCustomerNote[]
+  /// Équipe : rôles par boutique (le propriétaire reste `ownerUserId`).
+  team             ShopMember[]
 
   /// Deux boutiques ne peuvent pas porter le même nom (plateforme)
   shipments Shipment[]
@@ -4956,4 +4961,57 @@ model TrustedDevice {
 
   @@unique([userId, deviceHash])
   @@map("trusted_device")
+}
+
+/// Rôle d'un équipier dans UNE boutique. Le propriétaire n'est pas stocké ici :
+/// c'est `Shop.ownerUserId`, le seul à toucher à l'argent et aux réglages.
+enum ShopRole {
+  ADMIN
+  MANAGER
+  PRODUCT_MANAGER
+  STOCK_MANAGER
+  ORDER_MANAGER
+  VIEWER
+}
+
+enum ShopMemberStatus {
+  /// Invité, pas encore accepté : aucun droit.
+  INVITED
+  ACTIVE
+}
+
+/// Équipier d'une boutique. Refus ou retrait : la ligne est supprimée (trace
+/// gardée dans shop_member_event).
+model ShopMember {
+  id          String           @id @default(cuid())
+  shopId      String
+  shop        Shop             @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        ShopRole
+  status      ShopMemberStatus @default(INVITED)
+  invitedById String?
+  invitedAt   DateTime         @default(now())
+  acceptedAt  DateTime?
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([shopId, userId])
+  @@index([userId, status])
+  @@map("shop_member")
+}
+
+/// Journal de l'équipe : invitations, acceptations, changements de rôle, retraits.
+model ShopMemberEvent {
+  id           String   @id @default(cuid())
+  shopId       String
+  actorUserId  String?
+  targetUserId String
+  /// INVITED, ACCEPTED, DECLINED, ROLE_CHANGED, REMOVED, LEFT, CANCELLED
+  action       String
+  role         String?
+  previousRole String?
+  createdAt    DateTime @default(now())
+
+  @@index([shopId, createdAt])
+  @@map("shop_member_event")
 }

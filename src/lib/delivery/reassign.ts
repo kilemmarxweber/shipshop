@@ -81,7 +81,7 @@ export async function assignActor(
   userId: string,
   order: { shopId: string; courier: { companyId: string | null } | null },
 ): Promise<AssignActor | null> {
-  if (await canStaffShop(userId, order.shopId)) return { kind: "staff" };
+  if (await canStaffShop(userId, order.shopId, "orders.manage")) return { kind: "staff" };
   const companyId = order.courier?.companyId;
   if (!companyId) return null;
   const member = await withDbRetry(() =>

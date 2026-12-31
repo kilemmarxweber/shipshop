@@ -87,7 +87,7 @@ export async function POST(
     if (!product) {
       return NextResponse.json({ error: "Produit introuvable" }, { status: 404 });
     }
-    const access = await assertCanManageShop(session.user.id, product.shopId);
+    const access = await assertCanManageShop(session.user.id, product.shopId, "promo.manage");
     if (!access.ok) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
@@ -135,7 +135,7 @@ export async function DELETE(
     if (!product) {
       return NextResponse.json({ error: "Produit introuvable" }, { status: 404 });
     }
-    const access = await assertCanManageShop(session.user.id, product.shopId);
+    const access = await assertCanManageShop(session.user.id, product.shopId, "promo.manage");
     if (!access.ok) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }

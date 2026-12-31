@@ -8,6 +8,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { refuseWorkAccountPurchase } from "@/lib/work-account";
 import { variantUnitPrice } from "@/lib/variants/variants";
+import { isShopTeamMember } from "@/lib/shop-access";
+import { TEAM_PRODUCT_MESSAGE } from "@/lib/own-product";
 
 type CartProduct = Awaited<ReturnType<typeof loadCart>>[number]["product"];
 
@@ -184,6 +186,13 @@ export async function POST(req: Request) {
     if (isOwnProduct(product.shop.ownerUserId, session.user.id)) {
       return NextResponse.json(
         { error: OWN_PRODUCT_MESSAGE, code: "OWN_PRODUCT" },
+        { status: 400 },
+      );
+    }
+    // Équipier : même refus que pour sa propre boutique (même code pour l'app).
+    if (await isShopTeamMember(prisma, product.shopId, session.user.id)) {
+      return NextResponse.json(
+        { error: TEAM_PRODUCT_MESSAGE, code: "OWN_PRODUCT" },
         { status: 400 },
       );
     }

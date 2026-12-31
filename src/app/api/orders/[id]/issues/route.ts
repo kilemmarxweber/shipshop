@@ -221,7 +221,7 @@ export async function GET(
   const isBuyer = order.buyerId === session.user.id;
   // Boutique (propriétaire) ou équipe Kwetu Shop : pas « membre de
   // l'organisation », que partagent tous les comptes de l'app.
-  const member = isBuyer || (await canStaffShop(session.user.id, order.shopId));
+  const member = isBuyer || (await canStaffShop(session.user.id, order.shopId, "orders.manage"));
   if (!isBuyer && !member) {
     return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
   }

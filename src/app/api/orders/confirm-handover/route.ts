@@ -42,7 +42,7 @@ async function assertCanScanHandover(
   courierUserId?: string | null,
 ) {
   if (courierUserId && courierUserId === userId) return true;
-  return canStaffShop(userId, shopId);
+  return canStaffShop(userId, shopId, "orders.manage");
 }
 
 const WRONG_PARCEL =
@@ -107,7 +107,7 @@ async function scanCart(input: {
   );
   const staffed = new Set<string>();
   for (const shopId of new Set(orders.map((o) => o.shopId))) {
-    if (await canStaffShop(input.userId, shopId)) staffed.add(shopId);
+    if (await canStaffShop(input.userId, shopId, "orders.manage")) staffed.add(shopId);
   }
   const mine = orders.filter((o) =>
     // Entre villes, seul le livreur du partenaire remet : pas la boutique.
@@ -226,7 +226,7 @@ async function scanOrder(input: {
 
   // Le livreur scanne aussi : seule la boutique reçoit la part Kwetu Shop.
   const isSeller =
-    order.buyer.id !== input.userId && (await canStaffShop(input.userId, order.shopId));
+    order.buyer.id !== input.userId && (await canStaffShop(input.userId, order.shopId, "sales.read"));
   const forScanner = <T extends object>(row: T) => (isSeller ? row : hideSaleFees(row));
 
   if (order.pickupReceipt.scannedAt || order.status === "AWAITING_CONFIRM") {
@@ -423,7 +423,7 @@ export async function POST(req: Request) {
           { status: 403 },
         );
       }
-      const isVendor = await canStaffShop(session.user.id, handover.shopId);
+      const isVendor = await canStaffShop(session.user.id, handover.shopId, "orders.manage");
       // Livreur affecté (livraison locale, ou partenaire d'une autre ville) :
       // il ne remet que ses propres articles de ce QR.
       const carried = isVendor
@@ -509,6 +509,7 @@ export async function POST(req: Request) {
         const isVendor = await canStaffShop(
           session.user.id,
           byShopCode.shopId,
+          "orders.manage",
         );
         if (!isVendor) {
           return NextResponse.json(

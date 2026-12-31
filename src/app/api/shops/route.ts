@@ -4,7 +4,8 @@ import { shopLocationBodySchema } from "@/lib/geo/shop-location";
 import { prisma } from "@/lib/prisma";
 import { enforceApiSecurity } from "@/lib/security";
 import { getSession } from "@/lib/session";
-import { managedShopsWhere } from "@/lib/shop-access";
+import { managedShopsWhere, shopRolesOf } from "@/lib/shop-access";
+import { permissionsOf, type ShopActorRole } from "@/lib/business/roles";
 import { shopContactBodySchema, shopContactData } from "@/lib/shop-contact";
 import { assertUniqueShopName } from "@/lib/shop-name";
 import { normalizeShopSocials, shopSocialBodySchema } from "@/lib/shop-social";
@@ -54,9 +55,11 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const organizationId = searchParams.get("organizationId");
   const mine = searchParams.get("mine") === "1";
+  /** Avec les boutiques où le compte est équipier (écrans prévus pour l'équipe). */
+  const team = searchParams.get("team") === "1";
 
   if (mine && session) {
-    const { where, isPlatform } = await managedShopsWhere(session.user.id);
+    const { where, isPlatform } = await managedShopsWhere(session.user.id, team ? "catalog.read" : "owner");
     const include = {
       _count: { select: { products: true } },
       owner: {
@@ -76,14 +79,30 @@ export async function GET(req: Request) {
             include,
           }),
     ]);
-    const view = <T extends (typeof rows)[number]>(shop: T) => ({
-      ...shop,
-      ...shopBusinessView(shop, { full: true }),
-    });
+    // Plateforme : toutes les boutiques, pas besoin de chercher un rôle d'équipe.
+    const roles = team && !isPlatform ? await shopRolesOf(session.user.id, rows) : null;
+    const view = <T extends (typeof rows)[number]>(shop: T) => {
+      const myRole: ShopActorRole =
+        shop.ownerUserId === session.user.id
+          ? "OWNER"
+          : isPlatform
+            ? "PLATFORM"
+            : (roles?.get(shop.id) ?? "VIEWER");
+      const owned = myRole === "OWNER" || myRole === "PLATFORM";
+      return {
+        ...shop,
+        ...shopBusinessView(shop, { full: true }),
+        // Équipier : le nom du propriétaire, jamais son e-mail.
+        ...(owned ? {} : { owner: shop.owner ? { id: shop.owner.id, name: shop.owner.name } : null }),
+        ...(team ? { myRole, permissions: permissionsOf(myRole) } : {}),
+      };
+    };
     const shops = rows.map(view);
     // Boutique principale du compte : la plus ancienne dont il est propriétaire.
     const oldestFirst = [...shops].reverse();
-    const main = oldestFirst.find((s) => s.ownerUserId === session.user.id) ?? oldestFirst[0];
+    const main =
+      oldestFirst.find((s) => s.ownerUserId === session.user.id) ??
+      (team && !isPlatform ? undefined : oldestFirst[0]);
     return NextResponse.json({
       shops,
       pendingShops: waitingRows.map(view),

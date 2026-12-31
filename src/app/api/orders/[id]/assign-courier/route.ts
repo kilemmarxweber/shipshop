@@ -336,7 +336,7 @@ export async function POST(
     ]);
 
     // Une société partenaire assigne aussi : la part Kwetu Shop reste à la boutique.
-    const isSeller = await canStaffShop(session.user.id, order.shopId);
+    const isSeller = await canStaffShop(session.user.id, order.shopId, "orders.manage");
     return NextResponse.json({ order: isSeller ? updated : hideSaleFees(updated), eta });
   } catch (error) {
     const message =

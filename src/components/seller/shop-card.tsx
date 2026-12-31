@@ -25,6 +25,7 @@ import {
   Share2,
   Star,
   Store,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -384,6 +385,8 @@ export function ShopCard({
     { label: "Entrer", icon: Store, href: `/shop/${shop.slug}` },
     { label: "Produits", icon: Package, href: `/shops/products?shopId=${shop.id}` },
     { label: "Publier", icon: Plus, href: `/publish?shopId=${shop.id}` },
+    // Propriétaire (ou équipe Kwetu Shop) : inviter et choisir les rôles.
+    { label: "Équipe", icon: Users, href: `/shops/team?shopId=${shop.id}` },
   ];
 
   return (

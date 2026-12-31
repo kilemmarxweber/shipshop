@@ -23,6 +23,8 @@
     "test:category-attributes-routes": "node --import tsx scripts/test-category-attributes-routes.ts",
     "test:variants": "node --import tsx src/lib/variants/variants.test.ts",
     "test:variants-routes": "node --import tsx scripts/test-variants.ts",
+    "test:roles": "node --import tsx src/lib/business/roles.test.ts",
+    "test:shop-team": "node --import tsx scripts/test-shop-team.ts",
     "test:order-refund": "node --import tsx scripts/test-order-refund.ts",
     "test:order-support-refund": "node --import tsx scripts/test-order-support-refund.ts",
     "test:logistics": "node --import tsx scripts/test-logistics.ts",

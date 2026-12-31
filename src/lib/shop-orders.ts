@@ -8,7 +8,7 @@ const MAX_SHOPS = 100;
 export const MULTI_SHOP_ORDERS = 150;
 
 export type ShopOrdersScope =
-  | { ok: true; where: Prisma.OrderWhereInput }
+  | { ok: true; where: Prisma.OrderWhereInput; isPlatform: boolean }
   | { ok: false; status: 400 | 403; error: string };
 
 /** `shopId=all` ou `shopId=id1,id2` : plusieurs boutiques à la fois. */
@@ -25,9 +25,9 @@ export async function shopOrdersScope(
   userId: string,
   shopId: string,
 ): Promise<ShopOrdersScope> {
-  const { where, isPlatform } = await managedShopsWhere(userId);
+  const { where, isPlatform } = await managedShopsWhere(userId, "orders.read");
   if (shopId === "all") {
-    return { ok: true, where: isPlatform ? {} : { shop: where } };
+    return { ok: true, where: isPlatform ? {} : { shop: where }, isPlatform };
   }
   const ids = [...new Set(shopId.split(",").map((id) => id.trim()).filter(Boolean))];
   if (ids.length === 0 || ids.length > MAX_SHOPS) {
@@ -39,7 +39,7 @@ export async function shopOrdersScope(
   if (managed !== ids.length) {
     return { ok: false, status: 403, error: "Accès refusé" };
   }
-  return { ok: true, where: { shopId: { in: ids } } };
+  return { ok: true, where: { shopId: { in: ids } }, isPlatform };
 }
 
 /** Total et commandes à traiter par boutique, même au-delà de la liste. */

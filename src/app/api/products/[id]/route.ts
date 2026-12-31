@@ -3,7 +3,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { storedCategory } from "@/lib/categories";
 import { getAppConfig } from "@/lib/content-source";
-import { assertCanManageShop } from "@/lib/shop-access";
+import { assertCanManageShop, isShopTeamMember } from "@/lib/shop-access";
+import { roleCan, stockOnlyIssue, type ShopPermission } from "@/lib/business/roles";
+import { variantKey } from "@/lib/shipdeal-preorder/variant";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { isOwnProduct } from "@/lib/own-product";
 import { loadFavoriteInfo } from "@/lib/product-favorites";
@@ -62,8 +64,9 @@ const updateSchema = z.object({
 });
 
 
-async function assertCanEdit(userId: string, shopId: string) {
-  const access = await assertCanManageShop(userId, shopId);
+/** Propriétaire, équipe Kwetu Shop, ou équipier dont le rôle donne cette permission. */
+async function assertCanEdit(userId: string, shopId: string, permission: ShopPermission) {
+  const access = await assertCanManageShop(userId, shopId, permission);
   return access.ok ? access.shop : null;
 }
 
@@ -119,7 +122,7 @@ export async function GET(
     // Brouillons, archivés et boutiques fermées : réservés au vendeur
     if (product.status === "DRAFT" || product.status === "HIDDEN" || !shop.isActive) {
       const canEdit = session
-        ? await assertCanEdit(session.user.id, product.shopId)
+        ? await assertCanEdit(session.user.id, product.shopId, "catalog.read")
         : null;
       if (!canEdit) {
         return NextResponse.json({ error: "Produit introuvable" }, { status: 404 });
@@ -159,9 +162,13 @@ export async function GET(
 
     const { _count, ...rest } = product;
     const attributeView = await productAttributeView(product);
-    const canManage = session
-      ? Boolean(await assertCanEdit(session.user.id, product.shopId))
-      : false;
+    const editAccess = session
+      ? await assertCanManageShop(session.user.id, product.shopId, "catalog.write")
+      : null;
+    const canManage = Boolean(editAccess?.ok);
+    /** ShopBoost se paie avec le solde du propriétaire : pas pour son équipe. */
+    const canBoost = Boolean(editAccess?.ok && roleCan(editAccess.role, "owner"));
+    const canPromo = Boolean(editAccess?.ok && roleCan(editAccess.role, "promo.manage"));
     const variants = await withDbRetry(() => loadVariants(prisma, id));
     return NextResponse.json({
       product: {
@@ -180,8 +187,12 @@ export async function GET(
         soldCount,
         canDelete: _count.orders === 0,
         canManage,
-        /** Sa propre boutique : l'achat est refusé, autant le dire avant. */
-        own: isOwnProduct(shop.ownerUserId, session?.user.id),
+        canBoost,
+        canPromo,
+        /** Sa propre boutique (ou son équipe) : l'achat est refusé, autant le dire avant. */
+        own:
+          isOwnProduct(shop.ownerUserId, session?.user.id) ||
+          (session ? await isShopTeamMember(prisma, shop.id, session.user.id) : false),
       },
     });
   } catch (error) {
@@ -211,9 +222,18 @@ export async function PATCH(
       return NextResponse.json({ error: "Produit introuvable" }, { status: 404 });
     }
 
-    const shop = await assertCanEdit(session.user.id, existing.shopId);
+    const access = await assertCanManageShop(session.user.id, existing.shopId, "stock.write");
+    const shop = access.ok ? access.shop : null;
     if (!shop) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
+    }
+    // Gestionnaire des stocks : le stock, rien d'autre (ni prix, ni variante en plus).
+    if (!roleCan(access.role, "catalog.write")) {
+      const current = await withDbRetry(() => loadVariants(prisma, id));
+      const issue = stockOnlyIssue(body, current, variantKey);
+      if (issue) {
+        return NextResponse.json({ error: issue, code: "ROLE_STOCK_ONLY" }, { status: 403 });
+      }
     }
 
     // Variantes : le stock et le prix de l'article en découlent.
@@ -450,7 +470,7 @@ export async function DELETE(
     if (!existing) {
       return NextResponse.json({ error: "Produit introuvable" }, { status: 404 });
     }
-    const shop = await assertCanEdit(session.user.id, existing.shopId);
+    const shop = await assertCanEdit(session.user.id, existing.shopId, "catalog.write");
     if (!shop) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }

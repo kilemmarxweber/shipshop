@@ -11,7 +11,7 @@ import { courierNote } from "@/lib/delivery/event-note";
 import { attachOrderToMission, type MissionStop } from "@/lib/delivery/mission";
 import type { MissionOption } from "@/lib/delivery/mission-plan";
 import { buildHandoverQrPayload } from "@/lib/handover";
-import { isOwnProduct, OWN_PRODUCT_MESSAGE } from "@/lib/own-product";
+import { isOwnProduct, OWN_PRODUCT_MESSAGE, TEAM_PRODUCT_MESSAGE } from "@/lib/own-product";
 import {
     APP_CURRENCIES,
     fromUsdCents,
@@ -61,6 +61,8 @@ import type { TransportEstimate } from "@/lib/transport/service";
 import { variantKey } from "@/lib/shipdeal-preorder/variant";
 import { variantUnitPrice } from "@/lib/variants/variants";
 import { restock, takeStock } from "@/lib/variants/variants.server";
+import { isShopTeamMember } from "@/lib/shop-access";
+import { roleCan } from "@/lib/business/roles";
 
 /** Article à variantes acheté sans variante, ou variante supprimée. */
 const VARIANT_REQUIRED_MESSAGE = "Choisis une couleur et une taille disponibles";
@@ -373,6 +375,10 @@ export async function purchaseProduct(
   }
   if (isOwnProduct(product.shop.ownerUserId, buyerId)) {
     throw new Error(OWN_PRODUCT_MESSAGE);
+  }
+  // Équipier de la boutique : pas d'achat chez soi (ventes fictives, ShipRewards).
+  if (await isShopTeamMember(tx, product.shopId, buyerId)) {
+    throw new Error(TEAM_PRODUCT_MESSAGE);
   }
   if (
     opts?.productCentsOverride != null &&
@@ -1050,7 +1056,14 @@ export async function cancelOrderByVendor(
       organizationId: order.shop.organizationId,
     },
   });
-  if (!member) {
+  // Équipe de la boutique : seulement un rôle qui peut annuler (administrateur, gérant).
+  const teamRole = member
+    ? null
+    : await tx.shopMember.findFirst({
+        where: { shopId: order.shopId, userId: vendorUserId, status: "ACTIVE" },
+        select: { role: true },
+      });
+  if (!member && !(teamRole && roleCan(teamRole.role, "orders.cancel"))) {
     throw new Error("Réservé au vendeur de la boutique");
   }
 
