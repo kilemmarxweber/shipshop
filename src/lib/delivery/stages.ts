@@ -214,13 +214,13 @@ export const stageLabel = (stage: DeliveryStage, atPartner: boolean) =>
 export const STAGE_LABEL_FR: Record<DeliveryStage, string> = {
   PENDING: "Commande confirmée",
   ASSIGNED: "Livreur assigné",
-  COURIER_ARRIVING_AT_STORE: "Livreur vers la boutique",
+  COURIER_ARRIVING_AT_STORE: "Livreur vers le Business",
   PICKED_UP: "Colis récupéré",
   IN_TRANSIT: "En route",
   NEAR_DESTINATION: "Livreur proche",
   ARRIVED: "Livreur arrivé",
   DELIVERED: "Livrée",
   DELIVERY_FAILED: "Livraison échouée",
-  RETURNED: "Retournée à la boutique",
+  RETURNED: "Retournée au Business",
   CANCELLED: "Annulée",
 };

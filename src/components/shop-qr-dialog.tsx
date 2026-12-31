@@ -12,6 +12,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
+import { trustWords, type ShopKind } from "@/lib/business/shop-words";
 import { isCancelError } from "@/lib/errors";
 import { exportHtmlAsImage, exportHtmlAsPdf } from "@/lib/export-doc";
 import { A4, shopPosterHtml } from "@/lib/shop-poster";
@@ -60,6 +61,7 @@ export function ShopQrButton({
   logoUrl,
   description,
   location,
+  kind,
 }: {
   url: string;
   name: string;
@@ -68,8 +70,10 @@ export function ShopQrButton({
   logoUrl?: string | null;
   description?: string | null;
   location?: string | null;
+  /** Type de Business : « pharmacie vérifiée »… (textes français). */
+  kind?: ShopKind | null;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [ready, setReady] = useState(false);
@@ -79,19 +83,20 @@ export function ShopQrButton({
 
   const html = useMemo(() => {
     if (!open || typeof window === "undefined") return "";
+    const words = locale === "fr" ? trustWords(kind) : null;
     return shopPosterHtml(
       { name, url: pageUrl, logoUrl, verified, description, location },
       {
-        badgeVerified: t("shop.posterBadgeVerified"),
-        badge: t("shop.posterBadge"),
+        badgeVerified: words?.verifiedBy ?? t("shop.posterBadgeVerified"),
+        badge: words?.onKwetu ?? t("shop.posterBadge"),
         scan: t("shop.posterScan"),
-        pitch: t("shop.posterPitch"),
+        pitch: words?.pitch ?? t("shop.posterPitch"),
         steps: [t("shop.posterStep1"), t("shop.posterStep2"), t("shop.posterStep3")],
         slogan: t("shop.posterSlogan"),
       },
       window.location.origin,
     );
-  }, [open, name, pageUrl, logoUrl, verified, description, location, t]);
+  }, [open, name, pageUrl, logoUrl, verified, description, location, t, locale, kind]);
 
   async function onShare() {
     if (sharing) return;

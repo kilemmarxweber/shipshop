@@ -306,7 +306,7 @@ export default function AdminUsersPage() {
     const parts = [`${user.name} sera déconnecté et ne pourra plus se connecter.`];
     if (user.courier) parts.push("Il ne recevra plus de courses.");
     if (user.shops.length > 0) {
-      parts.push("Ses boutiques restent en ligne : désactive-les à part si besoin.");
+      parts.push("Ses Business restent en ligne : désactive-les à part si besoin.");
     }
     parts.push("Tu pourras le réactiver.");
     return parts.join(" ");
@@ -338,7 +338,7 @@ export default function AdminUsersPage() {
       user.courier?.suspended && user.courier.suspendedReason?.startsWith("Compte désactivé")
         ? "Il pourra de nouveau recevoir des courses."
         : "",
-      user.shops.length > 0 ? "Ses boutiques seront réactivées aussi." : "",
+      user.shops.length > 0 ? "Ses Business seront réactivés aussi." : "",
     ]
       .filter(Boolean)
       .join(" ");
@@ -378,7 +378,7 @@ export default function AdminUsersPage() {
   async function remove(user: AdminUser) {
     const kept =
       user.ordersCount > 0 || user.shops.length > 0
-        ? " Ses commandes et écritures restent, sans nom ni coordonnées. Ses boutiques seront fermées."
+        ? " Ses commandes et écritures restent, sans nom ni coordonnées. Ses Business seront fermés."
         : "";
     const ok = await confirm({
       title: "Supprimer définitivement ?",
@@ -393,7 +393,7 @@ export default function AdminUsersPage() {
   async function setShopActive(shopId: string, active: boolean, name: string) {
     if (!active) {
       const ok = await confirm({
-        title: "Désactiver la boutique ?",
+        title: "Désactiver le Business ?",
         description: `« ${name} » et ses articles ne seront plus visibles, et le live sera coupé.`,
         confirmLabel: "Désactiver",
       });
@@ -402,7 +402,7 @@ export default function AdminUsersPage() {
     await send(
       "/api/admin/vendors",
       { method: "PATCH", body: JSON.stringify({ shopId, action: active ? "activate" : "deactivate" }) },
-      active ? "Boutique réactivée" : "Boutique désactivée",
+      active ? "Business réactivé" : "Business désactivé",
     );
   }
 
@@ -457,7 +457,7 @@ export default function AdminUsersPage() {
       description:
         action === "archive"
           ? "Ils seront déconnectés et ne pourront plus se connecter. Les livreurs ne recevront plus de courses. L'équipe et ton propre compte sont ignorés."
-          : "Ils pourront de nouveau se connecter. Les boutiques des vendeurs seront réactivées aussi.",
+          : "Ils pourront de nouveau se connecter. Les Business des vendeurs seront réactivés aussi.",
       confirmLabel: action === "archive" ? "Désactiver" : "Réactiver",
     });
     if (!ok) return;
@@ -537,7 +537,7 @@ export default function AdminUsersPage() {
         <Input
           value={qInput}
           onChange={(event) => setQInput(event.target.value)}
-          placeholder="Nom, e-mail, téléphone, boutique ou société"
+          placeholder="Nom, e-mail, téléphone, Business ou société"
           className="bg-surface-2 pl-9"
           aria-label="Rechercher un utilisateur"
         />
@@ -725,7 +725,7 @@ export default function AdminUsersPage() {
                   ) : null}
 
                   {user.shops.length > 0 ? (
-                    <Section icon={Store} title={user.shops.length > 1 ? "Boutiques" : "Boutique"}>
+                    <Section icon={Store} title={user.shops.length > 1 ? "Business" : "Business"}>
                       {user.shops.map((shop) => (
                         <div key={shop.id} className="flex flex-wrap items-center gap-2">
                           <div className="min-w-0 flex-1">
@@ -773,7 +773,7 @@ export default function AdminUsersPage() {
                         {user.courier.company
                           ? `Partenaire : ${user.courier.company.legalName}`
                           : user.courier.shop
-                            ? `Livreur de la boutique ${user.courier.shop.name}`
+                            ? `Livreur du Business ${user.courier.shop.name}`
                             : "Livreur indépendant Kwetu Shop"}
                       </p>
                       <Link

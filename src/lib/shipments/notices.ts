@@ -69,7 +69,7 @@ const TEXTS: Record<UserLocale, Record<Key, Text>> = {
   fr: {
     QUOTED: {
       title: "Prix du transport à accepter",
-      body: "{product} : {money} pour l'envoi à {city} par {mode}. Acceptez pour que la boutique expédie.",
+      body: "{product} : {money} pour l'envoi à {city} par {mode}. Acceptez pour que le Business expédie.",
     },
     ACCEPTED: {
       title: "Transport payé",
@@ -89,7 +89,7 @@ const TEXTS: Record<UserLocale, Record<Key, Text>> = {
     REFUNDED: { title: "Transport remboursé", body: "{product} : {money} sont sur votre portefeuille." },
     REFUND_DUE_BUYER: {
       title: "Remboursement du transport en attente",
-      body: "{product} : la boutique doit d'abord rendre {money}. Vous serez remboursé automatiquement.",
+      body: "{product} : le Business doit d'abord rendre {money}. Vous serez remboursé automatiquement.",
     },
     REFUND_DUE_SHOP: {
       title: "Transport à rembourser",
@@ -177,7 +177,7 @@ const TEXTS: Record<UserLocale, Record<Key, Text>> = {
     },
     FREE_RUN_PARTNER: {
       title: "Course à refaire sans frais",
-      body: "{product}, de {shop}, repart vers {city} sans transport à facturer. Convenez du départ avec la boutique.",
+      body: "{product}, de {shop}, repart vers {city} sans transport à facturer. Convenez du départ avec le Business.",
     },
   },
   en: {

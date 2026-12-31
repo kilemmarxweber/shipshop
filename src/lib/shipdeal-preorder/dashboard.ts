@@ -285,6 +285,7 @@ export async function loadSellerDashboard(shopIds: string[], stage?: ShipDealSta
           isActive: true,
           suspendedAt: true,
           suspendedReason: true,
+          businessType: { select: { id: true, label: true } },
           owner: { select: { sellerKyc: { select: { status: true } } } },
         },
       }),

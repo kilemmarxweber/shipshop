@@ -339,7 +339,7 @@ export async function purchaseProduct(
     throw new Error("Produit indisponible");
   }
   if (!product.shop.isActive) {
-    throw new Error("Cette boutique n’accepte pas d’achat pour le moment");
+    throw new Error("Ce Business n’accepte pas d’achat pour le moment");
   }
 
   if (!fulfillment.contactPhone?.trim()) {
@@ -424,7 +424,7 @@ export async function purchaseProduct(
       // Autre ville : ni zone ni livreur local. La boutique pèse le colis, puis
       // le client accepte et paie le transport (lib/shipments).
       if (!product.shop.ownerUserId) {
-        throw new Error("Cette boutique ne peut pas encore envoyer de colis vers une autre ville");
+        throw new Error("Ce Business ne peut pas encore envoyer de colis vers une autre ville");
       }
       trip = { estimate: plan.trip, mode: chooseMode(plan.trip, fulfillment.transportMode) };
       deliveryCityId = plan.trip.to.id;
@@ -549,7 +549,7 @@ export async function purchaseProduct(
     ? await tx.shopHandover.findUnique({ where: { id: opts.handoverId } })
     : await createShopHandover(tx, buyerId, product.shopId);
   if (!handover || handover.shopId !== product.shopId) {
-    throw new Error("QR boutique introuvable");
+    throw new Error("QR Business introuvable");
   }
 
   const order = await tx.order.create({
@@ -663,7 +663,7 @@ export async function purchaseProduct(
         fulfillment.fulfillmentType === "PICKUP"
           ? "Payé et bloqué — prêt pour retrait. Le vendeur est payé à la réception."
           : shipped
-            ? "Payé et bloqué — la boutique prépare et pèse le colis"
+            ? "Payé et bloqué — le Business prépare et pèse le colis"
           : autoCourierNote
             ? `${autoCourierNote} · argent bloqué jusqu’à réception`
             : "Payé et bloqué — en attente d'un livreur",
@@ -1018,7 +1018,7 @@ export async function cancelOrderByVendor(
     },
   });
   if (!member) {
-    throw new Error("Réservé au vendeur de la boutique");
+    throw new Error("Réservé au vendeur du Business");
   }
 
   const meta = CANCEL_REASONS[reason];

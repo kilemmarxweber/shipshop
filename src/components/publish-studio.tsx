@@ -84,7 +84,7 @@ export function PublishStudio({
     <DropdownMenu>
       <DropdownMenuTrigger
         type="button"
-        aria-label="Choisir la boutique"
+        aria-label="Choisir le Business"
         className={cn(
           "flex h-9 max-w-[38%] shrink-0 cursor-pointer items-center gap-1 rounded-full pr-2 pl-1 text-xs font-bold",
           empty ? "border border-border bg-card" : "bg-black/55",

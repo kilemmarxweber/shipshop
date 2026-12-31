@@ -21,7 +21,7 @@ export function normalizeShopPhone(
   const value = raw?.trim() ?? "";
   if (!value) return null;
   const phone = normalizeAccountPhone(value, countryIso);
-  if (!phone) throw new Error("Numéro de téléphone de la boutique invalide");
+  if (!phone) throw new Error("Numéro de téléphone du Business invalide");
   return phone;
 }
 
@@ -30,7 +30,7 @@ export function normalizeShopEmail(raw: string | null | undefined) {
   const value = raw?.trim().toLowerCase() ?? "";
   if (!value) return null;
   if (!z.string().email().safeParse(value).success) {
-    throw new Error("E-mail de la boutique invalide");
+    throw new Error("E-mail du Business invalide");
   }
   return value;
 }

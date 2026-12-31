@@ -27,6 +27,7 @@ import {
   ShipDealOfferDialog,
   type OfferOptions,
 } from "@/components/shipdeal/offer-composer";
+import type { ShopKind } from "@/lib/business/shop-words";
 import { cn } from "@/lib/utils";
 
 type Message = {
@@ -56,7 +57,7 @@ type OpenIssue = {
 
 type Conversation = {
   id: string;
-  shop: { id: string; name: string };
+  shop: { id: string; name: string; businessType?: ShopKind | null };
   product: {
     id: string;
     title: string;
@@ -389,6 +390,7 @@ function ChatInner() {
                 <ShipDealMessageCard
                   deal={m.shipDeal}
                   isBuyer={isBuyer}
+                  shopKind={conversation?.shop.businessType}
                   onChanged={() => void load()}
                 />
                 <p className="mt-1 px-1 text-[10px] text-muted-foreground">

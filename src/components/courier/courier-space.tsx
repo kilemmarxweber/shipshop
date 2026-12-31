@@ -156,7 +156,7 @@ const ICONS = {
 /** Mêmes actions que l'écran livreur mobile, selon l'étape serveur. */
 function primaryActions(job: Job): { action: Exclude<Action, "fail">; label: string }[] {
   const pickup = job.parcel ? "Scanner le colis" : "Colis récupéré";
-  const place = job.shop.partner ? "au point de retrait" : "à la boutique";
+  const place = job.shop.partner ? "au point de retrait" : "au Business";
   switch (job.stage) {
     case "ASSIGNED":
       return [
@@ -535,7 +535,7 @@ export function CourierSpace() {
                         : "bg-amber-500/15 text-amber-600 dark:text-amber-400",
                     )}
                   >
-                    {job.parcel.ready ? "Colis prêt à la boutique" : "La boutique prépare le colis"}
+                    {job.parcel.ready ? "Colis prêt au Business" : "Le Business prépare le colis"}
                   </p>
                 ) : null}
                 {job.deliveryAddress && (
@@ -559,8 +559,8 @@ export function CourierSpace() {
               {job.stage === "DELIVERY_FAILED" && job.returnDeclaredAt ? (
                 <p role="status" className="mt-2 text-xs font-bold text-amber-600 dark:text-amber-400">
                   {job.returnAuthorized
-                    ? `Retour autorisé : rapportez le colis ${job.shop.partner ? "au point de retrait" : "à la boutique"}. Il reste sous votre responsabilité jusqu’à la confirmation de sa réception.`
-                    : `Retour demandé : gardez le colis en attendant l’accord ${job.shop.partner ? "du point de retrait" : "de la boutique"}.`}
+                    ? `Retour autorisé : rapportez le colis ${job.shop.partner ? "au point de retrait" : "au Business"}. Il reste sous votre responsabilité jusqu’à la confirmation de sa réception.`
+                    : `Retour demandé : gardez le colis en attendant l’accord ${job.shop.partner ? "du point de retrait" : "du Business"}.`}
                 </p>
               ) : null}
 
@@ -611,7 +611,7 @@ export function CourierSpace() {
                     href={`tel:${job.shop.phone}`}
                     className="inline-flex min-h-9 items-center gap-1 font-semibold text-trust"
                   >
-                    <Store className="size-3.5" /> {job.shop.partner ? "Appeler le point de retrait" : "Appeler la boutique"}
+                    <Store className="size-3.5" /> {job.shop.partner ? "Appeler le point de retrait" : "Appeler le Business"}
                   </a>
                 )}
                 {IN_PROGRESS.includes(job.stage) && (
@@ -799,7 +799,7 @@ function IncidentDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Signaler un incident</DialogTitle>
-          <DialogDescription>La boutique et le client sont prévenus.</DialogDescription>
+          <DialogDescription>Le Business et le client sont prévenus.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-wrap gap-2">
           {INCIDENTS.map((item) => (
@@ -838,7 +838,7 @@ function IncidentDialog({
             <span className="font-semibold">Arrêter la livraison</span>
             <span className="block text-muted-foreground">
               La course passe en « échec ». Gardez le colis : vous demanderez ensuite son retour{" "}
-              {job?.shop.partner ? "au point de retrait" : "à la boutique"}.
+              {job?.shop.partner ? "au point de retrait" : "au Business"}.
             </span>
           </span>
         </label>

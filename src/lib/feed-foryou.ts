@@ -58,17 +58,49 @@ const POOL_SELECT = {
   compareAtCents: true,
   promoPercent: true,
   promoTier: true,
-  shop: {
-    select: {
-      lat: true,
-      lng: true,
-      owner: { select: { sellerKyc: { select: { status: true } } } },
-    },
-  },
   _count: { select: { likes: true, comments: true, orders: soldOrdersCount } },
 } as const;
 
-type PoolRow = Awaited<ReturnType<typeof loadPoolRows>>[number];
+/** Ce que le classement lit du Business : chargé une seule fois pour tout le vivier. */
+const POOL_SHOP_SELECT = {
+  id: true,
+  lat: true,
+  lng: true,
+  owner: { select: { sellerKyc: { select: { status: true } } } },
+} as const;
+
+type PoolProduct = Awaited<ReturnType<typeof loadPoolRows>>[number];
+type PoolShop = Awaited<ReturnType<typeof loadPoolShops>>[number];
+type PoolRow = PoolProduct & { shop: PoolShop };
+
+/**
+ * Récents, meilleures ventes et promos sont les mêmes pour tout le monde :
+ * gardés une minute en mémoire. La page affichée revérifie les filtres, un
+ * article vendu ou masqué entre-temps ne sort donc pas.
+ */
+const SHARED_TTL_MS = 60_000;
+const sharedPools = new Map<string, { at: number; rows: Promise<PoolProduct[]> }>();
+
+/** Un article vient d'être publié : il doit apparaître tout de suite. */
+export function clearFeedPools() {
+  sharedPools.clear();
+}
+
+function sharedPool(where: object, orderBy: object, take: number) {
+  const key = JSON.stringify([where, orderBy, take]);
+  const hit = sharedPools.get(key);
+  if (hit && Date.now() - hit.at < SHARED_TTL_MS) return hit.rows;
+  // Une entrée par catégorie filtrée : on repart de zéro plutôt que de grossir.
+  if (sharedPools.size >= 60) sharedPools.clear();
+  const rows = loadPoolRows(where, orderBy, take);
+  sharedPools.set(key, { at: Date.now(), rows });
+  rows.catch(() => sharedPools.delete(key));
+  return rows;
+}
+
+function loadPoolShops(ids: string[]) {
+  return withDbRetry(() => prisma.shop.findMany({ where: { id: { in: ids } }, select: POOL_SHOP_SELECT }));
+}
 
 function loadPoolRows(where: object, orderBy: object, take: number) {
   return withDbRetry(() =>
@@ -149,7 +181,7 @@ export async function loadForYouPool(input: {
     ],
   };
   const lists = await Promise.all([
-    loadPoolRows(base, [{ createdAt: "desc" }, { id: "desc" }], RECENT_POOL),
+    sharedPool(base, [{ createdAt: "desc" }, { id: "desc" }], RECENT_POOL),
     near
       ? loadPoolRows(
           {
@@ -172,13 +204,13 @@ export async function loadForYouPool(input: {
           [{ updatedAt: "desc" }, { id: "desc" }],
           NEAR_POOL,
         )
-      : Promise.resolve([] as PoolRow[]),
-    loadPoolRows(
+      : Promise.resolve([] as PoolProduct[]),
+    sharedPool(
       base,
       [{ orders: { _count: "desc" } }, { id: "desc" }],
       BEST_SELLERS_POOL,
     ),
-    loadPoolRows(promoWhere, [{ updatedAt: "desc" }, { id: "desc" }], PROMO_POOL),
+    sharedPool(promoWhere, [{ updatedAt: "desc" }, { id: "desc" }], PROMO_POOL),
     // Ce que l'acheteur aime : sans ça, ses catégories préférées peuvent
     // manquer du vivier (récents / promos d'autres rayons).
     tasteOr.length
@@ -187,11 +219,17 @@ export async function loadForYouPool(input: {
           [{ updatedAt: "desc" }, { id: "desc" }],
           TASTE_POOL,
         )
-      : Promise.resolve([] as PoolRow[]),
+      : Promise.resolve([] as PoolProduct[]),
   ]);
-  const byId = new Map<string, PoolRow>();
+  const byId = new Map<string, PoolProduct>();
   for (const list of lists) for (const row of list) byId.set(row.id, row);
-  return [...byId.values()];
+  const products = [...byId.values()];
+  const shops = await loadPoolShops([...new Set(products.map((row) => row.shopId))]);
+  const shopById = new Map(shops.map((shop) => [shop.id, shop]));
+  return products.flatMap((row) => {
+    const shop = shopById.get(row.shopId);
+    return shop ? [{ ...row, shop }] : [];
+  });
 }
 
 /** Articles vus récemment par l'utilisateur (0..1 : 1 = vu à l'instant). */

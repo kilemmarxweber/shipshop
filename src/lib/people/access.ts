@@ -21,14 +21,14 @@ export type AccessError = { ok: false; status: number; error: string };
 /** Accès en lecture aux personnes liées à une boutique. */
 export async function shopPeopleAccess(userId: string, shopId: string | null | undefined) {
   if (!shopId) {
-    return { ok: false as const, status: 400, error: "Boutique requise" };
+    return { ok: false as const, status: 400, error: "Business requis" };
   }
   const access = await assertCanManageShop(userId, shopId);
   if (!access.ok || !access.shop) {
     return {
       ok: false as const,
       status: access.status === 404 ? 404 : 403,
-      error: access.status === 404 ? "Boutique introuvable" : "Boutique non autorisée",
+      error: access.status === 404 ? "Business introuvable" : "Business non autorisé",
     };
   }
   return {

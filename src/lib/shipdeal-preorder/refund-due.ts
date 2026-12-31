@@ -181,7 +181,7 @@ export async function refundDueBlockMessage(db: Db, ownerUserId: string) {
   if (!due.count) return null;
   const total = due.amounts.map((a) => formatMoney(a.cents, a.currency)).join(" + ");
   const when = due.deadline ? ` avant le ${day(due.deadline)}` : "";
-  return `Remboursement client en attente : il faut ${total} sur votre portefeuille${when} pour rembourser vos acheteurs. D'ici là, retraits, transferts et nouvelles précommandes sont bloqués ; passé ce délai, vos boutiques sont suspendues.`;
+  return `Remboursement client en attente : il faut ${total} sur votre portefeuille${when} pour rembourser vos acheteurs. D'ici là, retraits, transferts et nouvelles précommandes sont bloqués ; passé ce délai, vos Business sont suspendus.`;
 }
 
 export async function assertNoRefundDue(
@@ -195,7 +195,7 @@ export async function assertNoRefundDue(
   throw preorderError(
     audience === "seller"
       ? message
-      : "Cette boutique ne peut pas encaisser de précommande pour le moment. Réessayez plus tard ou contactez-la.",
+      : "Ce Business ne peut pas encaisser de précommande pour le moment. Réessayez plus tard ou contactez-le.",
     "REFUND_DUE",
     409,
   );

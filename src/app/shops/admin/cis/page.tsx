@@ -127,7 +127,7 @@ export default function CisAdminPage() {
           <div>
             <h2 className="font-medium">Ranking CIS Pour toi</h2>
             <p className="text-sm text-muted-foreground">
-              Off = comportement feed actuel. On = boost catégories / boutiques
+              Off = comportement feed actuel. On = boost catégories / Business
               pour les utilisateurs ayant accepté le CIS.
             </p>
           </div>

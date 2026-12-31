@@ -35,6 +35,7 @@ import { lockWallet } from "@/lib/payments/ledger";
 import { quoteShipping } from "@/lib/shipping";
 import { createShopHandover } from "@/lib/shop-handover";
 import { applyBucketDelta } from "@/lib/wallet-buckets";
+import { trustWords } from "@/lib/business/shop-words";
 import { paySellerAdvance, reclaimSellerAdvance } from "./advance";
 import {
   addEvent,
@@ -331,7 +332,7 @@ export async function createSupply(
 ) {
   const product = await tx.product.findUnique({ where: { id: input.productId } });
   if (!product || product.shopId !== input.shopId) {
-    throw preorderError("Produit introuvable dans cette boutique", "BAD_PRODUCT", 404);
+    throw preorderError("Produit introuvable dans ce Business", "BAD_PRODUCT", 404);
   }
   const expectedQty = Math.floor(input.expectedQty);
   if (!Number.isFinite(expectedQty) || expectedQty < 1) {
@@ -1144,6 +1145,14 @@ async function createHandoverOrder(
       courierNote = courierAssignNote(proposal.courier.name);
     }
   }
+  // Le type du Business, pour le nommer dans la note de retrait.
+  const advanced =
+    input.type === "PICKUP" && deal.sellerAdvancedAt
+      ? await tx.shop.findUnique({
+          where: { id: deal.shopId },
+          select: { businessType: { select: { id: true, label: true } } },
+        })
+      : null;
   const order = await tx.order.create({
     data: {
       buyerId: deal.buyerUserId,
@@ -1189,8 +1198,8 @@ async function createHandoverOrder(
       note:
         input.type === "PICKUP"
           ? deal.sellerAdvancedAt
-            ? "Précommande ShopDeal prête — retrait en boutique. Prix déjà versé à la boutique vérifiée."
-            : "Précommande ShopDeal prête — retrait en boutique. Le vendeur est payé à la remise."
+            ? `Précommande ShopDeal prête — retrait au Business. Prix déjà versé à ${trustWords(advanced?.businessType).thisVerified}.`
+            : "Précommande ShopDeal prête — retrait au Business. Le vendeur est payé à la remise."
           : courierNote
             ? `Précommande ShopDeal · livraison payée · ${courierNote}`
             : "Précommande ShopDeal · livraison payée — en attente d'un livreur",
@@ -1852,7 +1861,7 @@ export async function cancelPreorderBySeller(
   if (!isCancellableStage(stage)) {
     throw preorderError("Cette précommande ne peut plus être annulée ici", "NOT_CANCELLABLE", 409);
   }
-  const reason = input.reason.trim() || (input.unavailable ? "Produit indisponible" : "Annulée par la boutique");
+  const reason = input.reason.trim() || (input.unavailable ? "Produit indisponible" : "Annulée par le Business");
   const to: PreorderStage = input.unavailable ? "UNAVAILABLE" : "CANCELLED";
   const moved = await moveStage(tx, deal, to, "SELLER", {
     actorUserId: input.actorUserId,

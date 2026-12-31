@@ -187,7 +187,7 @@ export function extractSearchTerms(message: string) {
 export function detectIntent(message: string) {
   const lower = message.toLowerCase();
   return {
-    shop: /boutique|vendeur|vendeuse|magasin|shop|seller|slug/i.test(lower),
+    shop: /boutique|business|vendeur|vendeuse|magasin|shop|seller|slug/i.test(lower),
     live: /live|direct|livestream/i.test(lower),
     challenge: /challenge|d[eé]fi|mission/i.test(lower),
     event: /concert|billet|ticket|[eé]v[eé]nement|event|spectacle/i.test(lower),

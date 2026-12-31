@@ -26,6 +26,7 @@ import { fetchJson } from "@/lib/fetch-json";
 import { measuresError, pickMeasures, type ProductMeasures } from "@/lib/product-measures";
 import { parseCurrency } from "@/lib/money";
 import { cn, formatMoney } from "@/lib/utils";
+import { fetchMyShops } from "@/lib/my-shops";
 import { Archive, CheckCircle2, Eye, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -105,9 +106,7 @@ function SellerProductsInner() {
 
   useEffect(() => {
     if (!session) return;
-    void fetchJson<{ shops?: ShopOption[]; isPlatformOwner?: boolean }>(
-      "/api/shops?mine=1",
-    ).then(({ data }) => {
+    void fetchMyShops<{ shops?: ShopOption[]; isPlatformOwner?: boolean }>().then(({ data }) => {
       setShops(data?.shops ?? []);
       setPlatform(Boolean(data?.isPlatformOwner));
     });
@@ -313,7 +312,7 @@ function SellerProductsInner() {
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-xl font-bold">
-            {platform ? "Produits boutiques" : "Mes produits"}
+            {platform ? "Produits Business" : "Mes produits"}
           </h1>
           <p className="text-xs text-muted-foreground">
             Modifier · publier · archiver · supprimer
@@ -343,7 +342,7 @@ function SellerProductsInner() {
         className="mb-4"
         shops={shops}
         value={shopId}
-        allLabel="Toutes les boutiques"
+        allLabel="Tous les Business"
         onChange={(next) => show({ shopId: next })}
       />
       {shopId ? <ShipRewardsDashboard shopId={shopId} /> : null}

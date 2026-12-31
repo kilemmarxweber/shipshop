@@ -20,7 +20,7 @@ export function DeliveryPlanSummary({ plan }: { plan: CartPlanView }) {
           <div className="flex items-center gap-2">
             <Bike className="size-4 shrink-0 text-primary" />
             <span className="min-w-0 flex-1 font-semibold">
-              {mission.selfDelivery ? "La boutique livre elle-même" : `Livreur ${index + 1}`}
+              {mission.selfDelivery ? "Le Business livre lui-même" : `Livreur ${index + 1}`}
             </span>
             {mission.feeCents != null && mission.currency ? (
               <span className="font-bold">{formatMoney(mission.feeCents, mission.currency)}</span>

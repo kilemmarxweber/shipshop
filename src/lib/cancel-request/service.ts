@@ -358,7 +358,7 @@ export async function decideCancelRequest(input: {
         status: order.status,
         stage: stopRun ? "DELIVERY_FAILED" : order.deliveryStage,
         fromStage: currentStage(order),
-        note: "Annulation acceptée par Kwetu Shop : le colis retourne à la boutique",
+        note: "Annulation acceptée par Kwetu Shop : le colis retourne au Business",
         actorUserId: input.actorUserId,
       },
     });

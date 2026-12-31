@@ -59,8 +59,8 @@ export function WalletRefundDue() {
       <p className="mt-1 text-xs leading-relaxed">
         Des acheteurs attendent leur remboursement. Dès que la somme est sur
         votre portefeuille, ils sont remboursés automatiquement. D&apos;ici là,
-        retraits et transferts sont bloqués ; passé le délai, vos boutiques sont
-        suspendues.
+        retraits et transferts sont bloqués ; passé le délai, vos Business sont
+        suspendus.
       </p>
       {due.orders.length ? (
         <ul className="mt-2 space-y-0.5 text-xs">

@@ -103,7 +103,7 @@ export async function POST(
       `Type : ${typeLabel}`,
       `Commande : #${order.id.slice(-6).toUpperCase()}`,
       `Produit : ${order.product.title}`,
-      `Boutique : ${order.shop.name}`,
+      `Business : ${order.shop.name}`,
       `Client : ${session.user.name ?? "Client"}`,
       "",
       "Description :",

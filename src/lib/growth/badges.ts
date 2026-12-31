@@ -79,7 +79,29 @@ export async function refreshAccountBadges(userId: string) {
     await grantWeeklyActiveReward(userId);
   }
 
-  return loadBadgeSnapshot(userId);
+  // Les chiffres sont déjà là : l'état des badges ne les recalcule pas.
+  return loadBadgeSnapshot(userId, [activity, subscribers, kyc, platform]);
+}
+
+type BadgeFacts = [
+  Awaited<ReturnType<typeof activeProgress>>,
+  Awaited<ReturnType<typeof countCreatorSubscribers>>,
+  { status: string } | null,
+  Awaited<ReturnType<typeof assertChipShopOwner>>,
+];
+
+function readBadgeFacts(userId: string): Promise<BadgeFacts> {
+  return Promise.all([
+    activeProgress(userId),
+    countCreatorSubscribers(userId),
+    withDbRetry(() =>
+      prisma.sellerKyc.findUnique({
+        where: { userId },
+        select: { status: true },
+      }),
+    ),
+    assertChipShopOwner(userId),
+  ]);
 }
 
 async function syncBadge(
@@ -151,7 +173,7 @@ async function grantWeeklyActiveReward(userId: string) {
   );
 }
 
-export async function loadBadgeSnapshot(userId: string): Promise<{
+export async function loadBadgeSnapshot(userId: string, facts?: BadgeFacts): Promise<{
   badges: BadgeSnapshot[];
   subscribers: number;
   activeDays: number;
@@ -159,22 +181,14 @@ export async function loadBadgeSnapshot(userId: string): Promise<{
   kycApproved: boolean;
   isPlatformOwner: boolean;
 }> {
-  const [rows, activity, subscribers, kyc, platform] = await Promise.all([
+  const [rows, [activity, subscribers, kyc, platform]] = await Promise.all([
     withDbRetry(() =>
       prisma.accountBadge.findMany({
         where: { userId },
         select: { kind: true, active: true, earnedAt: true },
       }),
     ),
-    activeProgress(userId),
-    countCreatorSubscribers(userId),
-    withDbRetry(() =>
-      prisma.sellerKyc.findUnique({
-        where: { userId },
-        select: { status: true },
-      }),
-    ),
-    assertChipShopOwner(userId),
+    facts ?? readBadgeFacts(userId),
   ]);
   const byKind = new Map(rows.map((row) => [row.kind, row]));
   const influencerActive =

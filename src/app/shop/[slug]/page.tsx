@@ -9,6 +9,7 @@ import { soundOf } from "@/lib/video-mix/client";
 import { FollowShopButton } from "@/components/follow-shop-button";
 import { useI18n, type MessagePath } from "@/components/i18n-provider";
 import { PageLoader } from "@/components/page-loader";
+import { ShopLoadingText } from "@/components/shop-loading";
 import { ProductGridSkeleton, Skeleton } from "@/components/motion/skeleton";
 import { ProductCommentsSheet } from "@/components/product-comments-sheet";
 import { ProductImageCarousel } from "@/components/product-image-carousel";
@@ -29,6 +30,7 @@ import {
 } from "@/components/video-sound-button";
 import { useFeedOrientation } from "@/hooks/use-feed-orientation";
 import { authClient } from "@/lib/auth-client";
+import { trustWords, type ShopKind, thisShop } from "@/lib/business/shop-words";
 import { CATEGORIES } from "@/lib/categories";
 import { uploadCompressedMedia } from "@/lib/compress-media";
 import {
@@ -75,6 +77,7 @@ import { usePartnerAccount } from "@/lib/use-work-account";
 import { copyText } from "@/lib/copy-text";
 
 type ShopProfile = {
+  businessType?: ShopKind | null;
   id: string;
   name: string;
   slug: string;
@@ -482,7 +485,10 @@ function ShopInner() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-3xl px-4 pt-2" role="status" aria-label="Chargement">
+      <div className="mx-auto max-w-3xl px-4 pt-2" role="status">
+        <p className="mb-2 text-center text-sm text-muted-foreground">
+          <ShopLoadingText />
+        </p>
         <Skeleton className="h-36 w-full rounded-3xl" />
         <div className="-mt-8 flex items-end gap-3 px-3">
           <Skeleton className="size-20 shrink-0 rounded-full ring-4 ring-background" />
@@ -518,6 +524,7 @@ function ShopInner() {
       {/* En-tête boutique */}
       <VerifiedShopHero
         trust={trust}
+        kind={shop.businessType}
         avatar={
           <>
           {shopLive && !isOwnShop ? (
@@ -580,13 +587,13 @@ function ShopInner() {
                 <BadgeCheck
                   className="ml-1 inline size-4.5 align-[-3px]"
                   style={{ color: VERIFIED_COLORS.green }}
-                  aria-label={t("shop.verifiedShort")}
+                  aria-label={locale === "fr" ? trustWords(shop.businessType).verifiedShort : t("shop.verifiedShort")}
                 />
               ) : (
                 <AlertCircle
                   className="ml-1 inline size-4.5 align-[-3px]"
                   style={{ color: UNVERIFIED_COLORS.orange }}
-                  aria-label={t("shop.unverifiedShort")}
+                  aria-label={locale === "fr" ? trustWords(shop.businessType).unverifiedShort : t("shop.unverifiedShort")}
                 />
               )}
             </h1>
@@ -708,6 +715,7 @@ function ShopInner() {
             logoUrl={shop.logoUrl}
             description={shop.description}
             location={shop.addressHint}
+            kind={shop.businessType}
           />
           <Button
             type="button"
@@ -811,7 +819,11 @@ function ShopInner() {
           <Store className="mb-3 size-10 text-muted-foreground" />
           <p className="font-heading font-bold">{t("shop.emptyTitle")}</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {q || category ? t("shop.emptyFilter") : t("shop.emptyNone")}
+            {q || category
+              ? t("shop.emptyFilter")
+              : locale === "fr"
+                ? `${thisShop(shop.businessType).replace(/^c/, "C")} n’a pas encore d’annonces actives`
+                : t("shop.emptyNone")}
           </p>
         </div>
       ) : (

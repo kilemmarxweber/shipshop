@@ -54,7 +54,7 @@ export default function BoostReportPage() {
       "Campagne",
       [
         ["Article", r.identification.productTitle],
-        ["Boutique", r.identification.shopName],
+        ["Business", r.identification.shopName],
         ["Zone ciblée", `${r.identification.zone}${r.identification.geoStrict ? " (stricte)" : ""}`],
         ["Période", `${date(r.identification.startsAt)} → ${date(r.identification.endedAt ?? r.identification.endsAt)}`],
         ["Budget consommé", `${formatMoney(r.identification.budgetConsumedCents, cur)} / ${formatMoney(r.identification.budgetCents, cur)}`],
@@ -81,7 +81,7 @@ export default function BoostReportPage() {
         ["Favoris", r.engagement.favorites == null ? "—" : n(r.engagement.favorites)],
         ["Partages", n(r.engagement.shares)],
         ["Commentaires", n(r.engagement.comments)],
-        ["Visites de la boutique", n(r.engagement.shopVisits)],
+        ["Visites du Business", n(r.engagement.shopVisits)],
       ],
     ],
     [

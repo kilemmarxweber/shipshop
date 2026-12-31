@@ -22,6 +22,7 @@ import {
 } from "@/lib/montage";
 import { useAppConfig } from "@/lib/use-app-config";
 import { cn, formatMoney } from "@/lib/utils";
+import { fetchMyShops } from "@/lib/my-shops";
 import {
     BadgeDollarSign,
     Blend,
@@ -921,9 +922,9 @@ export function PublishMontage({
     const fromProp = shopLogoUrl?.trim() || null;
     if (fromProp) return fromProp;
     if (!shopId) return null;
-    const { data } = await fetchJson<{
+    const { data } = await fetchMyShops<{
       shops?: Array<{ id: string; logoUrl?: string | null }>;
-    }>("/api/shops?mine=1");
+    }>();
     return (
       data?.shops?.find((shop) => shop.id === shopId)?.logoUrl?.trim() || null
     );

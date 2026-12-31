@@ -96,7 +96,7 @@ export function unauthorized() {
 
 export function forbidden(status: 403 | 404 = 403) {
   return NextResponse.json(
-    { error: status === 404 ? "Boutique introuvable" : "Accès refusé" },
+    { error: status === 404 ? "Business introuvable" : "Accès refusé" },
     { status },
   );
 }

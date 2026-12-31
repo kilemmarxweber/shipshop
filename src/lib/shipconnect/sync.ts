@@ -124,7 +124,7 @@ export async function runConnectionSync(input: {
               shopId: before.shopId,
               productId: mapping.productId,
               delta: remoteProduct.quantity - before.quantity,
-              note: "Synchronisation avec la boutique externe",
+              note: "Synchronisation avec le Business externe",
             });
           }
         });

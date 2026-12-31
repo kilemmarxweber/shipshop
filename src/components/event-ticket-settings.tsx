@@ -487,7 +487,7 @@ export function EventTicketSettings() {
             {(
               [
                 ["ARTIST", "Artiste", "Compte perso"],
-                ["ORGANIZATION", "Organisation", "Boutique ou org"],
+                ["ORGANIZATION", "Organisation", "Business ou org"],
               ] as const
             ).map(([key, label, hint]) => {
               const on = organizerKind === key;

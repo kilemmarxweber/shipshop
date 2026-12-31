@@ -76,7 +76,7 @@ export async function GET(req: Request) {
 
   const shops = await listManagedShops(session.user.id);
   if (shops.length === 0) {
-    return NextResponse.json({ error: "Aucune boutique" }, { status: 403 });
+    return NextResponse.json({ error: "Aucun Business" }, { status: 403 });
   }
 
   const shopIds = shopId
@@ -86,7 +86,7 @@ export async function GET(req: Request) {
     : shops.map((s) => s.id);
 
   if (shopId && shopIds.length === 0) {
-    return NextResponse.json({ error: "Boutique non autorisée" }, { status: 403 });
+    return NextResponse.json({ error: "Business non autorisé" }, { status: 403 });
   }
 
   const couriers = await withDbRetry(() =>
@@ -150,7 +150,7 @@ export async function POST(req: Request) {
     } else if (!platform.ok) {
       const shops = await listManagedShops(session.user.id);
       if (shops.length === 0) {
-        return NextResponse.json({ error: "Boutique requise" }, { status: 400 });
+        return NextResponse.json({ error: "Business requis" }, { status: 400 });
       }
       shopId = shops[0]!.id;
     }

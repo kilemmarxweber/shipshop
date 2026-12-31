@@ -71,7 +71,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ shops: rows });
   } catch (cause) {
     const message =
-      cause instanceof Error ? cause.message : "Découverte boutiques impossible";
+      cause instanceof Error ? cause.message : "Découverte Business impossible";
     await prisma.externalConnection.update({
       where: { id: connection.id },
       data: { status: "ERROR", lastError: message.slice(0, 400) },

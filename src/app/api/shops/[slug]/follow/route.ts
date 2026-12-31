@@ -21,7 +21,7 @@ export async function GET(
   const { slug } = await params;
   const shop = await shopBySlug(slug);
   if (!shop) {
-    return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
+    return NextResponse.json({ error: "Business introuvable" }, { status: 404 });
   }
 
   const session = await getSession();
@@ -59,11 +59,11 @@ export async function POST(
   const { slug } = await params;
   const shop = await shopBySlug(slug);
   if (!shop) {
-    return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
+    return NextResponse.json({ error: "Business introuvable" }, { status: 404 });
   }
   if (shop.ownerUserId === session.user.id) {
     return NextResponse.json(
-      { error: "Vous ne pouvez pas suivre votre boutique" },
+      { error: "Vous ne pouvez pas suivre votre Business" },
       { status: 400 },
     );
   }
@@ -102,7 +102,7 @@ export async function DELETE(
   const { slug } = await params;
   const shop = await shopBySlug(slug);
   if (!shop) {
-    return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
+    return NextResponse.json({ error: "Business introuvable" }, { status: 404 });
   }
 
   await withDbRetry(() =>

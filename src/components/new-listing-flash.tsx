@@ -33,7 +33,7 @@ type LatestItem = {
 
 type FlashItem = LatestItem & { flashId: string };
 
-const POLL_MS = 8_000;
+const POLL_MS = 60_000;
 const VISIBLE_MS = 4200;
 const MAX_STACK = 2;
 const FLASH_PATHS = new Set(["/", "/discover"]);
@@ -185,12 +185,16 @@ export function NewListingFlash() {
     }
 
     void pull();
-    const interval = window.setInterval(() => {
-      void pull();
-    }, POLL_MS);
+    // Onglet caché : rien ne part ; au retour, on rattrape aussitôt.
+    const tick = () => {
+      if (!document.hidden) void pull();
+    };
+    const interval = window.setInterval(tick, POLL_MS);
+    document.addEventListener("visibilitychange", tick);
     return () => {
       cancelled = true;
       window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", tick);
     };
   }, [active]);
 

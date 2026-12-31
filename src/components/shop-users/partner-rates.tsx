@@ -99,7 +99,7 @@ export function PartnerRates({ partnerId, homeCityId }: { partnerId: string; hom
   return (
     <FormSection
       title="Tarifs par ville"
-      hint="Prix d’une course : prise en charge + prix par km entre la boutique et le client. Dans une ville sans tarif, celui de la zone s’applique."
+      hint="Prix d’une course : prise en charge + prix par km entre le Business et le client. Dans une ville sans tarif, celui de la zone s’applique."
     >
       {shown.map((cityId) => {
         const row = draft[cityId] ?? EMPTY;

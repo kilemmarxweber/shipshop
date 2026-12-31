@@ -228,7 +228,7 @@ export function ShopLocationFields({ value, onChange, showErrors = false, withQu
 
       {closed ? (
         <p role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-3 text-sm">
-          {country.name} : Kwetu Shop n’y est pas encore disponible. Vous ne pouvez pas y ouvrir de boutique pour le
+          {country.name} : Kwetu Shop n’y est pas encore disponible. Vous ne pouvez pas y ouvrir de Business pour le
           moment.
         </p>
       ) : null}
@@ -250,7 +250,7 @@ export function ShopLocationFields({ value, onChange, showErrors = false, withQu
         </span>
         <span className="min-w-0">
           <span className="block text-sm font-semibold">
-            {locating ? "Recherche de la position…" : exact ? "Position exacte enregistrée" : "Je suis dans la boutique"}
+            {locating ? "Recherche de la position…" : exact ? "Position exacte enregistrée" : "Je suis dans le Business"}
           </span>
           <span className="block text-xs text-muted-foreground">
             {exact

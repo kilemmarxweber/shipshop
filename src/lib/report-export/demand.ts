@@ -37,7 +37,7 @@ export async function buildDemandExport(input: { range: ExportRange; tz: number 
         title: "Produits",
         columns: [
           { label: "Article", width: 32 },
-          { label: "Boutique" },
+          { label: "Business" },
           { label: "Catégorie", width: 16 },
           { label: "J’aime", kind: "int", width: 9 },
           { label: "Commandés", kind: "int", width: 12 },
@@ -76,7 +76,7 @@ export async function buildDemandExport(input: { range: ExportRange; tz: number 
         title: "Boosts",
         columns: [
           { label: "Article", width: 30 },
-          { label: "Boutique" },
+          { label: "Business" },
           { label: "Résultat", width: 18 },
           { label: "Objectif (vues)", kind: "int" },
           { label: "Vues", kind: "int" },

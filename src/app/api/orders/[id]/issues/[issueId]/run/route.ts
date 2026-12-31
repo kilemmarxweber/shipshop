@@ -71,7 +71,7 @@ export async function POST(req: Request, { params }: Params) {
     const { issue, userId, viewer } = await open(params);
     const body = schema.parse(await req.json());
     if ((body.action === "offer") !== (viewer === "SHOP")) {
-      throw new DeliveryError(viewer === "SHOP" ? "Réservé au client" : "Réservé à la boutique", 403);
+      throw new DeliveryError(viewer === "SHOP" ? "Réservé au client" : "Réservé au Business", 403);
     }
     if (body.action === "offer") await offerRun(issue, userId);
     else if (body.action === "cancel") await cancelRun(issue, userId);

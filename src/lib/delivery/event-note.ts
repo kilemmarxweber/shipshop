@@ -20,8 +20,8 @@ export const STATUS_NOTE_FR: Record<string, string> = {
 
 /** Étapes d'un signalement après remise (`OrderIssue.status`). */
 export const ISSUE_STATUS_LABELS: Record<string, string> = {
-  OPEN: "En attente de la boutique",
-  SELLER_REPLIED: "La boutique a répondu",
+  OPEN: "En attente du Business",
+  SELLER_REPLIED: "Le Business a répondu",
   CHANGE_CONFIRMED: "Changement accepté",
   RESOLVED: "Clôturé",
   REJECTED: "Refusé",
@@ -45,13 +45,14 @@ export function cleanEventNote(note: string) {
     .replace(/^Statut → ([A-Z_]+)/, (_, status: string) => STATUS_NOTE_FR[status] ?? "Commande mise à jour")
     .replace(
       /^Signalement → ([A-Z_]+)/,
-      (_, status: string) => `Signalement : ${(ISSUE_STATUS_LABELS[status] ?? "mis à jour").toLowerCase()}`,
+      (_, status: string) => // Première lettre seule : « Business » garde sa majuscule.
+      `Signalement : ${(ISSUE_STATUS_LABELS[status] ?? "mis à jour").replace(/^./, (c) => c.toLowerCase())}`,
     );
   if (!plain.includes("Livreur auto: ")) return plain;
   return plain
     .replace("Livreur auto: ", "Livreur assigné : ")
     .replace(/ · base .*?(?= · [\d.,]+ km\b)/, "")
-    .replace(/ · [\d.,]+ km(?: de la boutique)?(?= · |$)/, "")
+    .replace(/ · [\d.,]+ km(?: de la boutique| du Business)?(?= · |$)/, "")
     .replace(/ · ETA ~?(?:\d+ h )?\d+ min/, "")
     .replace(/ · \((?:FREE|SAME_AREA|NEAREST_BUSY)\)/, "");
 }

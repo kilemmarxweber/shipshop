@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { fetchJson } from "@/lib/fetch-json";
 import { isValidContactPhone } from "@/lib/phone";
+import { trustWords, type ShopKind } from "@/lib/business/shop-words";
 import { cn, formatMoney } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
@@ -70,6 +71,7 @@ type ShipDealPayload = {
     slug: string;
     logoUrl: string | null;
     verified: boolean;
+    businessType?: ShopKind | null;
   };
   display: {
     publicLineCents: number;
@@ -291,7 +293,7 @@ export default function ShipDealPayPage() {
               {deal.shop.name}
               {deal.shop.verified ? (
                 <span className="rounded-full bg-[#00C853]/15 px-2 py-0.5 text-[10px] font-semibold text-[#00855A]">
-                  Vérifié
+                  {trustWords(deal.shop.businessType).verifiedShort}
                 </span>
               ) : null}
             </p>
@@ -357,8 +359,8 @@ export default function ShipDealPayPage() {
                 Vous payez le produit maintenant. Le vendeur l’approvisionne
                 {eta ? ` (disponibilité estimée : ${eta})` : ""}, puis vous
                 choisissez le retrait ou la livraison quand il est prêt. Votre
-                paiement est versé à cette boutique vérifiée pour préparer la
-                commande. Si elle annule ou si le produit est indisponible, vous
+                paiement est versé à {trustWords(deal.shop.businessType).thisVerified} pour préparer la
+                commande. Si {trustWords(deal.shop.businessType).pronoun} annule ou si le produit est indisponible, vous
                 êtes remboursé en entier.
               </p>
             </div>

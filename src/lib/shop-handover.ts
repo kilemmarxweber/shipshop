@@ -55,7 +55,7 @@ export async function createShopHandover(
   }
   throw lastError instanceof Error
     ? lastError
-    : new Error("Impossible de créer le reçu boutique");
+    : new Error("Impossible de créer le reçu Business");
 }
 
 export async function maybeCompleteShopHandover(

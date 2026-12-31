@@ -660,7 +660,7 @@ export async function proposeQuote(
   let quoteId = "";
   let dueCents = total;
   const result = await act({ ...who, action: "quote" }, async ({ tx, shipment, userId, audit, log }) => {
-    if (!shipment.shop.ownerUserId) throw new ShipmentError(409, "Boutique sans propriétaire : envoi impossible");
+    if (!shipment.shop.ownerUserId) throw new ShipmentError(409, "Business sans propriétaire : envoi impossible");
     assertAllArrived(shipment);
     const paid = paidCents(shipment.quotes);
     const paidCurrency = shipment.quotes.find((q) => q.status === "ACCEPTED")?.currency;
@@ -760,7 +760,7 @@ export async function acceptQuote(who: Who, input: { quoteId: string; dueCents: 
     async ({ tx, shipment, userId, audit, log }) => {
       const quote = pendingQuote(shipment, input);
       const sellerUserId = shipment.shop.ownerUserId;
-      if (!sellerUserId) throw new ShipmentError(409, "Boutique sans propriétaire : paiement impossible");
+      if (!sellerUserId) throw new ShipmentError(409, "Business sans propriétaire : paiement impossible");
       await debitBuyerWallet(tx, {
         buyerId: userId,
         currency: parseCurrency(quote.currency),

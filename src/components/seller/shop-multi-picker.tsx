@@ -59,7 +59,7 @@ export function ShopMultiPicker({
       ? `${allLabel} (${shops.length})`
       : chosen.length === 1
         ? nameOf(chosen[0]!)
-        : `${chosen.length} boutiques : ${chosen.map((shop) => shop.name).join(", ")}`;
+        : `${chosen.length} Business : ${chosen.map((shop) => shop.name).join(", ")}`;
   const needle = q.trim().toLowerCase();
   const filtered = needle
     ? shops.filter((shop) =>
@@ -107,7 +107,7 @@ export function ShopMultiPicker({
       <button
         type="button"
         aria-expanded={open}
-        aria-label={`Boutiques affichées : ${label}`}
+        aria-label={`Business affichés : ${label}`}
         onClick={() => {
           setDraft(value);
           setQ("");
@@ -129,7 +129,7 @@ export function ShopMultiPicker({
               <input
                 value={q}
                 onChange={(event) => setQ(event.target.value)}
-                placeholder="Rechercher une boutique"
+                placeholder="Rechercher un Business"
                 className="min-w-0 flex-1 bg-transparent outline-none sm:text-sm"
               />
             </label>
@@ -146,16 +146,16 @@ export function ShopMultiPicker({
               ),
             )}
             {filtered.length === 0 ? (
-              <p className="p-3.5 text-[13px] text-muted-foreground">Aucune boutique à ce nom</p>
+              <p className="p-3.5 text-[13px] text-muted-foreground">Aucun Business à ce nom</p>
             ) : null}
           </div>
           <div className="p-2.5">
             <ShipButton
               label={
                 draft.length === 0
-                  ? "Afficher toutes les boutiques"
+                  ? "Afficher tous les Business"
                   : draft.length === 1
-                    ? "Afficher cette boutique"
+                    ? "Afficher ce Business"
                     : `Afficher ces ${draft.length} boutiques`
               }
               onClick={apply}

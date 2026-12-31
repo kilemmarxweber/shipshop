@@ -92,7 +92,7 @@ function fillFromTeaser(
     (overrides.body ?? "").trim() ||
     (note
       ? `Aperçu « ${teaser.title} » — ${note}`.slice(0, 400)
-      : `Aperçu « ${teaser.title} » — bientôt en boutique. Like et commente.`);
+      : `Aperçu « ${teaser.title} » — bientôt au Business. Like et commente.`);
   return { title, body };
 }
 

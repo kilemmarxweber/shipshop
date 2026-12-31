@@ -1,5 +1,6 @@
 import type { AssistLink, AssistProduct } from "@/lib/ai/catalog-chat";
 import { normalizeText } from "@/lib/ai/shipshop-knowledge";
+import { trustWords } from "@/lib/business/shop-words";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { OPEN_SHOP } from "@/lib/shop-open";
 
@@ -12,7 +13,7 @@ const SHOP_ASK = {
   delivery: /livr/,
   contact: /contacter|ecrire|message|numero|telephone|appeler/,
 };
-const SHOP_WORD = /boutique|vendeur|vendeuse|magasin|shop|cette boutique|ce vendeur/;
+const SHOP_WORD = /boutique|business|vendeur|vendeuse|magasin|shop|cette boutique|ce vendeur/;
 
 /** Sous-questions sur le produit affiché. */
 const PRODUCT_ASK =
@@ -31,6 +32,7 @@ const shopSelect = {
   hoursStart: true,
   hoursEnd: true,
   workDays: true,
+  businessType: { select: { id: true, label: true } },
   owner: { select: { sellerKyc: { select: { status: true } } } },
   _count: {
     select: {
@@ -59,7 +61,7 @@ async function findShopByName(message: string) {
   const words = text
     .replace(/[^a-z0-9 ]/g, " ")
     .split(" ")
-    .filter((w) => w.length >= 4 && !/boutique|vendeur|magasin|shop|est-ce|cette/.test(w));
+    .filter((w) => w.length >= 4 && !/boutique|business|vendeur|magasin|shop|est-ce|cette/.test(w));
   if (!words.length) return null;
   const rows = await withDbRetry(() =>
     prisma.shop.findMany({
@@ -124,7 +126,7 @@ function shopLinks(shop: ShopRow): AssistLink[] {
       id: `shop:${shop.id}`,
       kind: "shop",
       title: shop.name,
-      subtitle: "Voir la boutique",
+      subtitle: "Voir le Business",
       href: `/shop/${shop.slug}`,
       imageUrl: shop.logoUrl,
     },
@@ -181,21 +183,21 @@ export async function answerShopQuestion(
     } else if (ask === "trust") {
       lines.push(
         verified
-          ? "✅ Boutique vérifiée : l’identité du vendeur a été contrôlée par Kwetu Shop."
-          : "⚠️ Boutique pas encore vérifiée. Tu restes protégé si tu paies dans l’app : le vendeur n’est payé qu’après ta confirmation de réception.",
+          ? `✅ ${trustWords(shop.businessType).verifiedShort} : l’identité du vendeur a été contrôlée par Kwetu Shop.`
+          : `⚠️ ${trustWords(shop.businessType).unverifiedShort}. Tu restes protégé si tu paies dans l’app : le vendeur n’est payé qu’après ta confirmation de réception.`,
       );
     } else if (ask === "products") {
       lines.push(
         `🛍️ ${shop._count.products} article${shop._count.products > 1 ? "s" : ""} en vente · ${shop._count.followers} abonné${shop._count.followers > 1 ? "s" : ""}.`,
       );
     } else if (ask === "where") {
-      lines.push("📍 L’emplacement de la boutique est sur sa page (carte et itinéraire).");
+      lines.push("📍 L’emplacement du Business est sur sa page (carte et itinéraire).");
     } else if (ask === "delivery") {
       lines.push(
-        "🚚 Les frais et options (livraison ou retrait en boutique) s’affichent au moment de payer, selon ton adresse.",
+        "🚚 Les frais et options (livraison ou retrait au Business) s’affichent au moment de payer, selon ton adresse.",
       );
     } else if (ask === "contact") {
-      lines.push("💬 Touche Message sur la page de la boutique : la conversation reste dans Kwetu Shop.");
+      lines.push("💬 Touche Message sur la page du Business : la conversation reste dans Kwetu Shop.");
     }
   }
   if (!asks.length && shop.description) lines.unshift(shop.description);
@@ -282,7 +284,7 @@ export async function answerProductQuestion(
     );
   }
   if (/livr/.test(text)) {
-    lines.push("🚚 Les frais de livraison s’affichent au paiement selon ton adresse ; le retrait en boutique est aussi possible.");
+    lines.push("🚚 Les frais de livraison s’affichent au paiement selon ton adresse ; le retrait au Business est aussi possible.");
   }
   return {
     reply: `${p.title}\n${lines.join("\n")}`,
@@ -292,7 +294,7 @@ export async function answerProductQuestion(
     products: [
       { id: p.id, title: p.title, priceCents: p.priceCents, currency: p.currency, quantity: p.quantity, category: p.category, images: p.images },
     ],
-    followUps: ["Cette boutique est-elle vérifiée ?", "Puis-je négocier le prix ?", "Comment acheter un produit ?"],
+    followUps: ["Ce Business est-il vérifié ?", "Puis-je négocier le prix ?", "Comment acheter un produit ?"],
     focus: { productId: p.id, shopSlug: p.shop.slug },
   };
 }

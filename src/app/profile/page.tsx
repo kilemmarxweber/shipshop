@@ -56,6 +56,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { rememberMyShops } from "@/lib/business/shop-kind-memory";
+import { fetchMyShops } from "@/lib/my-shops";
 
 type ShopRow = ShopPickerShop & {
   slug: string;
@@ -158,10 +160,9 @@ function CatalogProfile() {
   useEffect(() => {
     if (!userId) return;
     let alive = true;
-    void fetchJson<{ shops?: ShopRow[]; isPlatformOwner?: boolean }>(
-      "/api/shops?mine=1",
-    ).then(({ data }) => {
+    void fetchMyShops<{ shops?: ShopRow[]; isPlatformOwner?: boolean }>().then(({ data }) => {
       if (!alive) return;
+      rememberMyShops(userId, data);
       const list = data?.shops ?? [];
       const owner = Boolean(data?.isPlatformOwner);
       const stored = readPref(SHOP_KEY) ?? "";
@@ -318,7 +319,7 @@ function CatalogProfile() {
     }
     const parts: string[] = [];
     if (hard) parts.push(`${hard} supprimé${hard > 1 ? "s" : ""}`);
-    if (soft) parts.push(`${soft} retiré${soft > 1 ? "s" : ""} de la boutique`);
+    if (soft) parts.push(`${soft} retiré${soft > 1 ? "s" : ""} du Business`);
     if (failed) {
       toast.error(
         `${failed} article${failed > 1 ? "s" : ""} non modifié${failed > 1 ? "s" : ""}, réessaie`,
@@ -348,7 +349,7 @@ function CatalogProfile() {
       <dl className="flex gap-[18px]">
         {(
           [
-            [compactCount(shopCount), `Boutique${shopCount > 1 ? "s" : ""}`],
+            [compactCount(shopCount), `Business`],
             [firstLoad ? "…" : compactCount(followers), "Followers"],
             [firstLoad ? "…" : compactCount(likes), "J’aime"],
           ] as const
@@ -426,7 +427,7 @@ function CatalogProfile() {
               <div className="min-w-0">
                 {shops.length === 1 ? (
                   <p className="flex h-[46px] items-center gap-2 rounded-xl border border-[rgba(127,127,140,0.22)] bg-[rgba(127,127,140,0.12)] px-3 text-sm font-bold">
-                    <span className="sr-only">Boutique : </span>
+                    <span className="sr-only">Business : </span>
                     <span className="truncate">{shops[0]!.name}</span>
                   </p>
                 ) : (
@@ -434,8 +435,8 @@ function CatalogProfile() {
                     shops={shops}
                     value={shopId}
                     onChange={onShopChange}
-                    placeholder="Boutique connectée"
-                    allLabel={isOwner ? "Toutes les boutiques" : undefined}
+                    placeholder="Business connecté"
+                    allLabel={isOwner ? "Tous les Business" : undefined}
                     className="[&>button]:h-[46px] [&>button]:rounded-xl [&>button]:border-[rgba(127,127,140,0.22)] [&>button]:bg-[rgba(127,127,140,0.12)] [&>button]:font-bold"
                   />
                 )}
@@ -445,7 +446,7 @@ function CatalogProfile() {
                 className="inline-flex min-h-8 items-center gap-1.5 self-start text-sm font-extrabold text-primary no-underline hover:underline"
               >
                 <PlusCircle aria-hidden className="size-[18px]" />
-                Ajouter une autre boutique
+                Ajouter un autre Business
               </Link>
             </div>
           ) : null}
@@ -454,7 +455,7 @@ function CatalogProfile() {
         {seller ? (
           <div
             role="tablist"
-            aria-label="Boutique"
+            aria-label="Business"
             className="flex gap-[3px] rounded-[14px] border border-[rgba(127,127,140,0.22)] bg-card p-[3px]"
           >
             {(
@@ -666,8 +667,7 @@ function CatalogProfile() {
           <DialogHeader>
             <DialogTitle>Supprimer la sélection ?</DialogTitle>
             <DialogDescription>
-              Sans paiement : suppression définitive. Avec paiement : retrait de
-              la boutique uniquement (traces conservées).
+              Sans paiement : suppression définitive. Avec paiement : retrait du Business uniquement (traces conservées).
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

@@ -7,7 +7,7 @@ export async function assertUniqueShopName(
 ) {
   const trimmed = name.trim();
   if (trimmed.length < 2) {
-    throw new Error("Nom de boutique trop court");
+    throw new Error("Nom de Business trop court");
   }
 
   const clash = await withDbRetry(() =>
@@ -22,7 +22,7 @@ export async function assertUniqueShopName(
 
   if (clash) {
     throw new Error(
-      `Une boutique nommée « ${clash.name} » existe déjà — choisissez un autre nom`,
+      `Une activité nommée « ${clash.name} » existe déjà — choisissez un autre nom`,
     );
   }
 

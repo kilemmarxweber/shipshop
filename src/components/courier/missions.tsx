@@ -234,7 +234,7 @@ export function CollectCard({
         ) : null}
         {collect.qrPayload ? (
           <Button variant="outline" className="min-h-11 flex-1" onClick={() => setOpen((on) => !on)}>
-            {open ? "Masquer mon QR" : "Mon QR (boutique)"}
+            {open ? "Masquer mon QR" : "Mon QR (Business)"}
           </Button>
         ) : null}
       </div>
@@ -255,7 +255,7 @@ export function RunCard({ run, paidToCompany, onDone }: { run: CourierRun; paidT
   const [busy, setBusy] = useState(false);
   const next = run.picked ? run.to : run.from;
   async function submit() {
-    if (!code.trim()) return void toast.error(`Demandez le code ${next.client ? "au client" : "à la boutique"}`);
+    if (!code.trim()) return void toast.error(`Demandez le code ${next.client ? "au client" : "au Business"}`);
     setBusy(true);
     const { res, data } = await fetchJson<{ error?: string; step?: string }>(`/api/courier/missions/${run.id}`, {
       method: "POST",
@@ -298,8 +298,8 @@ export function RunCard({ run, paidToCompany, onDone }: { run: CourierRun; paidT
           <Input
             value={code}
             onChange={(event) => setCode(event.target.value.toUpperCase())}
-            placeholder={`Code ${next.client ? "du client" : "de la boutique"}`}
-            aria-label={`Code ${next.client ? "du client" : "de la boutique"}`}
+            placeholder={`Code ${next.client ? "du client" : "du Business"}`}
+            aria-label={`Code ${next.client ? "du client" : "du Business"}`}
             autoCapitalize="characters"
             autoComplete="off"
             maxLength={9}

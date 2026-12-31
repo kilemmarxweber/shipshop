@@ -47,7 +47,7 @@ export function ShopFxRateField({
             onChange={(e) => onConfirmed?.(e.target.checked)}
           />
           <span>
-            Je valide ce taux de change local pour ma boutique. Je pourrai le
+            Je valide ce taux de change local pour mon Business. Je pourrai le
             modifier ensuite dans la config vendeur.
           </span>
         </label>

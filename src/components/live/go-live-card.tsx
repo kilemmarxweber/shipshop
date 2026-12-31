@@ -175,7 +175,7 @@ export function GoLiveCard({ className, variant = "profile" }: Props) {
               href="/shops"
               className="inline-flex h-9 shrink-0 items-center rounded-full bg-white px-3 text-[12px] font-bold text-[#1a0a10]"
             >
-              Boutique
+              Business
             </Link>
           )}
         </div>
@@ -258,7 +258,7 @@ export function GoLiveCard({ className, variant = "profile" }: Props) {
           </div>
         ) : (
           <p className="text-[12px] text-white/55">
-            Le live est ouvert à tous les vendeurs : crée ta boutique pour
+            Le live est ouvert à tous les vendeurs : crée ton Business pour
             présenter tes produits en direct.
           </p>
         )}

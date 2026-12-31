@@ -44,7 +44,7 @@ const CONFIRM: Record<Action, { title: string; description: string; label: strin
   },
   hide_product: {
     title: "Masquer ce produit ?",
-    description: "Le produit passe en « Archivé » : il disparaît du fil et de la boutique.",
+    description: "Le produit passe en « Archivé » : il disparaît du fil et du Business.",
     label: "Masquer",
   },
   remove_content: {
@@ -55,7 +55,7 @@ const CONFIRM: Record<Action, { title: string; description: string; label: strin
   suspend_user: {
     title: "Suspendre le compte ?",
     description:
-      "Sessions fermées, boutiques fermées et produits masqués. Réactivation possible plus bas, dans « Comptes désactivés ».",
+      "Sessions fermées, Business fermés et produits masqués. Réactivation possible plus bas, dans « Comptes désactivés ».",
     label: "Suspendre",
   },
 };

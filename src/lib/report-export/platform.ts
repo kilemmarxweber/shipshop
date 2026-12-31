@@ -99,7 +99,7 @@ export async function buildPlatformReport(input: {
         columns: [
           { label: "Date", kind: "date" },
           { label: "Source", width: 26 },
-          { label: "Boutique" },
+          { label: "Business" },
           { label: "Livreur" },
           { label: "Commande", width: 12 },
           { label: "Montant d’origine", kind: "money" },

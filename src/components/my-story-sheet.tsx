@@ -118,7 +118,7 @@ export function MyStorySheet({
                 ) : stories.data ? (
                   <p className="flex items-center gap-2 rounded-2xl bg-surface-2 px-3.5 py-3 text-sm text-muted-foreground">
                     <Lock className="size-4 shrink-0" />
-                    Seul le vendeur de cette boutique peut publier des stories.
+                    Seul le vendeur de ce Business peut publier des stories.
                   </p>
                 ) : stories.error ? (
                   <p className="rounded-2xl bg-surface-2 px-3.5 py-3 text-sm text-muted-foreground">

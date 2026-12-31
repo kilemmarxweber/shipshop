@@ -43,7 +43,7 @@ export async function resolveOfferShop(opts: {
 }) {
   if (opts.condition === "NEW_SHOP") {
     if (!opts.shopId) {
-      throw new Error("Choisissez la boutique magasin");
+      throw new Error("Choisissez le Business");
     }
     const shop = await withDbRetry(() =>
       prisma.shop.findFirst({
@@ -56,7 +56,7 @@ export async function resolveOfferShop(opts: {
       }),
     );
     if (!shop) {
-      throw new Error("Boutique introuvable ou inactive");
+      throw new Error("Business introuvable ou inactif");
     }
     return shop;
   }

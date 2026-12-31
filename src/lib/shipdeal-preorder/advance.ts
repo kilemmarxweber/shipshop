@@ -232,7 +232,7 @@ export async function reclaimSellerAdvance(
       throw preorderError(
         bySeller
           ? `Votre portefeuille ne couvre pas le remboursement de l'acheteur : il manque ${missing}. Rechargez-le, puis réessayez.`
-          : `Remboursement impossible pour le moment : la boutique doit d'abord rendre l'avance reçue (il manque ${missing}). Le support Kwetu Shop peut vous aider.`,
+          : `Remboursement impossible pour le moment : le Business doit d'abord rendre l'avance reçue (il manque ${missing}). Le support Kwetu Shop peut vous aider.`,
         "SELLER_FUNDS_INSUFFICIENT",
         409,
       );

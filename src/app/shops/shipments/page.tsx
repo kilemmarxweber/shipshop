@@ -16,6 +16,7 @@ import { OWN_PURCHASE, SHIPMENT_STATUS_LABEL, type ShipmentStatus, type Shipment
 import { MODE_LABEL } from "@/lib/transport/rules";
 import { useRequireSession } from "@/lib/use-require-session";
 import { cn, formatMoney } from "@/lib/utils";
+import { fetchMyShops } from "@/lib/my-shops";
 
 type Scope = "open" | "done";
 
@@ -61,7 +62,7 @@ function Shipments() {
 
   useEffect(() => {
     if (!userId) return;
-    void fetchJson<{ shops?: ShopPickerShop[]; isPlatformOwner?: boolean }>("/api/shops?mine=1").then(
+    void fetchMyShops<{ shops?: ShopPickerShop[]; isPlatformOwner?: boolean }>().then(
       ({ res, data: next }) => {
         if (!res.ok) return;
         setShops(next?.shops ?? []);
@@ -145,7 +146,7 @@ function Shipments() {
           shops={shops}
           value={picked}
           onChange={setPicked}
-          allLabel={platform ? "Toutes les boutiques" : "Toutes mes boutiques"}
+          allLabel={platform ? "Tous les Business" : "Tous mes Business"}
           showOwner={platform}
         />
       ) : null}

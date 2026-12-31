@@ -59,7 +59,7 @@ export async function POST(req: Request) {
   const shops = await listSellerLiveShops(session.user.id);
   if (!shops.length) {
     return NextResponse.json(
-      { error: "Le live est réservé aux vendeurs : crée ta boutique d'abord" },
+      { error: "Le live est réservé aux vendeurs : crée ton Business d'abord" },
       { status: 403 },
     );
   }
@@ -82,7 +82,7 @@ export async function POST(req: Request) {
       const picked = shops.find((row) => row.id === raw.shopId);
       if (!picked) {
         return NextResponse.json(
-          { error: "Cette boutique n'est pas la tienne" },
+          { error: "Ce Business n'est pas la tienne" },
           { status: 403 },
         );
       }
@@ -99,7 +99,7 @@ export async function POST(req: Request) {
       const owned = shops.find((row) => row.id === product?.shopId);
       if (!owned || (raw.shopId && owned.id !== raw.shopId)) {
         return NextResponse.json(
-          { error: "Seuls les produits de ta boutique passent en live" },
+          { error: "Seuls les produits de ton Business passent en live" },
           { status: 403 },
         );
       }
@@ -127,7 +127,7 @@ export async function POST(req: Request) {
     // Abonnés de la boutique (et du vendeur) : cloche + push, sans bloquer.
     void notifySubscribersLiveStarted({
       hostUserId: session.user.id,
-      hostName: shop.name || session.user.name || "Boutique",
+      hostName: shop.name || session.user.name || "Business",
       shopId: shop.id,
       liveId: live.id,
       liveTitle: live.title,

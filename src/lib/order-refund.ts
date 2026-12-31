@@ -312,7 +312,7 @@ export async function decideOrderRefund(
   await lockOrder(tx, issue.orderId);
   if ((await issueFiles([issue], tx)).get(issue.id)?.returnState === "AUTHORIZED") {
     throw new OrderRefundError(
-      "Retour autorisé : confirmez d'abord que la boutique a reçu l'article.",
+      "Retour autorisé : confirmez d'abord que le Business a reçu l'article.",
       "RETURN_PENDING",
       409,
     );
@@ -333,7 +333,7 @@ export async function decideOrderRefund(
   }
   if (!plan.sellerUserId) {
     throw new OrderRefundError(
-      "Boutique sans propriétaire : remboursement impossible.",
+      "Business sans propriétaire : remboursement impossible.",
       "SELLER_NOT_FOUND",
       409,
     );
@@ -419,7 +419,7 @@ export async function decideOrderRefund(
     const lines = [
       settled.status === "refunded"
         ? `Équipe Kwetu Shop : commande remboursée (${amount}).`
-        : `Équipe Kwetu Shop : remboursement de ${amount} accordé. Il sera versé dès que la boutique aura rendu l'argent de la vente.`,
+        : `Équipe Kwetu Shop : remboursement de ${amount} accordé. Il sera versé dès que le Business aura rendu l'argent de la vente.`,
       shippingLine(plan),
       note ? `Motif : ${note}` : null,
     ].filter(Boolean);

@@ -327,7 +327,7 @@ async function requests(filter: TxFilter): Promise<TxRow[]> {
     ),
   ]);
   const names = await namesOf(cancels.map((r) => r.requesterId));
-  const asker = { BUYER: "Client", SHOP: "Boutique", PLATFORM: "Kwetu Shop" } as Record<string, string>;
+  const asker = { BUYER: "Client", SHOP: "Business", PLATFORM: "Kwetu Shop" } as Record<string, string>;
   return [
     ...cancels.map((r) => ({
       id: r.id,

@@ -21,7 +21,7 @@ export function ShopPicker({
   value,
   onChange,
   allLabel,
-  placeholder = "Boutique",
+  placeholder = "Business",
   className,
   hideWhenSingle = true,
 }: {
@@ -100,7 +100,7 @@ export function ShopPicker({
               <Input
                 value={q}
                 onChange={(event) => setQ(event.target.value)}
-                placeholder="Rechercher une boutique"
+                placeholder="Rechercher un Business"
                 className="h-8 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
                 autoFocus
               />
@@ -158,7 +158,7 @@ export function ShopPicker({
             ))}
             {filtered.length === 0 ? (
               <li className="px-3 py-2 text-xs text-muted-foreground">
-                Aucune boutique
+                Aucun Business
               </li>
             ) : null}
           </ul>

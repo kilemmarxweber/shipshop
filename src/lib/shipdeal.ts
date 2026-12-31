@@ -230,6 +230,7 @@ export function dealInclude() {
         slug: true,
         logoUrl: true,
         ownerUserId: true,
+        businessType: { select: { id: true, label: true } },
       },
     },
     buyer: { select: { id: true, name: true, image: true } },
@@ -457,7 +458,7 @@ export function chatCardBody(deal: {
       lines.push(`Disponibilité estimée : ${formatEta(deal.estimatedReadyAt)} (estimation)`);
     }
     lines.push(
-      "Payez maintenant le produit ; retrait en boutique ou livraison (frais à part) quand votre colis sera prêt.",
+      "Payez maintenant le produit ; retrait au Business ou livraison (frais à part) quand votre colis sera prêt.",
     );
   }
   if (deal.note?.trim()) lines.push(deal.note.trim());
@@ -548,7 +549,7 @@ export async function createSellerOffer(
   });
   if (!product || product.shopId !== conversation.shopId) {
     throw shipDealError(
-      "Produit introuvable dans cette boutique",
+      "Produit introuvable dans ce Business",
       "BAD_PRODUCT",
     );
   }

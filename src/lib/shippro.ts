@@ -105,11 +105,11 @@ async function chargeShipPro(
     },
   });
   if (!shop) {
-    throw new ShipProError("Boutique introuvable", "SHOP_NOT_FOUND", 404);
+    throw new ShipProError("Business introuvable", "SHOP_NOT_FOUND", 404);
   }
   const ownerId = shop.ownerUserId;
   if (!ownerId) {
-    throw new ShipProError("Boutique sans vendeur", "NO_SELLER", 400);
+    throw new ShipProError("Business sans vendeur", "NO_SELLER", 400);
   }
   const { currency, priceCents } = shipProPrice(shop);
 
@@ -134,7 +134,7 @@ async function chargeShipPro(
     throw new ShipProError(
       isOwner
         ? `Solde insuffisant pour ShopPro : il faut ${formatMoney(priceCents, currency)}${usd}, ton portefeuille en contient ${formatMoney(available, currency)}. Recharge-le puis réessaie.`
-        : `Solde insuffisant pour ShopPro : il faut ${formatMoney(priceCents, currency)}${usd} dans le portefeuille du propriétaire de la boutique.`,
+        : `Solde insuffisant pour ShopPro : il faut ${formatMoney(priceCents, currency)}${usd} dans le portefeuille du propriétaire du Business.`,
       "INSUFFICIENT_BALANCE",
       400,
       isOwner

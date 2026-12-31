@@ -31,7 +31,7 @@ export async function GET(req: Request) {
   let shopId = searchParams.get("shopId");
   const shops = await listManagedShops(session.user.id);
   if (shops.length === 0) {
-    return NextResponse.json({ error: "Aucune boutique" }, { status: 403 });
+    return NextResponse.json({ error: "Aucun Business" }, { status: 403 });
   }
   if (!shopId) shopId = shops[0]!.id;
 

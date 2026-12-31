@@ -46,7 +46,7 @@ export function CourierBadges({ courier }: { courier: Courier }) {
         {...KIND[courier.kind]}
         label={
           courier.kind === "shop" && courier.assignedHere
-            ? "Affecté à votre boutique"
+            ? "Affecté à votre Business"
             : KIND_LABEL[courier.kind]
         }
       />
@@ -125,7 +125,7 @@ export function FleetBadges({ courier }: { courier: Courier }) {
       ) : (
         <Badge tone="orange" label="En pause" />
       )}
-      {courier.kind === "shop" ? <Badge tone="blue" icon={Store} label="Affecté à une boutique" /> : null}
+      {courier.kind === "shop" ? <Badge tone="blue" icon={Store} label="Affecté à un Business" /> : null}
       {courier.hasAccount ? null : <Badge tone="grey" label="Pas encore inscrit" />}
     </>
   );

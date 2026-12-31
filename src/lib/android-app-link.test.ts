@@ -3,6 +3,7 @@ import { strict as assert } from "node:assert";
 import {
   ANDROID_PACKAGE,
   PLAY_STORE_URL,
+  androidFingerprints,
   androidIntentUrl,
   androidShareDecision,
   installPageHtml,
@@ -63,35 +64,37 @@ assert.equal(
   "skip",
 );
 
-const intent = androidIntentUrl("/product/abc");
+const intent = androidIntentUrl("/product/abc", "https://exemple.test/product/abc?web=1");
 assert.ok(intent.startsWith("intent://product/abc#Intent;scheme=shipshop;"));
 assert.ok(intent.includes(`package=${ANDROID_PACKAGE}`));
-assert.ok(intent.includes(encodeURIComponent(PLAY_STORE_URL)));
+assert.ok(intent.endsWith(`S.browser_fallback_url=${encodeURIComponent("https://exemple.test/product/abc?web=1")};end`));
 
-const html = installPageHtml("/live/abc", true);
-assert.ok(html.includes("Ouvrir ou installer"));
-assert.ok(html.includes("Continuer sur le site"));
-assert.ok(html.includes("/live/abc?web=1"));
-assert.ok(html.includes("scheme=shipshop"));
-assert.equal(html.includes("<script>location.replace("), true);
+// Publiée ou non : sans l'application, le script envoie vers la page web du même site.
+for (const published of [true, false]) {
+  const page = installPageHtml("/live/abc", published);
+  assert.ok(page.includes('href="/live/abc?web=1"'));
+  assert.ok(page.includes("Ouvrir dans l’application"));
+  let sent = "";
+  const link = { href: "" };
+  new Function("location", "document", page.split("<script>")[1]!.split("</script>")[0]!)(
+    { origin: "https://exemple.test", replace: (url: string) => (sent = url) },
+    { getElementById: () => link },
+  );
+  assert.ok(sent.startsWith("intent://live/abc#Intent;scheme=shipshop;"));
+  assert.ok(sent.includes(`S.browser_fallback_url=${encodeURIComponent("https://exemple.test/live/abc?web=1")};end`));
+  assert.equal(sent.includes("play.google.com"), false);
+  assert.equal(link.href, sent);
+}
 
-// Application non publiée : aucun chemin vers la fiche Play Store (404).
-const unpublished = installPageHtml("/live/abc", false);
-assert.equal(unpublished.includes("play.google.com"), false);
-assert.equal(unpublished.includes("Ouvrir ou installer"), false);
-assert.ok(unpublished.includes('href="/live/abc?web=1"'));
-assert.ok(unpublished.includes("location.origin"));
-assert.ok(unpublished.includes("Ouvrir dans l’application"));
+// La fiche Play Store n'est proposée qu'une fois publiée (404 avant).
+assert.ok(installPageHtml("/live/abc", true).includes(`href="${PLAY_STORE_URL}"`));
+assert.equal(installPageHtml("/live/abc", false).includes("play.google.com"), false);
 
-// Le script de repli envoie vers la page web du même site.
-let sent = "";
-const link = { href: "" };
-new Function("location", "document", unpublished.split("<script>")[1]!.split("</script>")[0]!)(
-  { origin: "https://exemple.test", replace: (url: string) => (sent = url) },
-  { getElementById: () => link },
-);
-assert.ok(sent.includes(`S.browser_fallback_url=${encodeURIComponent("https://exemple.test/live/abc?web=1")};end`));
-assert.equal(link.href, sent);
+// Empreintes : celles connues, plus celles de l'environnement, sans doublon ni valeur mal formée.
+const known = androidFingerprints("");
+assert.ok(known.length >= 1);
+const play = Array.from({ length: 32 }, () => "AB").join(":");
+assert.deepEqual(androidFingerprints(`${play.toLowerCase()}, ${known[0]} pas-une-empreinte`), [...known, play]);
 
 // Annulation d’un PIN : application si elle est là, sinon le site, même une fois publiée.
 process.env.ANDROID_PLAY_PUBLISHED = "1";

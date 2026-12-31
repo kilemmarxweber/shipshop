@@ -36,6 +36,7 @@ import type { ShopHoursFields } from "@/lib/shop-hours";
 import { useRequireSession } from "@/lib/use-require-session";
 import { cn, formatMoney } from "@/lib/utils";
 import { notifyWalletUpdated } from "@/lib/wallet-events";
+import { fetchMyShops } from "@/lib/my-shops";
 import { ArrowLeftRight, ChevronLeft, Loader2, Package, QrCode, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -168,9 +169,7 @@ function VendorOrders({ scan }: { scan: boolean }) {
         : "all";
 
   const loadShops = useCallback(async () => {
-    const { res, data: next } = await fetchJson<{ shops?: Shop[]; isPlatformOwner?: boolean }>(
-      "/api/shops?mine=1",
-    );
+    const { res, data: next } = await fetchMyShops<{ shops?: Shop[]; isPlatformOwner?: boolean }>();
     if (!res.ok) {
       setFailed(true);
       return;
@@ -315,7 +314,7 @@ function VendorOrders({ scan }: { scan: boolean }) {
     toast.success(
       next?.eta
         ? next.eta.pickupKm != null
-          ? `${who} · à ${next.eta.pickupKm} km de la boutique · livraison ≈ ${next.eta.etaText}`
+          ? `${who} · à ${next.eta.pickupKm} km du Business · livraison ≈ ${next.eta.etaText}`
           : `${who} · ${next.eta.distanceKm} km · ETA ${next.eta.etaText}`
         : `${who} assigné`,
     );
@@ -404,7 +403,7 @@ function VendorOrders({ scan }: { scan: boolean }) {
                 ? "Envoi vers une autre ville"
                 : o.fulfillmentType === "DELIVERY"
                   ? "Livraison"
-                  : "Retrait en boutique"}{" "}
+                  : "Retrait au Business"}{" "}
               ·{" "}
               {formatMoney(o.totalCents || o.amountCents)}
             </p>
@@ -588,7 +587,7 @@ function VendorOrders({ scan }: { scan: boolean }) {
     );
   }
 
-  const allLabel = platform ? "Toutes les boutiques" : "Toutes mes boutiques";
+  const allLabel = platform ? "Tous les Business" : "Tous mes Business";
   const many = (shops?.length ?? 0) > 1;
   const firstSale =
     Boolean(activeShop) &&
@@ -621,8 +620,8 @@ function VendorOrders({ scan }: { scan: boolean }) {
     if (shops.length === 0) {
       return (
         <div className="mx-auto flex w-full max-w-sm flex-col gap-3.5 py-8 text-center">
-          <p className="text-sm text-muted-foreground">Tu n’as pas encore de boutique.</p>
-          <ShipButton label="Ouvrir ma boutique" href="/onboarding" />
+          <p className="text-sm text-muted-foreground">Tu n’as pas encore de Business.</p>
+          <ShipButton label="Ouvrir mon Business" href="/onboarding" />
         </div>
       );
     }
@@ -700,7 +699,7 @@ function VendorOrders({ scan }: { scan: boolean }) {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 pt-1.5 pb-8 md:px-8">
       <div>
-        <h1 className="font-heading text-[26px] leading-tight font-extrabold">Commandes boutique</h1>
+        <h1 className="font-heading text-[26px] leading-tight font-extrabold">Commandes Business</h1>
         <p className="mt-1 text-xs text-muted-foreground">Scan QR / code pour confirmer la remise</p>
         <ShopHoursNotice hours={activeShop} className="mt-2" />
       </div>
@@ -747,7 +746,7 @@ function VendorOrders({ scan }: { scan: boolean }) {
           className="flex min-h-10 cursor-pointer items-center gap-1.5 self-start pr-3 text-[13px] font-bold"
         >
           <ChevronLeft className="size-4 text-muted-foreground" />
-          {before.length > 0 ? `Retour aux ${before.length} boutiques choisies` : allLabel}
+          {before.length > 0 ? `Retour aux ${before.length} Business choisis` : allLabel}
         </button>
       ) : null}
 

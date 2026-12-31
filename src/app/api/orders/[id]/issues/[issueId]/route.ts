@@ -24,14 +24,14 @@ const RETURN_STEP = {
     refused: "Le retour est déjà autorisé",
     note: "Retour de l'article autorisé",
     message:
-      "↩️ Vous pouvez rapporter l'article à la boutique, dans son état d'origine. Si vous ne voulez pas vous déplacer, faites venir un livreur depuis votre commande : la course est à vos frais.",
+      "↩️ Vous pouvez rapporter l'article au Business, dans son état d'origine. Si vous ne voulez pas vous déplacer, faites venir un livreur depuis votre commande : la course est à vos frais.",
   },
   confirm_return: {
     state: "RECEIVED",
     from: "AUTHORIZED",
     refused: "Autorisez d'abord le retour",
-    note: "Article rendu, reçu par la boutique",
-    message: "📦 La boutique a bien reçu l'article rendu.",
+    note: "Article rendu, reçu par le Business",
+    message: "📦 Le Business a bien reçu l'article rendu.",
   },
 } as const;
 
@@ -133,7 +133,7 @@ export async function PATCH(
         if (taken.count !== 1) throw new NotNow("Signalement déjà clôturé");
         const { returnState } = (await issueFiles([issue], tx)).get(issueId)!;
         if (step && returnState !== step.from) {
-          throw new NotNow(returnState === "RECEIVED" ? "La boutique a déjà reçu l'article" : step.refused);
+          throw new NotNow(returnState === "RECEIVED" ? "Le Business a déjà reçu l'article" : step.refused);
         }
         // Retour autorisé : rien n'est accordé tant que la boutique n'a pas l'article.
         if (!step && body.action !== "reject" && returnState === "AUTHORIZED") {
@@ -178,7 +178,7 @@ export async function PATCH(
           data: {
             orderId,
             status: issue.order.status,
-            note: step?.note ?? `Signalement : ${ISSUE_STATUS_LABELS[nextStatus].toLowerCase()}`,
+            note: step?.note ?? `Signalement : ${ISSUE_STATUS_LABELS[nextStatus].replace(/^./, (c) => c.toLowerCase())}`,
             actorUserId: session.user.id,
             ...(step ? { meta: issueReturnMeta(issueId, step.state) } : {}),
           },

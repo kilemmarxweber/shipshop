@@ -61,7 +61,7 @@ export async function GET(req: Request) {
       const allowed = shops.find((s) => s.id === shopIdParam);
       if (!allowed) {
         return NextResponse.json(
-          { error: "Boutique hors de votre périmètre" },
+          { error: "Business hors de votre périmètre" },
           { status: 403 },
         );
       }

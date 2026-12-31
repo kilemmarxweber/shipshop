@@ -57,7 +57,7 @@ export function buildVendorCancelMessage(input: {
   const lines = [
     "❌ Annulation de commande — Kwetu Shop",
     "",
-    `Boutique : ${input.shopName}`,
+    `Business : ${input.shopName}`,
     `Produit : ${input.productTitle}`,
     `Motif : ${meta.label}`,
     "",

@@ -21,7 +21,7 @@ assert.equal(
   cleanEventNote("Statut → ASSIGNED — Livreur auto: Jo · base Limete · 2 km · ETA 9 min · (FREE)"),
   "Livreur assigné — Livreur assigné : Jo",
 );
-assert.equal(cleanEventNote("Signalement → SELLER_REPLIED"), "Signalement : la boutique a répondu");
+assert.equal(cleanEventNote("Signalement → SELLER_REPLIED"), "Signalement : le Business a répondu");
 
 // Le reste ne bouge pas.
 for (const note of ["Colis remis au client", "Collecte : A, B → C", "Course cédée à une autre société"]) {

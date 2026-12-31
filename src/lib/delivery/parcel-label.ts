@@ -467,14 +467,14 @@ export async function scanParcel(input: {
   }
   if (pending.some((row) => row.order.courierId !== courier.id)) {
     throw new DeliveryError(
-      "Ce colis mélange les courses de deux livreurs : la boutique doit le refaire",
+      "Ce colis mélange les courses de deux livreurs : le Business doit le refaire",
       409,
       "PARCEL_MIX",
     );
   }
   if (pending.some((row) => !row.readyAt)) {
     throw new DeliveryError(
-      "La boutique n'a pas encore indiqué que le colis est prêt",
+      "Le Business n'a pas encore indiqué que le colis est prêt",
       409,
       "NOT_READY",
     );

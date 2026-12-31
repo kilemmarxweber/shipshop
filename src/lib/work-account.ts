@@ -56,8 +56,8 @@ export async function workAccount(userId: string): Promise<WorkAccount> {
 
 export function workShopMessage(work: Pick<WorkAccount, "courier" | "canBuy">) {
   return work.courier && work.canBuy
-    ? "Un compte livreur ne peut pas ouvrir de boutique. Tu peux acheter normalement avec ce compte."
-    : "Un compte partenaire de livraison ne peut pas ouvrir de boutique.";
+    ? "Un compte livreur ne peut pas ouvrir de Business. Tu peux acheter normalement avec ce compte."
+    : "Un compte partenaire de livraison ne peut pas ouvrir de Business.";
 }
 
 /** À appeler avant toute création de boutique : réponse de refus, ou null. */

@@ -117,6 +117,7 @@ type Product = ProductMeasures & {
     slug: string;
     logoUrl?: string | null;
     ownerUserId?: string | null;
+    businessType?: { id: string; label: string } | null;
   } & ShopHoursFields;
 };
 
@@ -553,9 +554,9 @@ function ProductInner() {
     // Comme l'app : un message, puis la commande s'ouvre aussitôt.
     toast.success(
       fulfillment.fulfillmentType === "PICKUP"
-        ? "Payé — présente le QR en boutique"
+        ? "Payé — présente le QR au Business"
         : fulfillment.trips?.length
-          ? "Payé — la boutique va peser ton colis"
+          ? "Payé — le Business va peser ton colis"
           : "Payé — suis le colis et le QR de remise",
     );
     router.push(
@@ -1019,6 +1020,7 @@ function ProductInner() {
             shopId={product.shop.id}
             shopSlug={product.shop.slug}
             currentId={product.id}
+            kind={product.shop.businessType}
           />
         ) : null}
       </div>

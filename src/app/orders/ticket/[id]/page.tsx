@@ -114,7 +114,7 @@ export default function ShopTicketPage() {
         </div>
         {ticket.completedAt ? (
           <p className="py-8 text-sm font-semibold text-trust">
-            Boutique terminée — plus d’article à remettre ici
+            Business terminé — plus d’article à remettre ici
           </p>
         ) : null}
         <ul className="mt-4 space-y-3 text-left">

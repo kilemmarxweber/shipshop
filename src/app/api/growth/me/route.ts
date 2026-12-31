@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
-import { loadBadgeSnapshot, refreshAccountBadges } from "@/lib/growth/badges";
+import { refreshAccountBadges } from "@/lib/growth/badges";
 import { loadMissions } from "@/lib/growth/missions";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { GIFT_CATALOG } from "@/lib/growth/constants";
@@ -11,9 +11,9 @@ export async function GET() {
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
-  await refreshAccountBadges(session.user.id);
-  const [badges, missions, rewards, meUser, liveShops] = await Promise.all([
-    loadBadgeSnapshot(session.user.id),
+  // Met les badges à jour et rend leur état : un seul calcul.
+  const badges = await refreshAccountBadges(session.user.id);
+  const [missions, rewards, meUser, liveShops] = await Promise.all([
     loadMissions(session.user.id),
     withDbRetry(() =>
       prisma.rewardGrant.findMany({

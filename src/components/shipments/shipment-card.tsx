@@ -80,7 +80,7 @@ export function ShipmentCard({ shipment, onChanged }: { shipment: OrderShipment;
     quote &&
     run(
       { action: "accept", quoteId: quote.id, dueCents: quote.dueCents },
-      "Transport payé : la boutique peut expédier",
+      "Transport payé : le Business peut expédier",
       quote.currency,
       quote.dueCents,
     );
@@ -173,8 +173,8 @@ export function ShipmentCard({ shipment, onChanged }: { shipment: OrderShipment;
           </p>
           <p>
             {buyer
-              ? "Le colis reste au point de retrait et la boutique n’est pas payée. Confirmez la réception seulement quand c’est réglé."
-              : "La boutique n’est pas payée. Vérifiez que le colis est resté au point de retrait, puis envoyez un remplacement ou annulez la commande de l’article (le transport n’est pas rendu)."}
+              ? "Le colis reste au point de retrait et le Business n’est pas payé. Confirmez la réception seulement quand c’est réglé."
+              : "Le Business n’est pas payé. Vérifiez que le colis est resté au point de retrait, puis envoyez un remplacement ou annulez la commande de l’article (le transport n’est pas rendu)."}
           </p>
         </div>
       ) : null}
@@ -242,14 +242,14 @@ export function ShipmentCard({ shipment, onChanged }: { shipment: OrderShipment;
               maxLength={300}
               onChange={(event) => setNote(event.target.value)}
               aria-label="Pourquoi refuser (facultatif)"
-              placeholder="Pourquoi ? Facultatif, la boutique le verra."
+              placeholder="Pourquoi ? Facultatif, le Business le verra."
               className="min-h-20 rounded-xl"
             />
             <ShipButton
               label="Refuser ce prix"
               variant="danger"
               busy={busy}
-              onClick={() => void run({ action: "decline", quoteId: quote.id, note }, "Prix refusé : la boutique est prévenue")}
+              onClick={() => void run({ action: "decline", quoteId: quote.id, note }, "Prix refusé : le Business est prévenu")}
             />
             <ShipButton label="Revenir au prix" variant="ghost" disabled={busy} onClick={() => setStep("main")} />
           </div>
@@ -263,7 +263,7 @@ export function ShipmentCard({ shipment, onChanged }: { shipment: OrderShipment;
             />
             <ShipButton label="Refuser ce prix" variant="ghost" disabled={busy} onClick={() => setStep("decline")} />
             <p className="text-xs leading-relaxed text-muted-foreground">
-              La somme est versée à la boutique, qui paie le transporteur. Si l’envoi est annulé avant le départ du
+              La somme est versée au Business, qui paie le transporteur. Si l’envoi est annulé avant le départ du
               colis, elle vous est rendue en entier.
             </p>
           </div>
@@ -325,7 +325,7 @@ export function ShipmentCard({ shipment, onChanged }: { shipment: OrderShipment;
         step === "receive" ? (
           <div className="space-y-2 rounded-xl border border-trust/40 bg-trust/10 p-3">
             <p className="text-sm">
-              Confirmez seulement si vous avez le colis en main et qu’il est en bon état : la boutique sera payée et la
+              Confirmez seulement si vous avez le colis en main et qu’il est en bon état : le Business sera payé et la
               commande terminée.
             </p>
             <ShipButton

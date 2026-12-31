@@ -352,9 +352,9 @@ export default function CartPage() {
     // Comme l'app : un message, puis la commande s'ouvre aussitôt.
     toast.success(
       fulfillment.fulfillmentType === "PICKUP"
-        ? "Payé — présente le QR en boutique"
+        ? "Payé — présente le QR au Business"
         : allLater
-          ? "Payé — la boutique va peser ton colis"
+          ? "Payé — le Business va peser ton colis"
           : "Payé — suis le colis et le QR de remise",
     );
     router.push(next);

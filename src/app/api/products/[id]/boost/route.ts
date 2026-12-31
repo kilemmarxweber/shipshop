@@ -289,7 +289,7 @@ async function handlePOST(
   const { product, currency, fx } = ctx;
   const sellerId = product.shop.ownerUserId;
   if (!sellerId) {
-    return NextResponse.json({ error: "Boutique sans vendeur" }, { status: 400 });
+    return NextResponse.json({ error: "Business sans vendeur" }, { status: 400 });
   }
 
   let targetZones: BoostZoneTarget[];

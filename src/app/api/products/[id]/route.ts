@@ -104,13 +104,14 @@ export async function GET(
           organizationId: true,
           ownerUserId: true,
           isActive: true,
+          businessType: { select: { id: true, label: true } },
           ...SHOP_HOURS_SELECT,
         },
       }),
     );
 
     if (!shop) {
-      return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
+      return NextResponse.json({ error: "Business introuvable" }, { status: 404 });
     }
 
     // Brouillons, archivés et boutiques fermées : réservés au vendeur
@@ -324,7 +325,7 @@ export async function PATCH(
             productId: updated.id,
             delta: body.quantity - before.quantity,
             actorUserId: session.user.id,
-            note: "Stock corrigé par la boutique",
+            note: "Stock corrigé par le Business",
           });
         }
         return updated;

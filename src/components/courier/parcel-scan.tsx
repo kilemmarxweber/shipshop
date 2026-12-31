@@ -49,7 +49,7 @@ const ERROR_TEXT: Record<string, string> = {
   NOT_YOUR_PARCEL: "Ce colis n’est pas attribué à ta course.",
   ORDER_CANCELLED: "Commande annulée : ne prends pas ce colis.",
   ALREADY_PICKED_UP: "Ce colis a déjà été récupéré.",
-  NOT_READY: "La boutique n’a pas encore indiqué que le colis est prêt.",
+  NOT_READY: "Le Business n’a pas encore indiqué que le colis est prêt.",
   WRONG_STAGE: "Retrait impossible à cette étape de la course.",
   RATE_LIMITED: "Trop de tentatives. Réessaie dans quelques minutes.",
 };
@@ -163,7 +163,7 @@ export function ParcelScan({
         {scanning ? (
           <>
             <p className="text-sm leading-5 text-muted-foreground">
-              Vise le QR de l’étiquette collée sur le colis, à la boutique.
+              Vise le QR de l’étiquette collée sur le colis, au Business.
             </p>
             <div className="relative grid flex-1">
               <QrScanCamera
@@ -258,7 +258,7 @@ export function ParcelScan({
             <dl className="flex flex-col gap-1.5 text-sm">
               {[
                 ["Commande", `#${phase.parcel.reference} · ${phase.parcel.parcelCode}`],
-                ["Boutique", phase.parcel.shopName],
+                ["Business", phase.parcel.shopName],
                 ["Destination", phase.parcel.destination],
                 ["Client", phase.parcel.buyerFirstName],
               ].map(([label, value]) =>
@@ -332,7 +332,7 @@ export function ParcelScan({
                 <p className="mt-1 text-sm leading-5 text-muted-foreground">
                   {phase.already
                     ? "Ce retrait était déjà enregistré pour ta course."
-                    : "Le client et la boutique sont prévenus. Démarre le trajet quand tu pars."}
+                    : "Le client et le Business sont prévenus. Démarre le trajet quand tu pars."}
                 </p>
               </Reveal>
             </div>

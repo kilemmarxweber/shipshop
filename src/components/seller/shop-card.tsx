@@ -153,7 +153,7 @@ function IdentityEditor({ shop, onSaved }: { shop: SellerShop; onSaved: Saved })
         { name, contactPhone: phone || null, contactEmail: email || null },
         "Modification impossible",
       );
-    }, "Boutique mise à jour");
+    }, "Business mis à jour");
   }
 
   return (

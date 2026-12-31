@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   }
   const shopId = new URL(req.url).searchParams.get("shopId");
   if (!shopId) {
-    return NextResponse.json({ error: "Boutique manquante" }, { status: 400 });
+    return NextResponse.json({ error: "Business manquant" }, { status: 400 });
   }
   const access = await assertCanManageShop(session.user.id, shopId);
   if (!access.ok) {

@@ -28,18 +28,43 @@ export function isAndroidHandset(userAgent: string) {
 
 /**
  * La fiche Play Store répond 404 tant que l'application n'est pas publiée :
- * mettre ANDROID_PLAY_PUBLISHED=1 le jour où elle l'est.
+ * mettre ANDROID_PLAY_PUBLISHED=1 le jour où elle l'est. Elle ne sert qu'au
+ * lien « Installer » : sans l'application, un lien partagé ouvre toujours le site.
  */
 export function playStorePublished() {
   return process.env.ANDROID_PLAY_PUBLISHED === "1";
+}
+
+/**
+ * Certificats qui signent l'application : Android n'ouvre un lien https dans
+ * l'application que si le site publie l'un d'eux (assetlinks.json). Ces
+ * empreintes sont publiques. ANDROID_SHA256_FINGERPRINTS en ajoute, par exemple
+ * celle de « Play App Signing » (Play Console) une fois la fiche en ligne.
+ */
+const KNOWN_FINGERPRINTS = [
+  // Clé EAS : APK et AAB construits par `eas build`.
+  "95:FE:C1:2E:54:24:26:81:14:AE:B3:E0:E5:19:03:04:2E:C4:74:91:DD:7D:7A:57:42:D2:D7:2F:87:0B:EB:BB",
+  // Clé de débogage du PC de développement : APK montés à la main (KwetuShop.apk).
+  // À retirer quand les téléphones sont passés à une version EAS ou Play Store.
+  "5B:F5:5A:B1:B2:E5:03:B6:C9:9D:BE:F9:7A:83:68:53:0B:80:01:43:08:A5:18:75:A7:30:CD:DC:22:C9:64:5F",
+];
+
+const FINGERPRINT = /^[0-9A-F]{2}(?::[0-9A-F]{2}){31}$/;
+
+export function androidFingerprints(extra = process.env.ANDROID_SHA256_FINGERPRINTS ?? "") {
+  const added = extra
+    .split(/[\s,]+/)
+    .map((item) => item.trim().toUpperCase())
+    .filter((item) => FINGERPRINT.test(item));
+  return [...new Set([...KNOWN_FINGERPRINTS, ...added])];
 }
 
 function intentPrefix(path: string) {
   return `intent://${path.slice(1)}#Intent;scheme=shipshop;package=${ANDROID_PACKAGE};S.browser_fallback_url=`;
 }
 
-export function androidIntentUrl(path: string) {
-  return `${intentPrefix(path)}${encodeURIComponent(PLAY_STORE_URL)};end`;
+export function androidIntentUrl(path: string, fallback: string) {
+  return `${intentPrefix(path)}${encodeURIComponent(fallback)};end`;
 }
 
 export type ShareVisit = {
@@ -67,24 +92,21 @@ export function androidShareDecision(visit: ShareVisit): ShareDecision {
 }
 
 
-/** Lien de sécurité : sans l'application, toujours le site, jamais le Play Store. */
+/** Lien de sécurité : jamais de renvoi vers le Play Store. */
 const siteOnly = (path: string) => path.startsWith("/pin-reset/");
 
 export function installPageHtml(path: string, published = playStorePublished() && !siteOnly(path)) {
   const web = `${path}?web=1`;
   const site = escapeHtml(web);
-  const text = published
-    ? "Ce lien s’ouvre dans l’application Android. Si Kwetu Shop n’est pas installée, le Play Store te propose de l’installer."
-    : "Ce lien s’ouvre dans l’application Android si elle est installée. Sinon, continue sur le site.";
-  const buttons = published
-    ? `<a class="primary" href="${escapeHtml(androidIntentUrl(path))}">Ouvrir ou installer</a>
-    <a class="secondary" href="${site}">Continuer sur le site</a>`
-    : `<a class="primary" href="${site}">Continuer sur le site</a>
-    <a class="secondary" id="app" href="shipshop://${escapeHtml(path.slice(1))}">Ouvrir dans l’application</a>`;
-  // Non publiée : sans l'application, le téléphone arrive sur la page web, jamais sur le Play Store.
-  const script = published
-    ? `location.replace(${JSON.stringify(androidIntentUrl(path))})`
-    : `var url = ${JSON.stringify(intentPrefix(path))} + encodeURIComponent(location.origin + ${JSON.stringify(web)}) + ";end";
+  const text = "Ce lien s’ouvre dans l’application Android si elle est installée. Sinon, continue sur le site.";
+  const store = published
+    ? `
+    <a class="secondary" href="${escapeHtml(PLAY_STORE_URL)}">Installer l’application</a>`
+    : "";
+  const buttons = `<a class="primary" href="${site}">Continuer sur le site</a>
+    <a class="secondary" id="app" href="shipshop://${escapeHtml(path.slice(1))}">Ouvrir dans l’application</a>${store}`;
+  // L'application s'ouvre si elle est là ; sinon le téléphone arrive sur la page web du même site.
+  const script = `var url = ${JSON.stringify(intentPrefix(path))} + encodeURIComponent(location.origin + ${JSON.stringify(web)}) + ";end";
     document.getElementById("app").href = url;
     location.replace(url);`;
   return `<!DOCTYPE html>

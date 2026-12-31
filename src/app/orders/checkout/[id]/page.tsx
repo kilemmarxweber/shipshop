@@ -56,7 +56,7 @@ function lineState(line: Line) {
   if (DROPPED.has(line.status)) return "Remboursé";
   if (line.scanned) return "Scanné : à confirmer";
   if (line.shipment) return "Envoi vers une autre ville";
-  return line.stage ?? "À retirer en boutique";
+  return line.stage ?? "À retirer au Business";
 }
 
 export default function CheckoutTrackingPage() {
@@ -133,7 +133,7 @@ export default function CheckoutTrackingPage() {
       {checkout.qrPayload ? (
         <div className={cn(card, "mt-3 text-center")}>
           <p className="mb-3 text-[11px] text-muted-foreground">
-            Un seul QR pour toute la commande. Chaque boutique ou livreur ne valide que ses propres articles.
+            Un seul QR pour toute la commande. Chaque Business ou livreur ne valide que ses propres articles.
           </p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -174,7 +174,7 @@ export default function CheckoutTrackingPage() {
                 <p className="mt-1 text-[11px] text-muted-foreground">{mission.titles.join(", ")}</p>
                 <p className="mt-1 text-[11px]">
                   {mission.kind === "COLLECT"
-                    ? `${mission.collected}/${mission.parcels} colis pris en boutique · ${mission.delivered}/${mission.parcels} déposé(s)`
+                    ? `${mission.collected}/${mission.parcels} colis pris au Business · ${mission.delivered}/${mission.parcels} déposé(s)`
                     : `${mission.collected}/${mission.parcels} colis collecté(s) · ${mission.delivered}/${mission.parcels} livré(s)`}
                 </p>
                 {mission.courier ? (
@@ -293,7 +293,7 @@ export default function CheckoutTrackingPage() {
         </div>
         {collects.length ? (
           <div className="flex justify-between gap-3 text-muted-foreground">
-            <dt>Collecte entre boutiques</dt>
+            <dt>Collecte entre Business</dt>
             <dd>{money(collects.map((mission) => ({ cents: mission.feeCents, currency: mission.currency })))}</dd>
           </div>
         ) : null}

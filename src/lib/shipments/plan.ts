@@ -60,7 +60,7 @@ async function noteUncovered(pair: { fromCityId: string; toCityId: string }) {
 export function chooseMode(trip: TransportEstimate, wanted?: TransportMode | null) {
   if (!wanted) {
     throw new Error(
-      `Cette boutique est à ${trip.from.name}. Choisis le moyen de transport vers ${trip.to.name} (mets l'application à jour si le choix n'apparaît pas).`,
+      `Ce Business est à ${trip.from.name}. Choisis le moyen de transport vers ${trip.to.name} (mets l'application à jour si le choix n'apparaît pas).`,
     );
   }
   return trip.options.find((option) => option.mode === wanted)?.mode ?? trip.options[0]!.mode;

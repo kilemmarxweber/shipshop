@@ -34,7 +34,7 @@ const KIND_OPTIONS: { key: CourierFilter; label: string }[] = [
   { key: "all", label: "Tous les types" },
   { key: "independent", label: "Indépendants" },
   { key: "partner", label: "Partenaires" },
-  { key: "shop", label: "Affectés boutique" },
+  { key: "shop", label: "Affectés Business" },
   { key: "unavailable", label: "Indisponibles" },
 ];
 

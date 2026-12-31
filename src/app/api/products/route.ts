@@ -8,6 +8,7 @@ import { getAppConfig } from "@/lib/content-source";
 import {
     forYouCursor,
     isForYouCursor,
+    clearFeedPools,
     loadForYouPool,
     loadRecentlySeen,
     parseForYouCursor,
@@ -197,7 +198,7 @@ const createSchema = z.object({
 
 /** Ce que le vendeur lit quand un champ est refusé à la création. */
 const CREATE_FIELD_ERRORS: Record<string, string> = {
-  shopId: "Choisissez la boutique de l’article",
+  shopId: "Choisissez le Business de l’article",
   title: "Le titre doit faire entre 2 et 120 caractères",
   description: "La description dépasse 2000 caractères",
   priceCents: "Le prix minimum est de 1",
@@ -600,6 +601,8 @@ export async function GET(req: Request) {
           ownerUserId: true,
           lat: true,
           lng: true,
+          // L'app le garde pour sa phrase de chargement de la boutique.
+          businessType: { select: { id: true, label: true } },
           _count: { select: { followers: true } },
         },
       },
@@ -704,7 +707,8 @@ export async function GET(req: Request) {
       });
       const pageIds = ranked.slice(fy.offset, fy.offset + limit);
       const rows = pageIds.length
-        ? await loadFeedProducts({ id: { in: pageIds } }, pageIds.length)
+        ? // Les filtres sont revérifiés : le vivier peut dater d'une minute.
+          await loadFeedProducts({ AND: [forYouBase, { id: { in: pageIds } }] }, pageIds.length)
         : [];
       const byId = new Map(rows.map((p) => [p.id, p]));
       products = pageIds
@@ -1004,7 +1008,7 @@ export async function POST(req: Request) {
     });
     if (!shop) {
       return NextResponse.json(
-        { error: "Boutique introuvable" },
+        { error: "Business introuvable" },
         { status: 404 },
       );
     }
@@ -1014,7 +1018,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
     if (!shop.isActive) {
-      console.warn("[products] création refusée : boutique fermée", shop.id);
+      console.warn("[products] création refusée : Business fermé", shop.id);
       return NextResponse.json(
         { error: closedShopMessage(shop), code: SHOP_CLOSED_CODE },
         { status: 409 },
@@ -1139,6 +1143,7 @@ export async function POST(req: Request) {
       });
       return created;
     });
+    clearFeedPools();
 
     // Vidéo produit : la recette et le MP4 suivent l'article (jamais bloquant).
     const video = body.montage

@@ -76,7 +76,7 @@ const EMPTY: Record<Tab, string> = {
 
 const STATUS_LABEL: Record<string, string> = {
   OPEN: "Sans réponse",
-  SELLER_REPLIED: "Boutique a répondu",
+  SELLER_REPLIED: "Business a répondu",
   CHANGE_CONFIRMED: "Changement confirmé",
   RESOLVED: "Clos",
   REJECTED: "Refusé",
@@ -226,8 +226,8 @@ export function OrderIssuesAdmin() {
 }
 
 const RETURN_LABEL: Record<Exclude<IssueReturn, "NONE">, string> = {
-  AUTHORIZED: "Retour autorisé : l’article n’est pas encore revenu à la boutique",
-  RECEIVED: "Article rendu, reçu par la boutique",
+  AUTHORIZED: "Retour autorisé : l’article n’est pas encore revenu au Business",
+  RECEIVED: "Article rendu, reçu par le Business",
 };
 
 /** Retour de l'article : autorisé par la boutique ou l'équipe, puis reçu. */
@@ -241,10 +241,10 @@ function ReturnStep({ issue, onDone }: { issue: Issue; onDone: () => void }) {
   async function send(action: "authorize_return" | "confirm_return") {
     const receiving = action === "confirm_return";
     const ok = await confirm({
-      title: receiving ? "Article revenu à la boutique ?" : "Autoriser le retour ?",
+      title: receiving ? "Article revenu au Business ?" : "Autoriser le retour ?",
       description: receiving
-        ? "Confirmez seulement si la boutique a l’article en main."
-        : "Le client est invité à rapporter l’article. Aucun remboursement tant que la boutique ne l’a pas reçu.",
+        ? "Confirmez seulement si le Business a l’article en main."
+        : "Le client est invité à rapporter l’article. Aucun remboursement tant que le Business ne l’a pas reçu.",
       confirmLabel: receiving ? "Article reçu" : "Autoriser",
     });
     if (!ok) return;
@@ -269,7 +269,7 @@ function ReturnStep({ issue, onDone }: { issue: Issue; onDone: () => void }) {
           disabled={busy}
           onClick={() => void send(issue.returnState === "NONE" ? "authorize_return" : "confirm_return")}
         >
-          {issue.returnState === "NONE" ? "Autoriser le retour" : "Article reçu par la boutique"}
+          {issue.returnState === "NONE" ? "Autoriser le retour" : "Article reçu par le Business"}
         </Button>
       )}
       <ConfirmDialog />
@@ -291,14 +291,14 @@ function RefundState({ refund }: { refund: NonNullable<Issue["refund"]> }) {
     >
       <p className="font-semibold">
         {pending
-          ? `${amount} en attente de l'argent de la boutique`
+          ? `${amount} en attente de l'argent du Business`
           : `${amount} remboursés${refund.refundedAt ? ` le ${day(refund.refundedAt)}` : ""}`}
       </p>
       {pending && refund.dueDeadline ? (
         <p>
           {refund.suspendedAt
-            ? `Délai dépassé le ${day(refund.dueDeadline)} : boutiques suspendues.`
-            : `La boutique a jusqu'au ${day(refund.dueDeadline)}.`}
+            ? `Délai dépassé le ${day(refund.dueDeadline)} : Business suspendus.`
+            : `Le Business a jusqu'au ${day(refund.dueDeadline)}.`}
         </p>
       ) : null}
       {refund.note ? <p>Motif : {refund.note}</p> : null}
@@ -344,8 +344,8 @@ function DecisionForm({
     const ok = await confirm({
       title: `Rembourser ${amount} au client ?`,
       description: preview.covered
-        ? `${formatMoney(preview.sellerDueCents, preview.currency)} sont repris à la boutique et le client est remboursé tout de suite. Cette décision est définitive.`
-        : `La boutique n'a pas encore l'argent : elle a ${preview.dueDays} jours pour le rendre, puis ses boutiques sont suspendues. Le client est remboursé dès que l'argent est là. Cette décision est définitive.`,
+        ? `${formatMoney(preview.sellerDueCents, preview.currency)} sont repris au Business et le client est remboursé tout de suite. Cette décision est définitive.`
+        : `Le vendeur n'a pas encore l'argent : il a ${preview.dueDays} jours pour le rendre, puis ses Business sont suspendus. Le client est remboursé dès que l'argent est là. Cette décision est définitive.`,
       confirmLabel: `Rembourser ${amount}`,
     });
     if (!ok) return;
@@ -372,7 +372,7 @@ function DecisionForm({
     toast.success(
       data?.status === "REFUNDED"
         ? `Client remboursé de ${amount}`
-        : "Remboursement accordé, en attente de l'argent de la boutique",
+        : "Remboursement accordé, en attente de l'argent du Business",
     );
     onDone();
   }
@@ -431,8 +431,8 @@ function DecisionForm({
           <Row
             label={
               preview.shipCashCents > 0
-                ? "Repris à la boutique (dont ShopCash)"
-                : "Repris à la boutique"
+                ? "Repris au Business (dont ShopCash)"
+                : "Repris au Business"
             }
             value={formatMoney(preview.sellerDueCents, preview.currency)}
           />
@@ -450,9 +450,8 @@ function DecisionForm({
           ) : null}
           {!preview.covered ? (
             <p className="pt-1 text-amber-700 dark:text-amber-300">
-              Il manque {formatMoney(preview.missingCents, preview.currency)} à
-              la boutique : le client attendra, {preview.dueDays} jours au plus
-              avant la suspension des boutiques.
+              Il manque {formatMoney(preview.missingCents, preview.currency)} au Business : le client attendra, {preview.dueDays} jours au plus
+              avant la suspension des Business.
             </p>
           ) : null}
         </dl>
@@ -462,7 +461,7 @@ function DecisionForm({
           htmlFor={`note-${issue.id}`}
           className="text-xs font-semibold"
         >
-          Motif, envoyé au client et à la boutique
+          Motif, envoyé au client et au Business
         </label>
         <Textarea
           id={`note-${issue.id}`}

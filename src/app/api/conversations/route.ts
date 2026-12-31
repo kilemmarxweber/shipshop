@@ -102,7 +102,7 @@ export async function POST(req: Request) {
       prisma.shop.findUnique({ where: { id: body.shopId } }),
     );
     if (!shop) {
-      return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
+      return NextResponse.json({ error: "Business introuvable" }, { status: 404 });
     }
 
     let buyerId = session.user.id;

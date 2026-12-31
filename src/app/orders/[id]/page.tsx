@@ -498,7 +498,7 @@ function OrderInner() {
               ? shipment
                 ? `Envoi vers ${shipment.to}`
                 : `Livraison · ${order.deliveryCommune}`
-              : "Retrait boutique"}
+              : "Retrait Business"}
           </p>
           {order.fulfillmentType === "DELIVERY" && estimatedWeight && !shipment?.quote ? (
             <p className="flex items-center gap-1">
@@ -584,7 +584,7 @@ function OrderInner() {
           </div>
           <p className={cn("mb-4 text-[11px] text-muted-foreground", !needsQr && "hidden")}>
             Présentez ce QR chez {order.shop.name}. Une fois scanné et confirmé,
-            ce produit est payé. Les autres boutiques gardent leur propre QR.
+            ce produit est payé. Les autres Business gardent leur propre QR.
           </p>
           {awaitingConfirm && !handedOver ? (
             <div className="mb-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-4 text-left">
@@ -594,7 +594,7 @@ function OrderInner() {
               {isBuyer ? (
                 <>
                   <p className="mt-1 text-[11px] text-muted-foreground">
-                    Confirmez que vous avez bien reçu le colis. Le statut boutique
+                    Confirmez que vous avez bien reçu le colis. Le statut Business
                     passera alors à « terminé ».
                   </p>
                   <Button
@@ -705,10 +705,10 @@ function OrderInner() {
             Statut :{" "}
             {openIssue.returnState === "AUTHORIZED"
               ? isBuyer
-                ? `Retour accepté. Rapportez l’article à ${order.shop.name}, dans son état d’origine, ou faites venir un livreur : la boutique confirmera l’avoir reçu.`
-                : "Retour accepté : l’article doit revenir à la boutique"
+                ? `Retour accepté. Rapportez l’article à ${order.shop.name}, dans son état d’origine, ou faites venir un livreur : le Business confirmera l’avoir reçu.`
+                : "Retour accepté : l’article doit revenir au Business"
               : openIssue.returnState === "RECEIVED" && openIssue.status !== "CHANGE_CONFIRMED"
-                ? "Article rendu, reçu par la boutique"
+                ? "Article rendu, reçu par le Business"
                 : (ISSUE_STATUS_LABELS[openIssue.status] ?? "En cours")}
           </p>
           {isBuyer && openIssue.status !== "CHANGE_CONFIRMED" ? (
@@ -857,8 +857,8 @@ function OrderInner() {
                 label="Ajouter des photos (facultatif)"
               />
               <p className="text-xs text-muted-foreground">
-                Gardez l&apos;article dans son état d&apos;origine et ne le renvoyez pas avant l&apos;accord de la boutique :
-                c&apos;est elle qui vous propose de le rapporter ou non. Si vous faites venir un livreur, chaque trajet est à
+                Gardez l&apos;article dans son état d&apos;origine et ne le renvoyez pas avant l&apos;accord du Business :
+                c&apos;est lui qui vous propose de le rapporter ou non. Si vous faites venir un livreur, chaque trajet est à
                 vos frais.
               </p>
               <div className="flex gap-2">
@@ -941,8 +941,8 @@ function SupportRefundCard({
       <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
         {pending
           ? isBuyer
-            ? `La boutique doit d'abord rendre l'argent de la vente${deadline ? `, au plus tard le ${deadline}` : ""}. Vous serez remboursé automatiquement.`
-            : `Il faut ${due ?? amount} sur votre portefeuille${deadline ? ` avant le ${deadline}` : ""}. Passé ce délai, vos boutiques sont suspendues.`
+            ? `Le Business doit d'abord rendre l'argent de la vente${deadline ? `, au plus tard le ${deadline}` : ""}. Vous serez remboursé automatiquement.`
+            : `Il faut ${due ?? amount} sur votre portefeuille${deadline ? ` avant le ${deadline}` : ""}. Passé ce délai, vos Business sont suspendus.`
           : "Décision de l'équipe Kwetu Shop après le signalement."}
         {shippingCents > 0
           ? refund.shippingRefundCents > 0

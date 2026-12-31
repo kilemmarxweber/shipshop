@@ -1,8 +1,10 @@
 "use client";
 
 import { authClient } from "@/lib/auth-client";
-import { fetchJson } from "@/lib/fetch-json";
 import { useEffect, useState } from "react";
+import { rememberMyShops } from "@/lib/business/shop-kind-memory";
+import { fetchJson } from "@/lib/fetch-json";
+import { fetchMyShops } from "@/lib/my-shops";
 
 export type FeedGoLiveAccess = {
   userId: string | null;
@@ -44,9 +46,10 @@ export function useFeedGoLiveAccess(): FeedGoLiveAccess {
             isPlatformOwner?: boolean;
             canGoLive?: boolean;
           }>("/api/growth/me"),
-          fetchJson<{ shops?: { id?: string }[] }>("/api/shops?mine=1"),
+          fetchMyShops<{ shops?: { id?: string }[] }>(),
         ]);
         if (cancel) return;
+        rememberMyShops(userId, shops.data);
         setIsPlatformOwner(Boolean(growth.data?.isPlatformOwner));
         setShopIds(
           (shops.data?.shops ?? [])

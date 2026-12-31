@@ -55,7 +55,7 @@ export function shopPosterHtml(data: ShopPosterData, text: ShopPosterText, origi
   const k = A4.width / BASE_WIDTH;
   const s = (n: number) => `${(n * k).toFixed(2)}px`;
   const logo = absolute(data.logoUrl, origin);
-  const mascot = `${origin}/fox-emoji.jpg`;
+  const brand = `${origin}/kwetu-shop-logo.png`;
   const qr = shopPosterQrUrl(data.url, 600);
   const location = data.location?.replace(/\s+/g, " ").trim() || posterShortUrl(data.url);
   const stepColors = [COLORS.orange, COLORS.green, COLORS.orange];
@@ -88,7 +88,7 @@ body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-se
 .intro .txt { flex: 1; }
 .title { color: #fff; font-size: ${s(26)}; font-weight: 900; }
 .pitch { color: rgba(255,255,255,.82); font-size: ${s(12)}; line-height: 1.4; margin-top: ${s(6)}; }
-.mascot { width: ${s(64)}; height: ${s(64)}; border-radius: 50%; object-fit: cover; flex: none; }
+.brand { width: ${s(64)}; height: ${s(64)}; object-fit: contain; flex: none; }
 .qrwrap { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .qrbox { position: relative; background: #fff; border: ${s(4)} solid ${COLORS.orange}; border-radius: ${s(20)}; padding: ${s(10)}; }
 .qrbox img { display: block; width: ${s(124)}; height: ${s(124)}; }
@@ -110,7 +110,7 @@ body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-se
 ${logo ? `<img class="logo" src="${escapeHtml(logo)}" alt=""/>` : ""}</div>
 <div class="body">
 <div class="intro"><div class="txt"><div class="title">${escapeHtml(text.scan)}</div><div class="pitch">${escapeHtml(posterPitch(data, text.pitch))}</div></div>
-<img class="mascot" src="${escapeHtml(mascot)}" alt=""/></div>
+<img class="brand" src="${escapeHtml(brand)}" alt="Kwetu Shop"/></div>
 <div class="qrwrap"><div class="qrbox"><img src="${escapeHtml(qr)}" alt="QR"/><div class="dot">K</div></div>
 <div class="url">${escapeHtml(posterShortUrl(data.url))}</div></div>
 <div class="steps">${steps}</div>

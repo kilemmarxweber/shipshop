@@ -198,7 +198,7 @@ async function deliveryCities(
   if (!shopCity) {
     throw new ShippingUnavailableError(
       "SHOP_CITY_MISSING",
-      "La boutique n'a pas encore indiqué sa ville. Choisis le retrait en boutique.",
+      "Le Business n'a pas encore indiqué sa ville. Choisis le retrait au Business.",
     );
   }
   const named = Boolean(input.cityId || input.city?.trim());
@@ -280,7 +280,7 @@ export async function quoteShipping(
   const shop = await withDbRetry(() =>
     prisma.shop.findUnique({ where: { id: input.shopId } }),
   );
-  if (!shop) throw new Error("Boutique introuvable");
+  if (!shop) throw new Error("Business introuvable");
 
   const { shopCity, destCity } = await deliveryCities(shop, input);
   const zones = await withDbRetry(() =>
@@ -290,19 +290,19 @@ export async function quoteShipping(
     throw shopCity.countryIso === destCity.countryIso
       ? new ShippingUnavailableError(
           "INTERCITY",
-          `Cette boutique est à ${shopCity.name}. La livraison vers ${destCity.name} n'est pas encore disponible.`,
+          `Ce Business est à ${shopCity.name}. La livraison vers ${destCity.name} n'est pas encore disponible.`,
           { fromCityId: shopCity.id, toCityId: destCity.id },
         )
       : new ShippingUnavailableError(
           "INTERNATIONAL",
-          `Cette boutique est à ${shopCity.name} (${shopCity.country.name}). L'envoi vers ${destCity.name} (${destCity.country.name}) n'est pas encore ouvert.`,
+          `Ce Business est à ${shopCity.name} (${shopCity.country.name}). L'envoi vers ${destCity.name} (${destCity.country.name}) n'est pas encore ouvert.`,
           { fromCityId: shopCity.id, toCityId: destCity.id },
         );
   }
   if (zones.length === 0) {
     throw new ShippingUnavailableError(
       "NO_LOCAL_DELIVERY",
-      `La livraison n'est pas encore disponible à ${destCity.name}. Choisis le retrait en boutique.`,
+      `La livraison n'est pas encore disponible à ${destCity.name}. Choisis le retrait au Business.`,
     );
   }
 

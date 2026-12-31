@@ -352,8 +352,8 @@ export async function applyCourierAction(input: CourierActionInput) {
     if (!label?.scannedAt) {
       throw new DeliveryError(
         label
-          ? "Scannez l'étiquette du colis à la boutique pour confirmer le retrait"
-          : "La boutique doit d'abord préparer l'étiquette du colis, puis vous la scannez",
+          ? "Scannez l'étiquette du colis au Business pour confirmer le retrait"
+          : "Le Business doit d'abord préparer l'étiquette du colis, puis vous la scannez",
         409,
         "PARCEL_SCAN_REQUIRED",
       );
@@ -492,7 +492,7 @@ export async function applyCourierAction(input: CourierActionInput) {
           fromStage: from,
           note:
             input.note?.slice(0, 500) ||
-            (declaringReturn ? "Retour demandé par le livreur, à autoriser par la boutique" : null),
+            (declaringReturn ? "Retour demandé par le livreur, à autoriser par le Business" : null),
           actorUserId: input.userId,
           lat: position?.lat ?? null,
           lng: position?.lng ?? null,
@@ -650,7 +650,7 @@ async function takesBack(userId: string, order: DeliveryOrder) {
   );
 }
 
-const keeperName = (order: DeliveryOrder) => (partnerPickup(order.handover) ? "le point de retrait" : "la boutique");
+const keeperName = (order: DeliveryOrder) => (partnerPickup(order.handover) ? "le point de retrait" : "le Business");
 
 const atCourier = (order: DeliveryOrder) =>
   Boolean(order.courierId && order.courierPickedUpAt && !order.returnedAt) && currentStage(order) === "DELIVERY_FAILED";

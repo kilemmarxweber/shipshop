@@ -363,7 +363,7 @@ export const CATEGORY_LABEL: Record<PeopleCategory, string> = {
 export const KIND_LABEL: Record<CourierKind, string> = {
   independent: "Indépendant",
   partner: "Partenaire",
-  shop: "Affecté à une boutique",
+  shop: "Affecté à un Business",
 };
 
 export const PARTNER_STATUS_LABEL: Record<PartnerStatus, string> = {

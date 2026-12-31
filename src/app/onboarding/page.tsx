@@ -127,13 +127,13 @@ export default function OnboardingPage() {
     });
     if (!res.ok) {
       setLoading(false);
-      toast.error(data?.error ?? "Impossible de créer la boutique");
+      toast.error(data?.error ?? "Impossible de créer le Business");
       return;
     }
     if (data?.organization?.id) {
       await authClient.organization.setActive({ organizationId: data.organization.id });
     }
-    toast.success("Boutique créée. Publiez votre premier article !");
+    toast.success("Business créé. Publiez votre premier article !");
     router.push(data?.shop ? `/publish?shopId=${data.shop.id}` : "/publish");
   }
 

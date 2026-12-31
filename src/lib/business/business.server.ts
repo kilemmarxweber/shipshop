@@ -24,6 +24,7 @@ import {
 import { platformUserIds, scheduleNotice, sendImportant } from "@/lib/notify/order-notices";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { isPublicUploadPath } from "@/lib/upload-url";
+import { trustWords } from "@/lib/business/shop-words";
 
 export const BUSINESS_TYPE_SELECT = {
   id: true,
@@ -290,7 +291,14 @@ export async function reviewBusiness(input: {
   const shop = await withDbRetry(() =>
     prisma.shop.findUnique({
       where: { id: input.shopId },
-      select: { id: true, name: true, ownerUserId: true, verification: true, suspendedAt: true },
+      select: {
+        id: true,
+        name: true,
+        ownerUserId: true,
+        verification: true,
+        suspendedAt: true,
+        businessType: { select: { id: true, label: true } },
+      },
     }),
   );
   if (!shop) throw new BusinessInputError("Business introuvable", "NOT_FOUND", 404);
@@ -333,18 +341,19 @@ export async function reviewBusiness(input: {
 
   if (shop.ownerUserId) {
     const ownerId = shop.ownerUserId;
+    const words = trustWords(shop.businessType);
     scheduleNotice("business-reviewed", () =>
       sendImportant([ownerId], {
         eventType: input.action === "APPROVE" ? "business_approved" : "business_rejected",
         category: "shops",
         priority: "high",
-        title: input.action === "APPROVE" ? "Business vérifié" : "Vérification refusée",
+        title: input.action === "APPROVE" ? words.verifiedShort : "Vérification refusée",
         body:
           input.action === "REJECT"
-            ? `« ${shop.name} » : ${note}. Corrige le dossier depuis Mes boutiques.`
+            ? `« ${shop.name} » : ${note}. Corrige le dossier depuis Mes Business.`
             : shop.suspendedAt
-              ? `« ${shop.name} » est vérifié. Il rouvrira quand sa suspension sera levée.`
-              : `« ${shop.name} » est vérifié : tu peux publier tes articles.`,
+              ? `${words.named(shop.name)}. Réouverture quand la suspension sera levée.`
+              : `${words.named(shop.name)} : tu peux publier tes articles.`,
         href: "/shops",
         dedupeKey: `business-reviewed:${shop.id}:${now.getTime()}`,
       }),

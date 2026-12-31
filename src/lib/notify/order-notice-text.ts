@@ -178,7 +178,7 @@ const TEXTS: Record<UserLocale, Record<OrderNotice, Template>> = {
     },
     BUYER_RETURN_AUTHORIZED: {
       title: "Colis en retour",
-      body: "{product} repart chez {shop}. Vous serez prévenu quand la boutique l'aura reçu.",
+      body: "{product} repart chez {shop}. Vous serez prévenu quand le Business l'aura reçu.",
     },
     COURIER_RETURN_AUTHORIZED: {
       title: "Retour autorisé",
@@ -205,12 +205,12 @@ const TEXTS: Record<UserLocale, Record<OrderNotice, Template>> = {
       body: "{courier} vient maintenant chercher {product}.",
     },
     SHOP_COURIER_ARRIVED: {
-      title: "Livreur à la boutique",
+      title: "Livreur au Business",
       body: "{courier} est arrivé pour {product}. Faites-lui scanner l'étiquette du colis.",
     },
     BUYER_ITEM_RETURN_AUTHORIZED: {
       title: "Retour accepté",
-      body: "Rapportez {product} à {shop}, dans son état d'origine, ou faites venir un livreur à vos frais. La boutique confirmera l'avoir reçu.",
+      body: "Rapportez {product} à {shop}, dans son état d'origine, ou faites venir un livreur à vos frais. Le Business confirmera l'avoir reçu.",
     },
     BUYER_ITEM_RETURN_RECEIVED: {
       title: "Article rendu",

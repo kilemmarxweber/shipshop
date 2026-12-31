@@ -41,8 +41,8 @@ export function shopCanPreorder(
 export const PREORDER_BLOCK_MESSAGE: Record<PreorderBlock, string> = {
   FEATURE_OFF: "La précommande n'est pas encore ouverte",
   SHOP_NOT_VERIFIED:
-    "La précommande est réservée aux boutiques vérifiées : faites d'abord valider votre identité vendeur (KYC)",
-  PILOT_OFF: "La précommande n'est pas encore activée pour cette boutique",
+    "La précommande est réservée aux Business vérifiés : faites d'abord valider votre identité vendeur (KYC)",
+  PILOT_OFF: "La précommande n'est pas encore activée pour ce Business",
 };
 
 type Db = PrismaClient | Prisma.TransactionClient;

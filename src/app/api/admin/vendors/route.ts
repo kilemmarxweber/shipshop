@@ -265,7 +265,7 @@ export async function PATCH(req: Request) {
       }),
     );
     if (!shop) {
-      return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
+      return NextResponse.json({ error: "Business introuvable" }, { status: 404 });
     }
 
     if (body.action === "activate") {

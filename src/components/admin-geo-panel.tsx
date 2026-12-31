@@ -151,7 +151,7 @@ export function AdminGeoPanel({ onOpenZones }: { onOpenZones: (cityId: string) =
       {current ? <AddCityButton country={current} search="" onAdded={() => void load()} /> : null}
       {cities.length === 0 ? (
         <p className="rounded-xl border border-border px-3 py-4 text-sm text-muted-foreground">
-          Aucune ville : personne ne peut encore ouvrir de boutique dans ce pays.
+          Aucune ville : personne ne peut encore ouvrir de Business dans ce pays.
         </p>
       ) : null}
 

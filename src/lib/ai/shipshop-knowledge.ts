@@ -53,16 +53,16 @@ export const TOPICS: KnowledgeTopic[] = [
     answer: () =>
       "Kwetu Shop est un réseau social de commerce : tu découvres des produits en vidéo, tu achètes en quelques touches et tu suis la livraison jusqu’à chez toi.\n\n" +
       "• Acheteurs : Pour toi, Découvrir, Je cherche (publie ton besoin, les vendeurs te répondent).\n" +
-      "• Vendeurs : boutique, catalogue, commandes, lives.\n" +
+      "• Vendeurs : Business, catalogue, commandes, lives.\n" +
       "• Créateurs & artistes : vidéos, lives, billets de concerts.\n" +
       "Le paiement se fait dans l’app (Mobile Money ou solde Kwetu Shop).",
     links: [
-      route("discover", "Découvrir", "/(tabs)/boutique", "Boutiques et produits"),
+      route("discover", "Découvrir", "/(tabs)/boutique", "Business et produits"),
       route("wanted", "Je cherche", "/(tabs)/publish?mode=wanted", "Publier un besoin"),
     ],
     followUps: [
       "Comment acheter un produit ?",
-      "Comment ouvrir ma boutique ?",
+      "Comment ouvrir mon Business ?",
       "Comment fonctionne Je cherche ?",
     ],
   },
@@ -73,9 +73,9 @@ export const TOPICS: KnowledgeTopic[] = [
     ],
     answer: () =>
       "Pour acheter :\n" +
-      "1. Ouvre le produit (depuis Pour toi, Découvrir ou une boutique).\n" +
+      "1. Ouvre le produit (depuis Pour toi, Découvrir ou un Business).\n" +
       "2. Touche Acheter ou ajoute-le au panier.\n" +
-      "3. Choisis livraison ou retrait en boutique, puis indique ton adresse et ton téléphone.\n" +
+      "3. Choisis livraison ou retrait au Business, puis indique ton adresse et ton téléphone.\n" +
       "4. Paie par Mobile Money ou avec ton solde Kwetu Shop.\n" +
       "Tu suis ensuite la commande en temps réel dans Commandes.",
     links: [
@@ -109,11 +109,11 @@ export const TOPICS: KnowledgeTopic[] = [
   {
     id: "delivery",
     keys: [
-      /livraison|livrer|livreur|delai|suivi|suivre (ma|la) commande|colis|qr|retrait en boutique|recuperer/,
+      /livraison|livrer|livreur|delai|suivi|suivre (ma|la) commande|colis|qr|retrait (en|au) (boutique|business)|recuperer/,
     ],
     answer: () =>
       "Livraison :\n" +
-      "• Choisis livraison à domicile ou retrait en boutique au moment de payer ; les frais de livraison s’affichent avant le paiement.\n" +
+      "• Choisis livraison à domicile ou retrait au Business au moment de payer ; les frais de livraison s’affichent avant le paiement.\n" +
       "• Tu suis le livreur sur la carte dans Commandes.\n" +
       "• À la remise, un QR code confirme la réception : c’est ce qui débloque le paiement du vendeur.",
     links: [route("orders", "Suivre mes commandes", "/orders")],
@@ -142,13 +142,13 @@ export const TOPICS: KnowledgeTopic[] = [
   {
     id: "sell",
     keys: [
-      /vendre|ouvrir (ma|une) boutique|creer (ma|une) boutique|devenir vendeu|publier (un )?produit|mettre en vente|commission/,
+      /vendre|ouvrir (ma|une|mon|un) (boutique|business)|creer (ma|une|mon|un) (boutique|business)|devenir vendeu|publier (un )?produit|mettre en vente|commission/,
     ],
     answer: (fees) =>
       "Vendre sur Kwetu Shop :\n" +
-      "1. Crée ta boutique depuis Publier.\n" +
+      "1. Crée ton Business depuis Publier.\n" +
       "2. Ajoute tes produits (photos, vidéo, prix, stock).\n" +
-      "3. Vérifie ton identité (KYC) pour obtenir le badge Boutique vérifiée : plus de confiance, plus de ventes.\n" +
+      "3. Vérifie ton identité (KYC) pour obtenir le badge Business vérifié : plus de confiance, plus de ventes.\n" +
       `Le client paie d’abord ; tu es crédité à la confirmation de réception${
         fees.salePct == null
           ? ", moins la commission Kwetu Shop affichée dans ton espace vendeur"
@@ -159,7 +159,7 @@ export const TOPICS: KnowledgeTopic[] = [
       route("kyc", "Vérifier mon identité", "/kyc"),
     ],
     followUps: [
-      "C’est quoi une boutique vérifiée ?",
+      "C’est quoi un Business vérifié ?",
       "Comment faire un live ?",
       "Comment retirer mes gains ?",
     ],
@@ -170,11 +170,11 @@ export const TOPICS: KnowledgeTopic[] = [
       /verifie|badge|kyc|confiance|fiable|serieux|arnaque|escroc|securite|vrai vendeur/,
     ],
     answer: () =>
-      "Une boutique vérifiée a un vendeur dont l’identité a été contrôlée par Kwetu Shop (KYC). Son badge et ses étoiles apparaissent sur sa page.\n\n" +
+      "Un Business vérifié a un vendeur dont l’identité a été contrôlée par Kwetu Shop (KYC). Son badge et ses étoiles apparaissent sur sa page.\n\n" +
       "Pour acheter sans risque : paie toujours dans l’app (jamais en dehors), et ne confirme la réception qu’une fois le colis en main.",
-    links: [route("kyc", "Faire vérifier ma boutique", "/kyc")],
+    links: [route("kyc", "Faire vérifier mon Business", "/kyc")],
     followUps: [
-      "Cette boutique est-elle vérifiée ?",
+      "Ce Business est-il vérifié ?",
       "Quels moyens de paiement ?",
     ],
   },
@@ -203,14 +203,14 @@ export const TOPICS: KnowledgeTopic[] = [
       /pre ?-?commande|precommander|achat anticipe|payer (a|en) l avance|paye d avance|pas encore en stock|reapprovisionn/,
     ],
     answer: () =>
-      "La précommande ShopDeal sert quand le produit n’est pas encore en stock. Seule une boutique vérifiée (identité du vendeur contrôlée) peut te l’envoyer, dans les messages.\n" +
-      "• Tu paies le produit maintenant : la somme est versée à la boutique vérifiée pour préparer ta commande.\n" +
+      "La précommande ShopDeal sert quand le produit n’est pas encore en stock. Seul un Business vérifié (identité du vendeur contrôlée) peut te l’envoyer, dans les messages.\n" +
+      "• Tu paies le produit maintenant : la somme est versée au Business vérifié pour préparer ta commande.\n" +
       "• La date de disponibilité est une estimation, pas une garantie : en cas de retard, tu reçois la nouvelle date.\n" +
-      "• Quand ton colis est prêt, tu es prévenu et tu choisis : retrait en boutique, ou livraison avec des frais calculés à ce moment et payés à part.\n" +
-      "• Produit indisponible ou annulation acceptée : tu es remboursé en entier sur ton portefeuille. Si la boutique doit d’abord rendre la somme reçue, le remboursement attend, puis se fait automatiquement ; sans retour sous 7 jours, la boutique est suspendue.\n" +
-      "Vendeur : la précommande est réservée aux boutiques vérifiées et activées par l’équipe Kwetu Shop. Le prix net (commission déduite) arrive sur ton portefeuille dès le paiement ; il est repris si la précommande est annulée. S’il n’y est plus, tu as 7 jours pour recharger ton portefeuille (retraits, transferts et nouvelles précommandes bloqués d’ici là), sinon tes boutiques sont suspendues jusqu’au remboursement du client.",
+      "• Quand ton colis est prêt, tu es prévenu et tu choisis : retrait au Business, ou livraison avec des frais calculés à ce moment et payés à part.\n" +
+      "• Produit indisponible ou annulation acceptée : tu es remboursé en entier sur ton portefeuille. Si le Business doit d’abord rendre la somme reçue, le remboursement attend, puis se fait automatiquement ; sans retour sous 7 jours, le Business est suspendu.\n" +
+      "Vendeur : la précommande est réservée aux Business vérifiés et activés par l’équipe Kwetu Shop. Le prix net (commission déduite) arrive sur ton portefeuille dès le paiement ; il est repris si la précommande est annulée. S’il n’y est plus, tu as 7 jours pour recharger ton portefeuille (retraits, transferts et nouvelles précommandes bloqués d’ici là), sinon tes Business sont suspendus jusqu’au remboursement du client.",
     links: [route("inbox", "Mes messages", "/(tabs)/messages")],
-    followUps: ["Cette boutique est-elle vérifiée ?", "Puis-je négocier le prix ?"],
+    followUps: ["Ce Business est-il vérifié ?", "Puis-je négocier le prix ?"],
   },
   {
     id: "glossary",
@@ -237,22 +237,22 @@ export const TOPICS: KnowledgeTopic[] = [
   {
     id: "report",
     keys: [
-      /signaler (un|une|ce|cette|le|la|l) ?(contenu|produit|article|boutique|compte|story|live|commentaire|message|vendeur|utilisateur|annonce|conversation)|signalement|harcel|arnaqu|faux compte|contenu (choquant|inappropri|sexuel|violent)/,
+      /signaler (un|une|ce|cette|le|la|l) ?(contenu|produit|article|boutique|business|compte|story|live|commentaire|message|vendeur|utilisateur|annonce|conversation)|signalement|harcel|arnaqu|faux compte|contenu (choquant|inappropri|sexuel|violent)/,
     ],
     answer: () =>
-      "Pour signaler un contenu ou un compte, touche l’icône drapeau « Signaler » : sur la fiche du produit, la page de la boutique, une story, un live, une conversation ou une demande « Je cherche » (sous un commentaire, touche « Signaler »).\n" +
+      "Pour signaler un contenu ou un compte, touche l’icône drapeau « Signaler » : sur la fiche du produit, la page du Business, une story, un live, une conversation ou une demande « Je cherche » (sous un commentaire, touche « Signaler »).\n" +
       "Choisis le motif, ajoute des précisions si tu veux, et envoie. C’est confidentiel : la personne ne sait pas qui l’a signalée.\n" +
       "En cas de danger immédiat, contacte aussi les autorités. Pour une commande non conforme, ne confirme pas la réception et écris au support.",
     links: [route("usage", "Politique d’utilisation", "/legal/utilisation")],
-    followUps: ["Que faire si mon colis n’arrive pas ?", "Cette boutique est-elle vérifiée ?"],
+    followUps: ["Que faire si mon colis n’arrive pas ?", "Ce Business est-il vérifié ?"],
   },
   {
     id: "contact",
     keys: [/contacter|ecrire (au|a un) vendeur|message|discuter|parler (au|a un) vendeur|whatsapp|numero du vendeur/],
     answer: () =>
-      "Pour parler à un vendeur, ouvre son produit ou sa boutique et touche Message. La conversation reste dans Kwetu Shop (plus sûr), et le vendeur peut t’y envoyer un ShopDeal.",
+      "Pour parler à un vendeur, ouvre son produit ou son Business et touche Message. La conversation reste dans Kwetu Shop (plus sûr), et le vendeur peut t’y envoyer un ShopDeal.",
     links: [route("inbox", "Mes messages", "/(tabs)/messages")],
-    followUps: ["Puis-je négocier le prix ?", "Cette boutique est-elle vérifiée ?"],
+    followUps: ["Puis-je négocier le prix ?", "Ce Business est-il vérifié ?"],
   },
   {
     id: "problem",
@@ -297,7 +297,7 @@ export const TOPICS: KnowledgeTopic[] = [
     id: "courier",
     keys: [/devenir livreur|livreur partenaire|faire des livraisons|courses/],
     answer: () =>
-      "Les boutiques travaillent avec leurs livreurs Kwetu Shop. Tes gains de livraison arrivent dans Livraisons, dans ton portefeuille, et se retirent vers Mobile Money.",
+      "Les Business travaillent avec leurs livreurs Kwetu Shop. Tes gains de livraison arrivent dans Livraisons, dans ton portefeuille, et se retirent vers Mobile Money.",
     links: [route("courier", "Espace livreur", "/courier")],
     followUps: ["Comment retirer mes gains ?"],
   },
@@ -336,7 +336,7 @@ export function smallTalk(message: string) {
   if (GREETING.test(text) && text.split(" ").length <= 3) {
     return {
       reply:
-        "Bonjour ! 👋 Je suis l’assistant Kwetu Shop. Je peux trouver un produit, te parler d’une boutique, ou t’expliquer comment acheter, payer, vendre ou te faire livrer.",
+        "Bonjour ! 👋 Je suis l’assistant Kwetu Shop. Je peux trouver un produit, te parler d’un Business, ou t’expliquer comment acheter, payer, vendre ou te faire livrer.",
       followUps: [
         "C’est quoi Kwetu Shop ?",
         "Trouve-moi un smartphone",

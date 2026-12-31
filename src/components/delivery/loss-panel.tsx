@@ -55,7 +55,7 @@ function statusText(claim: Claim) {
     case "INVOICED":
       return `Facture ${claim.invoiceNumber} à payer`;
     case "REPLACED":
-      return `Racheté chez ${claim.replacementOrder?.shop.name ?? "la boutique"}`;
+      return `Racheté chez ${claim.replacementOrder?.shop.name ?? "le Business"}`;
     case "REFUNDED":
       return "Acheteur remboursé en entier";
   }

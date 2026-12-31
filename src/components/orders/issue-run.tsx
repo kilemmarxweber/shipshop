@@ -156,8 +156,8 @@ export function IssueRun({
         <p className="text-muted-foreground">
           {name
             ? moving
-              ? `${name} a l’article, en route vers ${back ? (buyer ? "la boutique" : "votre boutique") : buyer ? "vous" : "le client"}.`
-              : `${name} : ${run.statusLabel.toLowerCase()}. ${back ? (buyer ? "Départ : chez vous." : "Départ : chez le client.") : "Départ : à la boutique."}`
+              ? `${name} a l’article, en route vers ${back ? (buyer ? "le Business" : "votre Business") : buyer ? "vous" : "le client"}.`
+              : `${name} : ${run.statusLabel.toLowerCase()}. ${back ? (buyer ? "Départ : chez vous." : "Départ : chez le client.") : "Départ : au Business."}`
             : "Recherche d’un livreur en cours."}
           {run.feeCents != null && run.currency ? ` Course payée : ${formatMoney(run.feeCents, run.currency)}.` : ""}
         </p>
@@ -217,8 +217,8 @@ export function IssueRun({
               {offer.courier}
               {offer.sameCourier ? ", le livreur de cette commande," : ""}{" "}
               {back
-                ? "peut venir prendre l’article et le rapporter à la boutique."
-                : "peut aller chercher l’article à la boutique et vous l’apporter. Vous pouvez aussi passer le prendre."}{" "}
+                ? "peut venir prendre l’article et le rapporter au Business."
+                : "peut aller chercher l’article au Business et vous l’apporter. Vous pouvez aussi passer le prendre."}{" "}
               La course est à vos frais.
             </p>
             {offer.addresses.length > 1 ? (

@@ -98,7 +98,7 @@ export function ShopOrdersPanel({
   const card = "border border-[rgba(127,127,140,0.22)] bg-card";
 
   return (
-    <section aria-label="Commandes de la boutique" className="flex flex-col gap-3 px-4 pb-6 md:px-8">
+    <section aria-label="Commandes du Business" className="flex flex-col gap-3 px-4 pb-6 md:px-8">
       <div className="grid grid-cols-2 gap-2.5">
         <Link
           href="/shops/orders?scan=1"
@@ -166,7 +166,7 @@ export function ShopOrdersPanel({
           <p className="font-extrabold">{view === "open" ? "Aucune commande en cours" : "Aucune commande terminée"}</p>
           <p className="max-w-xs text-[13px] leading-[18px] text-muted-foreground">
             {view === "open"
-              ? "Les nouvelles commandes de ta boutique arrivent ici."
+              ? "Les nouvelles commandes de ton Business arrivent ici."
               : "Les commandes livrées, retirées ou annulées apparaissent ici."}
           </p>
         </div>

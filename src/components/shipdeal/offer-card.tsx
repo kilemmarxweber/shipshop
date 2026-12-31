@@ -7,6 +7,7 @@
  */
 import { preorderStageLabel, formatDay, variantLabel } from "@/components/shipdeal/preorder-ui";
 import { fetchJson } from "@/lib/fetch-json";
+import { trustWords, type ShopKind } from "@/lib/business/shop-words";
 import { cn, formatMoney } from "@/lib/utils";
 import { Clock, Loader2, Tag } from "lucide-react";
 import Link from "next/link";
@@ -40,9 +41,12 @@ export function ShipDealMessageCard({
   deal,
   isBuyer,
   onChanged,
+  shopKind,
 }: {
   deal: ShipDealSnippet;
   isBuyer: boolean;
+  /** Type de Business de la conversation. */
+  shopKind?: ShopKind | null;
   onChanged?: () => void;
 }) {
   const [cancelling, setCancelling] = useState(false);
@@ -144,7 +148,7 @@ export function ShipDealMessageCard({
       <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
         {preorder
           ? isBuyer
-            ? "Produit payé à l’avance, versé à cette boutique vérifiée pour préparer la commande. Remboursé en entier si elle annule. Livraison chiffrée quand le colis est prêt."
+            ? `Produit payé à l’avance, versé à ${trustWords(shopKind).thisVerified} pour préparer la commande. Remboursé en entier si ${trustWords(shopKind).pronoun} annule. Livraison chiffrée quand le colis est prêt.`
             : "Payée, le prix net arrive sur votre portefeuille pour préparer la commande. Livraison chiffrée quand le colis est prêt."
           : "Offre réservée exclusivement à cet acheteur."}
       </p>

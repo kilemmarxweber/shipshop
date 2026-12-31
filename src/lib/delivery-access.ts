@@ -36,7 +36,7 @@ export async function canManageShopDelivery(userId: string, shopId: string) {
     const shop = await withDbRetry(() =>
       prisma.shop.findUnique({ where: { id: shopId } }),
     );
-    if (!shop) return { ok: false as const, status: 404, error: "Boutique introuvable" };
+    if (!shop) return { ok: false as const, status: 404, error: "Business introuvable" };
     return { ok: true as const, shop, isPlatform: true };
   }
 
@@ -49,7 +49,7 @@ export async function canManageShopDelivery(userId: string, shopId: string) {
     }),
   );
   if (!shop) {
-    return { ok: false as const, status: 403, error: "Boutique non autorisée" };
+    return { ok: false as const, status: 403, error: "Business non autorisé" };
   }
   return { ok: true as const, shop, isPlatform: false };
 }

@@ -112,7 +112,7 @@ const FOCUS_OPTIONS: {
   },
   {
     id: "catalog",
-    label: "Produit boutique",
+    label: "Produit Business",
     hint: "Lien vers une fiche publiée (achat)",
     icon: ShoppingBag,
   },
@@ -763,7 +763,7 @@ export default function ChallengesAdminPage() {
     const f = focusOf(row);
     const parts: string[] = [];
     if (f === "catalog" && row.product) {
-      parts.push(`Boutique · ${row.product.title}`);
+      parts.push(`Business · ${row.product.title}`);
     } else if (f === "teaser") {
       const t = parseChallengeTeaser(row.productTeaser);
       parts.push(t ? `Aperçu · ${t.title}` : "Aperçu");
@@ -784,7 +784,7 @@ export default function ChallengesAdminPage() {
         </h1>
         <p className="mt-1 max-w-2xl text-sm text-pretty text-muted-foreground">
           Activation owner/admin uniquement — pas à la publication produit.
-          Ancrages : mission libre, produit boutique, teaser, ou event billet («
+          Ancrages : mission libre, produit Business, teaser, ou event billet («
           Je relève » → achat ticket).
         </p>
         <p className="mt-2 text-[11px] tabular-nums text-muted-foreground">
@@ -1103,7 +1103,7 @@ export default function ChallengesAdminPage() {
               <div className="space-y-2 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3">
                 <p className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-200/90">
                   <Sparkles className="size-3.5" />
-                  Produit non enregistré — teasing avant fiche boutique
+                  Produit non enregistré — teasing avant fiche Business
                 </p>
                 <Input
                   value={teaser.title}
@@ -1119,7 +1119,7 @@ export default function ChallengesAdminPage() {
                   onChange={(e) =>
                     setTeaser((prev) => ({ ...prev, shopName: e.target.value }))
                   }
-                  placeholder="Boutique / marque (optionnel)"
+                  placeholder="Business / marque (optionnel)"
                   className="bg-surface-2"
                   maxLength={80}
                 />

@@ -12,7 +12,6 @@ import {
   Loading,
   PeoplePage,
 } from "@/components/shop-users/ui";
-import { fetchJson } from "@/lib/fetch-json";
 import {
   CATEGORIES,
   CATEGORY_LABEL,
@@ -23,11 +22,12 @@ import {
 import { usePartnerRole } from "@/lib/use-partner-role";
 import { useRequireSession } from "@/lib/use-require-session";
 import { useResource } from "@/lib/use-resource";
+import { fetchMyShops } from "@/lib/my-shops";
 import { Bike, Briefcase, Building2, Info, Store, Users, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 
 const CATEGORY: Record<PeopleCategory, { icon: LucideIcon; hint: string }> = {
-  sellers: { icon: Store, hint: "Qui vend avec votre boutique" },
+  sellers: { icon: Store, hint: "Qui vend avec votre Business" },
   customers: { icon: Users, hint: "Ceux qui ont acheté chez vous" },
   couriers: { icon: Bike, hint: "Ceux qui livrent vos commandes" },
   partners: { icon: Building2, hint: "Sociétés de livraison de vos livreurs" },
@@ -37,7 +37,7 @@ const CATEGORY: Record<PeopleCategory, { icon: LucideIcon; hint: string }> = {
 let lastShopId = "";
 
 async function loadShops() {
-  const { res, data } = await fetchJson<{ shops?: ShopPickerShop[] }>("/api/shops?mine=1");
+  const { res, data } = await fetchMyShops<{ shops?: ShopPickerShop[] }>();
   if (!res.ok) throw new Error("Connexion impossible. Vérifiez votre réseau.");
   return data?.shops ?? [];
 }
@@ -65,7 +65,7 @@ export default function ShopUsersPage() {
   return (
     <PeoplePage
       title="Gestion des utilisateurs"
-      subtitle="Gérez les personnes qui interagissent avec votre boutique."
+      subtitle="Gérez les personnes qui interagissent avec votre Business."
     >
       {shops.loading ? (
         <Loading />
@@ -74,8 +74,8 @@ export default function ShopUsersPage() {
       ) : !shopId ? (
         <EmptyState
           icon={Store}
-          title="Aucune boutique"
-          body="Ouvrez une boutique pour retrouver ici vos clients, livreurs et partenaires."
+          title="Aucun Business"
+          body="Ouvrez un Business pour retrouver ici vos clients, livreurs et partenaires."
         />
       ) : (
         <>
@@ -128,7 +128,7 @@ export default function ShopUsersPage() {
               <Info aria-hidden className="size-[18px] shrink-0" />
               <p>
                 Les livreurs sont gérés par l’équipe Kwetu Shop et leurs partenaires de livraison. Vous
-                consultez ici ceux qui travaillent pour votre boutique.
+                consultez ici ceux qui travaillent pour votre Business.
               </p>
             </div>
           ) : null}

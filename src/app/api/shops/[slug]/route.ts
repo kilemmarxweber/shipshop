@@ -107,7 +107,7 @@ export async function GET(
     );
 
     if (!shop) {
-      return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
+      return NextResponse.json({ error: "Business introuvable" }, { status: 404 });
     }
 
     const categoryCounts: Record<string, number> = {};
@@ -144,8 +144,11 @@ export async function GET(
       suspendedAt,
       ...rest
     } = shop;
-    // « Vérifiée » = identité du vendeur contrôlée (KYC approuvé par Kwetu Shop).
-    const verified = ownerRow?.sellerKyc?.status === "APPROVED";
+    // « Vérifiée » = identité du vendeur contrôlée (KYC approuvé par Kwetu Shop)
+    // et, pour un établissement réglementé, ses documents acceptés : l’équipe de la
+    // boutique voit sa page avant cela, et ne doit pas y lire « vérifiée ».
+    const verified =
+      ownerRow?.sellerKyc?.status === "APPROVED" && verification !== "PENDING" && verification !== "REJECTED";
     const owner = ownerRow
       ? { id: ownerRow.id, name: ownerRow.name, phone: reachablePhone(ownerRow.phone), image: ownerRow.image }
       : null;
@@ -153,7 +156,7 @@ export async function GET(
       ? (await assertCanManageShop(session.user.id, shop.id)).ok
       : false;
     if (!isActive && !canManage) {
-      return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
+      return NextResponse.json({ error: "Business introuvable" }, { status: 404 });
     }
     const followedByMe = session
       ? Boolean(
@@ -200,7 +203,7 @@ export async function GET(
     });
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : "Erreur boutique";
+      error instanceof Error ? error.message : "Erreur Business";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -221,7 +224,7 @@ export async function PATCH(
       prisma.shop.findFirst({ where: { slug } }),
     );
     if (!shop) {
-      return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
+      return NextResponse.json({ error: "Business introuvable" }, { status: 404 });
     }
 
     const access = await assertCanManageShop(session.user.id, shop.id);

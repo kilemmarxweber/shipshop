@@ -239,7 +239,7 @@ export default function BoostAdminPage() {
           <table className="w-full text-xs">
             <thead className="text-left text-muted-foreground">
               <tr>
-                <th className="py-1">Article · boutique</th>
+                <th className="py-1">Article · Business</th>
                 <th>Zone</th>
                 <th>Progression</th>
                 <th>Rythme</th>

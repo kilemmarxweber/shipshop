@@ -44,7 +44,7 @@ export const URGENT_REASONS: ReadonlySet<string> = new Set([
 
 export const REPORT_TARGET_LABEL: Record<ReportTarget, string> = {
   PRODUCT: "Produit",
-  SHOP: "Boutique",
+  SHOP: "Business",
   USER: "Compte",
   STORY: "Story",
   LIVE: "Live",

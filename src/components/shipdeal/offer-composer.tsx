@@ -53,12 +53,12 @@ const RULES: Record<Mode, string[]> = {
     "Payée, elle devient une commande normale : argent bloqué jusqu’à la remise, QR de remise, commission.",
   ],
   PREORDER: [
-    "Réservée aux boutiques vérifiées : vendez un produit pas encore en stock.",
+    "Réservé aux Business vérifiés : vendez un produit pas encore en stock.",
     "Le client paie le produit maintenant. Le prix net (commission déduite) arrive tout de suite sur votre portefeuille pour préparer la commande.",
     "Annulation ou produit indisponible : ce montant est repris sur votre portefeuille et le client est remboursé en entier.",
     "La date est une estimation, pas une garantie : prévenez le client en cas de retard.",
     "Pas de livraison à l’avance : les frais sont calculés quand le colis est prêt et payés à part.",
-    "Suivez approvisionnement, réception et colis prêts dans Boutique › ShopDeals › Précommandes.",
+    "Suivez approvisionnement, réception et colis prêts dans Business › ShopDeals › Précommandes.",
   ],
 };
 
@@ -206,7 +206,7 @@ function OfferForm({
 
   function pickMode(next: Mode) {
     if (next === "PREORDER" && !canPreorder) {
-      setError(access?.message ?? "La précommande est réservée aux boutiques vérifiées.");
+      setError(access?.message ?? "La précommande est réservée aux Business vérifiés.");
       return;
     }
     setError(null);
@@ -302,10 +302,10 @@ function OfferForm({
         <div className="flex gap-2 rounded-xl border border-border bg-muted p-3 text-xs text-muted-foreground">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
           <div className="space-y-1">
-            <p>{access.message ?? "La précommande est réservée aux boutiques vérifiées."}</p>
+            <p>{access.message ?? "La précommande est réservée aux Business vérifiés."}</p>
             {access.block === "SHOP_NOT_VERIFIED" ? (
               <Link href="/shops/kyc" className="font-semibold text-[#00C853]">
-                Faire vérifier ma boutique
+                Faire vérifier mon Business
               </Link>
             ) : null}
           </div>

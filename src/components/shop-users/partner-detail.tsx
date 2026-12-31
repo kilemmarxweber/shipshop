@@ -144,7 +144,7 @@ export function PartnerDetail({
       </Card>
 
       <SectionTitle
-        label={`B · ${manage ? "Ses livreurs" : "Ses livreurs pour votre boutique"} (${
+        label={`B · ${manage ? "Ses livreurs" : "Ses livreurs pour votre Business"} (${
           partner.couriers.length < 50 ? partner.couriers.length : "50+"
         })`}
       />
@@ -175,7 +175,7 @@ export function PartnerDetail({
         />
       ) : null}
 
-      <SectionTitle label={`C · Activité${manage ? "" : " pour votre boutique"}`} />
+      <SectionTitle label={`C · Activité${manage ? "" : " pour votre Business"}`} />
       <Card>
         <StatGrid
           items={[

@@ -85,8 +85,8 @@ export function NewCourier({
           {shopId ? null : (
             <FormSection title="Rattachement" hint="Sans choix, le livreur travaille pour toute la plateforme.">
               <Choice
-                label="Boutique"
-                none="Toutes les boutiques"
+                label="Business"
+                none="Tous les Business"
                 options={shops ?? []}
                 value={link.shopId}
                 onChange={(value) => setLink((prev) => ({ ...prev, shopId: value }))}

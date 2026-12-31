@@ -34,7 +34,7 @@ export function canChangeCourier(order: {
 }
 
 export const COURIER_COMPANY_ERROR =
-  "Le transport de cette commande a été facturé au tarif d'une autre société : choisis un de ses livreurs, ou un livreur de la boutique.";
+  "Le transport de cette commande a été facturé au tarif d'une autre société : choisis un de ses livreurs, ou un livreur du Business.";
 
 /** Course facturée au tarif d'une société : ses livreurs, ou ceux de la boutique (qui livre elle-même). */
 export function courierAllowed(
@@ -49,7 +49,7 @@ export function courierAllowed(
 }
 
 export const SHARED_MISSION_ERROR =
-  "Course partagée avec d'autres boutiques : Kwetu Shop ou la société de livraison change le livreur.";
+  "Course partagée avec d'autres Business : Kwetu Shop ou la société de livraison change le livreur.";
 
 /**
  * Une boutique ne change pas le livreur d'une course partagée, sauf pour la

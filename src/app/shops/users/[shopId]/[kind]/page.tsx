@@ -22,10 +22,10 @@ const COPY: Record<
   { subtitle: string; search: string; empty: string; emptyBody: string }
 > = {
   sellers: {
-    subtitle: "Le propriétaire et ceux qui vendent avec la boutique.",
+    subtitle: "Le propriétaire et ceux qui vendent avec le Business.",
     search: "Rechercher un vendeur",
     empty: "Aucun vendeur",
-    emptyBody: "Le propriétaire de la boutique apparaît ici.",
+    emptyBody: "Le propriétaire du Business apparaît ici.",
   },
   customers: {
     subtitle: "Ceux qui ont commandé ou précommandé chez vous.",
@@ -34,7 +34,7 @@ const COPY: Record<
     emptyBody: "Vos acheteurs apparaîtront ici après leur première commande.",
   },
   couriers: {
-    subtitle: "Ceux qui sont affectés à la boutique ou ont livré ses commandes.",
+    subtitle: "Ceux qui sont affectés au Business ou ont livré ses commandes.",
     search: "Nom, téléphone ou e-mail",
     empty: "Aucun livreur",
     emptyBody: "Les livreurs apparaissent dès qu’ils livrent une de vos commandes.",
@@ -43,7 +43,7 @@ const COPY: Record<
     subtitle: "Sociétés de livraison dont les livreurs travaillent pour vous.",
     search: "Nom, responsable ou zone",
     empty: "Aucun partenaire",
-    emptyBody: "Un partenaire apparaît quand l’un de ses livreurs travaille pour votre boutique.",
+    emptyBody: "Un partenaire apparaît quand l’un de ses livreurs travaille pour votre Business.",
   },
 };
 

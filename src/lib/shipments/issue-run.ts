@@ -226,7 +226,7 @@ async function planRun(order: RunOrder, addressId?: string | null) {
     if (!(error instanceof ShippingUnavailableError)) throw error;
     throw new DeliveryError(
       FAR.has(error.code)
-        ? "La boutique est dans une autre ville : aucun livreur ne fait ce trajet. Convenez-en avec elle par message."
+        ? "Le Business est dans une autre ville : aucun livreur ne fait ce trajet. Convenez-en avec lui par message."
         : "Aucun livreur ne dessert cette adresse pour le moment.",
       409,
       "NO_ROUTE",
@@ -453,12 +453,12 @@ export async function offerRun(issue: Issue, actorUserId: string) {
           senderId: actorUserId,
           kind: "ISSUE_RESOLUTION",
           orderIssueId: issue.id,
-          body: "🛵 Votre article est prêt. Ouvrez votre commande pour faire venir un livreur, à vos frais, ou passez le prendre à la boutique.",
+          body: "🛵 Votre article est prêt. Ouvrez votre commande pour faire venir un livreur, à vos frais, ou passez le prendre au Business.",
         },
       });
       await tx.conversation.update({ where: { id: issue.conversationId }, data: { updatedAt: new Date() } });
     }
-    await stepNote(tx, issue.order, "La boutique propose de livrer l'article à nouveau, aux frais du client", actorUserId, issueRunMeta(issue.id, "asked"));
+    await stepNote(tx, issue.order, "Le Business propose de livrer l'article à nouveau, aux frais du client", actorUserId, issueRunMeta(issue.id, "asked"));
     return runs.length;
   });
   scheduleNotice("issue run offered", () =>

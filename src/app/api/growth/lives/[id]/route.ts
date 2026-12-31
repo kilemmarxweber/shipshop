@@ -671,7 +671,7 @@ async function handlePOST(
       (!liveShop || !(await isLiveShopProduct(liveShop.id, presented)))
     ) {
       return NextResponse.json(
-        { error: "Seuls les produits de ta boutique passent dans le live" },
+        { error: "Seuls les produits de ton Business passent dans le live" },
         { status: 400 },
       );
     }
@@ -810,7 +810,7 @@ async function handlePOST(
         : 0;
       if (owned !== productIds.length) {
         return NextResponse.json(
-          { error: "Seuls les produits de ta boutique passent dans le live" },
+          { error: "Seuls les produits de ton Business passent dans le live" },
           { status: 400 },
         );
       }

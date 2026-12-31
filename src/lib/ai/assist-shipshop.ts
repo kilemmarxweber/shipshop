@@ -65,7 +65,7 @@ export async function searchEverything(
           id: `shop:${p.shop.id}`,
           kind: "shop",
           title: p.shop.name,
-          subtitle: "Boutique du vendeur",
+          subtitle: "Business du vendeur",
           href: `/shop/${p.shop.slug}`,
           imageUrl: p.shop.logoUrl,
         });
@@ -82,7 +82,7 @@ export async function searchEverything(
     }
   }
 
-  if (intent.shop || intent.buyer || /boutique|vendeur/i.test(lower)) {
+  if (intent.shop || intent.buyer || /boutique|business|vendeur/i.test(lower)) {
     const shopWhere = containsOr(terms, ["name", "slug", "description"]);
     const shops = await withDbRetry(() =>
       prisma.shop.findMany({
@@ -103,7 +103,7 @@ export async function searchEverything(
       }),
     );
     if (shops.length) {
-      bits.push(`${shops.length} boutique(s) / vendeur(s) :`);
+      bits.push(`${shops.length} Business / vendeur(s) :`);
       for (const shop of shops) {
         links.push({
           id: shop.id,
@@ -111,14 +111,14 @@ export async function searchEverything(
           title: shop.name,
           subtitle: shop.owner?.name
             ? `Vendeur · ${shop.owner.name}`
-            : (shop.description?.slice(0, 80) ?? "Boutique Kwetu Shop"),
+            : (shop.description?.slice(0, 80) ?? "Business Kwetu Shop"),
           href: `/shop/${shop.slug}`,
           imageUrl: shop.logoUrl,
         });
       }
     } else if (intent.shop) {
       bits.push(
-        "Aucune boutique ne correspond exactement — essayez le nom exact du vendeur.",
+        "Aucun Business ne correspond exactement — essayez le nom exact du vendeur.",
       );
     }
   }
@@ -404,7 +404,7 @@ const MORE = /^(d autres|autres|encore|plus de choix|autre chose|montre-moi d au
 const SEARCH_FOLLOW_UPS = [
   "Montre-moi moins cher",
   "Comment acheter un produit ?",
-  "La boutique est-elle vérifiée ?",
+  "Le Business est-il vérifié ?",
 ];
 
 /**
@@ -457,7 +457,7 @@ export async function assistShipShop(
         links: wide.links.filter(
           (l) => l.kind !== "product" || picked.some((p) => p.id === l.id),
         ),
-        followUps: ["Comment acheter un produit ?", "La boutique est-elle vérifiée ?"],
+        followUps: ["Comment acheter un produit ?", "Le Business est-il vérifié ?"],
         focus,
         provider: "catalog",
       };

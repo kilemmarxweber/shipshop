@@ -114,6 +114,7 @@ export async function canAccessConversation(
             name: true,
             organizationId: true,
             ownerUserId: true,
+            businessType: { select: { id: true, label: true } },
           },
         },
         product: {

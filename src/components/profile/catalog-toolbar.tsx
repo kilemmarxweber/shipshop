@@ -57,7 +57,7 @@ export function CatalogToolbar({
         <button
           type="button"
           onClick={onOpenShop}
-          aria-label="Voir ma boutique"
+          aria-label="Voir mon Business"
           className={cn(ROUND, "size-9")}
         >
           <Store className="size-[18px]" />

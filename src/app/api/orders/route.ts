@@ -181,7 +181,7 @@ export async function GET(req: Request) {
         prisma.shop.findUnique({ where: { id: shopId } }),
       );
       if (!shop) {
-        return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
+        return NextResponse.json({ error: "Business introuvable" }, { status: 404 });
       }
       const access = await assertCanManageShop(session.user.id, shop.id);
       if (!access.ok) {

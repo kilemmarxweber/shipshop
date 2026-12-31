@@ -77,7 +77,7 @@ export default function AdminModerationPage() {
     const ok = await confirm({
       title: "Réactiver le compte ?",
       description:
-        "Les boutiques seront rouvertes ; les produits restent masqués.",
+        "Les Business seront rouverts ; les produits restent masqués.",
       confirmLabel: "Réactiver",
     });
     if (!ok) {

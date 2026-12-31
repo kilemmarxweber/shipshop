@@ -2668,7 +2668,7 @@ export default function LiveRoomPage({
             }}
           >
             <LiveRailBtn
-              label={isHost ? "Catalogue" : "Produits de la boutique"}
+              label={isHost ? "Catalogue" : "Produits du Business"}
               onClick={() => {
                 if (!isHost) {
                   // Le viewer ouvre la boutique quand il veut ; il suit le

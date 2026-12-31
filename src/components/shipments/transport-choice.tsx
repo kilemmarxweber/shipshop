@@ -89,8 +89,8 @@ export function TransportChoice({
       )}
       <p className="text-xs leading-relaxed">
         {abroad
-          ? "Envoi vers un autre pays. Tu paies maintenant les articles seulement. La boutique pèse le colis et t’envoie le prix exact : transport, douane et formalités, et autres frais éventuels, chacun sur sa ligne. Rien n’est débité sans ton accord."
-          : "Tu paies maintenant les articles seulement. La boutique pèse le colis et t’envoie le prix exact du transport : rien n’est débité sans ton accord."}
+          ? "Envoi vers un autre pays. Tu paies maintenant les articles seulement. Le Business pèse le colis et t’envoie le prix exact : transport, douane et formalités, et autres frais éventuels, chacun sur sa ligne. Rien n’est débité sans ton accord."
+          : "Tu paies maintenant les articles seulement. Le Business pèse le colis et t’envoie le prix exact du transport : rien n’est débité sans ton accord."}
       </p>
       <p className="text-xs leading-relaxed text-muted-foreground">
         {weight ? `Poids estimé : ${weight}. ` : ""}

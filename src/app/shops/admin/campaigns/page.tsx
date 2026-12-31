@@ -77,7 +77,7 @@ const DEST_OPTIONS: {
   {
     id: "product",
     label: "Produit",
-    hint: "Ouvre une fiche boutique",
+    hint: "Ouvre une fiche Business",
     icon: ShoppingBag,
   },
   {

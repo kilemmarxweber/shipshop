@@ -55,7 +55,7 @@ export const tripPlace = (trip: Trip, end: "from" | "to") =>
 /** Envoi vers un autre pays : douane prévue par l'équipe, ou à confirmer par la boutique. */
 export const customsText = (option: TripOption) =>
   option.customsCents == null
-    ? "Douane à confirmer par la boutique"
+    ? "Douane à confirmer par le Business"
     : `+ douane ${formatMoney(option.customsCents, option.currency)}`;
 
 /** Moyens proposés : ceux d'au moins une des routes. */

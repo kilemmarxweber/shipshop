@@ -273,12 +273,12 @@ export function RateDialog({
       {international ? (
         <Field
           label={`Douane et formalités, par envoi (${form.currency})`}
-          hint="Vide : la boutique indique le montant à la pesée. 0 : pas de douane"
+          hint="Vide : le Business indique le montant à la pesée. 0 : pas de douane"
         >
           <input
             className={controlClass}
             inputMode="decimal"
-            placeholder="À indiquer par la boutique"
+            placeholder="À indiquer par le Business"
             value={form.customs}
             onChange={(e) => set({ customs: sanitizeAmount(e.target.value) })}
           />

@@ -43,7 +43,7 @@ export async function GET(
   const qr = qrImageUrl(qrPayload, 280);
   const redeemed = Boolean(order.pickupReceipt.redeemedAt);
   const mode =
-    order.fulfillmentType === "PICKUP" ? "Retrait boutique" : "Livraison";
+    order.fulfillmentType === "PICKUP" ? "Retrait Business" : "Livraison";
 
 
   const html = `<!DOCTYPE html>

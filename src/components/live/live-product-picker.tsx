@@ -312,7 +312,7 @@ export function LiveProductPicker({
                   ? "Tu vois ce que montre le vendeur. Fais défiler ou touche un produit pour choisir toi-même."
                   : hostSharing
                     ? "Fais défiler et choisis. Touche « Suivre le vendeur » pour revoir sa présentation."
-                    : "Fais défiler la boutique et achète quand tu veux."}
+                    : "Fais défiler le Business et achète quand tu veux."}
             </p>
             {viewer && !following && presentedProductId && remoteTitle ? (
               <button

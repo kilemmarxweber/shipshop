@@ -125,8 +125,8 @@ export function ShipmentDialog({ id, onClose, onChanged }: { id: string; onClose
             <QuoteDetails quote={quote} />
             {current.paidCents > 0 ? (
               <p className="text-xs font-semibold text-trust">
-                {formatMoney(current.paidCents, quote.currency)} payés par le client et versés sur le portefeuille de la
-                boutique
+                {formatMoney(current.paidCents, quote.currency)} payés par le client et versés sur le portefeuille du
+                Business
               </p>
             ) : null}
           </div>
@@ -186,7 +186,7 @@ export function ShipmentDialog({ id, onClose, onChanged }: { id: string; onClose
             }}
           >
             <p className="text-sm">
-              Le transport ({formatMoney(current.paidCents, quote?.currency ?? "USD")}) sera repris à la boutique et rendu
+              Le transport ({formatMoney(current.paidCents, quote?.currency ?? "USD")}) sera repris au Business et rendu
               au client. Cette décision ne peut pas être annulée.
             </p>
             {noteField("Motif (gardé dans le journal)", true)}

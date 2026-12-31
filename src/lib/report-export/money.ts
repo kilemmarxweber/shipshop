@@ -164,7 +164,7 @@ export async function buildTransactionsReport(input: {
           { label: "Date", kind: "date" },
           { label: "Opération", width: 34 },
           { label: "Personne" },
-          { label: "Boutique" },
+          { label: "Business" },
           { label: "Montant", kind: "money" },
           { label: "Devise", width: 8 },
           { label: "État", width: 22 },

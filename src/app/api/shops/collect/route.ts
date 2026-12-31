@@ -78,13 +78,13 @@ export async function POST(req: Request) {
   }
   const orders = rows.filter((row) => mine.has(row.shopId));
   if (!orders.length || !courier || courier.archivedAt) {
-    return refuse(403, "Ce livreur n'a rien à retirer dans votre boutique");
+    return refuse(403, "Ce livreur n'a rien à retirer dans votre Business");
   }
   const taken = (row: (typeof orders)[number]) =>
     Boolean(row.courierId === scan.courierId ? row.parcelLabel?.scannedAt : row.parcelLabel?.collectedAt);
   const waiting = orders.filter((row) => !taken(row));
   if (waiting.length === 0) {
-    return refuse(409, "Les colis de votre boutique ont déjà été récupérés");
+    return refuse(409, "Les colis de votre Business ont déjà été récupérés");
   }
 
   await withDbRetry(() =>
@@ -92,7 +92,7 @@ export async function POST(req: Request) {
       data: waiting.map((row) => ({
         orderId: row.id,
         status: row.status,
-        note: "Livreur vérifié par la boutique (QR de collecte)",
+        note: "Livreur vérifié par le Business (QR de collecte)",
         actorUserId: session.user.id,
       })),
     }),

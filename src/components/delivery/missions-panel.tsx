@@ -206,12 +206,12 @@ function MissionRow({
       {mission.kind === "DELIVERY" && mission.shops.length > 1 ? (
         <div className="flex flex-wrap gap-2">
           <select
-            aria-label="Boutique à séparer"
+            aria-label="Business à séparer"
             className={SELECT}
             value={shopId}
             onChange={(event) => setShopId(event.target.value)}
           >
-            <option value="">Séparer une boutique…</option>
+            <option value="">Séparer un Business…</option>
             {mission.shops.map((shop) => (
               <option key={shop.id} value={shop.id}>
                 {shop.name}
@@ -222,7 +222,7 @@ function MissionRow({
             variant="outline"
             className="min-h-10"
             disabled={busy || !shopId || !courierId || !hasReason}
-            onClick={() => void act({ action: "split", shopId, courierId, reason }, "Boutique confiée à un autre livreur")}
+            onClick={() => void act({ action: "split", shopId, courierId, reason }, "Business confié à un autre livreur")}
           >
             Séparer
           </Button>
@@ -251,7 +251,7 @@ function MissionRow({
           className="min-h-10"
           disabled={busy}
           onClick={() => {
-            if (window.confirm("Annuler la collecte et rembourser son prix ? Chaque boutique expédiera de son côté.")) {
+            if (window.confirm("Annuler la collecte et rembourser son prix ? Chaque Business expédiera de son côté.")) {
               void act({ action: "cancel" }, "Collecte annulée et remboursée");
             }
           }}

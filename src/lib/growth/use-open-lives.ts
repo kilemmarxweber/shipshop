@@ -6,8 +6,8 @@ import { invalidateGrowthSurface } from "@/lib/growth/use-growth-surface";
 import { useEffect, useState } from "react";
 
 const OPEN_LIVES_EVENT = "ss:open-lives";
-const POLL_OPEN_MS = 2_000;
-const POLL_IDLE_MS = 8_000;
+const POLL_OPEN_MS = 5_000;
+const POLL_IDLE_MS = 30_000;
 
 export function notifyLiveEnded() {
   invalidateGrowthSurface();
@@ -41,6 +41,11 @@ export function useOpenLives() {
       if (timer) window.clearTimeout(timer);
       timer = 0;
     };
+    /** Onglet caché : plus rien ne part, le retour relance aussitôt. */
+    const schedule = (ms: number) => {
+      clear();
+      if (!document.hidden) timer = window.setTimeout(() => void pull(), ms);
+    };
 
     const pull = async () => {
       try {
@@ -51,33 +56,31 @@ export function useOpenLives() {
         if (cancelled) return;
         // Challenge HTML / erreur → ne pas vider un cache encore utile ; retry idle.
         if (!res.ok || !data || !Array.isArray(data.lives)) {
-          clear();
-          timer = window.setTimeout(() => void pull(), POLL_IDLE_MS);
+          schedule(POLL_IDLE_MS);
           return;
         }
         const next = onlyOpen(data.lives);
         setLives(next);
-        clear();
-        timer = window.setTimeout(
-          () => void pull(),
-          next.length ? POLL_OPEN_MS : POLL_IDLE_MS,
-        );
+        schedule(next.length ? POLL_OPEN_MS : POLL_IDLE_MS);
       } catch {
         if (cancelled) return;
-        clear();
-        timer = window.setTimeout(() => void pull(), POLL_IDLE_MS);
+        schedule(POLL_IDLE_MS);
       }
     };
 
     void pull();
     const onPing = () => void pull();
     window.addEventListener(OPEN_LIVES_EVENT, onPing);
-    document.addEventListener("visibilitychange", onPing);
+    const onVisibility = () => {
+      if (document.hidden) clear();
+      else void pull();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       cancelled = true;
       clear();
       window.removeEventListener(OPEN_LIVES_EVENT, onPing);
-      document.removeEventListener("visibilitychange", onPing);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
 

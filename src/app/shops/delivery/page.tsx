@@ -230,9 +230,9 @@ export default function ShopDeliveryPage() {
   if (shops.length === 0) {
     return (
       <div className="px-5 py-16 text-center">
-        <p className="text-sm text-muted-foreground">Aucune boutique</p>
+        <p className="text-sm text-muted-foreground">Aucun Business</p>
         <Link href="/shops" className="mt-3 text-sm text-primary underline">
-          Mes boutiques
+          Mes Business
         </Link>
       </div>
     );
@@ -287,7 +287,7 @@ export default function ShopDeliveryPage() {
           {!canManageCouriers && (
             <p className="rounded-xl bg-muted/60 p-3 text-xs text-muted-foreground">
               Les livreurs sont gérés par l&apos;équipe Kwetu Shop et les partenaires de
-              livraison. Vous voyez ici ceux qui travaillent pour votre boutique.
+              livraison. Vous voyez ici ceux qui travaillent pour votre Business.
             </p>
           )}
           {canManageCouriers && shopId ? (
@@ -296,7 +296,7 @@ export default function ShopDeliveryPage() {
 
           {couriers.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              Aucun livreur pour cette boutique
+              Aucun livreur pour ce Business
             </p>
           ) : (
             <ul className="space-y-2">
@@ -370,7 +370,7 @@ export default function ShopDeliveryPage() {
                 className="h-7 text-[11px]"
                 onClick={() => addRateForZone(null)}
               >
-                + Défaut boutique
+                + Défaut Business
               </Button>
             )}
             {zones
@@ -407,7 +407,7 @@ export default function ShopDeliveryPage() {
                         ? (r.zone?.commune ??
                           zones.find((z) => z.id === r.zoneId)?.commune ??
                           "Zone")
-                        : "Défaut boutique"}
+                        : "Défaut Business"}
                     </p>
                     <Button
                       type="button"

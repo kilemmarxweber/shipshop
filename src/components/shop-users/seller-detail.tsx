@@ -20,7 +20,7 @@ export function SellerDetail({ seller }: { seller: Seller }) {
       <Hero
         name={seller.name}
         image={seller.image}
-        line="Propriétaire de la boutique"
+        line="Propriétaire du Business"
         badges={<AccountBadge suspended={seller.suspended} />}
       />
       <SectionTitle label="Informations" />
@@ -44,8 +44,8 @@ export function SellerDetail({ seller }: { seller: Seller }) {
       <ActionButton icon={ChartColumn} label="Voir les rapports de vente" href="/shops/reports" />
       <ActionButton icon={Tags} label="Voir les produits" tone="blue" href="/shops/products" />
       <Muted>
-        Le propriétaire ne peut pas être retiré de sa boutique, et son compte Kwetu Shop n’est jamais
-        supprimé depuis cette page. Une équipe de vendeurs par boutique n’existe pas encore dans
+        Le propriétaire ne peut pas être retiré de son Business, et son compte Kwetu Shop n’est jamais
+        supprimé depuis cette page. Une équipe de vendeurs par Business n’existe pas encore dans
         Kwetu Shop.
       </Muted>
     </>

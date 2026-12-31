@@ -16,6 +16,7 @@ import {
 } from "@/lib/shop-hours";
 import { cn } from "@/lib/utils";
 import { ShopPicker } from "@/components/shop-picker";
+import { fetchMyShops } from "@/lib/my-shops";
 
 type ShopRow = ShopHoursFields & {
   id: string;
@@ -35,7 +36,7 @@ export function ShopHoursSettings() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    fetchJson<{ shops?: ShopRow[] }>("/api/shops?mine=1")
+    fetchMyShops<{ shops?: ShopRow[] }>()
       .then(({ data }) => {
         const list = data?.shops ?? [];
         setShops(list);

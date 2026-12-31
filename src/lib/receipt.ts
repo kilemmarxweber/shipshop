@@ -67,7 +67,7 @@ const TEXT: Record<
   fr: {
     intl: "fr-FR",
     mode: "Mode",
-    pickup: "Retrait en boutique",
+    pickup: "Retrait au Business",
     delivery: "Livraison à domicile",
     courier: "Livreur",
     place: "Commune",
@@ -78,7 +78,7 @@ const TEXT: Record<
     titlePickup: "Reçu de retrait",
     titleDelivery: "Reçu de livraison",
     order: "Commande",
-    stamp: "✓ Colis reçu et confirmé par le client · Paiement versé à la boutique",
+    stamp: "✓ Colis reçu et confirmé par le client · Paiement versé au Business",
     foot1: "Paiement protégé par Kwetu Shop : l’argent reste bloqué jusqu’à la confirmation du client.",
     foot2: "Document généré depuis Kwetu Shop.",
   },

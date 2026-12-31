@@ -73,7 +73,7 @@ export async function GET(req: Request) {
   );
   if (!shop) {
     return NextResponse.json(
-      { error: "Boutique introuvable" },
+      { error: "Business introuvable" },
       { status: 404 },
     );
   }
@@ -91,7 +91,7 @@ export async function GET(req: Request) {
       : Promise.resolve(null),
   ]);
   if (!shop.isActive && !access?.ok) {
-    return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
+    return NextResponse.json({ error: "Business introuvable" }, { status: 404 });
   }
   return NextResponse.json({
     shop,
@@ -133,8 +133,8 @@ export async function POST(req: Request) {
       {
         error:
           access.status === 404
-            ? "Boutique introuvable"
-            : "Seul le vendeur de la boutique peut publier une story",
+            ? "Business introuvable"
+            : "Seul le vendeur du Business peut publier une story",
       },
       { status: access.status },
     );

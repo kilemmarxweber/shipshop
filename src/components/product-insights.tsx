@@ -12,6 +12,7 @@ import { isVideoUrl, videoPosterUrl } from "@/lib/media";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { compactCount } from "@/lib/growth/challenge-look";
+import { ofShop, type ShopKind } from "@/lib/business/shop-words";
 
 /**
  * Blocs de la fiche produit de l'app mobile : statistiques (vues, j'aime,
@@ -169,12 +170,14 @@ export function ShopNovelties({
   shopId,
   shopSlug,
   currentId,
+  kind,
 }: {
   shopId: string;
   shopSlug: string;
   currentId: string;
+  kind?: ShopKind | null;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [rows, setRows] = useState<{ key: string; list: Novelty[] } | null>(null);
   const [now] = useState(() => Date.now());
   const key = `${shopId}:${currentId}`;
@@ -204,7 +207,7 @@ export function ShopNovelties({
   return (
     <section className="space-y-2.5">
       <div className="flex items-center justify-between">
-        <h2 className="font-heading text-base font-extrabold">{t("product.shopNews")}</h2>
+        <h2 className="font-heading text-base font-extrabold">{locale === "fr" ? `Nouveautés ${ofShop(kind)}` : t("product.shopNews")}</h2>
         <Link href={`/shop/${shopSlug}`} className="text-sm font-bold text-[#00C853] hover:underline">
           {t("product.seeAll")}
         </Link>

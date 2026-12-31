@@ -290,9 +290,9 @@ export default function AdminVendorsPage() {
     const n = data?.updated;
     toast.success(
       action === "activate"
-        ? "Boutique réactivée"
+        ? "Business réactivé"
         : action === "deactivate"
-          ? "Boutique désactivée — produits archivés"
+          ? "Business désactivé — produits archivés"
           : action === "hide_products"
             ? n != null
               ? `${n} produit(s) archivé(s)`
@@ -320,7 +320,7 @@ export default function AdminVendorsPage() {
     setBusyId(null);
     if (!products) return;
     if (products.length === 0) {
-      toast.message("Aucun produit pour cette boutique");
+      toast.message("Aucun produit pour ce Business");
       return;
     }
     setSelectedIds(new Set());
@@ -800,8 +800,8 @@ export default function AdminVendorsPage() {
       <div className="mb-4">
         <h1 className="font-heading text-xl font-bold">Vendeurs & clients</h1>
         <p className="text-xs text-muted-foreground">
-          Vendeurs = propriétaires de boutique, le live leur est ouvert d&apos;office ·
-          Clients = comptes sans boutique
+          Vendeurs = propriétaires de Business, le live leur est ouvert d&apos;office ·
+          Clients = comptes sans Business
         </p>
       </div>
 
@@ -847,7 +847,7 @@ export default function AdminVendorsPage() {
           }}
           placeholder={
             tab === "vendors"
-              ? "Filtrer boutique, vendeur, email…"
+              ? "Filtrer Business, vendeur, email…"
               : "Filtrer client, email, téléphone…"
           }
           className="bg-surface-2"
@@ -963,7 +963,7 @@ export default function AdminVendorsPage() {
                       disabled={busy}
                       onClick={async () => {
                         const ok = await confirm({
-                          title: "Désactiver la boutique ?",
+                          title: "Désactiver le Business ?",
                           description: `Désactiver « ${v.name} » et archiver ses produits actifs ?`,
                           confirmLabel: "Désactiver",
                         });
@@ -1060,7 +1060,7 @@ export default function AdminVendorsPage() {
                           onClick={() =>
                             deleteAccount(
                               v.owner!,
-                              "Toutes ses boutiques seront fermées et les articles jamais vendus effacés.",
+                              "Tous ses Business seront fermés et les articles jamais vendus effacés.",
                             )
                           }
                         >

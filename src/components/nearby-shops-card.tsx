@@ -113,7 +113,7 @@ export function NearbyShopsCard({ shops }: { shops: NearbyShop[] }) {
       <div className="mx-auto w-full max-w-md">
         <div className="flex items-center gap-2">
           <MapPin className="size-5 text-[#FF7A1A]" />
-          <h2 className="text-[22px] font-black">Boutiques près de toi</h2>
+          <h2 className="text-[22px] font-black">Business près de toi</h2>
         </div>
         <p className="mt-1 text-[13px] font-semibold text-white/65">
           Selon ta position et les articles que tu aimes
@@ -126,7 +126,7 @@ export function NearbyShopsCard({ shops }: { shops: NearbyShop[] }) {
               <li key={shop.id}>
                 <Link
                   href={`/shop/${shop.slug}`}
-                  aria-label={`Boutique ${shop.name}`}
+                  aria-label={`Business ${shop.name}`}
                   className="flex items-center gap-3 rounded-2xl bg-white/[0.06] p-2.5 transition hover:bg-white/10 active:scale-[0.99]"
                 >
                   <span className="h-[72px] w-[58px] shrink-0 overflow-hidden rounded-xl bg-[#1c1c24]">

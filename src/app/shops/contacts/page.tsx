@@ -151,7 +151,7 @@ export default function ShopContactsPage() {
       tab === "buyers"
         ? "Acheteurs de mes produits"
         : tab === "followers"
-          ? "Abonnés boutique"
+          ? "Abonnés Business"
           : "Invitations";
     const ok = downloadContactsPdf(title, exportRows);
     if (!ok) {
@@ -177,7 +177,7 @@ export default function ShopContactsPage() {
     <div className="px-4 pb-8 pt-0 md:px-8">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-heading text-xl font-bold">Contacts boutique</h1>
+          <h1 className="font-heading text-xl font-bold">Contacts Business</h1>
           <p className="text-xs text-muted-foreground">
             Acheteurs de vos produits · abonnés · personnes que vous avez
             invitées
@@ -211,7 +211,7 @@ export default function ShopContactsPage() {
         className="mb-4 max-w-xs"
         shops={shops}
         value={shopId}
-        allLabel="Toutes mes boutiques"
+        allLabel="Tous mes Business"
         onChange={(id) => {
           setShopId(id);
           setLoading(true);

@@ -12,6 +12,8 @@ import { PublishStudio } from "@/components/publish-studio";
 import { ProductMeasuresFields } from "@/components/product-measures-fields";
 import { MyStorySheet } from "@/components/my-story-sheet";
 import { PageLoader } from "@/components/page-loader";
+import { myShopKinds, rememberMyShops } from "@/lib/business/shop-kind-memory";
+import { loadingMyShop } from "@/lib/business/shop-words";
 import {
     PublishMontage,
     type LocalMontageClip,
@@ -30,7 +32,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { NoShopNotice } from "@/components/no-shop-notice";
 import { composeAddress } from "@/lib/address";
 import { reverseGeocode } from "@/lib/browser-geolocation";
-import { fetchJson } from "@/lib/fetch-json";
 import {
     formatMeasures,
     measuresError,
@@ -50,6 +51,7 @@ import { useAppConfig } from "@/lib/use-app-config";
 import { useRequireSession } from "@/lib/use-require-session";
 import { noShopReason, useWorkAccount } from "@/lib/use-work-account";
 import { cn } from "@/lib/utils";
+import { fetchMyShops } from "@/lib/my-shops";
 import type { LucideIcon } from "lucide-react";
 import {
     ArrowRight,
@@ -184,7 +186,8 @@ function PublishInner() {
 
   useEffect(() => {
     async function load() {
-      const { data } = await fetchJson<{ shops?: Shop[]; mainShopId?: string | null }>("/api/shops?mine=1");
+      const { data } = await fetchMyShops<{ shops?: Shop[]; mainShopId?: string | null }>();
+      rememberMyShops(session?.user?.id, data);
       const list = data?.shops ?? [];
       setShops(list);
       setShopsLoaded(true);
@@ -234,6 +237,9 @@ function PublishInner() {
   if (isPending || !allowed || !session || workLoading) {
     return <PageLoader />;
   }
+  if (mode === "sell" && !shopsLoaded) {
+    return <PageLoader label={loadingMyShop(myShopKinds(session.user.id))} />;
+  }
   // Livreur ou partenaire sans boutique : il achète, il ne vend pas.
   const noShop = shops.length === 0 ? noShopReason(work) : null;
 
@@ -280,7 +286,7 @@ function PublishInner() {
     return (
       <div className="px-5 py-16 text-center">
         <p className="text-muted-foreground">
-          Créez d&apos;abord votre boutique vendeur
+          Créez d&apos;abord votre Business vendeur
         </p>
         <Link
           href="/onboarding"
@@ -313,7 +319,7 @@ function PublishInner() {
     }
     if (!shopId) {
       setLoading(false);
-      toast.error("Choisissez une boutique");
+      toast.error("Choisissez un Business");
       return;
     }
     const sanitizedImages = [
@@ -536,7 +542,7 @@ function PublishInner() {
             }}
             onStory={() => {
               if (!shopId) {
-                toast.message("Choisis d’abord une boutique");
+                toast.message("Choisis d’abord un Business");
                 return;
               }
               setStoryOpen(true);
@@ -807,7 +813,7 @@ function PublishInner() {
               onChange={(changed) => setMeasures((prev) => ({ ...prev, ...changed }))}
             />
             <p className="text-xs text-muted-foreground">
-              Localisation boutique · {composeAddress(address) || "Position de la boutique"}
+              Localisation Business · {composeAddress(address) || "Position du Business"}
             </p>
           </section>
 

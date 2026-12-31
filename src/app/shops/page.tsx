@@ -26,6 +26,9 @@ import { KeyRound, Pencil, Plus, Search, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { PageLoader } from "@/components/page-loader";
+import { myShopKinds, rememberMyShops } from "@/lib/business/shop-kind-memory";
+import { loadingMyShop, myShopsTitle } from "@/lib/business/shop-words";
 
 type Org = { id: string; name: string; slug: string };
 
@@ -40,6 +43,40 @@ type OrgMember = {
   canGoLive?: boolean;
   user: { id: string; name: string; email: string; phone?: string | null };
 };
+
+/** L'équipe Kwetu Shop voit tous les Business : reçus par paquets. */
+const SHOPS_PAGE = 30;
+
+type MineShops = {
+  shops?: Shop[];
+  isPlatformOwner?: boolean;
+  /** `total` et `nextCursor` : réponse par pages, plateforme seulement. */
+  total?: number;
+  nextCursor?: string | null;
+};
+
+async function fetchShopPage(q: string, cursor = "") {
+  const res = await fetch(
+    `/api/shops?mine=1&take=${SHOPS_PAGE}` +
+      (cursor ? `&cursor=${encodeURIComponent(cursor)}` : "") +
+      (q ? `&q=${encodeURIComponent(q)}` : ""),
+  );
+  return { res, data: (res.ok ? await res.json() : {}) as MineShops };
+}
+
+/** Relit autant de pages qu'affichées : la carte ouverte reste en place. */
+async function fetchShopPages(q: string, pages: number) {
+  const first = await fetchShopPage(q);
+  const shops = [...(first.data.shops ?? [])];
+  let nextCursor = first.data.nextCursor;
+  for (let page = 1; page < pages && nextCursor; page++) {
+    const next = await fetchShopPage(q, nextCursor);
+    if (!next.res.ok) break;
+    shops.push(...(next.data.shops ?? []));
+    nextCursor = next.data.nextCursor;
+  }
+  return { res: first.res, data: { ...first.data, shops, nextCursor } };
+}
 
 export default function ShopsPage() {
   const { data: session } = authClient.useSession();
@@ -70,10 +107,23 @@ export default function ShopsPage() {
   const { confirm, ConfirmDialog } = useConfirmDialog();
   const [shopQuery, setShopQuery] = useState("");
   const activatedOrg = useRef<string | null>(null);
+  /** Sans cela, « Aucune boutique » s'affichait avant la réponse. */
+  const [loaded, setLoaded] = useState(false);
+  /** Liste reçue par pages (plateforme) ; `null` : liste entière. */
+  const [paging, setPaging] = useState<{ total: number; next: string | null } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  /** Recherche dont les résultats sont affichés. */
+  const [shownQuery, setShownQuery] = useState("");
+  const [searchFailed, setSearchFailed] = useState(false);
+  const askedQuery = useRef("");
+  const pagesShown = useRef(1);
 
   const myRole = members.find((m) => m.isMe)?.role;
   // Une seule boutique : pas de liste à parcourir, elle est déjà ouverte.
-  const opened = openId === undefined && shops.length === 1 ? shops[0]!.id : openId;
+  const opened = openId === undefined && shops.length === 1 && !shopQuery ? shops[0]!.id : openId;
+  const byPages = paging !== null;
+  const total = paging?.total ?? shops.length;
+  const searching = byPages && !searchFailed && shopQuery.trim() !== shownQuery;
   const visibleShops = useMemo(() => {
     const needle = shopQuery.trim().toLowerCase();
     if (!needle) return shops;
@@ -84,7 +134,7 @@ export default function ShopsPage() {
     );
   }, [shops, shopQuery]);
 
-  async function loadSeller() {
+  async function readSeller() {
     const res = await fetch("/api/seller/onboard");
     const json = await res.json();
     if (!res.ok) return;
@@ -106,8 +156,13 @@ export default function ShopsPage() {
       setIsOwner(platformOwner);
     }
 
-    const mine = await fetch("/api/shops?mine=1");
-    const mineJson = await mine.json();
+    const query = askedQuery.current;
+    const { data: mineJson } = await fetchShopPages(query, pagesShown.current);
+    // Une recherche ne rend que les Business trouvés : pas « les miens ».
+    if (!query) rememberMyShops(session?.user?.id, mineJson);
+    setPaging(
+      mineJson.total != null ? { total: mineJson.total, next: mineJson.nextCursor ?? null } : null,
+    );
     if (mineJson.isPlatformOwner) {
       platformOwner = true;
       setIsOwner(true);
@@ -119,6 +174,7 @@ export default function ShopsPage() {
     } else {
       setShops(mineJson.shops ?? []);
     }
+    setLoaded(true);
 
     const membersRes = await fetch("/api/org/members");
     if (membersRes.ok) {
@@ -130,8 +186,59 @@ export default function ShopsPage() {
     }
   }
 
+  /** Même en échec, la phrase de chargement doit laisser la place. */
+  async function loadSeller() {
+    try {
+      await readSeller();
+    } finally {
+      setLoaded(true);
+    }
+  }
+
+  async function searchShops(query: string) {
+    if (query === askedQuery.current) return;
+    askedQuery.current = query;
+    pagesShown.current = 1;
+    setSearchFailed(false);
+    const failed = () => {
+      // La liste affichée reste celle d'avant : la prochaine frappe réessaie.
+      askedQuery.current = shownQuery;
+      setSearchFailed(true);
+      toast.error("Recherche impossible. Vérifiez votre réseau.");
+    };
+    const answer = await fetchShopPages(query, 1).catch(() => null);
+    if (askedQuery.current !== query) return;
+    if (!answer?.res.ok) return failed();
+    const { data } = answer;
+    setShops(data.shops ?? []);
+    setPaging({ total: data.total ?? 0, next: data.nextCursor ?? null });
+    setShownQuery(query);
+  }
+
+  useEffect(() => {
+    if (!byPages) return;
+    const timer = setTimeout(() => void searchShops(shopQuery.trim()), 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shopQuery, byPages]);
+
+  async function loadMoreShops() {
+    if (!paging?.next || loadingMore) return;
+    setLoadingMore(true);
+    const query = askedQuery.current;
+    const answer = await fetchShopPage(query, paging.next).catch(() => null);
+    setLoadingMore(false);
+    if (!answer?.res.ok || query !== askedQuery.current) return;
+    const { data } = answer;
+    pagesShown.current += 1;
+    setShops((current) => [...current, ...(data.shops ?? [])]);
+    setPaging({ total: data.total ?? paging.total, next: data.nextCursor ?? null });
+  }
+
   useEffect(() => {
     if (session?.user?.id) loadSeller();
+    // Relu quand le compte change seulement.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user?.id]);
 
   if (!session) {
@@ -213,7 +320,7 @@ export default function ShopsPage() {
     const active = Boolean(shop.proUntil && new Date(shop.proUntil) > new Date());
     const ok = await confirm({
       title: active ? "Prolonger ShopPro de 30 jours ?" : "Activer ShopPro ?",
-      description: `10 $US (convertis dans la devise de ${shop.name}) seront débités du portefeuille du propriétaire de la boutique.${active ? " Les 30 jours s'ajoutent à la date de fin actuelle." : ""}`,
+      description: `10 $US (convertis dans la devise de ${shop.name}) seront débités du portefeuille du propriétaire du Business.${active ? " Les 30 jours s'ajoutent à la date de fin actuelle." : ""}`,
       confirmLabel: active ? "Prolonger" : "Activer",
     });
     if (!ok) return;
@@ -306,11 +413,11 @@ export default function ShopsPage() {
       <div className="mb-6 space-y-3">
         <div>
           <h1 className="font-heading text-xl font-bold">
-            {isOwner ? "Toutes les boutiques" : "Mes boutiques"}
+            {isOwner ? "Tous les Business" : myShopsTitle(myShopKinds(session.user.id))}
           </h1>
-          {shops.length > 1 ? (
+          {total > 1 ? (
             <p className="text-sm text-muted-foreground">
-              Touche une boutique pour la gérer.
+              Touche un Business pour le gérer.
             </p>
           ) : null}
         </div>
@@ -523,23 +630,23 @@ export default function ShopsPage() {
 
       <div className="mb-4 flex items-center justify-between">
         <h2 className="font-heading text-sm font-semibold">
-          Boutiques{shops.length > 1 ? ` (${shops.length})` : ""}
+          Business{total > 1 ? ` (${total})` : ""}
         </h2>
         <Link
           href="/onboarding"
           className="inline-flex h-9 items-center gap-1 rounded-lg bg-primary px-3 text-[0.8rem] font-medium text-primary-foreground"
         >
-          <Plus className="size-4" /> Nouvelle boutique
+          <Plus className="size-4" /> Nouveau Business
         </Link>
       </div>
 
-      {shops.length > 1 ? (
+      {total > 1 || shopQuery ? (
         <div className="mb-3 flex items-center gap-2 rounded-lg border border-border bg-surface px-3">
           <Search className="size-4 shrink-0 text-muted-foreground" />
           <Input
             value={shopQuery}
             onChange={(e) => setShopQuery(e.target.value)}
-            placeholder="Rechercher une boutique"
+            placeholder="Rechercher un Business"
             className="h-10 border-0 bg-transparent shadow-none focus-visible:ring-0"
           />
         </div>
@@ -558,14 +665,36 @@ export default function ShopsPage() {
             onPro={() => void buyPro(shop)}
           />
         ))}
-        {visibleShops.length === 0 && (
+        {!loaded && visibleShops.length === 0 ? (
+          <PageLoader className="col-span-full min-h-0 py-8" label={loadingMyShop(myShopKinds(session.user.id))} />
+        ) : null}
+        {loaded && !searching && visibleShops.length === 0 && (
           <p className="col-span-full py-8 text-center text-sm text-muted-foreground">
-            {shops.length === 0
-              ? "Aucune boutique — créez-en une pour publier."
-              : "Aucune boutique ne correspond."}
+            {shops.length === 0 && !shopQuery.trim()
+              ? "Aucun Business — créez-en un pour publier."
+              : "Aucun Business ne correspond."}
           </p>
         )}
+        {searching && visibleShops.length === 0 ? (
+          <p className="col-span-full py-8 text-center text-sm text-muted-foreground">Recherche…</p>
+        ) : null}
       </div>
+
+      {paging?.next && !searching ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-3 h-11 w-full"
+          disabled={loadingMore}
+          onClick={() => void loadMoreShops()}
+        >
+          {loadingMore
+            ? "Chargement…"
+            : shopQuery.trim()
+              ? "Voir plus"
+              : `Voir plus (${Math.max(0, total - shops.length)})`}
+        </Button>
+      ) : null}
 
       <div className="mt-6 overflow-hidden rounded-2xl border border-[rgba(127,127,140,0.22)] bg-card">
         <DrawerRow

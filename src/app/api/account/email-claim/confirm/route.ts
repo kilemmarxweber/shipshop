@@ -184,7 +184,7 @@ export async function POST(req: Request) {
     return fail(
       409,
       "MERGE_BLOCKED",
-      "Ce compte a déjà des commandes, une boutique ou un solde : contacte le support pour le fusionner.",
+      "Ce compte a déjà des commandes, un Business ou un solde : contacte le support pour le fusionner.",
     );
   }
 

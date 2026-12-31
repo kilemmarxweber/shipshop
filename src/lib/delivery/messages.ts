@@ -44,7 +44,7 @@ const FR: Record<DeliveryEventType, Template> = {
     body: "{courier} va livrer {product}.",
   },
   DELIVERY_COURIER_AT_STORE: {
-    title: "Livreur à la boutique",
+    title: "Livreur au Business",
     body: "{courier} est chez {shop} pour récupérer votre colis.",
   },
   DELIVERY_PICKED_UP: {
@@ -73,7 +73,7 @@ const FR: Record<DeliveryEventType, Template> = {
   },
   DELIVERY_FAILED: {
     title: "Livraison non aboutie",
-    body: "{product} n'a pas pu être livré : {reason}. La boutique va vous contacter.",
+    body: "{product} n'a pas pu être livré : {reason}. Le Business va vous contacter.",
   },
   DELIVERY_CANCELLED: {
     title: "Livraison annulée",
@@ -88,7 +88,7 @@ const FR: Record<DeliveryEventType, Template> = {
     body: "{shop} · {product}",
   },
   COURIER_PARCEL_READY: {
-    title: "Colis prêt à la boutique",
+    title: "Colis prêt au Business",
     body: "{shop} a préparé {product}. Scannez l'étiquette au retrait.",
   },
   ORDER_PICKUP_READY: {
@@ -239,7 +239,7 @@ export function formatEta(minutes: number | null | undefined, locale = "fr") {
 
 /** « votre boutique » quand le message s'adresse au vendeur lui-même. */
 export const YOUR_SHOP: Record<UserLocale, string> = {
-  fr: "votre boutique",
+  fr: "votre Business",
   en: "your shop",
   pt: "a sua loja",
 };

@@ -10,7 +10,7 @@ export function NoShopNotice({ reason, closed = false }: { reason: string; close
         <Icon aria-hidden className="size-7" />
       </span>
       <h1 className="font-heading text-xl font-extrabold text-balance">
-        {closed ? "Boutique fermée" : "Pas de boutique avec ce compte"}
+        {closed ? "Business fermé" : "Pas de Business avec ce compte"}
       </h1>
       <p className="text-sm leading-5 text-muted-foreground">{reason}</p>
       <Link

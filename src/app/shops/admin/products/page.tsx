@@ -243,7 +243,7 @@ function AdminProductsInner() {
             href={`/publish?shopId=${shopIdFilter}`}
             className="mt-2 inline-flex h-8 items-center rounded-lg bg-primary px-3 text-xs font-bold text-white"
           >
-            + Publier dans cette boutique
+            + Publier dans ce Business
           </Link>
         ) : null}
       </div>
@@ -256,7 +256,7 @@ function AdminProductsInner() {
           onKeyDown={(e) => {
             if (e.key === "Enter") load(q);
           }}
-          placeholder="Rechercher titre, boutique…"
+          placeholder="Rechercher titre, Business…"
           className="border-0 bg-transparent shadow-none focus-visible:ring-0"
         />
         <Button size="sm" variant="secondary" onClick={() => load(q)}>
@@ -348,7 +348,7 @@ function AdminProductsInner() {
                   )}
                   {p.shop.isActive === false && (
                     <span className="ml-1 font-bold text-destructive">
-                      · boutique off
+                      · Business off
                     </span>
                   )}
                 </p>

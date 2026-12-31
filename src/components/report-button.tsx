@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 
 const TITLES: Partial<Record<ReportTarget, string>> = {
   PRODUCT: "Signaler ce produit",
-  SHOP: "Signaler cette boutique",
+  SHOP: "Signaler ce Business",
   USER: "Signaler ce compte",
   STORY: "Signaler cette story",
   LIVE: "Signaler ce live",

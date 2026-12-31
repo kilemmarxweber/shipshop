@@ -319,7 +319,7 @@ export function FulfillmentForm({
       <div className="grid grid-cols-2 gap-2">
         {(
           [
-            ["PICKUP", compact ? "Retirer" : "Retrait boutique"],
+            ["PICKUP", compact ? "Retirer" : "Retrait Business"],
             ["DELIVERY", compact ? "Livrer ici" : "Livraison"],
           ] as const
         ).map(([key, label]) => (
@@ -392,7 +392,7 @@ export function FulfillmentForm({
                   onClick={() => void writeToShop(value.blocked!)}
                 >
                   <MessageCircle className="size-4" />
-                  Écrire à la boutique
+                  Écrire au Business
                 </Button>
               ) : null}
             </div>
@@ -420,7 +420,7 @@ export function FulfillmentForm({
       {value.fulfillmentType === "PICKUP" && (
         <p className="text-xs text-trust">
           Transport 0$ — un reçu virtuel sera généré pour retirer le colis en
-          boutique.
+          Business.
         </p>
       )}
 

@@ -70,7 +70,7 @@ export async function POST(
         {
           error:
             order.status === "FAILED"
-              ? "Livraison échouée : rien à confirmer. Contactez la boutique."
+              ? "Livraison échouée : rien à confirmer. Contactez le Business."
               : `Commande ${order.status === "CANCELLED" ? "annulée" : "remboursée"} : rien à confirmer.`,
         },
         { status: 400 },

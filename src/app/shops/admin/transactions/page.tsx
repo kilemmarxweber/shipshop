@@ -142,7 +142,7 @@ function TransactionsInner() {
     <div className="mx-auto w-full max-w-3xl px-4 py-6">
       <h1 className="font-heading text-xl font-bold">Suivi des transactions</h1>
       <p className="text-xs text-muted-foreground">
-        Achats, ventes, dépôts, retraits, remboursements et demandes de toutes les boutiques.
+        Achats, ventes, dépôts, retraits, remboursements et demandes de tous les Business.
       </p>
 
       {watch.some(([, count]) => count > 0) ? (
@@ -214,7 +214,7 @@ function TransactionsInner() {
           className="col-span-2 w-full sm:col-span-1"
           shops={shops}
           value={shopId}
-          allLabel="Toutes les boutiques"
+          allLabel="Tous les Business"
           onChange={setShopId}
           hideWhenSingle={false}
         />

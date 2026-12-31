@@ -129,7 +129,7 @@ function Result({ estimate }: { estimate: TransportEstimate }) {
                     delayText(option.minDays, option.maxDays),
                     kind === "INTERNATIONAL"
                       ? option.customsCents == null
-                        ? "douane indiquée par la boutique"
+                        ? "douane indiquée par le Business"
                         : `+ douane ${formatMoney(option.customsCents, option.currency)}`
                       : null,
                   ]

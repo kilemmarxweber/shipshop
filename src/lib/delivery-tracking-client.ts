@@ -132,11 +132,11 @@ export function riderHeadline(stage: DeliveryStage, status?: string, loss?: Loss
     case "PENDING":
       return status === "FULFILLING"
         ? { title: "Commande en préparation", sub: "Un livreur sera attribué ensuite" }
-        : { title: "Recherche d’un livreur", sub: "La boutique prépare votre commande" };
+        : { title: "Recherche d’un livreur", sub: "Le Business prépare votre commande" };
     case "ASSIGNED":
       return { title: "Livreur assigné", sub: "Il va récupérer votre colis" };
     case "COURIER_ARRIVING_AT_STORE":
-      return { title: "Le livreur va à la boutique", sub: "Récupération de votre colis" };
+      return { title: "Le livreur va au Business", sub: "Récupération de votre colis" };
     case "PICKED_UP":
       return { title: "Colis récupéré", sub: "Le livreur va bientôt partir" };
     case "IN_TRANSIT":
@@ -148,9 +148,9 @@ export function riderHeadline(stage: DeliveryStage, status?: string, loss?: Loss
     case "DELIVERED":
       return { title: "Colis remis", sub: "Merci pour votre commande" };
     case "DELIVERY_FAILED":
-      return { title: "Livraison non aboutie", sub: "La boutique va vous contacter" };
+      return { title: "Livraison non aboutie", sub: "Le Business va vous contacter" };
     case "RETURNED":
-      return { title: "Colis retourné", sub: "Le colis est revenu à la boutique" };
+      return { title: "Colis retourné", sub: "Le colis est revenu au Business" };
     default:
       return { title: "Livraison annulée", sub: "" };
   }

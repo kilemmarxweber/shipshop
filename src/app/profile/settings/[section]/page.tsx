@@ -71,6 +71,8 @@ import {
 } from "lucide-react";
 import { notFound, useParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { myShopsTitle } from "@/lib/business/shop-words";
+import { myShopKinds } from "@/lib/business/shop-kind-memory";
 
 const TITLES = {
   account: "Compte",
@@ -81,7 +83,7 @@ const TITLES = {
   display: "Affichage et langue",
   security: "Sécurité et autorisations",
   seller: "Outils vendeur",
-  hours: "Horaires de la boutique",
+  hours: "Horaires du Business",
   create: "Créer et animer",
   admin: "Administration",
 } as const;
@@ -283,7 +285,7 @@ export default function SettingsSectionPage() {
               {summary.isSeller ? (
                 <SettingsRow icon={ShoppingBag} label="Publier un article" href="/publish" />
               ) : (
-                <SettingsRow icon={Building2} label="Ouvrir ma boutique" href="/onboarding" />
+                <SettingsRow icon={Building2} label="Ouvrir mon Business" href="/onboarding" />
               )}
               <SettingsRow
                 icon={Search}
@@ -316,9 +318,9 @@ export default function SettingsSectionPage() {
       case "seller":
         return (
           <>
-            <SettingsSection title="Ma boutique">
+            <SettingsSection title={myShopsTitle(myShopKinds(summary.user?.id))}>
               <SettingsRow icon={Tag} label="Mes produits" href="/shops/products" />
-              <SettingsRow icon={Receipt} label="Commandes boutique" href="/shops/orders" />
+              <SettingsRow icon={Receipt} label="Commandes Business" href="/shops/orders" />
               <SettingsRow icon={Truck} label="Expéditions vers une autre ville" href="/shops/shipments" />
               <SettingsRow icon={Users} label="Contacts clients" href="/shops/contacts" />
               <SettingsRow
@@ -330,12 +332,12 @@ export default function SettingsSectionPage() {
               <SettingsRow icon={Rocket} label="ShopBoost" href="/seller/boost" />
               <SettingsRow
                 icon={Store}
-                label={summary.isOwner ? "Toutes les boutiques" : "Mes boutiques"}
+                label={summary.isOwner ? "Tous les Business" : myShopsTitle(myShopKinds(summary.user?.id))}
                 href="/shops"
               />
               <SettingsRow
                 icon={Clock}
-                label="Horaires de la boutique"
+                label="Horaires du Business"
                 href="/profile/settings/hours"
               />
             </SettingsSection>

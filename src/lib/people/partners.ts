@@ -780,7 +780,7 @@ async function assignmentAction(
   if (!courier) throw new PeopleError("Livreur introuvable dans ce partenaire", 404, "NOT_FOUND");
 
   if (input.action === "release_shop" && !courier.shopId) {
-    throw new PeopleError("Ce livreur n'est affecté à aucune boutique", 409, "NOT_ASSIGNED");
+    throw new PeopleError("Ce livreur n'est affecté à aucun Business", 409, "NOT_ASSIGNED");
   }
   // Conditionnel : rien ne change si le livreur a quitté le partenaire entre-temps.
   const result = await withDbRetry(() =>
@@ -817,7 +817,7 @@ async function assignmentAction(
       courier.userId,
       "partner.courier_released",
       "Nouvelle affectation",
-      "Vous n'êtes plus affecté à une boutique : vous recevez les courses de toute la plateforme.",
+      "Vous n'êtes plus affecté à un Business : vous recevez les courses de toute la plateforme.",
       `${courierId}:${Date.now()}`,
     );
   }

@@ -69,7 +69,7 @@ async function orderDetail(orderId: string): Promise<TxDetail | null> {
     facts: [
       ...fact("Commande", order.id.slice(-8).toUpperCase()),
       ...fact("Client", contact(order.buyer)),
-      ...fact("Boutique", order.shop.name),
+      ...fact("Business", order.shop.name),
       ...fact("Vendeur", contact(order.shop.owner)),
       ...fact("Livreur", contact(order.courier)),
       ...fact("Quantité", String(order.quantity)),
@@ -178,7 +178,7 @@ async function serviceDetail(id: string): Promise<TxDetail | null> {
     ...empty,
     title: SERVICE_LABEL[f.kind] ?? f.kind,
     status: f.reversedAt ? "Retiré" : "Encaissé",
-    facts: [...fact("Boutique", shop?.name), ...fact("Précision", f.note)],
+    facts: [...fact("Business", shop?.name), ...fact("Précision", f.note)],
     money: [{ label: "Reçu par Kwetu Shop", amountCents: f.amountCents, currency: f.currency }],
     history: [
       { at: f.createdAt, text: "Encaissé", who: null },

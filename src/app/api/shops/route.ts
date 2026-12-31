@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { enforceApiSecurity } from "@/lib/security";
 import { getSession } from "@/lib/session";
 import { managedShopsWhere } from "@/lib/shop-access";
+import { shopPageParams, shopSearch } from "@/lib/shop-list-page";
 import { shopContactBodySchema, shopContactData } from "@/lib/shop-contact";
 import { assertUniqueShopName } from "@/lib/shop-name";
 import { normalizeShopSocials, shopSocialBodySchema } from "@/lib/shop-social";
@@ -43,6 +44,20 @@ const createSchema = z
   .merge(shopContactBodySchema)
   .merge(businessBodySchema);
 
+/** Champs qu'aucune liste de choix ne lit : absents de la version légère. */
+const LIGHT_OMIT = [
+  "organizationId",
+  "instagramUrl",
+  "facebookUrl",
+  "tiktokUrl",
+  "xUrl",
+  "fxRateUpdatedAt",
+  "verificationReviewedById",
+  "verificationSubmittedAt",
+  "verificationReviewedAt",
+  "updatedAt",
+];
+
 export async function GET(req: Request) {
   const session = await getSession();
   const blocked = await enforceApiSecurity({
@@ -57,6 +72,10 @@ export async function GET(req: Request) {
 
   if (mine && session) {
     const { where, isPlatform } = await managedShopsWhere(session.user.id);
+    // `light=1` (listes de choix) : sans la description complète du type, la moitié du poids.
+    const light = searchParams.get("light") === "1";
+    // Plateforme qui le demande : par pages, ses propres Business en tête de la première.
+    const page = isPlatform ? shopPageParams(searchParams) : null;
     const include = {
       _count: { select: { products: true } },
       owner: {
@@ -64,31 +83,56 @@ export async function GET(req: Request) {
       },
       businessType: { select: SHOP_BUSINESS_TYPE_SELECT },
     } as const;
-    const [rows, waitingRows] = await Promise.all([
-      prisma.shop.findMany({ where, orderBy: { createdAt: "desc" }, include }),
+    const orderBy = [{ createdAt: "desc" as const }, { id: "desc" as const }];
+    const search = page?.q ? { AND: [where, shopSearch(page.q)] } : where;
+    const own = { ownerUserId: session.user.id };
+    const others = { OR: [{ ownerUserId: null }, { ownerUserId: { not: session.user.id } }] };
+    const [found, waitingRows, ownRows, total] = await Promise.all([
+      prisma.shop.findMany({
+        where: page ? { AND: [search, others] } : where,
+        orderBy,
+        include,
+        ...(page
+          ? { take: page.take + 1, ...(page.cursor ? { cursor: { id: page.cursor }, skip: 1 } : {}) }
+          : {}),
+      }),
       // Business en attente de vérification ou refusé : fermé, donc hors de
       // la liste ci-dessus pour le vendeur, mais il doit le voir et le corriger.
       isPlatform
         ? Promise.resolve([])
         : prisma.shop.findMany({
             where: { ownerUserId: session.user.id, verification: { in: ["PENDING", "REJECTED"] } },
-            orderBy: { createdAt: "desc" },
+            orderBy,
             include,
           }),
+      page ? prisma.shop.findMany({ where: { AND: [search, own] }, orderBy, include }) : Promise.resolve([]),
+      page ? prisma.shop.count({ where: search }) : Promise.resolve(null),
     ]);
-    const view = <T extends (typeof rows)[number]>(shop: T) => ({
+    const more = page !== null && found.length > page.take;
+    const rows = page
+      ? [...(page.cursor ? [] : ownRows), ...found.slice(0, page.take)]
+      : found;
+    const owned = page ? ownRows : found.filter((s) => s.ownerUserId === session.user.id);
+    const view = <T extends (typeof found)[number]>(shop: T, full: boolean) => ({
       ...shop,
-      ...shopBusinessView(shop, { full: true }),
+      ...shopBusinessView(shop, { full }),
     });
-    const shops = rows.map(view);
+    const shops = rows.map((shop) => {
+      const seen = view(shop, !light);
+      if (light) for (const key of LIGHT_OMIT) delete (seen as Record<string, unknown>)[key];
+      return seen;
+    });
     // Boutique principale du compte : la plus ancienne dont il est propriétaire.
-    const oldestFirst = [...shops].reverse();
-    const main = oldestFirst.find((s) => s.ownerUserId === session.user.id) ?? oldestFirst[0];
+    const main = owned.at(-1) ?? rows.at(-1);
     return NextResponse.json({
       shops,
-      pendingShops: waitingRows.map(view),
+      // Le dossier à corriger a besoin des champs du type : toujours complet.
+      pendingShops: waitingRows.map((shop) => view(shop, true)),
       isPlatformOwner: isPlatform,
+      // L'équipe reçoit toutes les boutiques : voici les siennes.
+      ownShopIds: owned.map((s) => s.id),
       mainShopId: main?.id ?? null,
+      ...(page ? { total, nextCursor: more ? found[page.take - 1]!.id : null } : {}),
     });
   }
 
@@ -137,7 +181,7 @@ export async function POST(req: Request) {
     if (body.fxConfirmed !== true) {
       return NextResponse.json(
         {
-          error: "Validez le taux de change du jour avant de créer la boutique",
+          error: "Validez le taux de change du jour avant de créer le Business",
         },
         { status: 400 },
       );
@@ -168,7 +212,7 @@ export async function POST(req: Request) {
     const location = await shopLocationData(body, { countryIso });
     if (!("cityId" in location) || !location.cityId) {
       return NextResponse.json(
-        { error: "Choisissez le pays et la ville de la boutique", code: "SHOP_CITY_REQUIRED" },
+        { error: "Choisissez le pays et la ville du Business", code: "SHOP_CITY_REQUIRED" },
         { status: 400 },
       );
     }
@@ -201,7 +245,7 @@ export async function POST(req: Request) {
   } catch (error) {
     const known = businessErrorResponse(error);
     if (known) return known;
-    const message = error instanceof Error ? error.message : "Erreur boutique";
+    const message = error instanceof Error ? error.message : "Erreur Business";
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

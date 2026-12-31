@@ -299,7 +299,7 @@ export async function collectScan(input: { userId: string; scan: string; confirm
     });
   }
   if (members.some((row) => !row.readyAt)) {
-    throw new DeliveryError("La boutique n'a pas encore indiqué que le colis est prêt", 409, "NOT_READY");
+    throw new DeliveryError("Le Business n'a pas encore indiqué que le colis est prêt", 409, "NOT_READY");
   }
   const stops = mission.stops as CollectShop[];
   const lead = stops[stops.length - 1]!;
@@ -346,7 +346,7 @@ export async function receiveCollected(input: { userId: string; scan: string }) 
   const lead = stops[stops.length - 1];
   // Même réponse pour tout colis qui n'est pas attendu ici.
   if (!found || !mission || !lead || !(await canStaffShop(input.userId, lead.shopId))) {
-    throw new DeliveryError("Ce colis n'est pas attendu par votre boutique", 404, "PARCEL_UNKNOWN");
+    throw new DeliveryError("Ce colis n'est pas attendu par votre Business", 404, "PARCEL_UNKNOWN");
   }
   const { label, members } = found;
   if (!members.length) throw new DeliveryError("Commande annulée : ne prenez pas ce colis", 409, "ORDER_CANCELLED");
@@ -354,7 +354,7 @@ export async function receiveCollected(input: { userId: string; scan: string }) 
     throw new DeliveryError("Ce colis est déjà enregistré", 409, "ALREADY_RECEIVED");
   }
   if (members.some((row) => !row.collectedAt)) {
-    throw new DeliveryError("Le livreur ne l'a pas encore scanné à la boutique de départ", 409, "NOT_COLLECTED");
+    throw new DeliveryError("Le livreur ne l'a pas encore scanné au Business de départ", 409, "NOT_COLLECTED");
   }
   const leadOrder = await withDbRetry(() =>
     prisma.order.findFirst({

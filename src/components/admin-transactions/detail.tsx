@@ -131,7 +131,7 @@ function Decision({ detail, onDone }: { detail: Detail; onDone: () => Promise<vo
     return (
       <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
         <p className="text-xs">
-          Annulation acceptée : le remboursement part quand la boutique confirme le retour du colis.
+          Annulation acceptée : le remboursement part quand le Business confirme le retour du colis.
         </p>
         <Button size="sm" className="mt-2" disabled={busy} onClick={() => void returned()}>
           Le colis est revenu : rembourser

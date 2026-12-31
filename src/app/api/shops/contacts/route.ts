@@ -50,7 +50,7 @@ export async function GET(req: Request) {
 
     if (shopIdParam && !shops.some((shop) => shop.id === shopIdParam)) {
       return NextResponse.json(
-        { error: "Boutique hors de votre périmètre" },
+        { error: "Business hors de votre périmètre" },
         { status: 403 },
       );
     }

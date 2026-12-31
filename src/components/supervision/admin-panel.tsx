@@ -162,7 +162,7 @@ function Dossier({ id, onBack }: { id: string; onBack: () => void }) {
             <h2 className="text-sm font-bold">{d.complaint.reasonLabel} · {d.complaint.statusLabel}</h2>
             <p className="my-1.5 text-sm">{d.complaint.description}</p>
             <Line label="Commande" value={`${d.order.reference} · ${d.order.title}`} />
-            <Line label="Boutique" value={d.order.shop} />
+            <Line label="Business" value={d.order.shop} />
             <Line label="Client" value={[d.order.buyer.name, d.order.buyer.phone].filter(Boolean).join(" · ")} />
             <Line label="Société" value={d.complaint.company ?? "—"} />
             <Line label="Livreur" value={d.order.courier ? `${d.order.courier.name} · ${d.order.courier.phone}` : "—"} />

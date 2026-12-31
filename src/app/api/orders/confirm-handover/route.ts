@@ -115,7 +115,7 @@ async function scanCart(input: {
   );
   if (mine.length === 0) {
     return NextResponse.json(
-      { error: "Aucun article de ce panier n'est à remettre par votre boutique" },
+      { error: "Aucun article de ce panier n'est à remettre par votre Business" },
       { status: 403 },
     );
   }
@@ -192,7 +192,7 @@ async function scanOrder(input: {
     if (byCourier && !order.courierPickedUpAt) {
       return NextResponse.json(
         {
-          error: "Scannez d'abord l'étiquette du colis à la boutique",
+          error: "Scannez d'abord l'étiquette du colis au Business",
           code: "PARCEL_SCAN_REQUIRED",
         },
         { status: 422 },
@@ -335,8 +335,8 @@ async function scanOrder(input: {
     handoverCompleted: remaining === 0,
     message:
       remaining > 0
-        ? `« ${updated.product.title} » remis. Le client confirme pour payer ce produit. ${remaining} autre(s) article(s) de cette boutique ont encore leur QR.`
-        : `« ${updated.product.title} » remis — QR de cette boutique terminé. Le client confirme pour payer ce produit uniquement.`,
+        ? `« ${updated.product.title} » remis. Le client confirme pour payer ce produit. ${remaining} autre(s) article(s) de ce Business ont encore leur QR.`
+        : `« ${updated.product.title} » remis — QR de ce Business terminé. Le client confirme pour payer ce produit uniquement.`,
   });
 }
 
@@ -413,13 +413,13 @@ export async function POST(req: Request) {
       );
       if (!handover || handover.code.toUpperCase() !== code) {
         return NextResponse.json(
-          { error: "QR boutique invalide" },
+          { error: "QR Business invalide" },
           { status: 400 },
         );
       }
       if (parsed && parsed.s !== handover.shopId) {
         return NextResponse.json(
-          { error: "QR d’une autre boutique" },
+          { error: "QR d’un autre Business" },
           { status: 403 },
         );
       }
@@ -440,7 +440,7 @@ export async function POST(req: Request) {
           );
       if (carried && carried.length === 0) {
         return NextResponse.json(
-          { error: "Seul le vendeur de cette boutique peut valider ce QR" },
+          { error: "Seul le vendeur de ce Business peut valider ce QR" },
           { status: 403 },
         );
       }
@@ -448,7 +448,7 @@ export async function POST(req: Request) {
       if (handover.completedAt && pending.length === 0) {
         return NextResponse.json({
           handoverCompleted: true,
-          message: "QR boutique déjà terminé — tous les articles sont remis ou annulés",
+          message: "QR Business déjà terminé — tous les articles sont remis ou annulés",
         });
       }
       if (pending.length === 0) {
@@ -512,7 +512,7 @@ export async function POST(req: Request) {
         );
         if (!isVendor) {
           return NextResponse.json(
-            { error: "Seul le vendeur de cette boutique peut valider ce QR" },
+            { error: "Seul le vendeur de ce Business peut valider ce QR" },
             { status: 403 },
           );
         }
@@ -520,7 +520,7 @@ export async function POST(req: Request) {
         if (pending.length === 0) {
           return NextResponse.json({
             handoverCompleted: true,
-            message: "QR boutique déjà terminé",
+            message: "QR Business déjà terminé",
           });
         }
         if (pending.length > 1) {

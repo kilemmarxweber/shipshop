@@ -297,7 +297,7 @@ export default function ReportsPage() {
           <p className="text-xs text-muted-foreground">
             {isOwner
               ? "Tous les vendeurs · CA, gains, soldes et dossiers à traiter"
-              : "Vos boutiques · ventes, stock et pics d'achats"}
+              : "Vos Business · ventes, stock et pics d'achats"}
           </p>
         </div>
         <div className="flex w-full min-w-0 flex-col gap-2 sm:max-w-xs">
@@ -305,7 +305,7 @@ export default function ReportsPage() {
             className="w-full max-w-xs"
             shops={report?.shops ?? []}
             value={shopId}
-            allLabel={isOwner ? "Toutes boutiques" : "Toutes mes boutiques"}
+            allLabel={isOwner ? "Tous Business" : "Tous mes Business"}
             onChange={setShopId}
           />
         </div>
@@ -647,7 +647,7 @@ export default function ReportsPage() {
                   <p className="mb-3 text-xs font-bold">
                     {isOwner
                       ? "Vendeurs — gain, bénéfice & solde"
-                      : "Mes boutiques"}
+                      : "Mes Business"}
                   </p>
                   <ul className="space-y-2">
                     {report.vendors.map((v) => (

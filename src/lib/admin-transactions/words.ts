@@ -51,7 +51,7 @@ export const CANCEL_REQUEST_LABEL: Record<string, string> = {
 
 export const ISSUE_STATUS_LABEL: Record<string, string> = {
   OPEN: "Ouvert",
-  SELLER_REPLIED: "Boutique a répondu",
+  SELLER_REPLIED: "Business a répondu",
   CHANGE_CONFIRMED: "Échange convenu",
   RESOLVED: "Réglé",
   REJECTED: "Refusé",

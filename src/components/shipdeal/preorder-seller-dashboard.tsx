@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { fetchJson } from "@/lib/fetch-json";
 import { cn, formatMoney } from "@/lib/utils";
+import { trustWords } from "@/lib/business/shop-words";
 import { AlertTriangle, Loader2, Package, RefreshCw } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -33,6 +34,7 @@ type ShopAccess = {
   shipDealPreorderEnabled: boolean;
   shipDealAutoReady: boolean;
   verified: boolean;
+  businessType?: { id: string; label: string } | null;
   canPreorder: boolean;
   preorderBlock: "FEATURE_OFF" | "SHOP_NOT_VERIFIED" | "PILOT_OFF" | null;
   isActive?: boolean;
@@ -188,10 +190,9 @@ const UNAVAILABLE_FROM = ["SUPPLY_PENDING", "SUPPLYING", "PARTIALLY_RECEIVED"];
 const BLOCK_MESSAGE: Record<string, string> = {
   FEATURE_OFF:
     "La précommande n’est pas encore ouverte sur Kwetu Shop. Les précommandes déjà payées restent gérables ici.",
-  SHOP_NOT_VERIFIED:
-    "Boutique non vérifiée : la précommande est réservée aux vendeurs dont l’identité a été contrôlée.",
+  SHOP_NOT_VERIFIED: "La précommande est réservée aux vendeurs dont l’identité a été contrôlée.",
   PILOT_OFF:
-    "Précommande non activée pour cette boutique (programme pilote). L’équipe Kwetu Shop l’active sur demande.",
+    "Précommande non activée pour ce Business (programme pilote). L’équipe Kwetu Shop l’active sur demande.",
 };
 
 type View = "deals" | "needs" | "supplies";
@@ -314,7 +315,7 @@ export function PreorderSellerDashboard() {
     if (due) {
       // annulation enregistrée, mais l'acheteur attend que l'avance revienne
       toast.warning(
-        `Annulation enregistrée. Remboursement en attente : rechargez votre portefeuille avant le ${formatDay(due.deadline ?? null) ?? "délai indiqué"}, sinon vos boutiques seront suspendues.`,
+        `Annulation enregistrée. Remboursement en attente : rechargez votre portefeuille avant le ${formatDay(due.deadline ?? null) ?? "délai indiqué"}, sinon vos Business seront suspendus.`,
         {
           duration: 12_000,
           action: { label: "Portefeuille", onClick: () => router.push("/wallet") },
@@ -784,7 +785,7 @@ export function PreorderSellerDashboard() {
               </>
             ) : null}
             : l’acheteur est alors remboursé automatiquement. D’ici là, retraits, transferts et nouvelles
-            précommandes sont bloqués ; passé ce délai, vos boutiques sont suspendues jusqu’au remboursement.
+            précommandes sont bloqués ; passé ce délai, vos Business sont suspendus jusqu’au remboursement.
           </p>
           <ul className="mt-2 space-y-0.5 text-xs">
             {refundsDue.map((row) => (
@@ -816,24 +817,26 @@ export function PreorderSellerDashboard() {
                 {shop.name}
                 {shop.verified ? (
                   <span className="rounded-full bg-[#00C853]/15 px-2 py-0.5 text-[10px] font-semibold text-[#00855A]">
-                    Vérifiée
+                    {trustWords(shop.businessType).verifiedShort}
                   </span>
                 ) : null}
               </p>
               {shop.suspendedReason === "PREORDER_REFUND_OVERDUE" ? (
                 <p className="mt-0.5 text-xs font-medium text-red-700">
-                  Boutique suspendue : l’argent d’un remboursement client n’a pas été rendu à temps. Elle est
-                  réactivée dès que l’acheteur est remboursé (voir votre portefeuille).
+                  Business suspendu : l’argent d’un remboursement client n’a pas été rendu à temps. Il est
+                  réactivé dès que l’acheteur est remboursé (voir votre portefeuille).
                 </p>
               ) : null}
               {shop.preorderBlock ? (
                 <p className="mt-0.5 text-xs text-zinc-500">
-                  {BLOCK_MESSAGE[shop.preorderBlock]}
+                  {shop.preorderBlock === "SHOP_NOT_VERIFIED"
+                    ? `${trustWords(shop.businessType).unverifiedShort} : la précommande est réservée aux vendeurs dont l’identité a été contrôlée.`
+                    : BLOCK_MESSAGE[shop.preorderBlock]}
                   {shop.preorderBlock === "SHOP_NOT_VERIFIED" ? (
                     <>
                       {" "}
                       <Link href="/shops/kyc" className="font-medium text-[#FF6600] underline-offset-2 hover:underline">
-                        Vérifier ma boutique
+                        Vérifier mon Business
                       </Link>
                     </>
                   ) : null}
@@ -1292,7 +1295,7 @@ function DealCard({
       {deal.fulfillment && ["DELIVERY_REQUESTED", "DELIVERY_FEE_PENDING", "FULFILLMENT_SELECTED"].includes(stage) ? (
         <div className="mt-2 rounded-lg bg-zinc-50 p-2 text-xs text-zinc-600">
           <p className="font-medium text-zinc-800">
-            {deal.fulfillment.type === "PICKUP" ? "Retrait en boutique" : "Livraison"}
+            {deal.fulfillment.type === "PICKUP" ? "Retrait au Business" : "Livraison"}
             {deal.fulfillment.feeCents !== null && deal.fulfillment.type === "DELIVERY"
               ? ` · frais ${formatMoney(deal.fulfillment.feeCents, deal.currency)}`
               : ""}

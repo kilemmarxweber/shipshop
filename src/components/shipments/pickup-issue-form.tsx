@@ -62,7 +62,7 @@ export function PickupIssueForm({
       }}
     >
       <p className="text-sm">
-        Le colis reste au point de retrait et la boutique n’est pas payée. Article non conforme : la boutique l’échange
+        Le colis reste au point de retrait et le Business n’est pas payé. Article non conforme : le Business l’échange
         ou rembourse son prix, sans le transport.
       </p>
       <Choices name="issue-type" label="Que se passe-t-il ?" options={ISSUE_TYPES} value={type} onChange={setType} />
@@ -75,7 +75,7 @@ export function PickupIssueForm({
           onChange={(event) => setNote(event.target.value)}
           className="mt-1 min-h-20 rounded-xl bg-card"
         />
-        <span className="font-normal">{MIN_NOTE} lettres au moins. La boutique et le partenaire le verront.</span>
+        <span className="font-normal">{MIN_NOTE} lettres au moins. Le Business et le partenaire le verront.</span>
       </label>
       <ShipButton
         type="submit"

@@ -29,6 +29,7 @@ import { ShopPicker } from "@/components/shop-picker";
 import { askConfirm } from "@/lib/confirm";
 import { clearWantedCaches, notifyWantedUpdated } from "@/lib/wanted-list-events";
 import { statusWord } from "@/lib/status-words";
+import { fetchMyShops } from "@/lib/my-shops";
 
 type Offer = {
   id: string;
@@ -198,9 +199,9 @@ export default function WantedDetailPage() {
 
   useEffect(() => {
     if (!session) return;
-    fetchJson<{
+    fetchMyShops<{
       shops?: { id: string; name: string; isOccasionStall?: boolean }[];
-    }>("/api/shops?mine=1").then(({ data }) => {
+    }>().then(({ data }) => {
       const list = (data?.shops ?? []).filter((s) => !s.isOccasionStall);
       setShops(list);
       if (list[0]) setShopId(list[0].id);
@@ -624,15 +625,15 @@ export default function WantedDetailPage() {
           {request.condition === "USED" && (
             <p className="text-xs text-muted-foreground">
               Un compte acheteur suffit pour une occasion. Pas besoin de
-              boutique ni de devenir vendeur.
+              Business ni de devenir vendeur.
             </p>
           )}
           {request.condition === "NEW_SHOP" && (
             <div className="space-y-1">
-              <Label>Boutique</Label>
+              <Label>Business</Label>
               {shops.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  Créez une boutique magasin pour proposer du neuf.{" "}
+                  Créez un Business pour proposer du neuf.{" "}
                   <Link href="/onboarding" className="text-primary">
                     Devenir vendeur
                   </Link>
@@ -696,7 +697,7 @@ export default function WantedDetailPage() {
             </p>
           ) : null}
           <p className="text-xs text-muted-foreground">
-            Paiement Kwetu Shop = traces, QR et argent bloqué jusqu’à la remise, comme en boutique.
+            Paiement Kwetu Shop = traces, QR et argent bloqué jusqu’à la remise, comme au Business.
             Sans paiement Kwetu Shop, pas de preuve ni de remboursement.
           </p>
           <div className="flex flex-wrap gap-2">

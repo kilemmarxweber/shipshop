@@ -31,7 +31,7 @@ export async function shopOrdersScope(
   }
   const ids = [...new Set(shopId.split(",").map((id) => id.trim()).filter(Boolean))];
   if (ids.length === 0 || ids.length > MAX_SHOPS) {
-    return { ok: false, status: 400, error: "Choix de boutiques invalide" };
+    return { ok: false, status: 400, error: "Choix de Business invalide" };
   }
   const managed = await withDbRetry(() =>
     prisma.shop.count({ where: { AND: [where, { id: { in: ids } }] } }),

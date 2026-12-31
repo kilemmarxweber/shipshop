@@ -207,7 +207,7 @@ export async function buildSellerReport(input: {
   moves.sort((a, b) => b.at.getTime() - a.at.getTime());
 
   const notes = [
-    "Montants en dollars US, au taux de chaque boutique.",
+    "Montants en dollars US, au taux de chaque Business.",
     "Sorties : unités des ventes reçues ou en cours. Une commande annulée ou remboursée n’y compte pas.",
     firstEntry
       ? `Les ajouts et corrections de stock sont enregistrés depuis le ${firstEntry.createdAt.toLocaleDateString("fr-FR")} : les plus anciens n’apparaissent pas.`
@@ -217,7 +217,7 @@ export async function buildSellerReport(input: {
     notes.push(`Seules les ${ROW_LIMIT} commandes les plus récentes sont reprises : choisissez une période plus courte.`);
   }
 
-  const name = shops.length === 1 ? shops[0]!.name : "mes boutiques";
+  const name = shops.length === 1 ? shops[0]!.name : "mes Business";
 
   return {
     fileName: `rapport-${name}-${range.label}`,
@@ -250,7 +250,7 @@ export async function buildSellerReport(input: {
           { label: "Option", width: 14 },
           { label: "Qté", kind: "int", width: 7 },
           { label: "Client" },
-          ...(many ? [{ label: "Boutique" }] : []),
+          ...(many ? [{ label: "Business" }] : []),
           { label: "Situation" },
           { label: "État" },
           { label: "Montant (USD)", kind: "money" },
@@ -263,7 +263,7 @@ export async function buildSellerReport(input: {
         title: "Stock par article",
         columns: [
           { label: "Article", width: 32 },
-          ...(many ? [{ label: "Boutique" }] : []),
+          ...(many ? [{ label: "Business" }] : []),
           { label: "Entrées", kind: "int" },
           { label: "Retraits", kind: "int" },
           { label: "Sorties reçues", kind: "int" },

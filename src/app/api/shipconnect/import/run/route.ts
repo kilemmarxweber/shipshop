@@ -83,11 +83,11 @@ export async function POST(req: Request) {
       {
         error:
           code === "FORBIDDEN"
-            ? "Boutique non autorisée"
+            ? "Business non autorisé"
             : code === "SHOP_NOT_FOUND"
-              ? "Boutique introuvable"
+              ? "Business introuvable"
               : code === "SHOP_CLOSED"
-                ? "Boutique désactivée ou suspendue : import impossible"
+                ? "Business désactivé ou suspendu : import impossible"
               : "Import impossible",
         code,
       },

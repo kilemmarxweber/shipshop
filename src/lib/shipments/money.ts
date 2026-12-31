@@ -385,7 +385,7 @@ export async function onOrderCancelled(
   const shipped = SHIPPED.has(root.status);
   if (shipped && actorUserId === shipment.buyerId) {
     throw new Error(
-      "Colis déjà remis au transporteur : la commande ne peut plus être annulée. Écris à la boutique en cas de problème.",
+      "Colis déjà remis au transporteur : la commande ne peut plus être annulée. Écris au Business en cas de problème.",
     );
   }
   const openIn = (where: Prisma.OrderWhereInput) =>

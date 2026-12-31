@@ -36,8 +36,22 @@ function addProductSignals(
   }
 }
 
+/** Le goût change lentement : gardé une minute, les pages du fil le relisent. */
+const TTL_MS = 60_000;
+const recent = new Map<string, { at: number; taste: Promise<BuyerTaste> }>();
+
+export function loadBuyerTaste(userId: string): Promise<BuyerTaste> {
+  const hit = recent.get(userId);
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.taste;
+  if (recent.size >= 500) recent.clear();
+  const taste = readBuyerTaste(userId);
+  recent.set(userId, { at: Date.now(), taste });
+  taste.catch(() => recent.delete(userId));
+  return taste;
+}
+
 /** Goût acheteur : likes, commentaires, « je cherche », temps de vue, achats. */
-export async function loadBuyerTaste(userId: string): Promise<BuyerTaste> {
+async function readBuyerTaste(userId: string): Promise<BuyerTaste> {
   const taste = emptyTaste();
   const [likes, comments, wanted, dwells, orders] = await Promise.all([
     withDbRetry(() =>

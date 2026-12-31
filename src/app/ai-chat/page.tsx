@@ -73,7 +73,7 @@ const QUICK_TOPICS = [
 
 const PRODUCT_TOPICS = [
   "Ce produit est-il disponible ?",
-  "La boutique est-elle vérifiée ?",
+  "Le Business est-il vérifié ?",
   "Est-elle ouverte maintenant ?",
   "Puis-je négocier le prix ?",
 ];
@@ -299,7 +299,7 @@ function AiChat() {
             {fromProduct || fromShop ? (
               <div className="mt-4 flex w-full items-center gap-2 rounded-2xl border border-primary/30 bg-primary/10 px-3 py-2.5 text-left text-sm font-semibold">
                 <Tag className="size-4 shrink-0 text-primary" />
-                Pose-moi une question sur ce {fromProduct ? "produit" : "vendeur"} et sa boutique.
+                Pose-moi une question sur ce {fromProduct ? "produit" : "vendeur"} et son Business.
               </div>
             ) : null}
 

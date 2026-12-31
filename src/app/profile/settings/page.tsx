@@ -172,7 +172,7 @@ export default function SettingsRootPage() {
               />
             </>
           ) : (
-            <SettingsRow icon={Building2} label="Ouvrir ma boutique" href="/onboarding" />
+            <SettingsRow icon={Building2} label="Ouvrir mon Business" href="/onboarding" />
           )}
           {summary?.isOwner ? (
             <SettingsRow icon={Settings} label="Administration" href={page("admin")} />

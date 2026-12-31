@@ -24,6 +24,7 @@ import {
 } from "@/components/shipdeal/preorder-ui";
 import { Button } from "@/components/ui/button";
 import { isValidContactPhone } from "@/lib/phone";
+import { trustWords, type ShopKind } from "@/lib/business/shop-words";
 import { cn, formatMoney } from "@/lib/utils";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -43,6 +44,7 @@ export type PreorderFulfillment = {
 
 export type BuyerPreorderDeal = {
   id: string;
+  shop?: { businessType?: ShopKind | null } | null;
   stage: string | null;
   quantity: number;
   allocatedQty: number;
@@ -221,7 +223,7 @@ export function PreorderBuyerPanel<T extends BuyerPreorderDeal>({
       {stage === "READY" ? (
         <div className="space-y-4">
           <p className="text-sm text-zinc-600">
-            Votre colis est prêt. Choisissez le retrait en boutique ou la livraison.
+            Votre colis est prêt. Choisissez le retrait au Business ou la livraison.
           </p>
           <div className="flex gap-2">
             {(["PICKUP", "DELIVERY"] as const).map((value) => (
@@ -352,9 +354,9 @@ export function PreorderBuyerPanel<T extends BuyerPreorderDeal>({
             : stage === "REFUNDED"
               ? " Remboursement effectué sur votre portefeuille."
               : deal.refundDueAt
-                ? ` Remboursement en attente : la boutique doit d’abord rendre l’avance reçue${
+                ? ` Remboursement en attente : le Business doit d’abord rendre l’avance reçue${
                     deal.refundDueDeadline ? `, au plus tard le ${formatDay(deal.refundDueDeadline)}` : ""
-                  }. Vous serez remboursé en entier, automatiquement, sur votre portefeuille. Passé ce délai, la boutique est suspendue et le support Kwetu Shop suit votre dossier.`
+                  }. Vous serez remboursé en entier, automatiquement, sur votre portefeuille. Passé ce délai, le Business est suspendu et le support Kwetu Shop suit votre dossier.`
                 : " Le remboursement est en cours."}
         </p>
       ) : null}
@@ -363,7 +365,7 @@ export function PreorderBuyerPanel<T extends BuyerPreorderDeal>({
         <div className="border-t border-zinc-100 pt-3">
           <p className="mb-2 text-xs text-zinc-500">
             {deal.sellerAdvanced
-              ? "Votre paiement a été versé à la boutique vérifiée pour préparer votre commande. Si elle annule ou si le produit est indisponible, vous êtes remboursé en entier."
+              ? `Votre paiement a été versé à ${trustWords(deal.shop?.businessType).thisVerified} pour préparer votre commande. Si ${trustWords(deal.shop?.businessType).pronoun} annule ou si le produit est indisponible, vous êtes remboursé en entier.`
               : "Votre paiement reste en attente jusqu’à la remise du produit."}
           </p>
           {cancelOpen ? (

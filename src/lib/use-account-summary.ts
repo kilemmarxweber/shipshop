@@ -9,8 +9,11 @@ import { formatMoney } from "@/lib/utils";
 import { WALLET_UPDATED_EVENT } from "@/lib/wallet-events";
 import type { WorkAccount } from "@/lib/work-account";
 import { useCallback, useEffect, useState } from "react";
+import { rememberMyShops } from "@/lib/business/shop-kind-memory";
+import { fetchMyShops } from "@/lib/my-shops";
 
 export type AccountUser = {
+  id?: string;
   name: string;
   email: string;
   phone: string | null;
@@ -50,7 +53,7 @@ export type AccountSummary = {
 /** Dernier résumé lu : les sous-pages s'affichent sans repasser par le chargement. */
 let memory: { userId: string; data: AccountSummary } | null = null;
 
-async function readSummary(): Promise<AccountSummary> {
+async function readSummary(userId: string): Promise<AccountSummary> {
   const [profile, wallet, kyc, growth, shops] = await Promise.all([
     fetchJson<{
       user?: AccountUser;
@@ -66,8 +69,9 @@ async function readSummary(): Promise<AccountSummary> {
       "/api/kyc",
     ),
     fetchJson<{ badges?: BadgeRow[] }>("/api/growth/me"),
-    fetchJson<{ shops?: { id: string }[] }>("/api/shops?mine=1"),
+    fetchMyShops<{ shops?: { id: string }[] }>(),
   ]);
+  rememberMyShops(userId, shops.data);
   const currency = parseCurrency(
     wallet.data?.displayCurrency ?? wallet.data?.wallet?.currency,
   );
@@ -102,7 +106,7 @@ export function useAccountSummary() {
 
   const reload = useCallback(async () => {
     if (!userId) return;
-    const data = await readSummary();
+    const data = await readSummary(userId);
     memory = { userId, data };
     setState(memory);
   }, [userId]);

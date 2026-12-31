@@ -103,7 +103,7 @@ const TODO: Record<
   },
   shop: {
     icon: Store,
-    label: "Ta boutique sera fermée",
+    label: "Ton Business sera fermé",
     hint: "Tes articles ne seront plus en vente",
     href: "/shops",
   },

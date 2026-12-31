@@ -62,7 +62,7 @@ export function needsRequest(situation: CancelSituation) {
 
 export const SITUATION_TEXT: Record<CancelSituation, string> = {
   DIRECT: "Le colis n'est pas parti : l'annulation rembourse tout de suite.",
-  WITH_COURIER: "Le livreur a le colis : le remboursement partira quand la boutique l'aura repris.",
+  WITH_COURIER: "Le livreur a le colis : le remboursement partira quand le Business l'aura repris.",
   ON_THE_WAY: "Le colis est sur la route : le remboursement partira à son retour.",
   HANDOVER: "La remise est en cours de confirmation : la décision attend la réception.",
   DELIVERED: "La commande a été remise : l'acceptation rembourse le client et reprend la somme au vendeur.",

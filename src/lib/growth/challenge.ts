@@ -54,7 +54,7 @@ export const CHALLENGE_CATALOG = [
   },
   {
     title: "Top tech du jour",
-    body: "Visite 2 boutiques Tech et partage l’article le plus utile.",
+    body: "Visite 2 Business Tech et partage l’article le plus utile.",
     category: "Tech",
   },
   {
@@ -64,7 +64,7 @@ export const CHALLENGE_CATALOG = [
   },
   {
     title: "Sport en mouvement",
-    body: "Suis une boutique Sport et complète une mission partage.",
+    body: "Suis un Business Sport et complète une mission partage.",
     category: "Sport",
   },
   {

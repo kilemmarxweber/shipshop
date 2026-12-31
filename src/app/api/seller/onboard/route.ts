@@ -72,7 +72,7 @@ export async function POST(req: Request) {
     const { org } = await ensureSellerMembership(session.user.id);
     if (body.fxConfirmed !== true) {
       return NextResponse.json(
-        { error: "Validez le taux de change du jour avant de créer la boutique" },
+        { error: "Validez le taux de change du jour avant de créer le Business" },
         { status: 400 },
       );
     }
@@ -100,7 +100,7 @@ export async function POST(req: Request) {
     const location = await shopLocationData(body, { countryIso });
     if (!("cityId" in location) || !location.cityId) {
       return NextResponse.json(
-        { error: "Choisissez le pays et la ville de la boutique", code: "SHOP_CITY_REQUIRED" },
+        { error: "Choisissez le pays et la ville du Business", code: "SHOP_CITY_REQUIRED" },
         { status: 400 },
       );
     }

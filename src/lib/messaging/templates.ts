@@ -84,7 +84,7 @@ export const DEFAULT_TEMPLATES: {
   {
     eventKey: "COURIER_JOB",
     name: "Course assignée (livreur)",
-    body: "{{brand}} · Nouvelle course\nBoutique {{shop_name}} · {{product_title}}\nAdresse : {{address}} {{commune}}\nCourse nette : {{courier_net}}\nOuvrir : {{courier_url}}",
+    body: "{{brand}} · Nouvelle course\nBusiness {{shop_name}} · {{product_title}}\nAdresse : {{address}} {{commune}}\nCourse nette : {{courier_net}}\nOuvrir : {{courier_url}}",
   },
   {
     eventKey: "OUT_FOR_DELIVERY",
@@ -104,7 +104,7 @@ export const DEFAULT_TEMPLATES: {
   {
     eventKey: "PICKUP_READY",
     name: "Prêt pour retrait",
-    body: "{{brand}} · {{shop_name}}\nVotre commande {{product_title}} est prête en boutique.\nCode retrait : {{pickup_code}}\nPrésentez ce code au vendeur.",
+    body: "{{brand}} · {{shop_name}}\nVotre commande {{product_title}} est prête au Business.\nCode retrait : {{pickup_code}}\nPrésentez ce code au vendeur.",
   },
   {
     eventKey: "PICKED_UP",

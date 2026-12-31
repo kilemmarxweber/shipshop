@@ -65,7 +65,7 @@ export function ShopSocialFields({
         <>
           <Label>Réseaux sociaux (optionnel)</Label>
           <p className="text-[11px] text-muted-foreground">
-            Contact boutique — @handle ou lien complet.
+            Contact Business — @handle ou lien complet.
           </p>
         </>
       )}
