@@ -4,6 +4,8 @@ import { fetchJson } from "@/lib/fetch-json";
 import {
   ConnectionQuality,
   ConnectionState,
+  LocalAudioTrack,
+  LocalVideoTrack,
   Room,
   RoomEvent,
   Track,
@@ -22,7 +24,13 @@ import {
 } from "@/lib/growth/live-face-tracking";
 import {
   buildLiveRoomOptions,
+  cameraPublishOptions,
   DEFAULT_LIVE_QUALITY,
+  maybeOnMobileData,
+  micPublishOptions,
+  type LiveQualityProfileId,
+  type LiveSoundMode,
+  viewHeight,
 } from "@/lib/growth/live-quality";
 
 type RemoteStreamMap = Record<string, MediaStream>;
@@ -72,6 +80,72 @@ function removeRemoteTrack(
   return { ...prev, [identity]: existing };
 }
 
+export type PublishQuality = {
+  profileId: LiveQualityProfileId;
+  sound: LiveSoundMode;
+};
+
+/** Caméra au débit choisi, micro selon le mode voix / concert. */
+function publishOptions(track: MediaStreamTrack, quality: PublishQuality) {
+  return track.kind === "video"
+    ? {
+        source: Track.Source.Camera,
+        ...cameraPublishOptions(quality.profileId, track.getSettings()),
+      }
+    : {
+        source: Track.Source.Microphone,
+        ...micPublishOptions(quality.sound),
+      };
+}
+
+/**
+ * LiveKit rallume la piste en la prenant en charge : on lui rend son état avant
+ * de publier, sinon un micro coupé repart ouvert (son changé, reconnexion).
+ */
+async function publishAsIs(
+  room: Room,
+  track: MediaStreamTrack,
+  quality: PublishQuality,
+) {
+  const on = track.enabled;
+  const local =
+    track.kind === "video"
+      ? new LocalVideoTrack(track)
+      : new LocalAudioTrack(track);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  track.enabled = on;
+  await room.localParticipant.publishTrack(local, publishOptions(track, quality));
+}
+
+const VIEW_SIZE_MS = 1_500;
+
+/** Demande au serveur, pour chaque caméra reçue, la taille vraiment affichée. */
+function askShownSizes(room: Room) {
+  if (!room.remoteParticipants.size) return;
+  const videos = [...document.querySelectorAll("video")];
+  const mobileData = maybeOnMobileData();
+  for (const participant of room.remoteParticipants.values()) {
+    for (const pub of participant.videoTrackPublications.values()) {
+      const track = pub.track?.mediaStreamTrack;
+      if (!track || pub.source !== Track.Source.Camera) continue;
+      const el = videos.find(
+        (video) =>
+          video.srcObject instanceof MediaStream &&
+          video.srcObject.getVideoTracks().includes(track),
+      );
+      if (!el) continue;
+      const height = viewHeight({
+        // Onglet caché : la plus petite image suffit, le son continue.
+        width: document.hidden ? 0 : el.clientWidth,
+        height: document.hidden ? 0 : el.clientHeight,
+        pixelRatio: window.devicePixelRatio,
+        mobileData,
+      });
+      pub.setVideoDimensions({ width: Math.ceil((height * 9) / 16), height });
+    }
+  }
+}
+
 export type PublishMuted = { video: boolean; audio: boolean };
 
 /**
@@ -112,6 +186,7 @@ export function useLiveSfu(opts: {
   peerId: string | null;
   isPublisher: boolean;
   localStream: MediaStream | null;
+  quality: PublishQuality;
   enabled: boolean;
   /** Change → reconnexion SFU (refresh live sans reload page). */
   reconnectKey?: number;
@@ -121,6 +196,7 @@ export function useLiveSfu(opts: {
     peerId,
     isPublisher,
     localStream,
+    quality,
     enabled,
     reconnectKey = 0,
   } = opts;
@@ -139,6 +215,8 @@ export function useLiveSfu(opts: {
   const publishLockRef = useRef<Promise<void>>(Promise.resolve());
   const localStreamRef = useRef(localStream);
   localStreamRef.current = localStream;
+  const qualityRef = useRef(quality);
+  qualityRef.current = quality;
   const isPublisherRef = useRef(isPublisher);
   isPublisherRef.current = isPublisher;
   const failRef = useRef<(reason: string, error?: unknown) => void>(() => {});
@@ -274,12 +352,7 @@ export function useLiveSfu(opts: {
           }
           try {
             if (track.kind === "video") track.contentHint = "detail";
-            await r.localParticipant.publishTrack(track, {
-              source:
-                track.kind === "video"
-                  ? Track.Source.Camera
-                  : Track.Source.Microphone,
-            });
+            await publishAsIs(r, track, qualityRef.current);
             publishedIdsRef.current.add(track.id);
           } catch (error) {
             // Timeout / serveur muet → bascule mesh (page.tsx sfuGaveUp)
@@ -381,9 +454,11 @@ export function useLiveSfu(opts: {
     }
 
     void connect();
+    const sizes = window.setInterval(() => askShownSizes(room), VIEW_SIZE_MS);
 
     return () => {
       cancelled = true;
+      window.clearInterval(sizes);
       room.removeAllListeners();
       publishedIdsRef.current.clear();
       setRemoteStreams({});
@@ -459,12 +534,7 @@ export function useLiveSfu(opts: {
         }
         try {
           if (track.kind === "video") track.contentHint = "detail";
-          await room.localParticipant.publishTrack(track, {
-            source:
-              track.kind === "video"
-                ? Track.Source.Camera
-                : Track.Source.Microphone,
-          });
+          await publishAsIs(room, track, qualityRef.current);
           publishedIdsRef.current.add(track.id);
         } catch (error) {
           failRef.current("republish", error);
