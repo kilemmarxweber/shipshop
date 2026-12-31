@@ -228,6 +228,8 @@ export async function creatorEarnings(userId: string) {
   return {
     opens: opens._sum.opens ?? 0,
     orders: orders.length,
+    // Compté avant de couper la liste : « livrées » sur l'écran des gains.
+    delivered: sales.filter((sale) => sale.status === "CONFIRMED").length,
     totals: [...totals.values()],
     sales: sales.slice(0, 100),
   };

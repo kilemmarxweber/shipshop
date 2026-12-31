@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { isShopOpen, TYPE_ACTIVE } from "@/lib/shop-open";
 
 export async function POST(
   _req: Request,
@@ -14,7 +15,12 @@ export async function POST(
   const product = await withDbRetry(() =>
     prisma.product.findUnique({
       where: { id },
-      select: { id: true, creatorCommissionBps: true },
+      select: {
+        id: true,
+        status: true,
+        creatorCommissionBps: true,
+        shop: { select: { ownerUserId: true, isActive: true, businessType: TYPE_ACTIVE } },
+      },
     }),
   );
   if (!product) {
@@ -25,6 +31,12 @@ export async function POST(
       { error: "Produit non ouvert aux créateurs" },
       { status: 400 },
     );
+  }
+  if (product.status !== "ACTIVE" || !isShopOpen(product.shop)) {
+    return NextResponse.json({ error: "Article indisponible" }, { status: 409 });
+  }
+  if (product.shop.ownerUserId === session.user.id) {
+    return NextResponse.json({ error: "Pas de commission sur vos propres articles" }, { status: 409 });
   }
   await withDbRetry(() =>
     prisma.productCreatorShare.upsert({

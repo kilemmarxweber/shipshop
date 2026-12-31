@@ -90,6 +90,7 @@ export async function GET(
                   lat: true,
                   lng: true,
                   isOccasionStall: true,
+                  verification: true,
                   owner: {
                     select: { sellerKyc: { select: { status: true } } },
                   },
@@ -139,6 +140,7 @@ export async function GET(
           lat: o.shop.lat,
           lng: o.shop.lng,
           isOccasionStall: o.shop.isOccasionStall,
+          verified: o.shop.verification === "APPROVED",
         },
         kycApproved,
         overBudget: o.priceCents > request.budgetCents,
