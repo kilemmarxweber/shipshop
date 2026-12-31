@@ -1,6 +1,7 @@
 "use client";
 
 import { ProductGridSkeleton } from "@/components/motion/skeleton";
+import { BusinessEntries } from "@/components/business-entries";
 import { staggerDelay } from "@/lib/motion";
 import { BuyProductSheet } from "@/components/buy-product-sheet";
 import { FeedLoadSentinel } from "@/components/feed-load-trigger";
@@ -414,6 +415,8 @@ export default function DiscoverPage() {
 
       {searching ? null : (
       <>
+      {/* Boutiques, restaurants, pharmacies… : l'annuaire des Business. */}
+      <BusinessEntries />
       <GrowthFeedFormats
         variant="discover"
         // Partenaire de livraison : il regarde, sans défi à relever.
