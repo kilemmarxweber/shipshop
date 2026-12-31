@@ -658,6 +658,8 @@ model Product {
   stockMovements   StockMovement[]
   /// Prix, stock et référence par couleur × taille (src/lib/variants). Aucune : article simple.
   variants         ProductVariant[]
+  /// Options au choix (accompagnements, suppléments, cuisson…) : phase 5.
+  optionGroups     ProductOptionGroup[]
 
   @@index([category, status])
   @@index([shopId, status])
@@ -1215,12 +1217,17 @@ model CartItem {
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   quantity  Int      @default(1)
   createdAt DateTime @default(now())
-  /// Variante choisie ; une ligne par produit et par variante.
+  /// Variante choisie ; une ligne par produit, par variante et par options.
   optionColor String?
   optionSize  String?
   variantKey  String  @default("")
+  /// Options choisies (identifiants) ; `optionsKey` = les mêmes, triés, pour l'unicité.
+  optionIds   String[] @default([])
+  optionsKey  String   @default("")
+  /// Instructions du client pour cet article.
+  buyerNote   String?
 
-  @@unique([userId, productId, variantKey])
+  @@unique([userId, productId, variantKey, optionsKey])
   @@index([userId])
   @@map("cart_item")
 }
@@ -2188,6 +2195,12 @@ model Order {
   contactPhone        String?
   optionColor         String?
   optionSize          String?
+  /// Options choisies, figées à l'achat : [{ groupId, group, optionId, name, priceCents }].
+  selectedOptions     Json?
+  /// Suppléments par unité (déjà compris dans productCents).
+  optionsCents        Int             @default(0)
+  /// Instructions du client (« sans piment », « bien cuit »…).
+  buyerNote           String?
   escrowReleasedAt    DateTime?
   handoverId          String?
   handover            ShopHandover?   @relation(fields: [handoverId], references: [id], onDelete: SetNull)
@@ -5014,4 +5027,37 @@ model ShopMemberEvent {
 
   @@index([shopId, createdAt])
   @@map("shop_member_event")
+}
+
+/// Groupe d'options d'un article (phase 5) : accompagnements, suppléments,
+/// cuisson… Obligatoire = au moins `minSelect` choix ; au plus `maxSelect`.
+model ProductOptionGroup {
+  id        String          @id @default(cuid())
+  productId String
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name      String
+  required  Boolean         @default(false)
+  minSelect Int             @default(0)
+  maxSelect Int             @default(1)
+  position  Int             @default(0)
+  createdAt DateTime        @default(now())
+  options   ProductOption[]
+
+  @@index([productId, position])
+  @@map("product_option_group")
+}
+
+/// Une option d'un groupe : supplément par unité dans la devise de l'article (0 = gratuit).
+model ProductOption {
+  id          String             @id @default(cuid())
+  groupId     String
+  group       ProductOptionGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name        String
+  priceCents  Int                @default(0)
+  /// Épuisé pour l'instant (ex. plus de frites) : visible, pas choisissable.
+  isAvailable Boolean            @default(true)
+  position    Int                @default(0)
+
+  @@index([groupId, position])
+  @@map("product_option")
 }

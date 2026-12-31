@@ -35,6 +35,8 @@ import {
 } from "@/lib/product-attributes/attributes.server";
 import { planVariantUpdate, VariantInputError, variantsInputSchema } from "@/lib/variants/variants";
 import { loadVariants, variantsView, writeVariants } from "@/lib/variants/variants.server";
+import { checkOptionGroups, hasPaidOptions, OptionInputError } from "@/lib/options/options";
+import { loadOptionGroups, writeOptionGroups } from "@/lib/options/options.server";
 
 const updateSchema = z.object({
   title: z.string().min(2).max(120).optional(),
@@ -51,6 +53,8 @@ const updateSchema = z.object({
   attributes: z.record(z.string(), z.unknown()).optional(),
   /** Prix, stock et référence par couleur × taille ; [] = plus de variantes. */
   variants: variantsInputSchema.optional(),
+  /** Groupes d'options (accompagnements, suppléments) ; [] = plus d'options. Vérifiés à part. */
+  optionGroups: z.unknown().optional(),
   location: z.string().max(200).optional().nullable(),
   soundtrackId: z.string().min(1).optional().nullable(),
   soundtrackStartMs: z.number().int().min(0).max(SOUNDTRACK_START_MAX_MS).optional(),
@@ -170,12 +174,15 @@ export async function GET(
     const canBoost = Boolean(editAccess?.ok && roleCan(editAccess.role, "owner"));
     const canPromo = Boolean(editAccess?.ok && roleCan(editAccess.role, "promo.manage"));
     const variants = await withDbRetry(() => loadVariants(prisma, id));
+    const optionGroups = await withDbRetry(() => loadOptionGroups(prisma, id));
     return NextResponse.json({
       product: {
         ...rest,
         ...attributeView,
         /** Prix payé et stock par couleur × taille ; [] = article sans variantes. */
         variants: variantsView(product, variants, canManage),
+        /** Accompagnements et suppléments ; [] = aucun choix à faire. */
+        optionGroups,
         shop,
         likesCount,
         commentsCount,
@@ -249,6 +256,16 @@ export async function PATCH(
       currencyChanged: body.currency !== undefined && body.currency !== existing.currency,
     });
     const derived = variantPlan.derived;
+    // Options : relues entièrement quand elles sont envoyées.
+    const optionRows = body.optionGroups !== undefined ? checkOptionGroups(body.optionGroups) : null;
+    const currencyChanged = body.currency !== undefined && body.currency !== existing.currency;
+    if (currencyChanged && !optionRows && hasPaidOptions(await withDbRetry(() => loadOptionGroups(prisma, id)))) {
+      throw new OptionInputError(
+        "Les suppléments sont dans l'ancienne devise : renvoie-les avec la nouvelle",
+        "OPTION_PRICE",
+        409,
+      );
+    }
     // Variantes inchangées : on ne réécrit ni le stock ni le prix.
     const nextQuantity = derived ? (variantPlan.rows ? derived.quantity : undefined) : body.quantity;
     const nextPrice = derived ? derived.priceCents : body.priceCents;
@@ -310,6 +327,7 @@ export async function PATCH(
     const product = await withDbRetry(() =>
       prisma.$transaction(async (tx) => {
         if (variantPlan.rows) await writeVariants(tx, id, variantPlan.rows);
+        if (optionRows) await writeOptionGroups(tx, id, optionRows);
         const updated = await tx.product.update({
           where: { id },
           data: {
@@ -432,6 +450,7 @@ export async function PATCH(
         ordersCount: _count.orders,
         canDelete: _count.orders === 0,
         variants: variantsView(product, savedVariants, true),
+        optionGroups: await withDbRetry(() => loadOptionGroups(prisma, id)),
       },
       montageJob,
       ...(videoMixes ? { videoMixes } : {}),
@@ -440,7 +459,7 @@ export async function PATCH(
     if (error instanceof AttributesInputError) {
       return NextResponse.json(attributesErrorBody(error), { status: error.status });
     }
-    if (error instanceof VariantInputError) {
+    if (error instanceof VariantInputError || error instanceof OptionInputError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     const message =

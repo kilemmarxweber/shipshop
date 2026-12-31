@@ -97,6 +97,8 @@ function BuyProductSheetBody({
   const [cartQty, setCartQty] = useState(1);
   const [soldCount, setSoldCount] = useState(0);
   const [remaining, setRemaining] = useState(0);
+  /** Choix obligatoire (accompagnement…) : il se fait sur la fiche. */
+  const [mustChoose, setMustChoose] = useState(false);
   const [buying, setBuying] = useState(false);
   const [reserving, setReserving] = useState(false);
   const [shopHours, setShopHours] = useState<ShopHoursFields | null>(null);
@@ -127,10 +129,12 @@ function BuyProductSheetBody({
         favoritedByMe?: boolean;
         favoritesCount?: number;
         shop?: ShopHoursFields;
+        optionGroups?: { required?: boolean }[];
       };
     }>(`/api/products/${productId}`)
       .then(({ data }) => {
         if (!data?.product) return;
+        setMustChoose(Boolean(data.product.optionGroups?.some((group) => group.required)));
         setSoldCount(data.product.soldCount ?? 0);
         if (typeof data.product.quantity === "number") {
           setRemaining(data.product.quantity);
@@ -228,6 +232,12 @@ function BuyProductSheetBody({
   /** `true` seulement si le serveur a accepté : le bouton montre alors la coche. */
   async function addToCart(): Promise<boolean> {
     if (!product || !session) return false;
+    if (mustChoose) {
+      toast.info("Choisis tes options sur la fiche de l’article");
+      onOpenChange(false);
+      router.push(`/product/${product.id}`);
+      return false;
+    }
     const { res, data } = await fetchJson<{
       error?: string;
       count?: number;

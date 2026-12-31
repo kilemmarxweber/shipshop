@@ -72,6 +72,7 @@ import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { usePartnerAccount } from "@/lib/use-work-account";
 import { findVariant, firstVariant, optionInStock, type VariantView } from "@/lib/variants/pick";
+import { optionsState, ProductOptionsPicker, type OptionGroupView } from "@/components/product-options-picker";
 
 type Product = ProductMeasures & {
   id: string;
@@ -99,6 +100,8 @@ type Product = ProductMeasures & {
   sizeLabel?: string | null;
   /** Prix et stock par couleur × taille ; vide : article sans variantes. */
   variants?: VariantView[];
+  /** Accompagnements, suppléments… ; vide ou absent : rien à choisir. */
+  optionGroups?: OptionGroupView[];
   location: string | null;
   status: string;
   likesCount: number;
@@ -171,6 +174,9 @@ function ProductInner() {
   );
   const [cartHasItems, setCartHasItems] = useState(false);
   const [inCart, setInCart] = useState(false);
+  /** Options choisies (identifiants) et instructions pour la boutique. */
+  const [optionIds, setOptionIds] = useState<string[]>([]);
+  const [buyerNote, setBuyerNote] = useState("");
   const { confirm, ConfirmDialog } = useConfirmDialog();
   useProductDwell(product?.id ?? id, Boolean(session && product));
 
@@ -309,6 +315,12 @@ function ProductInner() {
   const shownCompareAt = picked ? picked.compareAtCents : product?.compareAtCents;
   const remaining = hasVariants ? (picked?.quantity ?? 0) : (product?.quantity ?? 0);
   const variantMissing = hasVariants && remaining <= 0;
+  // Options : le supplément s'ajoute au prix ; un choix obligatoire manquant bloque l'achat.
+  const options = optionsState(product?.optionGroups, optionIds);
+  const unitPrice = shownPrice + options.optionsCents;
+  const unitCompareAt =
+    shownCompareAt != null && options.optionsCents ? shownCompareAt + options.optionsCents : shownCompareAt;
+  const optionsMissing = Boolean(product?.optionGroups?.length && options.problem);
 
   async function setStatus(status: "ACTIVE" | "HIDDEN") {
     if (!product) return;
@@ -447,6 +459,8 @@ function ProductInner() {
         productId: id,
         optionColor: selectedColor,
         optionSize: selectedSize,
+        optionIds,
+        buyerNote: buyerNote.trim() || null,
       }),
     });
     if (!res.ok) {
@@ -512,7 +526,7 @@ function ProductInner() {
             {
               currency: product?.currency ?? "USD",
               cents:
-                shownPrice +
+                unitPrice +
                 (fulfillment.fulfillmentType === "DELIVERY" ? fulfillment.shippingCents : 0),
             },
           ],
@@ -533,6 +547,8 @@ function ProductInner() {
           contactPhone,
           optionColor: selectedColor,
           optionSize: selectedSize,
+          ...(optionIds.length ? { optionIds } : {}),
+          ...(buyerNote.trim() ? { buyerNote: buyerNote.trim() } : {}),
           attributedCreatorId: readCreatorAttribution(),
           idempotencyKey,
         }),
@@ -554,7 +570,7 @@ function ProductInner() {
     if (res.status === 402) {
       toast.error(json?.error ?? t("product.insufficientTitle"));
       setNeeded(
-        json?.needed ?? shownPrice + fulfillment.shippingCents,
+        json?.needed ?? unitPrice + fulfillment.shippingCents,
       );
       setBalance(json?.balance ?? 0);
       setShowTopUp(true);
@@ -621,9 +637,9 @@ function ProductInner() {
               <ProductPriceTag
                 className="mt-1"
                 size="lg"
-                priceCents={shownPrice}
+                priceCents={unitPrice}
                 currency={product.currency}
-                compareAtCents={shownCompareAt}
+                compareAtCents={unitCompareAt}
                 promoPercent={product.promoPercent}
               />
               <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
@@ -916,6 +932,17 @@ function ProductInner() {
           </section>
         )}
 
+        {product.status === "ACTIVE" && !product.own && product.optionGroups?.length ? (
+          <ProductOptionsPicker
+            groups={product.optionGroups}
+            value={optionIds}
+            onChange={setOptionIds}
+            note={buyerNote}
+            onNoteChange={setBuyerNote}
+            currency={product.currency ?? "USD"}
+          />
+        ) : null}
+
         {product.attributeLines?.length ? (
           <section className="rounded-2xl border border-border bg-surface p-4">
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -981,7 +1008,7 @@ function ProductInner() {
                   <FulfillmentForm
                     compact
                     parcels={[{ shopId: product.shop.id, items: [{ productId: product.id, quantity: 1 }] }]}
-                    productCents={shownPrice}
+                    productCents={unitPrice}
                     currency={product.currency}
                     defaultPhone={profilePhone}
                     value={fulfillment}
@@ -991,10 +1018,14 @@ function ProductInner() {
                     <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-600 dark:text-amber-400">
                       Cette variante est épuisée : choisis une autre couleur ou taille.
                     </p>
+                  ) : optionsMissing ? (
+                    <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-600 dark:text-amber-400">
+                      {options.problem}
+                    </p>
                   ) : null}
                   <Button
                     onClick={buyNow}
-                    disabled={loading !== null || variantMissing}
+                    disabled={loading !== null || variantMissing || optionsMissing}
                     className="h-12 w-full cursor-pointer text-base font-bold"
                   >
                     {loading === "buy"
@@ -1008,7 +1039,7 @@ function ProductInner() {
                   ) : null}
                   <AddToCartButton
                     onAdd={addToCart}
-                    disabled={loading !== null || variantMissing}
+                    disabled={loading !== null || variantMissing || optionsMissing}
                     className="h-11 w-full cursor-pointer text-sm font-semibold"
                     label={inCart ? `${t("product.addToCart")} +1` : t("product.addToCart")}
                     busyLabel={t("product.adding")}

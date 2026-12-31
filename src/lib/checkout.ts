@@ -60,6 +60,8 @@ import {
 import type { TransportEstimate } from "@/lib/transport/service";
 import { variantKey } from "@/lib/shipdeal-preorder/variant";
 import { variantUnitPrice } from "@/lib/variants/variants";
+import { cleanBuyerNote, pickOptions } from "@/lib/options/options";
+import { loadOptionGroups } from "@/lib/options/options.server";
 import { restock, takeStock } from "@/lib/variants/variants.server";
 import { isShopTeamMember } from "@/lib/shop-access";
 import { roleCan } from "@/lib/business/roles";
@@ -101,6 +103,10 @@ export type PurchaseFulfillment = {
   contactPhone?: string | null;
   optionColor?: string | null;
   optionSize?: string | null;
+  /** Options choisies (accompagnements, suppléments) : prix relus sur le serveur. */
+  optionIds?: readonly string[] | null;
+  /** Instructions du client pour la boutique (« sans piment »). */
+  buyerNote?: string | null;
   /** Envoi vers une autre ville : moyen choisi. Le transport se paie après la pesée. */
   transportMode?: TransportMode | null;
   /** Aucune route ouverte : l'acheteur accepte un prix proposé par la boutique. */
@@ -127,6 +133,8 @@ export type PurchaseOpts = {
   compareAtCentsOverride?: number | null;
   /** Désactive la copie des promos catalogue sur la commande. */
   skipCatalogPromo?: boolean;
+  /** Article acheté tel que proposé (offre « Je cherche ») : sans choix d'options. */
+  skipOptions?: boolean;
 };
 
 /**
@@ -373,6 +381,12 @@ export async function purchaseProduct(
   if (variant && variant.quantity < buyQty) {
     throw new Error("Cette variante n’est plus disponible");
   }
+  // Options : vérifiées et chiffrées ici. Prix figé (ShipDeal, offre « Je
+  // cherche ») : le montant convenu est final, sans supplément.
+  const options =
+    opts?.productCentsOverride != null || opts?.skipOptions
+      ? { picked: [], optionsCents: 0 }
+      : pickOptions(await loadOptionGroups(tx, product.id), fulfillment.optionIds);
   if (isOwnProduct(product.shop.ownerUserId, buyerId)) {
     throw new Error(OWN_PRODUCT_MESSAGE);
   }
@@ -540,10 +554,11 @@ export async function purchaseProduct(
 
   // Prix figé par ShipDeal : jamais celui de la variante.
   const variantPrice = variant && opts?.productCentsOverride == null ? variantUnitPrice(product, variant) : null;
+  // Supplément des options par unité ; la réduction ne s'applique qu'au prix de l'article.
   const productCents =
     opts?.productCentsOverride != null
       ? Math.floor(opts.productCentsOverride)
-      : (variantPrice?.priceCents ?? product.priceCents) * buyQty;
+      : ((variantPrice?.priceCents ?? product.priceCents) + options.optionsCents) * buyQty;
   const totalCents = productCents + shippingCents;
   const currency = parseCurrency(product.currency);
   const shopFx = shopFxRates(product.shop);
@@ -571,6 +586,7 @@ export async function purchaseProduct(
       checkoutId: opts?.checkoutId ?? null,
       optionColor: fulfillment.optionColor ?? null,
       optionSize: fulfillment.optionSize ?? null,
+      optionIds: options.picked.map((option) => option.optionId),
     },
   });
 
@@ -604,6 +620,8 @@ export async function purchaseProduct(
       contactPhone: fulfillment.contactPhone.trim(),
       optionColor: fulfillment.optionColor?.trim() || null,
       optionSize: fulfillment.optionSize?.trim() || null,
+      ...(options.picked.length ? { selectedOptions: options.picked, optionsCents: options.optionsCents } : {}),
+      buyerNote: cleanBuyerNote(fulfillment.buyerNote),
       handoverId: handover.id,
       zoneId,
       courierId,
@@ -619,12 +637,16 @@ export async function purchaseProduct(
       promoId: opts?.skipCatalogPromo ? null : product.activePromoId || null,
       promoPercent: opts?.skipCatalogPromo ? 0 : (product.promoPercent ?? 0),
       promoTier: opts?.skipCatalogPromo ? null : product.promoTier,
-      compareAtCents:
-        opts?.compareAtCentsOverride !== undefined
-          ? opts.compareAtCentsOverride
-          : variantPrice
-            ? variantPrice.compareAtCents
-            : product.compareAtCents,
+      // Prix barré : celui de l'article, plus les mêmes suppléments.
+      compareAtCents: (() => {
+        const base =
+          opts?.compareAtCentsOverride !== undefined
+            ? opts.compareAtCentsOverride
+            : variantPrice
+              ? variantPrice.compareAtCents
+              : product.compareAtCents;
+        return base != null && options.optionsCents ? base + options.optionsCents : base;
+      })(),
     },
     include: {
       product: true,
@@ -651,6 +673,8 @@ export async function purchaseProduct(
         orderId: order.id,
         optionColor: fulfillment.optionColor ?? null,
         optionSize: fulfillment.optionSize ?? null,
+        optionIds: options.picked.map((option) => option.optionId),
+        optionsCents: options.optionsCents,
         fx: conversions,
         cdfPerUsd: shopFx.cdfPerUsd,
         kwPerUsd: shopFx.kwPerUsd,

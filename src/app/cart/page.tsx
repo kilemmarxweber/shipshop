@@ -37,6 +37,12 @@ type CartItem = {
   optionColor?: string | null;
   optionSize?: string | null;
   variantKey?: string;
+  /** Options choisies : une ligne par combinaison (le prix les comprend). */
+  optionIds?: string[];
+  options?: { name: string; priceCents: number }[];
+  /** Option épuisée, retirée ou manquante : le paiement refusera la ligne. */
+  optionsProblem?: string | null;
+  buyerNote?: string | null;
   /** Son propre article : à retirer, le paiement le refuse. */
   own?: boolean;
   product: {
@@ -173,7 +179,7 @@ export default function CartPage() {
     if (!sure) return;
     setBusy(true);
     const { res, data } = await fetchJson<CartPayload>(
-      `/api/cart?productId=${encodeURIComponent(item.productId)}&variant=${encodeURIComponent(item.variantKey ?? "")}`,
+      `/api/cart?id=${encodeURIComponent(item.id)}&productId=${encodeURIComponent(item.productId)}&variant=${encodeURIComponent(item.variantKey ?? "")}`,
       { method: "DELETE" },
     );
     setBusy(false);
@@ -202,6 +208,8 @@ export default function CartPage() {
         quantity: next,
         optionColor: item.optionColor,
         optionSize: item.optionSize,
+        // Même combinaison d'options : la même ligne.
+        optionIds: item.optionIds ?? [],
       }),
     });
     setBusy(false);
@@ -454,6 +462,17 @@ export default function CartPage() {
                       </p>
                       {variantLabel(item) ? (
                         <p className="text-xs text-muted-foreground">{variantLabel(item)}</p>
+                      ) : null}
+                      {item.options?.length ? (
+                        <p className="text-xs break-words text-muted-foreground">
+                          {item.options.map((option) => option.name).join(", ")}
+                        </p>
+                      ) : null}
+                      {item.buyerNote ? (
+                        <p className="text-[11px] break-words text-muted-foreground italic">« {item.buyerNote} »</p>
+                      ) : null}
+                      {item.optionsProblem ? (
+                        <p className="text-[11px] text-destructive">{item.optionsProblem}</p>
                       ) : null}
                       <ProductPriceTag
                         priceCents={

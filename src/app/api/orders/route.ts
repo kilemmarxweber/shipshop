@@ -5,6 +5,13 @@ import { hideHandoverSecrets } from "@/lib/handover";
 import { NextResponse } from "next/server";
 import { withSettlements } from "@/lib/seller-fees";
 import { z } from "zod";
+import {
+  buyerNoteSchema,
+  cleanBuyerNote,
+  OptionInputError,
+  optionIdsSchema,
+  optionsKeyOf,
+} from "@/lib/options/options";
 import type { Prisma } from "@/generated/prisma/client";
 import { isInsufficientFunds, purchaseProduct } from "@/lib/checkout";
 import { announceLivePurchases } from "@/lib/growth/live-purchase";
@@ -51,6 +58,9 @@ const createSchema = z.object({
   contactPhone: z.string().min(10).max(24),
   optionColor: z.string().max(40).optional().nullable(),
   optionSize: z.string().max(20).optional().nullable(),
+  /** Options choisies (accompagnements, suppléments) : prix relus sur le serveur. */
+  optionIds: optionIdsSchema.optional().nullable(),
+  buyerNote: buyerNoteSchema,
   attributedCreatorId: z.string().min(1).optional().nullable(),
   /** Boutique dans une autre ville : moyen de transport choisi. */
   transportMode: z.enum(TRANSPORT_MODES).optional().nullable(),
@@ -296,6 +306,9 @@ async function handlePOST(req: Request) {
       contactPhone: body.contactPhone,
       optionColor: body.optionColor,
       optionSize: body.optionSize,
+      // Absents des anciennes apps : leur empreinte reste la même.
+      ...(body.optionIds?.length ? { optionIds: optionsKeyOf(body.optionIds) } : {}),
+      ...(cleanBuyerNote(body.buyerNote) ? { buyerNote: cleanBuyerNote(body.buyerNote) } : {}),
       attributedCreatorId: body.attributedCreatorId,
       ...(body.transportMode ? { transportMode: body.transportMode } : {}),
     });
@@ -339,6 +352,8 @@ async function handlePOST(req: Request) {
             contactPhone: body.contactPhone,
             optionColor: body.optionColor,
             optionSize: body.optionSize,
+            optionIds: body.optionIds,
+            buyerNote: body.buyerNote,
             transportMode: body.transportMode,
           },
           { attributedCreatorId: body.attributedCreatorId },
@@ -410,6 +425,9 @@ async function handlePOST(req: Request) {
         },
         { status: 402 },
       );
+    }
+    if (error instanceof OptionInputError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     const message =
       error instanceof Error ? error.message : "Erreur commande";

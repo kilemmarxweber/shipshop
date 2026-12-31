@@ -10,6 +10,16 @@ import { refuseWorkAccountPurchase } from "@/lib/work-account";
 import { variantUnitPrice } from "@/lib/variants/variants";
 import { isShopTeamMember } from "@/lib/shop-access";
 import { TEAM_PRODUCT_MESSAGE } from "@/lib/own-product";
+import {
+  buyerNoteSchema,
+  cleanBuyerNote,
+  describeOptions,
+  OptionInputError,
+  optionIdsSchema,
+  optionsKeyOf,
+  pickOptions,
+} from "@/lib/options/options";
+import { OPTION_GROUPS_INCLUDE } from "@/lib/options/options.server";
 
 type CartProduct = Awaited<ReturnType<typeof loadCart>>[number]["product"];
 
@@ -29,23 +39,35 @@ const addSchema = z.object({
   increment: z.boolean().optional(),
   optionColor: z.string().max(40).optional().nullable(),
   optionSize: z.string().max(20).optional().nullable(),
+  /** Options choisies (accompagnements, suppléments) : une ligne par combinaison. */
+  optionIds: optionIdsSchema.optional().nullable(),
+  /** Instructions pour la boutique ; absent = inchangé. */
+  buyerNote: buyerNoteSchema,
 });
 
 function publicCartItems(items: Awaited<ReturnType<typeof loadCart>>, userId: string) {
   return items.map((item) => {
-    const { _count, shop, variants, activePromoId, ...product } = item.product;
+    const { _count, shop, variants, activePromoId, optionGroups, ...product } = item.product;
     const { ownerUserId, ...publicShop } = shop;
     // Article à variantes : prix et stock de la variante choisie.
     const variant = variants.find((row) => row.variantKey === item.variantKey);
     const price = variant ? variantUnitPrice({ ...product, activePromoId }, variant) : null;
     const stock = variants.length ? Math.max(0, variant?.quantity ?? 0) : Math.max(0, product.quantity);
+    // Options : supplément compris dans le prix unitaire de la ligne.
+    const chosen = describeOptions(optionGroups, item.optionIds);
+    const unitCents = (price?.priceCents ?? product.priceCents) + chosen.optionsCents;
+    const compareAt = price ? price.compareAtCents : product.compareAtCents;
     return {
       ...item,
       /** Son propre article : à retirer, le paiement le refuse. */
       own: isOwnProduct(ownerUserId, userId),
+      options: chosen.picked,
+      /** Option disparue, épuisée ou manquante : le paiement refusera la ligne. */
+      optionsProblem: chosen.problem,
       product: {
         ...product,
-        ...(price ? { priceCents: price.priceCents, compareAtCents: price.compareAtCents } : {}),
+        priceCents: unitCents,
+        compareAtCents: compareAt != null && chosen.optionsCents ? compareAt + chosen.optionsCents : compareAt,
         shop: publicShop,
         soldCount: _count.orders,
         quantity: stock,
@@ -90,6 +112,7 @@ async function loadCart(userId: string) {
             location: true,
             activePromoId: true,
             variants: { select: { variantKey: true, priceCents: true, quantity: true } },
+            optionGroups: OPTION_GROUPS_INCLUDE,
             _count: { select: { orders: soldOrdersCount } },
             shop: { select: { id: true, name: true, slug: true, ownerUserId: true } },
           },
@@ -166,6 +189,8 @@ export async function POST(req: Request) {
       increment,
       optionColor,
       optionSize,
+      optionIds,
+      buyerNote,
     } = addSchema.parse(await req.json());
 
     const product = await withDbRetry(() =>
@@ -174,6 +199,7 @@ export async function POST(req: Request) {
         include: {
           shop: { select: { isActive: true, ownerUserId: true } },
           variants: { select: { variantKey: true, quantity: true } },
+          optionGroups: OPTION_GROUPS_INCLUDE,
         },
       }),
     );
@@ -230,16 +256,17 @@ export async function POST(req: Request) {
       }),
     );
     const variantKey = cartVariantKey(variant);
-    // Sans variante envoyée : la ligne sans variante, sinon la première.
+    // Options : vérifiées tout de suite (choix manquant, épuisé, en trop).
+    const picked = pickOptions(product.optionGroups, optionIds).picked.map((option) => option.optionId);
+    const optionsKey = optionsKeyOf(picked);
+    // Sans variante ni option envoyée (ancienne app) : la ligne sans rien, sinon la première.
     const existing =
-      lines.find((line) => line.variantKey === variantKey) ??
-      (variant ? undefined : lines[0]);
-    // Variantes : les autres lignes ne prennent pas sur ce stock.
-    const otherLines = product.variants.length
-      ? 0
-      : lines
-          .filter((line) => line.id !== existing?.id)
-          .reduce((sum, line) => sum + line.quantity, 0);
+      lines.find((line) => line.variantKey === variantKey && line.optionsKey === optionsKey) ??
+      (variant || optionsKey || product.optionGroups.length ? undefined : lines[0]);
+    // Même stock : les lignes de la même variante (ou du même article), options à part.
+    const otherLines = lines
+      .filter((line) => line.id !== existing?.id && (!product.variants.length || line.variantKey === variantKey))
+      .reduce((sum, line) => sum + line.quantity, 0);
 
     const addQty = typeof nextQty === "number" ? nextQty : 1;
     const quantity = increment
@@ -258,10 +285,11 @@ export async function POST(req: Request) {
     await withDbRetry(() =>
       prisma.cartItem.upsert({
         where: {
-          userId_productId_variantKey: {
+          userId_productId_variantKey_optionsKey: {
             userId: session.user.id,
             productId,
             variantKey: existing?.variantKey ?? variantKey,
+            optionsKey: existing?.optionsKey ?? optionsKey,
           },
         },
         create: {
@@ -270,8 +298,11 @@ export async function POST(req: Request) {
           quantity,
           variantKey,
           ...variant,
+          optionIds: [...new Set(picked)].sort(),
+          optionsKey,
+          buyerNote: cleanBuyerNote(buyerNote),
         },
-        update: { quantity },
+        update: { quantity, ...(buyerNote !== undefined ? { buyerNote: cleanBuyerNote(buyerNote) } : {}) },
       }),
     );
 
@@ -282,6 +313,9 @@ export async function POST(req: Request) {
       { status: existing ? 200 : 201 },
     );
   } catch (error) {
+    if (error instanceof OptionInputError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     const message =
       error instanceof Error ? error.message : "Impossible d'ajouter";
     return NextResponse.json({ error: message }, { status: 400 });
@@ -298,8 +332,14 @@ export async function DELETE(req: Request) {
     const { searchParams } = new URL(req.url);
     const productId = searchParams.get("productId");
     const clearAll = searchParams.get("all") === "1";
+    /** Une seule ligne (mêmes article et variante, autres options). */
+    const lineId = searchParams.get("id");
 
-    if (clearAll) {
+    if (lineId) {
+      await withDbRetry(() =>
+        prisma.cartItem.deleteMany({ where: { id: lineId, userId: session.user.id } }),
+      );
+    } else if (clearAll) {
       await withDbRetry(() =>
         prisma.cartItem.deleteMany({ where: { userId: session.user.id } }),
       );

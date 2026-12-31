@@ -1,5 +1,6 @@
 import { mediaCoverUrl } from "@/lib/media";
 import { variantLabel } from "@/lib/cart-variant";
+import { orderOptions } from "@/lib/options/options";
 import { NextResponse } from "next/server";
 import { cartCode, cartOrderIds, cartQrPayload } from "@/lib/cart-handover";
 import { checkoutProgress, checkoutReference } from "@/lib/checkout-record";
@@ -34,6 +35,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         totalCents: true,
         optionColor: true,
         optionSize: true,
+        selectedOptions: true,
+        optionsCents: true,
+        buyerNote: true,
         product: { select: { title: true, images: true, currency: true } },
         shop: { select: { id: true, name: true, city: { select: { name: true } } } },
         pickupReceipt: { select: { scannedAt: true, redeemedAt: true } },
@@ -86,6 +90,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         orders: list.map((o) => ({
           id: o.id,
           title: [o.product.title, variantLabel(o)].filter(Boolean).join(" · "),
+          /** Accompagnements et suppléments choisis (prix compris dans productCents). */
+          options: orderOptions(o.selectedOptions).map(({ name, priceCents }) => ({ name, priceCents })),
+          buyerNote: o.buyerNote,
           image: mediaCoverUrl(o.product.images),
           currency: o.product.currency,
           fulfillmentType: o.fulfillmentType,

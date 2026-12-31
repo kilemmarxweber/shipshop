@@ -3,6 +3,7 @@
 import { mediaCoverUrl } from "@/lib/media";
 
 import { variantLabel } from "@/lib/cart-variant";
+import { OrderOptions } from "@/components/order-options";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
@@ -91,6 +92,9 @@ type OrderDetail = {
   deliveryLng: number | null;
   optionColor?: string | null;
   optionSize?: string | null;
+  /** Accompagnements, suppléments et instructions pour la boutique. */
+  selectedOptions?: unknown;
+  buyerNote?: string | null;
   product: { title: string; images: string[] };
   shop: {
     id: string;
@@ -458,6 +462,7 @@ function OrderInner() {
             {variantLabel(order) ? (
               <p className="text-xs font-semibold">{variantLabel(order)}</p>
             ) : null}
+            <OrderOptions selectedOptions={order.selectedOptions} buyerNote={order.buyerNote} />
             <p className="text-xs text-muted-foreground">@{order.shop.name}</p>
             <ShopHoursNotice hours={order.shop} className="mt-1" />
             <p className="mt-1 font-heading font-bold text-trust">
