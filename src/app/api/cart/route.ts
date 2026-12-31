@@ -2,6 +2,7 @@ import { cartVariant, cartVariantKey } from "@/lib/cart-variant";
 import { isOwnProduct, OWN_PRODUCT_MESSAGE } from "@/lib/own-product";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { productStock } from "@/lib/product-stock";
+import { isShopOpen, TYPE_ACTIVE } from "@/lib/shop-open";
 import { getSession } from "@/lib/session";
 import { soldOrdersCount } from "@/lib/sold-orders";
 import { NextResponse } from "next/server";
@@ -197,13 +198,13 @@ export async function POST(req: Request) {
       prisma.product.findUnique({
         where: { id: productId },
         include: {
-          shop: { select: { isActive: true, ownerUserId: true } },
+          shop: { select: { isActive: true, ownerUserId: true, businessType: TYPE_ACTIVE } },
           variants: { select: { variantKey: true, quantity: true } },
           optionGroups: OPTION_GROUPS_INCLUDE,
         },
       }),
     );
-    if (!product || product.status !== "ACTIVE" || !product.shop.isActive) {
+    if (!product || product.status !== "ACTIVE" || !isShopOpen(product.shop)) {
       return NextResponse.json(
         { error: "Produit indisponible" },
         { status: 400 },

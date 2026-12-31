@@ -1,5 +1,6 @@
 import type { ExternalPlatform, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { isShopOpen } from "@/lib/shop-open";
 import { assertCanManageShop } from "@/lib/shop-access";
 import { logStockChange } from "@/lib/stock-log";
 import type {
@@ -79,7 +80,7 @@ export async function importProductsToShop(input: {
   if (!access.ok || !access.shop) {
     throw new Error(access.status === 404 ? "SHOP_NOT_FOUND" : "FORBIDDEN");
   }
-  if (!access.shop.isActive) throw new Error("SHOP_CLOSED");
+  if (!isShopOpen(access.shop)) throw new Error("SHOP_CLOSED");
 
   const shop = access.shop;
   const ownership = { ...DEFAULT_OWNERSHIP, ...input.fieldOwnership };

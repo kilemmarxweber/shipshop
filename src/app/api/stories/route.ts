@@ -10,7 +10,7 @@ import {
   STORY_TTL_MS,
 } from "@/lib/shop-stories.server";
 import { relativeUploadPathFromUrl } from "@/lib/upload-file.server";
-import { OPEN_SHOP } from "@/lib/shop-open";
+import { isShopOpen, OPEN_SHOP, TYPE_ACTIVE } from "@/lib/shop-open";
 
 const MAX_ACTIVE_PER_SHOP = 30;
 
@@ -68,7 +68,7 @@ export async function GET(req: Request) {
   const shop = await withDbRetry(() =>
     prisma.shop.findUnique({
       where: { id: shopId },
-      select: { id: true, name: true, slug: true, logoUrl: true, isActive: true },
+      select: { id: true, name: true, slug: true, logoUrl: true, isActive: true, businessType: TYPE_ACTIVE },
     }),
   );
   if (!shop) {
@@ -90,7 +90,7 @@ export async function GET(req: Request) {
       ? assertCanManageShop(session.user.id, shopId)
       : Promise.resolve(null),
   ]);
-  if (!shop.isActive && !access?.ok) {
+  if (!isShopOpen(shop) && !access?.ok) {
     return NextResponse.json({ error: "Business introuvable" }, { status: 404 });
   }
   return NextResponse.json({

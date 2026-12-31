@@ -7,7 +7,7 @@ import { assertUniqueShopName } from "@/lib/shop-name";
 import { ensureMembership } from "@/lib/system-org";
 import { slugify } from "@/lib/utils";
 import { workAccount, workShopMessage } from "@/lib/work-account";
-import { closedSellerMessage, closedShopMessage } from "@/lib/shop-open";
+import { closedSellerMessage, closedShopMessage, OPEN_SHOP } from "@/lib/shop-open";
 
 export async function assertKycApproved(userId: string) {
   const kyc = await withDbRetry(() =>
@@ -50,7 +50,7 @@ export async function resolveOfferShop(opts: {
         where: {
           id: opts.shopId!,
           ownerUserId: opts.userId,
-          isActive: true,
+          ...OPEN_SHOP,
           isOccasionStall: false,
         },
       }),

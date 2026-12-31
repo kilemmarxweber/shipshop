@@ -40,6 +40,8 @@ export type SellerShop = ShopLocation & {
   currency?: string;
   fxCdfPerUsd?: number;
   isActive?: boolean;
+  /** Type de commerce désactivé par l'équipe : invisible des acheteurs. */
+  typeDisabled?: boolean;
   owner?: { id: string; name: string; email: string } | null;
   _count?: { products: number };
   proUntil?: string | null;
@@ -421,7 +423,7 @@ export function ShopCard({
           </span>
           <span className="block truncate text-xs leading-[17px] text-muted-foreground">
             {[
-              shop.isActive === false ? "Hors ligne" : "",
+              shop.typeDisabled ? "Type désactivé" : shop.isActive === false ? "Hors ligne" : "",
               `${products} produit${products > 1 ? "s" : ""}`,
               pro ? "ShopPro" : "",
               showOwner ? shop.owner?.name : city,

@@ -41,6 +41,7 @@ import { openFreeRun } from "@/lib/shipments/plan";
 import { loadFeeRates, orderRateDate, shippingFeeCents } from "@/lib/platform-fees";
 import { creditTreasury, debitTreasury, ensureTreasury } from "@/lib/platform-ledger";
 import { PeopleError } from "@/lib/people/partners";
+import { OPEN_SHOP } from "@/lib/shop-open";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { createShopHandover, maybeCompleteShopHandover } from "@/lib/shop-handover";
 import { applyBucketDelta } from "@/lib/wallet-buckets";
@@ -165,7 +166,7 @@ async function findReplacement(tx: Tx, order: LossOrder) {
     where: {
       ...available,
       shopId: { not: order.shopId },
-      shop: { isActive: true, cityId: order.shop.cityId, NOT: { ownerUserId: order.buyerId } },
+      shop: { ...OPEN_SHOP, cityId: order.shop.cityId, NOT: { ownerUserId: order.buyerId } },
       category: order.product.category,
       currency: order.product.currency,
       priceCents: { lte: Math.floor(order.productCents / quantity) },

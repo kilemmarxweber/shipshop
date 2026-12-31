@@ -18,6 +18,7 @@ import {
 import { assertNoRefundDue } from "@/lib/shipdeal-preorder/refund-due";
 import { payPreorder, validateVariant } from "@/lib/shipdeal-preorder/service";
 import { variantKey } from "@/lib/shipdeal-preorder/variant";
+import { closedShopMessage, isShopOpen, SHOP_CLOSED_CODE, SHOP_NOT_SELLING_MESSAGE, TYPE_ACTIVE } from "@/lib/shop-open";
 import { variantUnitPrice } from "@/lib/variants/variants";
 import { randomBytes } from "node:crypto";
 
@@ -530,6 +531,10 @@ export async function createSellerOffer(
           ownerUserId: true,
           name: true,
           shipDealPreorderEnabled: true,
+          isActive: true,
+          suspendedAt: true,
+          verification: true,
+          businessType: TYPE_ACTIVE,
         },
       },
       product: true,
@@ -544,6 +549,9 @@ export async function createSellerOffer(
       "FORBIDDEN",
       403,
     );
+  }
+  if (!isShopOpen(conversation.shop)) {
+    throw shipDealError(closedShopMessage(conversation.shop), SHOP_CLOSED_CODE, 409);
   }
 
   const product = await tx.product.findUnique({
@@ -871,7 +879,7 @@ export async function checkoutShipDeal(
 ) {
   const dealIncludeCheckout = {
     product: true,
-    shop: { select: { id: true, name: true, ownerUserId: true } },
+    shop: { select: { id: true, name: true, ownerUserId: true, isActive: true, businessType: TYPE_ACTIVE } },
   } as const;
 
   let deal = await tx.shipDeal.findUnique({
@@ -903,6 +911,9 @@ export async function checkoutShipDeal(
   }
   if (!PAYABLE_STATUSES.includes(deal.status)) {
     throw shipDealError("Offre non payable", "NOT_PAYABLE", 409);
+  }
+  if (!isShopOpen(deal.shop)) {
+    throw shipDealError(SHOP_NOT_SELLING_MESSAGE, SHOP_CLOSED_CODE, 409);
   }
 
   if (

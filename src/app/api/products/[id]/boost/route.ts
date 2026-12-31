@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { assertCanManageShop } from "@/lib/shop-access";
 import { PRISMA_FEATURES, prisma, withDbRetry } from "@/lib/prisma";
+import { closedShopMessage, isShopOpen, SHOP_CLOSED_CODE, TYPE_ACTIVE } from "@/lib/shop-open";
 import { getSession } from "@/lib/session";
 import {
   BOOST_PACKS,
@@ -142,6 +143,10 @@ async function loadContext(productId: string, userId: string) {
         shop: {
           select: {
             ownerUserId: true,
+            isActive: true,
+            suspendedAt: true,
+            verification: true,
+            businessType: TYPE_ACTIVE,
             currency: true,
             fxCdfPerUsd: true,
             fxKwPerUsd: true,
@@ -290,6 +295,10 @@ async function handlePOST(
   const sellerId = product.shop.ownerUserId;
   if (!sellerId) {
     return NextResponse.json({ error: "Business sans vendeur" }, { status: 400 });
+  }
+  // Payer pour mettre en avant un article invisible : refusé avant tout débit.
+  if (!isShopOpen(product.shop)) {
+    return NextResponse.json({ error: closedShopMessage(product.shop), code: SHOP_CLOSED_CODE }, { status: 409 });
   }
 
   let targetZones: BoostZoneTarget[];

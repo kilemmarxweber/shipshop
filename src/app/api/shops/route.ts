@@ -14,6 +14,7 @@ import { ensureSellerMembership } from "@/lib/system-org";
 import { isPublicUploadPath } from "@/lib/upload-url";
 import { slugify } from "@/lib/utils";
 import { refuseWorkAccountShop } from "@/lib/work-account";
+import { OPEN_SHOP } from "@/lib/shop-open";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { accountCountryIso, refuseUnderageSeller } from "@/lib/age.server";
@@ -156,7 +157,7 @@ export async function GET(req: Request) {
 
   if (organizationId) {
     const shops = await prisma.shop.findMany({
-      where: { organizationId, isActive: true },
+      where: { organizationId, ...OPEN_SHOP },
       orderBy: { createdAt: "desc" },
       include: { _count: { select: { products: true } } },
     });
@@ -164,7 +165,7 @@ export async function GET(req: Request) {
   }
 
   const shops = await prisma.shop.findMany({
-    where: { isActive: true },
+    where: OPEN_SHOP,
     orderBy: { createdAt: "desc" },
     take: 24,
     include: { _count: { select: { products: true } } },

@@ -49,7 +49,7 @@ type ShopRow = NonNullable<
 async function findShopBySlug(slug: string) {
   return withDbRetry(() =>
     prisma.shop.findFirst({
-      where: { slug, isActive: true },
+      where: { slug, ...OPEN_SHOP },
       select: shopSelect,
     }),
   );
@@ -66,7 +66,7 @@ async function findShopByName(message: string) {
   const rows = await withDbRetry(() =>
     prisma.shop.findMany({
       where: {
-        isActive: true,
+        ...OPEN_SHOP,
         OR: words.map((w) => ({ name: { contains: w, mode: "insensitive" as const } })),
       },
       take: 8,

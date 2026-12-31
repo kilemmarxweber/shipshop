@@ -1,11 +1,33 @@
-/** Boutique désactivée ou suspendue : elle ne publie, n'affiche et ne vend plus. */
+/** Boutique désactivée, suspendue ou d'un type désactivé : elle ne publie, n'affiche et ne vend plus. */
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma, withDbRetry } from "@/lib/prisma";
 
-/** À poser sur toute liste publique d'articles : `{ shop: OPEN_SHOP }`. */
-export const OPEN_SHOP = { isActive: true } as const;
+/**
+ * À poser sur toute liste publique d'articles : `{ shop: OPEN_SHOP }`.
+ * Un type désactivé par l'équipe masque ses Business ; un Business sans type
+ * (créé avant les types) n'est jamais masqué.
+ */
+export const OPEN_SHOP = {
+  isActive: true,
+  businessType: { isNot: { isActive: false } },
+} satisfies Prisma.ShopWhereInput;
+
+/** À joindre au `select` d'une boutique lue avant `isShopOpen`. */
+export const TYPE_ACTIVE = { select: { isActive: true } } as const;
+
+type TypedShop = { businessType?: { isActive?: boolean } | null };
+
+export const typeDisabled = (shop: TypedShop) => shop.businessType?.isActive === false;
+
+/** La même règle que `OPEN_SHOP`, sur une boutique déjà lue. */
+export function isShopOpen(shop: { isActive: boolean; businessType: { isActive: boolean } | null }) {
+  return shop.isActive && !typeDisabled(shop);
+}
 
 export const SHOP_CLOSED_CODE = "SHOP_CLOSED";
+export const SHOP_NOT_SELLING_MESSAGE = "Ce Business n’accepte pas d’achat pour le moment";
+export const TYPE_DISABLED_MESSAGE =
+  "Ce type de commerce est désactivé sur Kwetu Shop pour le moment : aucun nouvel article ni nouvelle vente. Tes commandes en cours continuent.";
 
 /**
  * À poser sur toute remise en ligne : un Business qui attend sa vérification
@@ -16,7 +38,7 @@ export const CAN_REOPEN = {
   verification: { notIn: ["PENDING", "REJECTED"] },
 } satisfies Prisma.ShopWhereInput;
 
-type ClosedShop = { suspendedAt?: Date | null; verification?: string | null };
+type ClosedShop = TypedShop & { suspendedAt?: Date | null; verification?: string | null };
 
 export function closedShopMessage(shop: ClosedShop) {
   if (shop.verification === "PENDING") {
@@ -25,6 +47,7 @@ export function closedShopMessage(shop: ClosedShop) {
   if (shop.verification === "REJECTED") {
     return "La vérification de ce Business a été refusée : corrige le dossier depuis Mes Business.";
   }
+  if (typeDisabled(shop)) return TYPE_DISABLED_MESSAGE;
   return shop.suspendedAt
     ? "Ce Business est suspendu : aucun article ne peut y être mis en vente tant qu’un remboursement est en attente."
     : "Ce Business est désactivé : aucun article ne peut y être mis en vente. Contacte Kwetu Shop.";

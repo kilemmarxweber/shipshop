@@ -51,7 +51,7 @@ import { SOLD_ORDER_STATUS_FILTER, soldOrdersCount } from "@/lib/sold-orders";
 import { isAllowedProductMediaUrl } from "@/lib/upload-file.server";
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
-import { closedShopMessage, OPEN_SHOP, SHOP_CLOSED_CODE } from "@/lib/shop-open";
+import { closedShopMessage, isShopOpen, OPEN_SHOP, SHOP_CLOSED_CODE, TYPE_ACTIVE } from "@/lib/shop-open";
 import {
   AttributesInputError,
   attributesErrorBody,
@@ -1022,7 +1022,7 @@ export async function POST(req: Request) {
     assertNotMedicine(body.title, body.description);
     const shop = await prisma.shop.findUnique({
       where: { id: body.shopId },
-      include: { city: { select: { name: true } } },
+      include: { city: { select: { name: true } }, businessType: TYPE_ACTIVE },
     });
     if (!shop) {
       return NextResponse.json(
@@ -1035,7 +1035,7 @@ export async function POST(req: Request) {
     if (!access.ok) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
-    if (!shop.isActive) {
+    if (!isShopOpen(shop)) {
       console.warn("[products] création refusée : Business fermé", shop.id);
       return NextResponse.json(
         { error: closedShopMessage(shop), code: SHOP_CLOSED_CODE },
@@ -1271,9 +1271,12 @@ export async function PATCH(req: Request) {
         prisma.product.findFirst({
           where: {
             id: { in: body.productIds },
-            shop: { isActive: false, ...(isPlatform ? {} : { ownerUserId: session.user.id }) },
+            shop: {
+              OR: [{ isActive: false }, { businessType: { isActive: false } }],
+              ...(isPlatform ? {} : { ownerUserId: session.user.id }),
+            },
           },
-          select: { shop: { select: { suspendedAt: true } } },
+          select: { shop: { select: { suspendedAt: true, verification: true, businessType: TYPE_ACTIVE } } },
         }),
       );
       if (closed) {

@@ -65,6 +65,7 @@ import { expireDueLots, returnOrderLots, takeFromLots } from "@/lib/lots/lots.se
 import { loadOptionGroups } from "@/lib/options/options.server";
 import { restock, takeStock } from "@/lib/variants/variants.server";
 import { isShopTeamMember } from "@/lib/shop-access";
+import { isShopOpen, SHOP_NOT_SELLING_MESSAGE, TYPE_ACTIVE } from "@/lib/shop-open";
 import { roleCan } from "@/lib/business/roles";
 
 /** Article à variantes acheté sans variante, ou variante supprimée. */
@@ -353,13 +354,13 @@ export async function purchaseProduct(
   if (tracked?.lotTracking) await expireDueLots(tx, productId);
   const product = await tx.product.findUnique({
     where: { id: productId },
-    include: { shop: true },
+    include: { shop: { include: { businessType: TYPE_ACTIVE } } },
   });
   if (!product) {
     throw new Error("Produit indisponible");
   }
-  if (!product.shop.isActive) {
-    throw new Error("Ce Business n’accepte pas d’achat pour le moment");
+  if (!isShopOpen(product.shop)) {
+    throw new Error(SHOP_NOT_SELLING_MESSAGE);
   }
 
   if (!fulfillment.contactPhone?.trim()) {

@@ -1,3 +1,4 @@
+import { OPEN_SHOP } from "@/lib/shop-open";
 import { prisma, withDbRetry } from "@/lib/prisma";
 
 export type LiveCatalogProduct = {
@@ -27,6 +28,7 @@ export async function listLiveCatalogProducts(
       where: {
         status: "ACTIVE",
         shopId,
+        shop: OPEN_SHOP,
         ...(q
           ? {
               OR: [
@@ -54,7 +56,7 @@ export async function listLiveCatalogProducts(
   );
   const categories = await withDbRetry(() =>
     prisma.product.findMany({
-      where: { status: "ACTIVE", shopId },
+      where: { status: "ACTIVE", shopId, shop: OPEN_SHOP },
       distinct: ["category"],
       select: { category: true },
       take: 40,

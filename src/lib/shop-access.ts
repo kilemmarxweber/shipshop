@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { roleCan, rolesWith, type ShopActorRole, type ShopPermission } from "@/lib/business/roles";
 import { assertChipShopOwner } from "@/lib/kyc";
+import { TYPE_ACTIVE } from "@/lib/shop-open";
 import { prisma, withDbRetry } from "@/lib/prisma";
 
 /** Équipier actif de la boutique (invitation acceptée), ou null. */
@@ -24,7 +25,7 @@ export async function assertCanManageShop(
   permission: ShopPermission = "owner",
 ) {
   const shop = await withDbRetry(() =>
-    prisma.shop.findUnique({ where: { id: shopId } }),
+    prisma.shop.findUnique({ where: { id: shopId }, include: { businessType: TYPE_ACTIVE } }),
   );
   if (!shop) {
     return {

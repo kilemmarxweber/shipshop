@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { isShopOpen, TYPE_ACTIVE } from "@/lib/shop-open";
 import { refreshNeeds } from "@/lib/wanted-need.server";
 
 type Tx = Prisma.TransactionClient;
@@ -36,9 +37,9 @@ export async function matchWantedOffer(
       requestId: input.requestId,
       status: "PENDING",
     },
-    include: { shop: true },
+    include: { shop: { include: { businessType: TYPE_ACTIVE } } },
   });
-  if (!offer || !offer.shop.isActive) throw new Error("OFFER");
+  if (!offer || !isShopOpen(offer.shop)) throw new Error("OFFER");
 
   await tx.wantedOffer.updateMany({
     where: { requestId: input.requestId, id: { not: input.offerId } },

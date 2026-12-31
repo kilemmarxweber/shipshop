@@ -3,6 +3,7 @@ import { cache, Suspense } from "react";
 
 import { ShopLoadingProvider } from "@/components/shop-loading";
 import { loadingShop, shopNoun } from "@/lib/business/shop-words";
+import { isShopOpen } from "@/lib/shop-open";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { excerpt, MISSING_METADATA, pageMetadata, SITE_NAME } from "@/lib/seo";
 
@@ -18,7 +19,7 @@ const readShop = cache((slug: string) =>
         description: true,
         logoUrl: true,
         isActive: true,
-        businessType: { select: { id: true, label: true } },
+        businessType: { select: { id: true, label: true, isActive: true } },
       },
     }),
   ).catch(() => undefined),
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const shop = await readShop(slug);
   if (shop === null) return MISSING_METADATA;
   if (!shop) return {};
-  if (!shop.isActive) return MISSING_METADATA;
+  if (!isShopOpen(shop)) return MISSING_METADATA;
 
   return pageMetadata({
     title: `${shop.name} — ${shopNoun(shop.businessType).one} · ${SITE_NAME}`,

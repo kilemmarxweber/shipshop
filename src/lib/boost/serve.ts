@@ -11,6 +11,7 @@
  * avec le jeton signé, quand la carte a été réellement visible.
  */
 import { randomUUID } from "node:crypto";
+import { OPEN_SHOP } from "@/lib/shop-open";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { loadBoostConfig, type BoostConfig } from "@/lib/boost/config";
 import { categoryFilter } from "@/lib/categories";
@@ -44,6 +45,7 @@ export async function loadActiveCampaigns(force = false): Promise<BoostCampaign[
           endsAt: { gt: now },
           // Disponibilité réelle : produit actif, en stock, hors demande « wanted »
           product: { status: "ACTIVE", quantity: { gt: 0 }, wantedRequestId: null },
+          shop: OPEN_SHOP,
         },
         select: {
           id: true,

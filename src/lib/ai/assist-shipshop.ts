@@ -16,6 +16,7 @@ import {
 } from "@/lib/ai/shipshop-knowledge";
 import { answerProductQuestion, answerShopQuestion } from "@/lib/ai/shop-answers";
 import { dictionaries } from "@/lib/i18n/dictionaries";
+import { OPEN_SHOP } from "@/lib/shop-open";
 import { orderStep } from "@/lib/order-step";
 
 export async function searchEverything(
@@ -87,7 +88,7 @@ export async function searchEverything(
     const shops = await withDbRetry(() =>
       prisma.shop.findMany({
         where: {
-          isActive: true,
+          ...OPEN_SHOP,
           ...(shopWhere ?? {}),
         },
         orderBy: { updatedAt: "desc" },

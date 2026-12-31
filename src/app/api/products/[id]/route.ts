@@ -27,7 +27,7 @@ import {
   montageInputSchema,
   storedMontageInput,
 } from "@/lib/product-video/product.server";
-import { closedShopMessage, SHOP_CLOSED_CODE } from "@/lib/shop-open";
+import { closedShopMessage, isShopOpen, SHOP_CLOSED_CODE } from "@/lib/shop-open";
 import {
   AttributesInputError,
   attributesErrorBody,
@@ -118,7 +118,7 @@ export async function GET(
           organizationId: true,
           ownerUserId: true,
           isActive: true,
-          businessType: { select: { id: true, label: true } },
+          businessType: { select: { id: true, label: true, isActive: true } },
           ...SHOP_HOURS_SELECT,
         },
       }),
@@ -129,7 +129,7 @@ export async function GET(
     }
 
     // Brouillons, archivés et boutiques fermées : réservés au vendeur
-    if (product.status === "DRAFT" || product.status === "HIDDEN" || !shop.isActive) {
+    if (product.status === "DRAFT" || product.status === "HIDDEN" || !isShopOpen(shop)) {
       const canEdit = session
         ? await assertCanEdit(session.user.id, product.shopId, "catalog.read")
         : null;
@@ -305,7 +305,7 @@ export async function PATCH(
       if (quantity <= 0 && existing.status === "ACTIVE") status = "SOLD";
       else if (existing.status === "SOLD" && quantity > 0) status = "ACTIVE";
     }
-    if (status === "ACTIVE" && existing.status !== "ACTIVE" && !shop.isActive) {
+    if (status === "ACTIVE" && existing.status !== "ACTIVE" && !isShopOpen(shop)) {
       return NextResponse.json(
         { error: closedShopMessage(shop), code: SHOP_CLOSED_CODE },
         { status: 409 },

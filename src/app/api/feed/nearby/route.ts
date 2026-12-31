@@ -8,6 +8,7 @@
  *   ou un article très aimé. Une notification (cloche + push) au plus par
  *   jour, sans doublon.
  */
+import { OPEN_SHOP } from "@/lib/shop-open";
 import { NextResponse } from "next/server";
 
 import { loadBuyerTaste } from "@/lib/buyer-taste";
@@ -83,7 +84,7 @@ export async function GET(req: Request) {
   const shopsRaw = await withDbRetry(() =>
     prisma.shop.findMany({
       where: {
-        isActive: true,
+        ...OPEN_SHOP,
         isOccasionStall: false,
         lat: { gte: lat - BOX_DEG, lte: lat + BOX_DEG },
         lng: { gte: lng - BOX_DEG, lte: lng + BOX_DEG },

@@ -7,6 +7,7 @@ import {
   parseListLimit,
   PUBLIC_PAGE_SIZE,
 } from "@/lib/list-cursor";
+import { OPEN_SHOP } from "@/lib/shop-open";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { decodeNeedCursor, encodeNeedCursor, needKey } from "@/lib/wanted-need";
 
@@ -82,7 +83,7 @@ async function soldCategories(userId: string) {
       by: ["category"],
       where: {
         wantedRequestId: null,
-        shop: { ownerUserId: userId, isActive: true, isOccasionStall: false },
+        shop: { ownerUserId: userId, ...OPEN_SHOP, isOccasionStall: false },
       },
     }),
   );
@@ -94,7 +95,7 @@ async function ownsShop(userId: string | null) {
   if (!userId) return false;
   const shop = await withDbRetry(() =>
     prisma.shop.findFirst({
-      where: { ownerUserId: userId, isActive: true, isOccasionStall: false },
+      where: { ownerUserId: userId, ...OPEN_SHOP, isOccasionStall: false },
       select: { id: true },
     }),
   );

@@ -1,6 +1,7 @@
 /**
- * Admin des types de Business : l'équipe ajoute un type, change ses champs ou
- * le retire (désactivé, jamais supprimé : des boutiques peuvent le porter).
+ * Admin des types de Business : l'équipe ajoute un type, change ses champs, le
+ * désactive ou le réactive (jamais supprimé : des boutiques le portent). Un
+ * type désactivé masque ses Business et leurs articles (lib/shop-open).
  */
 import { z } from "zod";
 import { BUSINESS_TYPE_SELECT, BusinessInputError, businessTypePublic } from "@/lib/business/business.server";
@@ -52,14 +53,38 @@ function categories(list: string[] | undefined) {
   return clean;
 }
 
-export async function listAdminBusinessTypes() {
-  const rows = await withDbRetry(() =>
-    prisma.businessType.findMany({
-      orderBy: [{ sector: "asc" }, { sortOrder: "asc" }, { label: "asc" }],
-      select: { ...BUSINESS_TYPE_SELECT, _count: { select: { shops: true } } },
-    }),
+/** Articles en vente par type de Business (`null` : boutiques sans type). */
+async function activeProductsByType() {
+  const rows = await withDbRetry(
+    () => prisma.$queryRaw<{ type: string | null; products: number }[]>`
+      SELECT s."businessTypeId" AS type, COUNT(*)::int AS products
+      FROM "product" p JOIN "shop" s ON s."id" = p."shopId"
+      WHERE p."status" = 'ACTIVE'
+      GROUP BY s."businessTypeId"`,
   );
-  return rows.map(({ _count, ...row }) => ({ ...businessTypePublic(row), shopCount: _count.shops }));
+  return new Map(rows.map((row) => [row.type, row.products]));
+}
+
+export async function listAdminBusinessTypes() {
+  const [rows, products] = await Promise.all([
+    withDbRetry(() =>
+      prisma.businessType.findMany({
+        orderBy: [{ sector: "asc" }, { sortOrder: "asc" }, { label: "asc" }],
+        select: { ...BUSINESS_TYPE_SELECT, _count: { select: { shops: true } } },
+      }),
+    ),
+    activeProductsByType(),
+  ]);
+  return rows.map(({ _count, ...row }) => ({
+    ...businessTypePublic(row),
+    shopCount: _count.shops,
+    productCount: products.get(row.id) ?? 0,
+  }));
+}
+
+/** Boutiques sans type : aucun interrupteur ne les masque, l'écran le dit. */
+export async function untypedShopCount() {
+  return withDbRetry(() => prisma.shop.count({ where: { businessTypeId: null } }));
 }
 
 export async function createBusinessType(input: z.infer<typeof createTypeSchema>) {

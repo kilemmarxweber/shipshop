@@ -1,5 +1,5 @@
 import { prisma, withDbRetry } from "@/lib/prisma";
-import { OPEN_SHOP } from "@/lib/shop-open";
+import { isShopOpen, OPEN_SHOP, TYPE_ACTIVE } from "@/lib/shop-open";
 
 /** Boutique qui diffuse le live : nom, logo et catalogue montrés aux viewers. */
 export type LiveShop = {
@@ -23,7 +23,7 @@ const shopSelect = {
 export async function listSellerLiveShops(userId: string): Promise<LiveShop[]> {
   return withDbRetry(() =>
     prisma.shop.findMany({
-      where: { ownerUserId: userId, isActive: true },
+      where: { ownerUserId: userId, ...OPEN_SHOP },
       orderBy: { createdAt: "asc" },
       select: shopSelect,
     }),
@@ -32,7 +32,7 @@ export async function listSellerLiveShops(userId: string): Promise<LiveShop[]> {
 
 export async function canHostLive(userId: string) {
   const count = await withDbRetry(() =>
-    prisma.shop.count({ where: { ownerUserId: userId, isActive: true } }),
+    prisma.shop.count({ where: { ownerUserId: userId, ...OPEN_SHOP } }),
   );
   return count > 0;
 }
@@ -61,12 +61,12 @@ export async function resolveLiveShop(live: {
       prisma.product.findUnique({
         where: { id: live.productId! },
         select: {
-          shop: { select: { ...shopSelect, ownerUserId: true, isActive: true } },
+          shop: { select: { ...shopSelect, ownerUserId: true, isActive: true, businessType: TYPE_ACTIVE } },
         },
       }),
     );
     const shop = product?.shop;
-    if (shop && shop.isActive && shop.ownerUserId === live.userId) {
+    if (shop && isShopOpen(shop) && shop.ownerUserId === live.userId) {
       return {
         id: shop.id,
         name: shop.name,

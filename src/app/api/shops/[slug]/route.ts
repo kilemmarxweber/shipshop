@@ -1,3 +1,4 @@
+import { isShopOpen } from "@/lib/shop-open";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { reachablePhone } from "@/lib/phone";
@@ -155,7 +156,7 @@ export async function GET(
     const canManage = session
       ? (await assertCanManageShop(session.user.id, shop.id)).ok
       : false;
-    if (!isActive && !canManage) {
+    if (!isShopOpen({ isActive, businessType }) && !canManage) {
       return NextResponse.json({ error: "Business introuvable" }, { status: 404 });
     }
     const followedByMe = session

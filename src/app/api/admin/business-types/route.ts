@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { createBusinessType, createTypeSchema, listAdminBusinessTypes } from "@/lib/business/admin.server";
+import {
+  createBusinessType,
+  createTypeSchema,
+  listAdminBusinessTypes,
+  untypedShopCount,
+} from "@/lib/business/admin.server";
 import { businessErrorResponse } from "@/lib/business/business.server";
 import { BUSINESS_SECTORS } from "@/lib/business/fields";
 import { assertChipShopOwner } from "@/lib/kyc";
@@ -19,7 +24,8 @@ async function team() {
 export async function GET() {
   const { error } = await team();
   if (error) return error;
-  return NextResponse.json({ sectors: BUSINESS_SECTORS, types: await listAdminBusinessTypes() });
+  const [types, untypedShops] = await Promise.all([listAdminBusinessTypes(), untypedShopCount()]);
+  return NextResponse.json({ sectors: BUSINESS_SECTORS, types, untypedShops });
 }
 
 /** Nouveau type, sans toucher au code. */

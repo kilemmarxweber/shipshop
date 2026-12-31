@@ -24,6 +24,7 @@ import {
 import { platformUserIds, scheduleNotice, sendImportant } from "@/lib/notify/order-notices";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { isPublicUploadPath } from "@/lib/upload-url";
+import { typeDisabled } from "@/lib/shop-open";
 import { trustWords } from "@/lib/business/shop-words";
 
 export const BUSINESS_TYPE_SELECT = {
@@ -67,6 +68,7 @@ export const SHOP_BUSINESS_TYPE_SELECT = {
   icon: true,
   requiresVerification: true,
   fields: true,
+  isActive: true,
 } as const satisfies Prisma.BusinessTypeSelect;
 
 /** Champs Business d'une boutique lue avec `businessType: { select: SHOP_BUSINESS_TYPE_SELECT }`. */
@@ -77,7 +79,7 @@ export function shopBusinessView(
     verification: string;
     verificationNote?: string | null;
     businessInfo: unknown;
-    businessType?: (Omit<BusinessTypeRow, "description" | "keywords" | "sortOrder" | "popular" | "isActive" | "defaultCategories">) | null;
+    businessType?: (Omit<BusinessTypeRow, "description" | "keywords" | "sortOrder" | "popular" | "defaultCategories">) | null;
   },
   options: { full: boolean },
 ) {
@@ -93,10 +95,14 @@ export function shopBusinessView(
         ...(options.full ? { fields } : {}),
       }
     : null;
+  const off = typeDisabled(shop);
+  const status = businessStatus(shop);
   return {
     businessType: type,
     businessInfo: options.full ? info : publicBusinessInfo(fields, info),
-    businessStatus: businessStatus(shop),
+    // « SUSPENDED » : les anciennes versions de l'app le savent déjà ; `typeDisabled` dit pourquoi.
+    businessStatus: off && status === "ACTIVE" ? ("SUSPENDED" as const) : status,
+    ...(off ? { typeDisabled: true } : {}),
     ...(options.full ? { verificationNote: shop.verificationNote ?? null } : {}),
   };
 }
@@ -211,6 +217,19 @@ export async function businessUpdateData(shop: ShopForUpdate, body: BusinessBody
 
   const waiting = shop.verification === "PENDING" || shop.verification === "REJECTED";
   let type: BusinessTypeRow | null = null;
+  if (typeChanged && shop.businessTypeId) {
+    // En changer pour réapparaître contournerait la décision de l'équipe.
+    const current = await withDbRetry(() =>
+      prisma.businessType.findUnique({ where: { id: shop.businessTypeId! }, select: { isActive: true } }),
+    );
+    if (current && !current.isActive) {
+      throw new BusinessInputError(
+        "Ce type de commerce est désactivé sur Kwetu Shop : celui de ce Business ne change pas. Contacte l’équipe.",
+        "BUSINESS_TYPE_DISABLED",
+        409,
+      );
+    }
+  }
   if (typeChanged) {
     if (waiting) {
       throw new BusinessInputError(
@@ -297,7 +316,7 @@ export async function reviewBusiness(input: {
         ownerUserId: true,
         verification: true,
         suspendedAt: true,
-        businessType: { select: { id: true, label: true } },
+        businessType: { select: { id: true, label: true, isActive: true } },
       },
     }),
   );
@@ -353,7 +372,9 @@ export async function reviewBusiness(input: {
             ? `« ${shop.name} » : ${note}. Corrige le dossier depuis Mes Business.`
             : shop.suspendedAt
               ? `${words.named(shop.name)}. Réouverture quand la suspension sera levée.`
-              : `${words.named(shop.name)} : tu peux publier tes articles.`,
+              : typeDisabled(shop)
+                ? `${words.named(shop.name)}. Ce type de commerce est désactivé pour le moment.`
+                : `${words.named(shop.name)} : tu peux publier tes articles.`,
         href: "/shops",
         dedupeKey: `business-reviewed:${shop.id}:${now.getTime()}`,
       }),

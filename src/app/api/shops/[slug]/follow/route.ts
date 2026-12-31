@@ -1,3 +1,4 @@
+import { OPEN_SHOP } from "@/lib/shop-open";
 import { NextResponse } from "next/server";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
@@ -8,7 +9,7 @@ import { refreshAccountBadges } from "@/lib/growth/badges";
 async function shopBySlug(slug: string) {
   return withDbRetry(() =>
     prisma.shop.findFirst({
-      where: { slug, isActive: true },
+      where: { slug, ...OPEN_SHOP },
       select: { id: true, ownerUserId: true },
     }),
   );
