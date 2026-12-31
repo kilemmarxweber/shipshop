@@ -55,6 +55,8 @@ import {
   attributesErrorBody,
   productAttributesData,
 } from "@/lib/product-attributes/attributes.server";
+import { checkVariants, VariantInputError, variantsInputSchema, variantTotals } from "@/lib/variants/variants";
+import { VARIANT_SELECT } from "@/lib/variants/variants.server";
 
 type ZoneBoostRow = {
   productId: string;
@@ -177,6 +179,8 @@ const createSchema = z.object({
   ...measuresShape,
   /** Caractéristiques selon la catégorie ; absentes (anciennes applications) : rien d'imposé. */
   attributes: z.record(z.string(), z.unknown()).optional(),
+  /** Prix, stock et référence par couleur × taille : le stock et le prix « à partir de » en découlent. */
+  variants: variantsInputSchema.optional(),
   location: z.string().max(200).optional(),
   soundtrackId: z.string().min(1).optional().nullable(),
   soundtrackStartMs: z
@@ -377,6 +381,8 @@ export async function GET(req: Request) {
             // Caractéristiques : modifiables depuis « Éditer » (app vendeur).
             attributes: true,
             attributesVersion: true,
+            // Variantes : prix, stock et référence, modifiables depuis « Éditer ».
+            ...(mine ? { variants: { select: VARIANT_SELECT, orderBy: { createdAt: "asc" as const } } } : {}),
             location: true,
             createdAt: true,
             // Son attaché : modifiable depuis « Éditer » (app vendeur).
@@ -1087,6 +1093,11 @@ export async function POST(req: Request) {
 
     const category = storedCategory(body.category, body.title);
     const attributeData = await productAttributesData(category, body.attributes);
+    const variantRows = checkVariants({ colors: body.colors, sizes: body.sizes }, body.variants ?? []);
+    const variantStock = variantRows.length ? variantTotals(variantRows) : null;
+    if (variantStock && variantStock.quantity <= 0) {
+      throw new VariantInputError("Mets du stock sur au moins une variante", "VARIANT_STOCK");
+    }
 
     const product = await prisma.$transaction(async (tx) => {
       const created = await tx.product.create({
@@ -1094,9 +1105,10 @@ export async function POST(req: Request) {
           shopId: body.shopId,
           title: body.title,
           description: body.description,
-          priceCents: body.priceCents,
+          priceCents: variantStock?.priceCents ?? body.priceCents,
           currency: body.currency ?? parseCurrency(shop.currency),
-          quantity: body.quantity,
+          quantity: variantStock?.quantity ?? body.quantity,
+          ...(variantRows.length ? { variants: { create: variantRows } } : {}),
           category,
           ...attributeData,
           images: images.length
@@ -1192,6 +1204,9 @@ export async function POST(req: Request) {
     if (error instanceof AttributesInputError) {
       console.warn("[products] création refusée :", error.message);
       return NextResponse.json(attributesErrorBody(error), { status: error.status });
+    }
+    if (error instanceof VariantInputError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     const message =
       error instanceof z.ZodError

@@ -219,6 +219,7 @@ async function handlePOST(req: Request) {
                 status: true,
                 shopId: true,
                 quantity: true,
+                variants: { select: { variantKey: true, quantity: true } },
                 shop: {
                   select: {
                     id: true,
@@ -274,16 +275,22 @@ async function handlePOST(req: Request) {
           throw new Error("Le panier a changé : vérifiez-le avant de payer");
         }
 
-        // Stock par produit, toutes variantes confondues.
+        // Stock par produit, toutes variantes confondues ; puis par variante.
         const wanted = new Map<string, number>();
         for (const item of cartItems) {
           wanted.set(item.productId, (wanted.get(item.productId) ?? 0) + Math.max(1, item.quantity));
         }
+        const variantShort = (item: (typeof cartItems)[number]) => {
+          if (!item.product.variants.length) return false;
+          const row = item.product.variants.find((entry) => entry.variantKey === item.variantKey);
+          return !row || row.quantity < Math.max(1, item.quantity);
+        };
         const unavailable = cartItems.filter(
           (item) =>
             item.product.status !== "ACTIVE" ||
             item.product.quantity <= 0 ||
-            item.product.quantity < (wanted.get(item.productId) ?? 1),
+            item.product.quantity < (wanted.get(item.productId) ?? 1) ||
+            variantShort(item),
         );
         if (unavailable.length > 0) {
           throw new Error("Certains produits ne sont plus disponibles");

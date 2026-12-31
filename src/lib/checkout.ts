@@ -58,6 +58,12 @@ import {
     onShipDealOrderSettled,
 } from "@/lib/shipdeal-preorder/settle";
 import type { TransportEstimate } from "@/lib/transport/service";
+import { variantKey } from "@/lib/shipdeal-preorder/variant";
+import { variantUnitPrice } from "@/lib/variants/variants";
+import { restock, takeStock } from "@/lib/variants/variants.server";
+
+/** Article à variantes acheté sans variante, ou variante supprimée. */
+const VARIANT_REQUIRED_MESSAGE = "Choisis une couleur et une taille disponibles";
 import { applyBucketDelta, drainBucketsData } from "@/lib/wallet-buckets";
 
 type Tx = Prisma.TransactionClient;
@@ -350,6 +356,21 @@ export async function purchaseProduct(
   if (product.quantity < buyQty || product.status !== "ACTIVE") {
     throw new Error("Produit indisponible");
   }
+  // Article à variantes : la variante choisie fixe le prix et le stock.
+  const variantCount = await tx.productVariant.count({ where: { productId: product.id } });
+  const pickedKey = variantKey(fulfillment.optionColor, fulfillment.optionSize);
+  const variant =
+    variantCount && pickedKey
+      ? await tx.productVariant.findUnique({
+          where: { productId_variantKey: { productId: product.id, variantKey: pickedKey } },
+        })
+      : null;
+  if (variantCount && !variant) {
+    throw new Error(VARIANT_REQUIRED_MESSAGE);
+  }
+  if (variant && variant.quantity < buyQty) {
+    throw new Error("Cette variante n’est plus disponible");
+  }
   if (isOwnProduct(product.shop.ownerUserId, buyerId)) {
     throw new Error(OWN_PRODUCT_MESSAGE);
   }
@@ -511,10 +532,12 @@ export async function purchaseProduct(
     initialStatus = "READY_FOR_PICKUP";
   }
 
+  // Prix figé par ShipDeal : jamais celui de la variante.
+  const variantPrice = variant && opts?.productCentsOverride == null ? variantUnitPrice(product, variant) : null;
   const productCents =
     opts?.productCentsOverride != null
       ? Math.floor(opts.productCentsOverride)
-      : product.priceCents * buyQty;
+      : (variantPrice?.priceCents ?? product.priceCents) * buyQty;
   const totalCents = productCents + shippingCents;
   const currency = parseCurrency(product.currency);
   const shopFx = shopFxRates(product.shop);
@@ -593,7 +616,9 @@ export async function purchaseProduct(
       compareAtCents:
         opts?.compareAtCentsOverride !== undefined
           ? opts.compareAtCentsOverride
-          : product.compareAtCents,
+          : variantPrice
+            ? variantPrice.compareAtCents
+            : product.compareAtCents,
     },
     include: {
       product: true,
@@ -694,15 +719,17 @@ export async function purchaseProduct(
     source: opts?.attributedCreatorId ? "creator" : "checkout",
   });
 
-  // Décrément atomique : l'UPDATE verrouille la ligne produit et la condition
-  // est réévaluée après l'attente — deux acheteurs simultanés ne peuvent plus
-  // payer la même dernière unité (avant : lecture puis écriture de la valeur).
-  const taken = await tx.product.updateMany({
-    where: { id: product.id, status: "ACTIVE", quantity: { gte: buyQty } },
-    data: { quantity: { decrement: buyQty } },
+  // Décrément atomique : l'UPDATE verrouille la ligne (variante, puis produit)
+  // et la condition est réévaluée après l'attente — deux acheteurs simultanés
+  // ne peuvent pas payer la même dernière unité.
+  const taken = await takeStock(tx, {
+    productId: product.id,
+    optionColor: fulfillment.optionColor,
+    optionSize: fulfillment.optionSize,
+    quantity: buyQty,
   });
-  if (taken.count !== 1) {
-    throw new Error("Produit indisponible");
+  if (taken !== "ok") {
+    throw new Error(taken === "variant-required" ? VARIANT_REQUIRED_MESSAGE : "Produit indisponible");
   }
   const stockAfter = await tx.product.findUniqueOrThrow({
     where: { id: product.id },
@@ -921,14 +948,20 @@ async function refundOrderInternal(
       note: opts.note,
     });
   } else if (opts.restoreStock !== false) {
-    await tx.product.update({
-      where: { id: order.productId },
-      data: {
-        // toutes les unités de la commande (avant : toujours 1)
-        quantity: { increment: Math.max(1, order.quantity) },
-        status: "ACTIVE",
-      },
+    // Toutes les unités de la commande, sur sa variante s'il y en a une.
+    // Variante supprimée depuis : rien n'est remis, le statut ne bouge pas.
+    const restocked = await restock(tx, {
+      productId: order.productId,
+      optionColor: order.optionColor,
+      optionSize: order.optionSize,
+      quantity: Math.max(1, order.quantity),
     });
+    if (restocked) {
+      await tx.product.update({
+        where: { id: order.productId },
+        data: { status: "ACTIVE" },
+      });
+    }
   } else {
     // Stock épuisé / défectueux : ne pas remettre en vente
     await tx.product.update({

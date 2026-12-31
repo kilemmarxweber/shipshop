@@ -44,6 +44,8 @@ import { PeopleError } from "@/lib/people/partners";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { createShopHandover, maybeCompleteShopHandover } from "@/lib/shop-handover";
 import { applyBucketDelta } from "@/lib/wallet-buckets";
+import { variantKey } from "@/lib/shipdeal-preorder/variant";
+import { takeStock } from "@/lib/variants/variants.server";
 
 type Tx = Prisma.TransactionClient;
 
@@ -141,7 +143,20 @@ const normalize = (value: string) =>
  */
 async function findReplacement(tx: Tx, order: LossOrder) {
   const quantity = Math.max(1, order.quantity);
-  const available = { status: "ACTIVE" as const, quantity: { gte: quantity }, shop: { isActive: true } };
+  // Article à variantes : la variante commandée doit avoir le stock.
+  const key = variantKey(order.optionColor, order.optionSize);
+  const variantStock: Prisma.ProductWhereInput = {
+    OR: [
+      { variants: { none: {} } },
+      ...(key ? [{ variants: { some: { variantKey: key, quantity: { gte: quantity } } } }] : []),
+    ],
+  };
+  const available = {
+    status: "ACTIVE" as const,
+    quantity: { gte: quantity },
+    shop: { isActive: true },
+    AND: [variantStock],
+  };
   const same = await tx.product.findFirst({ where: { id: order.productId, ...available }, include: { shop: true } });
   if (same) return same;
   if (!order.shop.cityId) return null;
@@ -418,11 +433,13 @@ async function createReplacementOrder(
   // Prix de la commande initiale, même si la boutique a changé le sien depuis.
   const { productCents } = order;
   const sameShop = product.shopId === order.shopId;
-  const taken = await tx.product.updateMany({
-    where: { id: product.id, status: "ACTIVE", quantity: { gte: quantity } },
-    data: { quantity: { decrement: quantity } },
+  const taken = await takeStock(tx, {
+    productId: product.id,
+    optionColor: order.optionColor,
+    optionSize: order.optionSize,
+    quantity,
   });
-  if (taken.count !== 1) throw new LossError("Stock parti entre-temps, nouvel essai");
+  if (taken !== "ok") throw new LossError("Stock parti entre-temps, nouvel essai");
   await tx.product.updateMany({ where: { id: product.id, quantity: { lte: 0 } }, data: { status: "SOLD" } });
 
   // Autre ville : ni livreur ni course locale, et le transport ne se repaie pas.

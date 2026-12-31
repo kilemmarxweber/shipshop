@@ -31,6 +31,8 @@ import {
   productAttributesUpdate,
   productAttributeView,
 } from "@/lib/product-attributes/attributes.server";
+import { planVariantUpdate, VariantInputError, variantsInputSchema } from "@/lib/variants/variants";
+import { loadVariants, variantsView, writeVariants } from "@/lib/variants/variants.server";
 
 const updateSchema = z.object({
   title: z.string().min(2).max(120).optional(),
@@ -45,6 +47,8 @@ const updateSchema = z.object({
   ...measuresShape,
   /** Caractéristiques selon la catégorie, contrôlées seulement quand elles sont envoyées. */
   attributes: z.record(z.string(), z.unknown()).optional(),
+  /** Prix, stock et référence par couleur × taille ; [] = plus de variantes. */
+  variants: variantsInputSchema.optional(),
   location: z.string().max(200).optional().nullable(),
   soundtrackId: z.string().min(1).optional().nullable(),
   soundtrackStartMs: z.number().int().min(0).max(SOUNDTRACK_START_MAX_MS).optional(),
@@ -158,10 +162,13 @@ export async function GET(
     const canManage = session
       ? Boolean(await assertCanEdit(session.user.id, product.shopId))
       : false;
+    const variants = await withDbRetry(() => loadVariants(prisma, id));
     return NextResponse.json({
       product: {
         ...rest,
         ...attributeView,
+        /** Prix payé et stock par couleur × taille ; [] = article sans variantes. */
+        variants: variantsView(product, variants, canManage),
         shop,
         likesCount,
         commentsCount,
@@ -209,13 +216,30 @@ export async function PATCH(
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
 
+    // Variantes : le stock et le prix de l'article en découlent.
+    const storedVariants = await withDbRetry(() => loadVariants(prisma, id));
+    const variantPlan = planVariantUpdate({
+      product: { colors: body.colors ?? existing.colors, sizes: body.sizes ?? existing.sizes },
+      optionsChanged: body.colors !== undefined || body.sizes !== undefined,
+      stored: storedVariants,
+      variants: body.variants,
+      current: existing,
+      priceCents: body.priceCents,
+      quantity: body.quantity,
+      currencyChanged: body.currency !== undefined && body.currency !== existing.currency,
+    });
+    const derived = variantPlan.derived;
+    // Variantes inchangées : on ne réécrit ni le stock ni le prix.
+    const nextQuantity = derived ? (variantPlan.rows ? derived.quantity : undefined) : body.quantity;
+    const nextPrice = derived ? derived.priceCents : body.priceCents;
+
     let status = body.status;
     // Ne pas forcer SOLD si le vendeur archive / met en brouillon explicitement
     if (
-      body.quantity !== undefined &&
+      nextQuantity !== undefined &&
       body.status === undefined
     ) {
-      const quantity = body.quantity;
+      const quantity = nextQuantity;
       if (quantity <= 0 && existing.status === "ACTIVE") status = "SOLD";
       else if (existing.status === "SOLD" && quantity > 0) status = "ACTIVE";
     }
@@ -246,18 +270,17 @@ export async function PATCH(
             cfg.maxImages,
           )
         : undefined;
-    if (
-      body.priceCents !== undefined &&
-      body.priceCents !== existing.priceCents &&
-      existing.activePromoId
-    ) {
+    const endPromo = derived
+      ? derived.endPromo
+      : nextPrice !== undefined && nextPrice !== existing.priceCents && Boolean(existing.activePromoId);
+    if (endPromo) {
       await withDbRetry(() =>
         prisma.$transaction((tx) => endProductPromo(tx, existing.id, false)),
       );
     }
     const priceChanged =
-      body.priceCents !== undefined &&
-      body.priceCents !== existing.priceCents;
+      nextPrice !== undefined &&
+      nextPrice !== existing.priceCents;
     const nextCategory =
       body.category !== undefined
         ? storedCategory(body.category, body.title ?? existing.title)
@@ -266,6 +289,7 @@ export async function PATCH(
     const attributeData = await productAttributesUpdate(existing, nextCategory, body.attributes);
     const product = await withDbRetry(() =>
       prisma.$transaction(async (tx) => {
+        if (variantPlan.rows) await writeVariants(tx, id, variantPlan.rows);
         const updated = await tx.product.update({
           where: { id },
           data: {
@@ -273,11 +297,14 @@ export async function PATCH(
             ...(body.description !== undefined
               ? { description: body.description }
               : {}),
-            ...(body.priceCents !== undefined
-              ? { priceCents: body.priceCents }
+            ...(nextPrice !== undefined
+              ? { priceCents: nextPrice }
+              : {}),
+            ...(derived?.compareAtCents !== undefined
+              ? { compareAtCents: derived.compareAtCents }
               : {}),
             ...(body.currency !== undefined ? { currency: body.currency } : {}),
-            ...(body.quantity !== undefined ? { quantity: body.quantity } : {}),
+            ...(nextQuantity !== undefined ? { quantity: nextQuantity } : {}),
             ...(body.category !== undefined ? { category: nextCategory } : {}),
             ...attributeData,
             ...(nextImages !== undefined ? { images: nextImages } : {}),
@@ -373,6 +400,7 @@ export async function PATCH(
       }
     }
     const { _count, ...rest } = product;
+    const savedVariants = variantPlan.rows ?? storedVariants;
     revalidatePath(`/product/${id}`);
     revalidatePath("/");
     if (product.shop.slug) revalidatePath(`/shop/${product.shop.slug}`);
@@ -383,6 +411,7 @@ export async function PATCH(
         ...(mixedImages ? { images: mixedImages } : {}),
         ordersCount: _count.orders,
         canDelete: _count.orders === 0,
+        variants: variantsView(product, savedVariants, true),
       },
       montageJob,
       ...(videoMixes ? { videoMixes } : {}),
@@ -390,6 +419,9 @@ export async function PATCH(
   } catch (error) {
     if (error instanceof AttributesInputError) {
       return NextResponse.json(attributesErrorBody(error), { status: error.status });
+    }
+    if (error instanceof VariantInputError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     const message =
       error instanceof Error ? error.message : "Mise à jour impossible";

@@ -7,6 +7,16 @@ import { soldOrdersCount } from "@/lib/sold-orders";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { refuseWorkAccountPurchase } from "@/lib/work-account";
+import { variantUnitPrice } from "@/lib/variants/variants";
+
+type CartProduct = Awaited<ReturnType<typeof loadCart>>[number]["product"];
+
+/** Article à variantes : stock de la variante de la ligne (0 si elle n'existe plus). */
+function lineStock(product: CartProduct, variantKey: string) {
+  if (!product.variants.length) return productStock(product);
+  if (product.status !== "ACTIVE") return 0;
+  return Math.max(0, product.variants.find((row) => row.variantKey === variantKey)?.quantity ?? 0);
+}
 
 const addSchema = z.object({
   productId: z.string().min(1),
@@ -21,18 +31,23 @@ const addSchema = z.object({
 
 function publicCartItems(items: Awaited<ReturnType<typeof loadCart>>, userId: string) {
   return items.map((item) => {
-    const { _count, shop, ...product } = item.product;
+    const { _count, shop, variants, activePromoId, ...product } = item.product;
     const { ownerUserId, ...publicShop } = shop;
+    // Article à variantes : prix et stock de la variante choisie.
+    const variant = variants.find((row) => row.variantKey === item.variantKey);
+    const price = variant ? variantUnitPrice({ ...product, activePromoId }, variant) : null;
+    const stock = variants.length ? Math.max(0, variant?.quantity ?? 0) : Math.max(0, product.quantity);
     return {
       ...item,
       /** Son propre article : à retirer, le paiement le refuse. */
       own: isOwnProduct(ownerUserId, userId),
       product: {
         ...product,
+        ...(price ? { priceCents: price.priceCents, compareAtCents: price.compareAtCents } : {}),
         shop: publicShop,
         soldCount: _count.orders,
-        quantity: product.quantity,
-        stockRemaining: Math.max(0, product.quantity),
+        quantity: stock,
+        stockRemaining: stock,
       },
     };
   });
@@ -71,6 +86,8 @@ async function loadCart(userId: string) {
             status: true,
             quantity: true,
             location: true,
+            activePromoId: true,
+            variants: { select: { variantKey: true, priceCents: true, quantity: true } },
             _count: { select: { orders: soldOrdersCount } },
             shop: { select: { id: true, name: true, slug: true, ownerUserId: true } },
           },
@@ -88,13 +105,15 @@ async function syncCartToStock(userId: string) {
   const clamps: { id: string; quantity: number }[] = [];
   // Les lignes les plus anciennes gardent leur quantité en premier.
   for (const item of [...items].reverse()) {
-    const stock = left.get(item.productId) ?? productStock(item.product);
+    // Article à variantes : chaque variante a son propre stock.
+    const slot = item.product.variants.length ? `${item.productId}|${item.variantKey}` : item.productId;
+    const stock = left.get(slot) ?? lineStock(item.product, item.variantKey);
     if (stock <= 0) {
       removeIds.push(item.id);
       continue;
     }
     if (item.quantity > stock) clamps.push({ id: item.id, quantity: stock });
-    left.set(item.productId, stock - Math.min(stock, item.quantity));
+    left.set(slot, stock - Math.min(stock, item.quantity));
   }
   if (removeIds.length) {
     await withDbRetry(() =>
@@ -150,7 +169,10 @@ export async function POST(req: Request) {
     const product = await withDbRetry(() =>
       prisma.product.findUnique({
         where: { id: productId },
-        include: { shop: { select: { isActive: true, ownerUserId: true } } },
+        include: {
+          shop: { select: { isActive: true, ownerUserId: true } },
+          variants: { select: { variantKey: true, quantity: true } },
+        },
       }),
     );
     if (!product || product.status !== "ACTIVE" || !product.shop.isActive) {
@@ -165,7 +187,7 @@ export async function POST(req: Request) {
         { status: 400 },
       );
     }
-    const stock = productStock(product);
+    let stock = productStock(product);
     if (stock <= 0) {
       return NextResponse.json(
         { error: "Produit en rupture de stock" },
@@ -174,6 +196,24 @@ export async function POST(req: Request) {
     }
 
     const variant = cartVariant(product, optionColor, optionSize);
+    // Article à variantes : une variante existante, avec son propre stock.
+    if (product.variants.length) {
+      const key = cartVariantKey(variant);
+      const row = key ? product.variants.find((entry) => entry.variantKey === key) : undefined;
+      if (!row) {
+        return NextResponse.json(
+          { error: "Choisis une couleur et une taille", code: "VARIANT_REQUIRED" },
+          { status: 400 },
+        );
+      }
+      if (row.quantity <= 0) {
+        return NextResponse.json(
+          { error: "Cette variante est en rupture de stock", code: "VARIANT_SOLD_OUT" },
+          { status: 400 },
+        );
+      }
+      stock = Math.min(stock, row.quantity);
+    }
     const lines = await withDbRetry(() =>
       prisma.cartItem.findMany({
         where: { userId: session.user.id, productId },
@@ -185,9 +225,12 @@ export async function POST(req: Request) {
     const existing =
       lines.find((line) => line.variantKey === variantKey) ??
       (variant ? undefined : lines[0]);
-    const otherLines = lines
-      .filter((line) => line.id !== existing?.id)
-      .reduce((sum, line) => sum + line.quantity, 0);
+    // Variantes : les autres lignes ne prennent pas sur ce stock.
+    const otherLines = product.variants.length
+      ? 0
+      : lines
+          .filter((line) => line.id !== existing?.id)
+          .reduce((sum, line) => sum + line.quantity, 0);
 
     const addQty = typeof nextQty === "number" ? nextQty : 1;
     const quantity = increment

@@ -409,6 +409,27 @@ model Shop {
 
 /// Type d'établissement proposé par « Devenir Business ». L'équipe en ajoute,
 /// en retire ou change les champs depuis l'admin, sans toucher au code.
+/// Une combinaison couleur × taille d'un article, avec son prix et son stock.
+/// Quand un article en a, Product.quantity est leur somme et Product.priceCents
+/// le plus petit de leurs prix (ce que montre le fil).
+model ProductVariant {
+  id          String   @id @default(cuid())
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  optionColor String?
+  optionSize  String?
+  /// Même clé que le panier et les commandes (variantKey(couleur, taille)).
+  variantKey  String
+  priceCents  Int
+  quantity    Int      @default(0)
+  sku         String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([productId, variantKey])
+  @@map("product_variant")
+}
+
 /// Attributs d'article d'une catégorie, une ligne par version (jamais modifiée).
 model CategoryAttributeSchema {
   category    String
@@ -630,6 +651,8 @@ model Product {
   externalMappings ProductExternalMapping[]
   shipDealSupplies ShipDealSupply[]
   stockMovements   StockMovement[]
+  /// Prix, stock et référence par couleur × taille (src/lib/variants). Aucune : article simple.
+  variants         ProductVariant[]
 
   @@index([category, status])
   @@index([shopId, status])
