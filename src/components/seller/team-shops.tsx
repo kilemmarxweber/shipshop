@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { ROLE_HINTS, ROLE_LABELS, type ShopRole } from "@/lib/business/roles";
 import { fetchJson } from "@/lib/fetch-json";
+import { fetchMyShops } from "@/lib/my-shops";
 
 type TeamShop = TeamShopAccess & {
   name: string;
@@ -32,7 +33,7 @@ export function TeamShops({ version = 0 }: { version?: number }) {
 
   useEffect(() => {
     let alive = true;
-    void fetchJson<{ shops?: TeamShop[] }>("/api/shops?mine=1&team=1").then(({ res, data }) => {
+    void fetchMyShops<{ shops?: TeamShop[] }>({ team: true }).then(({ res, data }) => {
       if (alive && res.ok) setShops((data?.shops ?? []).filter(isTeamShop));
     });
     return () => {

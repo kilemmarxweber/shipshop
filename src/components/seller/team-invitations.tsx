@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { ROLE_HINTS, ROLE_LABELS, type ShopActorRole, type ShopRole } from "@/lib/business/roles";
 import { fetchJson } from "@/lib/fetch-json";
+import { fetchMyShops } from "@/lib/my-shops";
 
 export type TeamInvitation = {
   id: string;
@@ -55,7 +56,7 @@ export function useTeamPresence(enabled = true) {
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
-    void fetchJson<{ shops?: TeamShopAccess[] }>("/api/shops?mine=1&team=1").then(({ res, data }) => {
+    void fetchMyShops<{ shops?: TeamShopAccess[] }>({ team: true }).then(({ res, data }) => {
       if (alive && res.ok) setTeamShops((data?.shops ?? []).filter(isTeamShop).length);
     });
     return () => {
