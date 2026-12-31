@@ -43,7 +43,19 @@ import {
 } from "@/lib/growth/live-face-tracking";
 import { newOverlayId, type LiveOverlay } from "@/lib/growth/live-overlays";
 import { type LivePublisherPeer } from "@/lib/growth/live-rtc-shared";
-import { openSelfieStream } from "@/lib/growth/live-selfie-capture";
+import {
+  isTouchDevice,
+  LIVE_CAPTURE_START,
+  maybeOnMobileData,
+  profileForChoice,
+  type LiveCaptureSettings,
+} from "@/lib/growth/live-quality";
+import {
+  openSelfieStream,
+  reopenCamera,
+  reopenMic,
+} from "@/lib/growth/live-selfie-capture";
+import { LiveCameraPicker } from "@/components/live/live-camera-picker";
 import {
     LIVE_HEARTBEAT_HIDDEN_MS,
     LIVE_HEARTBEAT_MS,
@@ -96,8 +108,10 @@ import {
     Send,
     Share2,
     ShoppingBag,
+    SlidersHorizontal,
     Sparkles,
     Square,
+    SwitchCamera,
     Type,
     UserPlus,
     UserRound,
@@ -202,6 +216,12 @@ export default function LiveRoomPage({
   const [guestCameraOn, setGuestCameraOn] = useState(false);
   const [guestMicOn, setGuestMicOn] = useState(false);
   const [hostStream, setHostStream] = useState<MediaStream | null>(null);
+  // Caméra avant / arrière, qualité et son choisis par le diffuseur.
+  const [capture, setCapture] = useState<LiveCaptureSettings>(LIVE_CAPTURE_START);
+  const captureRef = useRef(capture);
+  const [captureBusy, setCaptureBusy] = useState(false);
+  const [cameraPickerOpen, setCameraPickerOpen] = useState(false);
+  const [twoCameras, setTwoCameras] = useState(false);
   const [camError, setCamError] = useState<string | null>(null);
   const [overlays, setOverlays] = useState<LiveOverlay[]>([]);
   const [guests, setGuests] = useState<LiveGuestCard[]>([]);
@@ -1013,6 +1033,7 @@ export default function LiveRoomPage({
     peerId: session?.user?.id ?? null,
     isPublisher,
     localStream: publishStream,
+    quality: isHost ? capture : LIVE_CAPTURE_START,
     enabled: rtcEnabled && sfuPreferred,
     reconnectKey: rtcNonce,
   });
@@ -1130,13 +1151,17 @@ export default function LiveRoomPage({
     let cancelled = false;
     async function syncHostAv() {
       try {
-        const stream = await openSelfieStream();
+        const { choice, facing, sound } = captureRef.current;
+        const profileId = profileForChoice(choice, maybeOnMobileData());
+        const stream = await openSelfieStream({ profileId, facing, sound });
         if (cancelled || liveIdRef.current !== id) {
           stopStream(stream);
           return;
         }
         stopStream(streamRef.current);
         streamRef.current = stream;
+        captureRef.current = { ...captureRef.current, profileId };
+        setCapture(captureRef.current);
         setHostStream(stream);
         setAvTracksEnabled(stream, {
           video: localCameraOnRef.current,
@@ -1440,6 +1465,89 @@ export default function LiveRoomPage({
     }
   }
 
+  // Bouton « Retourner » : seulement sur un téléphone qui a deux caméras.
+  useEffect(() => {
+    if (!isHost || !hostStream || !isTouchDevice()) return;
+    let alive = true;
+    void navigator.mediaDevices
+      .enumerateDevices()
+      .then((devices) => {
+        if (alive) {
+          setTwoCameras(devices.filter((row) => row.kind === "videoinput").length > 1);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [hostStream, isHost]);
+
+  /** Applique un réglage caméra / son : rouvre seulement ce qui change. */
+  async function changeCapture(
+    patch: Partial<Pick<LiveCaptureSettings, "facing" | "choice" | "sound">>,
+  ) {
+    const stream = streamRef.current;
+    if (!isHost || captureBusy) return;
+    const before = captureRef.current;
+    const wanted = { ...before, ...patch };
+    if (patch.choice) {
+      wanted.profileId = profileForChoice(patch.choice, maybeOnMobileData());
+    }
+    const keep = (settings: LiveCaptureSettings) => {
+      captureRef.current = settings;
+      setCapture(settings);
+    };
+    if (!stream) {
+      keep(wanted);
+      return;
+    }
+    setCaptureBusy(true);
+    try {
+      let next = stream;
+      const done = { ...wanted };
+      if (
+        wanted.profileId !== before.profileId ||
+        wanted.facing !== before.facing
+      ) {
+        const opened = await reopenCamera(next, wanted, before);
+        next = opened.stream;
+        done.facing = opened.facing;
+        if (wanted.facing !== before.facing && opened.facing === before.facing) {
+          toast.message("L’autre caméra ne s’ouvre pas");
+        }
+      }
+      if (wanted.sound !== before.sound) {
+        const opened = await reopenMic(next, wanted.sound, before.sound);
+        next = opened.stream;
+        done.sound = opened.sound;
+      }
+      // Live quitté ou relancé pendant l'ouverture : on ne garde rien.
+      if (streamRef.current !== stream || liveIdRef.current !== id) {
+        stopStream(next);
+        return;
+      }
+      keep(done);
+      if (next === stream) return;
+      setAvTracksEnabled(next, {
+        video: localCameraOnRef.current,
+        audio: localMicOnRef.current,
+      });
+      streamRef.current = next;
+      setHostStream(next);
+    } catch {
+      toast.error("Caméra / micro indisponible");
+      // Rien ne s'est rouvert : on repart de zéro avec les réglages d'avant.
+      stopStream(stream);
+      if (streamRef.current === stream) {
+        streamRef.current = null;
+        setHostStream(null);
+        setMediaNonce((n) => n + 1);
+      }
+    } finally {
+      setCaptureBusy(false);
+    }
+  }
+
   async function toggleCamera() {
     if (!isHost || busy) return;
     if (sfu.screenSharing) {
@@ -1736,13 +1844,19 @@ export default function LiveRoomPage({
   const videoFilterStyle = liveVideoFilterStyle(live.videoFilter);
   // Host : vidéo en miroir → pose miroir pour coller aux yeux / joues à l’écran.
   // Viewer : flux distant non miroir → pose caméra telle quelle.
+  // Caméra arrière : pas de miroir, un texte filmé doit rester lisible.
+  const selfie = capture.facing === "user";
   const stagePose = isHost
-    ? mirrorFacePose(localFacePose)
+    ? selfie
+      ? mirrorFacePose(localFacePose)
+      : localFacePose
     : (sfu.remoteFacePose ?? defaultFacePose());
   const stageLayout = normalizeStageLayout(live.stageLayout);
   const guestJoinLocked = Boolean(live.guestJoinLocked);
   const showStageChrome = !ended && !isHost;
   const hostMediaFill = "absolute inset-0 size-full object-cover";
+  const railBottom =
+    (kbLift > 40 ? kbLift : 0) + (isHost && kbLift < 40 ? 128 : 98);
 
   return (
     <div className="relative h-full min-h-0 w-full overflow-hidden bg-[#050508] text-white">
@@ -1860,7 +1974,8 @@ export default function LiveRoomPage({
                   style={videoFilterStyle}
                   className={cn(
                     hostMediaFill,
-                    "[-webkit-transform:scaleX(-1)] [transform:scaleX(-1)]",
+                    selfie &&
+                      "[-webkit-transform:scaleX(-1)] [transform:scaleX(-1)]",
                   )}
                 />
               ) : cover && !hasBackdrop && isHost && !showHostLocalVideo ? (
@@ -2554,6 +2669,20 @@ export default function LiveRoomPage({
           }}
         />
 
+        <LiveCameraPicker
+          open={cameraPickerOpen && isHost && !ended}
+          busy={captureBusy}
+          settings={capture}
+          filmed={
+            showHostLocalVideo && trackVideoEl?.videoWidth
+              ? { width: trackVideoEl.videoWidth, height: trackVideoEl.videoHeight }
+              : null
+          }
+          onChoice={(choice) => void changeCapture({ choice })}
+          onSound={(sound) => void changeCapture({ sound })}
+          onClose={() => setCameraPickerOpen(false)}
+        />
+
         <LiveVideoFilterPicker
           open={filterPickerOpen && isHost && !ended}
           busy={busy}
@@ -2660,11 +2789,12 @@ export default function LiveRoomPage({
         {!ended ? (
           <div
             data-no-like
-            className="absolute right-2.5 z-40 flex max-h-[58%] flex-col items-center gap-2.5 overflow-y-auto [scrollbar-width:none]"
+            className="absolute right-2.5 z-40 flex flex-col items-center gap-2.5 overflow-y-auto pb-5 [scrollbar-width:none] [mask-image:linear-gradient(to_top,transparent,black_20px)]"
             style={{
-              bottom:
-                (kbLift > 40 ? kbLift : 0) +
-                (isHost && kbLift < 40 ? 148 : 118),
+              bottom: railBottom,
+              // Jusque sous l'en-tête ; au-delà, la colonne défile et le fondu
+              // du bas laisse deviner le bouton suivant.
+              maxHeight: `calc(100% - ${railBottom + 64}px)`,
             }}
           >
             <LiveRailBtn
@@ -2832,6 +2962,28 @@ export default function LiveRoomPage({
                   ) : (
                     <Camera className="size-5" />
                   )}
+                </LiveRailBtn>
+                {twoCameras && localCameraOn && !hostScreenSharing ? (
+                  <LiveRailBtn
+                    label={
+                      selfie
+                        ? "Passer à la caméra arrière"
+                        : "Passer à la caméra avant"
+                    }
+                    onClick={() =>
+                      void changeCapture({
+                        facing: selfie ? "environment" : "user",
+                      })
+                    }
+                  >
+                    <SwitchCamera className="size-5" />
+                  </LiveRailBtn>
+                ) : null}
+                <LiveRailBtn
+                  label="Qualité de l’image et son"
+                  onClick={() => setCameraPickerOpen(true)}
+                >
+                  <SlidersHorizontal className="size-5" />
                 </LiveRailBtn>
                 <LiveRailBtn
                   label={localMicOn ? "Micro" : "Micro coupé"}
@@ -3120,7 +3272,7 @@ function LiveRailBtn({
   on?: boolean;
 }) {
   const className = cn(
-    "relative flex size-11 flex-col items-center justify-center rounded-full border bg-black/55 text-white transition-transform duration-150 ease-out active:scale-[0.96]",
+    "relative flex size-11 shrink-0 flex-col items-center justify-center rounded-full border bg-black/55 text-white transition-transform duration-150 ease-out active:scale-[0.96]",
     wait
       ? "border-amber-400/70 bg-amber-400/18"
       : on
