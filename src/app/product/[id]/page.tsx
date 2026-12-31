@@ -60,6 +60,7 @@ import { ProductStats, ProductStockCard, ShopNovelties } from "@/components/prod
 import { notifyWalletUpdated } from "@/lib/wallet-events";
 import {
   Archive,
+  CalendarClock,
   MapPin,
   MessageCircle,
   Pencil,
@@ -72,6 +73,7 @@ import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { usePartnerAccount } from "@/lib/use-work-account";
 import { findVariant, firstVariant, optionInStock, type VariantView } from "@/lib/variants/pick";
+import { expiryLabel } from "@/lib/lots/lots";
 import { optionsState, ProductOptionsPicker, type OptionGroupView } from "@/components/product-options-picker";
 
 type Product = ProductMeasures & {
@@ -102,6 +104,8 @@ type Product = ProductMeasures & {
   variants?: VariantView[];
   /** Accompagnements, suppléments… ; vide ou absent : rien à choisir. */
   optionGroups?: OptionGroupView[];
+  /** Péremption (« AAAA-MM-JJ ») du prochain lot vendu, par variante ("" : article simple). */
+  expiries?: Record<string, string>;
   location: string | null;
   status: string;
   likesCount: number;
@@ -316,6 +320,8 @@ function ProductInner() {
   const shownCompareAt = picked ? picked.compareAtCents : product?.compareAtCents;
   const remaining = hasVariants ? (picked?.quantity ?? 0) : (product?.quantity ?? 0);
   const variantMissing = hasVariants && remaining <= 0;
+  // Suivi par lot : date de péremption de l'unité qui sera remise.
+  const expiry = expiryLabel(product?.expiries?.[hasVariants ? (picked?.variantKey ?? "-") : ""]);
   // Options : le supplément s'ajoute au prix ; un choix obligatoire manquant bloque l'achat.
   const options = optionsState(product?.optionGroups, optionIds);
   const unitPrice = shownPrice + options.optionsCents;
@@ -942,6 +948,15 @@ function ProductInner() {
             onNoteChange={setBuyerNote}
             currency={product.currency ?? "USD"}
           />
+        ) : null}
+
+        {expiry && remaining > 0 ? (
+          <p className="flex items-center gap-2 rounded-2xl border border-border bg-surface px-4 py-3 text-sm">
+            <CalendarClock aria-hidden className="size-4 shrink-0 text-primary" />
+            <span className="min-w-0 flex-1">
+              Péremption : <span className="font-semibold">{expiry}</span>
+            </span>
+          </p>
         ) : null}
 
         {product.attributeLines?.length ? (

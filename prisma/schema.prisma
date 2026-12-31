@@ -395,6 +395,7 @@ model Shop {
   stories          ShopStory[]
   shipDealSupplies ShipDealSupply[]
   stockMovements   StockMovement[]
+  lots             ProductLot[]
   customerNotes    ShopCustomerNote[]
   /// Équipe : rôles par boutique (le propriétaire reste `ownerUserId`).
   team             ShopMember[]
@@ -594,6 +595,9 @@ model Product {
   description          String?
   priceCents           Int
   quantity             Int            @default(1)
+  /// Stock suivi par lot (numéro, péremption) : chaque vente prend le lot qui
+  /// expire en premier, un lot périmé sort de la vente (src/lib/lots).
+  lotTracking          Boolean        @default(false)
   currency             String         @default("USD")
   category             String
   images               String[]
@@ -660,6 +664,8 @@ model Product {
   variants         ProductVariant[]
   /// Options au choix (accompagnements, suppléments, cuisson…) : phase 5.
   optionGroups     ProductOptionGroup[]
+  /// Lots de stock (numéro, péremption) : phase 6.
+  lots             ProductLot[]
 
   @@index([category, status])
   @@index([shopId, status])
@@ -2273,6 +2279,8 @@ model Order {
   cancelRequests    OrderCancelRequest[]
   lossClaim         LossClaim?          @relation("LossOriginal")
   replacesClaim     LossClaim?          @relation("LossReplacement")
+  /// Lots d'où viennent les unités vendues (traçabilité, rappel).
+  lots              OrderLot[]
 
   /// Mission de livraison (un livreur, un frais, un ou plusieurs arrêts)
   missionId        String?
@@ -3952,6 +3960,12 @@ enum StockMovementKind {
   PREORDER_HANDOVER
   RELEASE_TO_FREE_STOCK
   ADJUSTMENT
+  /// Lots (phase 6) : arrivée, correction, vente, retour, péremption.
+  LOT_RECEIPT
+  LOT_ADJUSTMENT
+  LOT_SALE
+  LOT_RETURN
+  LOT_EXPIRED
 }
 
 /// Offre privée négociée. Ne modifie jamais Product.priceCents.
@@ -4259,11 +4273,15 @@ model StockMovement {
   shipDealId     String?
   shipDeal       ShipDeal?           @relation(fields: [shipDealId], references: [id], onDelete: SetNull)
   orderId        String?
+  /// Lot concerné (phase 6) ; null pour les mouvements sans lot.
+  lotId          String?
+  lot            ProductLot?         @relation(fields: [lotId], references: [id], onDelete: SetNull)
   actorUserId    String?
   note           String?
   idempotencyKey String?             @unique
   createdAt      DateTime            @default(now())
 
+  @@index([lotId])
   @@index([productId, variantKey, createdAt])
   @@index([shopId, createdAt])
   @@index([supplyId])
@@ -5060,4 +5078,61 @@ model ProductOption {
 
   @@index([groupId, position])
   @@map("product_option")
+}
+
+/// Lot de stock d'un article (ou d'une variante) : numéro, péremption,
+/// unités restantes. Le stock de l'article compte ses lots encore valables
+/// (et d'éventuelles unités sans lot). Jamais supprimé : ramené à 0.
+model ProductLot {
+  id                   String          @id @default(cuid())
+  productId            String
+  product              Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  shopId               String
+  shop                 Shop            @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  /// Variante du lot (clé couleur|taille) ; "" : article sans variantes.
+  variantKey           String          @default("")
+  optionColor          String?
+  optionSize           String?
+  lotNumber            String
+  /// Dernier jour de vente ; null : sans date de péremption.
+  expiresOn            DateTime?       @db.Date
+  /// Unités encore vendables.
+  quantity             Int
+  /// Unités au départ (arrivée ou rangement d'un stock existant).
+  initialQuantity      Int
+  /// Unités retirées de la vente à la péremption.
+  expiredQuantity      Int             @default(0)
+  expiredAt            DateTime?
+  nearExpiryNotifiedAt DateTime?
+  note                 String?
+  createdById          String?
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+  orders               OrderLot[]
+  movements            StockMovement[]
+
+  @@unique([productId, variantKey, lotNumber])
+  @@index([productId, variantKey, expiresOn])
+  @@index([shopId, expiresOn])
+  @@index([expiresOn])
+  @@map("product_lot")
+}
+
+/// Unités d'une commande prises dans un lot : copie du numéro et de la date.
+model OrderLot {
+  id         String      @id @default(cuid())
+  orderId    String
+  order      Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  lotId      String?
+  lot        ProductLot? @relation(fields: [lotId], references: [id], onDelete: SetNull)
+  lotNumber  String
+  expiresOn  DateTime?   @db.Date
+  quantity   Int
+  /// Unités remises en stock (annulation, remboursement).
+  returnedAt DateTime?
+  createdAt  DateTime    @default(now())
+
+  @@index([orderId])
+  @@index([lotId])
+  @@map("order_lot")
 }

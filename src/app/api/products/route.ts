@@ -60,6 +60,7 @@ import {
 import { checkVariants, VariantInputError, variantsInputSchema, variantTotals } from "@/lib/variants/variants";
 import { VARIANT_SELECT } from "@/lib/variants/variants.server";
 import { checkOptionGroups, OptionInputError } from "@/lib/options/options";
+import { assertNotMedicine, MedicineError } from "@/lib/health/medicine-guard";
 import { OPTION_GROUPS_INCLUDE, optionGroupsCreate } from "@/lib/options/options.server";
 
 type ZoneBoostRow = {
@@ -392,6 +393,8 @@ export async function GET(req: Request) {
             ...(mine ? { variants: { select: VARIANT_SELECT, orderBy: { createdAt: "asc" as const } } } : {}),
             // Options (accompagnements, suppléments), modifiables depuis « Éditer ».
             ...(mine ? { optionGroups: OPTION_GROUPS_INCLUDE } : {}),
+            // Suivi par lot : le stock se règle depuis l'écran des lots.
+            ...(mine ? { lotTracking: true } : {}),
             location: true,
             createdAt: true,
             // Son attaché : modifiable depuis « Éditer » (app vendeur).
@@ -1015,6 +1018,8 @@ export async function POST(req: Request) {
 
   try {
     const body = createSchema.parse(await req.json());
+    // Médicaments : refusés tant que seule la parapharmacie est autorisée.
+    assertNotMedicine(body.title, body.description);
     const shop = await prisma.shop.findUnique({
       where: { id: body.shopId },
       include: { city: { select: { name: true } } },
@@ -1223,6 +1228,9 @@ export async function POST(req: Request) {
       { status: 201 },
     );
   } catch (error) {
+    if (error instanceof MedicineError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     if (error instanceof AttributesInputError) {
       console.warn("[products] création refusée :", error.message);
       return NextResponse.json(attributesErrorBody(error), { status: error.status });

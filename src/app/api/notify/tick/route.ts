@@ -9,6 +9,7 @@ import { runRefundDueJob } from "@/lib/shipdeal-preorder/refund-due-job";
 import { runBoostJob } from "@/lib/boost/job";
 import { runSupervisionJob } from "@/lib/supervision/job";
 import { reconcilePendingWithdrawals } from "@/lib/payments/settle-withdrawal";
+import { runLotJob } from "@/lib/lots/lots.server";
 
 function authorized(req: Request) {
   const secret = process.env.NOTIFY_WORKER_SECRET?.trim();
@@ -61,5 +62,9 @@ export async function POST(req: Request) {
   const withdrawals = await reconcilePendingWithdrawals().catch((error) => ({
     error: error instanceof Error ? error.message : "withdrawals",
   }));
-  return NextResponse.json({ jobs, receipts, purged, refundsDue, cession, losses, supervision, courierRetry, boost, withdrawals });
+  // Lots : péremptions retirées de la vente, alertes avant péremption
+  const lots = await runLotJob().catch((error) => ({
+    error: error instanceof Error ? error.message : "lots",
+  }));
+  return NextResponse.json({ jobs, receipts, purged, refundsDue, cession, losses, supervision, courierRetry, boost, withdrawals, lots });
 }

@@ -14,6 +14,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { estimateWeight } from "@/lib/product-measures";
 import { getSession } from "@/lib/session";
 import { shipmentOfHandover } from "@/lib/shipments/service";
+import { ORDER_LOTS } from "@/lib/lots/lots.server";
 
 async function canViewOrder(userId: string, orderId: string) {
   const order = await withDbRetry(() =>
@@ -73,6 +74,8 @@ async function canViewOrder(userId: string, orderId: string) {
           include: { actor: { select: { id: true, name: true } } },
         },
         buyer: { select: { id: true, name: true, phone: true, email: true } },
+        // Traçabilité : lots (numéro, péremption) des unités vendues.
+        lots: ORDER_LOTS,
       },
     }),
   );

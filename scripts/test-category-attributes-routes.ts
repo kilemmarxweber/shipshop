@@ -121,11 +121,11 @@ async function main() {
 
   console.log(`Routes des attributs — ${tag}`);
 
-  await step("GET /api/catalog/attributes : public, 15 catégories, cache court", async () => {
+  await step("GET /api/catalog/attributes : public, 16 catégories, cache court", async () => {
     const res = await call(catalog.GET as never, { path: "/api/catalog/attributes" });
     assert.equal(res.status, 200);
     const schemas = res.json.schemas as { category: string; fields: unknown[] }[];
-    assert.equal(schemas.length, 15);
+    assert.equal(schemas.length, 16);
     assert.ok(schemas.find((item) => item.category === "Tech")!.fields.length > 0);
     assert.match(res.headers.get("cache-control") ?? "", /max-age=60/);
   });

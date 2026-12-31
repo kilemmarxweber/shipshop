@@ -84,14 +84,14 @@ async function main() {
 
   console.log(`Attributs par catégorie — ${tag}`);
 
-  await step("schémas préremplis : 15 catégories, tous valides", async () => {
+  await step("schémas préremplis : 16 catégories (Santé comprise), tous valides", async () => {
     const schemas = await attrs.listCurrentSchemas();
     assert.deepEqual(
       schemas.map((item) => item.category).sort(),
       CATEGORIES.map((item) => item.id).sort(),
     );
     const rows = await prisma.categoryAttributeSchema.findMany({ where: { version: 1 } });
-    assert.equal(rows.length, 15);
+    assert.equal(rows.length, 16);
     for (const row of rows) {
       const fields = attributeFieldsSchema.safeParse(row.fields);
       assert.ok(fields.success, `${row.category} : ${fields.error?.issues[0]?.message}`);
@@ -282,7 +282,7 @@ async function main() {
 
   await step("admin : liste avec le nombre d'articles par catégorie", async () => {
     const list = await attrs.listAdminSchemas();
-    assert.equal(list.length, 15);
+    assert.equal(list.length, 16);
     const tech = list.find((item) => item.category === "Tech")!;
     assert.equal(tech.schema.version, 2);
     assert.ok(tech.products >= 3);

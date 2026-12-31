@@ -61,6 +61,7 @@ import type { TransportEstimate } from "@/lib/transport/service";
 import { variantKey } from "@/lib/shipdeal-preorder/variant";
 import { variantUnitPrice } from "@/lib/variants/variants";
 import { cleanBuyerNote, pickOptions } from "@/lib/options/options";
+import { expireDueLots, returnOrderLots, takeFromLots } from "@/lib/lots/lots.server";
 import { loadOptionGroups } from "@/lib/options/options.server";
 import { restock, takeStock } from "@/lib/variants/variants.server";
 import { isShopTeamMember } from "@/lib/shop-access";
@@ -347,6 +348,9 @@ export async function purchaseProduct(
   fulfillment: PurchaseFulfillment,
   opts?: PurchaseOpts,
 ) {
+  // Suivi par lot : les lots périmés sortent de la vente avant de lire le stock.
+  const tracked = await tx.product.findUnique({ where: { id: productId }, select: { lotTracking: true } });
+  if (tracked?.lotTracking) await expireDueLots(tx, productId);
   const product = await tx.product.findUnique({
     where: { id: productId },
     include: { shop: true },
@@ -761,6 +765,17 @@ export async function purchaseProduct(
   if (taken !== "ok") {
     throw new Error(taken === "variant-required" ? VARIANT_REQUIRED_MESSAGE : "Produit indisponible");
   }
+  // Lots : le lot qui expire en premier, noté sur la commande (traçabilité).
+  if (product.lotTracking) {
+    await takeFromLots(tx, {
+      productId: product.id,
+      orderId: order.id,
+      optionColor: fulfillment.optionColor,
+      optionSize: fulfillment.optionSize,
+      quantity: buyQty,
+      actorUserId: buyerId,
+    });
+  }
   const stockAfter = await tx.product.findUniqueOrThrow({
     where: { id: product.id },
     select: { quantity: true },
@@ -991,6 +1006,8 @@ async function refundOrderInternal(
         where: { id: order.productId },
         data: { status: "ACTIVE" },
       });
+      // Unités prises dans des lots : retour au lot, ou hors vente s'il a périmé depuis.
+      await returnOrderLots(tx, { id: order.id, productId: order.productId, shopId: order.shopId }, opts.actorUserId ?? null);
     }
   } else {
     // Stock épuisé / défectueux : ne pas remettre en vente

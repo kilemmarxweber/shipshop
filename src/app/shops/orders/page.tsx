@@ -3,6 +3,7 @@
 import { mediaCoverUrl } from "@/lib/media";
 import { variantLabel } from "@/lib/cart-variant";
 import { OrderOptions } from "@/components/order-options";
+import { OrderLots, type OrderLotLine } from "@/components/order-lots";
 import { SettlementLines } from "@/components/settlement-lines";
 import type { Settlement } from "@/lib/settlement";
 
@@ -75,6 +76,8 @@ type Order = {
   /** Accompagnements, suppléments et instructions du client. */
   selectedOptions?: unknown;
   buyerNote?: string | null;
+  /** Lots vendus (pharmacie) : numéro et péremption. */
+  lots?: OrderLotLine[];
   product: { title: string; images: string[] };
   buyer: { name: string; phone: string | null };
   courier: {
@@ -399,6 +402,7 @@ function VendorOrders({ scan }: { scan: boolean }) {
               <p className="text-xs font-bold text-foreground">{variantLabel(o)}</p>
             ) : null}
             <OrderOptions selectedOptions={o.selectedOptions} buyerNote={o.buyerNote} />
+            <OrderLots lots={o.lots} />
             <p className="break-words">
               {o.buyer.name} ·{" "}
               <span className="whitespace-nowrap">{o.contactPhone || o.buyer.phone || "—"}</span>

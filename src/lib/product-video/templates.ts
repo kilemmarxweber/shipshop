@@ -208,6 +208,7 @@ export function defaultTemplateId(input: {
     case "Savon":
     case "Lotion":
     case "Coiffure":
+    case "Santé":
     case "Tech":
     case "Livres":
       return "vitrine";

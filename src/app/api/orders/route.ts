@@ -42,6 +42,7 @@ import {
   shopOrdersScope,
 } from "@/lib/shop-orders";
 import { refuseWorkAccountPurchase } from "@/lib/work-account";
+import { ORDER_LOTS } from "@/lib/lots/lots.server";
 
 const createSchema = z.object({
   productId: z.string().min(1),
@@ -111,6 +112,8 @@ const VENDOR_INCLUDE = {
     },
   },
   buyer: { select: { id: true, name: true, phone: true, email: true } },
+  // Traçabilité : lots (numéro, péremption) des unités vendues.
+  lots: ORDER_LOTS,
 } satisfies Prisma.OrderInclude;
 
 /**
@@ -261,6 +264,7 @@ export async function GET(req: Request) {
               shipment: { select: { id: true, status: true } },
             },
           },
+          lots: ORDER_LOTS,
         },
         orderBy: { createdAt: "desc" },
         take: 80,
