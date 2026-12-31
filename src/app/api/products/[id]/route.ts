@@ -25,6 +25,12 @@ import {
   storedMontageInput,
 } from "@/lib/product-video/product.server";
 import { closedShopMessage, SHOP_CLOSED_CODE } from "@/lib/shop-open";
+import {
+  AttributesInputError,
+  attributesErrorBody,
+  productAttributesUpdate,
+  productAttributeView,
+} from "@/lib/product-attributes/attributes.server";
 
 const updateSchema = z.object({
   title: z.string().min(2).max(120).optional(),
@@ -37,6 +43,8 @@ const updateSchema = z.object({
   colors: z.array(z.string().min(1).max(40)).max(12).optional(),
   sizes: z.array(z.string().min(1).max(20)).max(20).optional(),
   ...measuresShape,
+  /** Caractéristiques selon la catégorie, contrôlées seulement quand elles sont envoyées. */
+  attributes: z.record(z.string(), z.unknown()).optional(),
   location: z.string().max(200).optional().nullable(),
   soundtrackId: z.string().min(1).optional().nullable(),
   soundtrackStartMs: z.number().int().min(0).max(SOUNDTRACK_START_MAX_MS).optional(),
@@ -146,12 +154,14 @@ export async function GET(
     const favoriteInfo = await loadFavoriteInfo(session?.user.id, [id]);
 
     const { _count, ...rest } = product;
+    const attributeView = await productAttributeView(product);
     const canManage = session
       ? Boolean(await assertCanEdit(session.user.id, product.shopId))
       : false;
     return NextResponse.json({
       product: {
         ...rest,
+        ...attributeView,
         shop,
         likesCount,
         commentsCount,
@@ -248,6 +258,12 @@ export async function PATCH(
     const priceChanged =
       body.priceCents !== undefined &&
       body.priceCents !== existing.priceCents;
+    const nextCategory =
+      body.category !== undefined
+        ? storedCategory(body.category, body.title ?? existing.title)
+        : existing.category;
+    // Ancien article : rien ne change tant que ni ses caractéristiques ni sa catégorie ne changent.
+    const attributeData = await productAttributesUpdate(existing, nextCategory, body.attributes);
     const product = await withDbRetry(() =>
       prisma.$transaction(async (tx) => {
         const updated = await tx.product.update({
@@ -262,9 +278,8 @@ export async function PATCH(
               : {}),
             ...(body.currency !== undefined ? { currency: body.currency } : {}),
             ...(body.quantity !== undefined ? { quantity: body.quantity } : {}),
-            ...(body.category !== undefined
-              ? { category: storedCategory(body.category, body.title ?? existing.title) }
-              : {}),
+            ...(body.category !== undefined ? { category: nextCategory } : {}),
+            ...attributeData,
             ...(nextImages !== undefined ? { images: nextImages } : {}),
             ...(body.colors !== undefined ? { colors: body.colors } : {}),
             ...(body.sizes !== undefined ? { sizes: body.sizes } : {}),
@@ -373,6 +388,9 @@ export async function PATCH(
       ...(videoMixes ? { videoMixes } : {}),
     });
   } catch (error) {
+    if (error instanceof AttributesInputError) {
+      return NextResponse.json(attributesErrorBody(error), { status: error.status });
+    }
     const message =
       error instanceof Error ? error.message : "Mise à jour impossible";
     return NextResponse.json({ error: message }, { status: 400 });

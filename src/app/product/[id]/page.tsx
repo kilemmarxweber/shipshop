@@ -92,6 +92,10 @@ type Product = ProductMeasures & {
   montage?: unknown;
   colors: string[];
   sizes: string[];
+  /** Caractéristiques selon la catégorie (marque, RAM…), déjà mises en texte. */
+  attributeLines?: { key: string; label: string; text: string }[];
+  /** Titre des tailles (« Pointure », « Dimension ») ; absent : « Taille ». */
+  sizeLabel?: string | null;
   location: string | null;
   status: string;
   likesCount: number;
@@ -852,7 +856,7 @@ function ProductInner() {
             {product.sizes.length > 0 && (
               <div>
                 <p className="mb-2 text-xs font-semibold text-muted-foreground">
-                  {t("product.size")}
+                  {product.sizeLabel || t("product.size")}
                   {selectedSize ? ` · ${selectedSize}` : ""}
                 </p>
                 <div className="h-scroll gap-2">
@@ -877,6 +881,22 @@ function ProductInner() {
             )}
           </section>
         )}
+
+        {product.attributeLines?.length ? (
+          <section className="rounded-2xl border border-border bg-surface p-4">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Caractéristiques
+            </p>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+              {product.attributeLines.map((line) => (
+                <div key={line.key} className="contents">
+                  <dt className="text-muted-foreground">{line.label}</dt>
+                  <dd className="min-w-0 break-words font-medium">{line.text}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ) : null}
 
         {measures ? (
           <section className="rounded-2xl border border-border bg-surface p-4">

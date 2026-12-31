@@ -50,6 +50,11 @@ import { isAllowedProductMediaUrl } from "@/lib/upload-file.server";
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { closedShopMessage, OPEN_SHOP, SHOP_CLOSED_CODE } from "@/lib/shop-open";
+import {
+  AttributesInputError,
+  attributesErrorBody,
+  productAttributesData,
+} from "@/lib/product-attributes/attributes.server";
 
 type ZoneBoostRow = {
   productId: string;
@@ -170,6 +175,8 @@ const createSchema = z.object({
   colors: z.array(z.string().min(1).max(40)).max(12).default([]),
   sizes: z.array(z.string().min(1).max(20)).max(20).default([]),
   ...measuresShape,
+  /** Caractéristiques selon la catégorie ; absentes (anciennes applications) : rien d'imposé. */
+  attributes: z.record(z.string(), z.unknown()).optional(),
   location: z.string().max(200).optional(),
   soundtrackId: z.string().min(1).optional().nullable(),
   soundtrackStartMs: z
@@ -367,6 +374,9 @@ export async function GET(req: Request) {
             colors: true,
             sizes: true,
             ...MEASURES_SELECT,
+            // Caractéristiques : modifiables depuis « Éditer » (app vendeur).
+            attributes: true,
+            attributesVersion: true,
             location: true,
             createdAt: true,
             // Son attaché : modifiable depuis « Éditer » (app vendeur).
@@ -1075,6 +1085,9 @@ export async function POST(req: Request) {
       soundtrackStartMs = 0;
     }
 
+    const category = storedCategory(body.category, body.title);
+    const attributeData = await productAttributesData(category, body.attributes);
+
     const product = await prisma.$transaction(async (tx) => {
       const created = await tx.product.create({
         data: {
@@ -1084,7 +1097,8 @@ export async function POST(req: Request) {
           priceCents: body.priceCents,
           currency: body.currency ?? parseCurrency(shop.currency),
           quantity: body.quantity,
-          category: storedCategory(body.category, body.title),
+          category,
+          ...attributeData,
           images: images.length
             ? images
             : [
@@ -1175,6 +1189,10 @@ export async function POST(req: Request) {
       { status: 201 },
     );
   } catch (error) {
+    if (error instanceof AttributesInputError) {
+      console.warn("[products] création refusée :", error.message);
+      return NextResponse.json(attributesErrorBody(error), { status: error.status });
+    }
     const message =
       error instanceof z.ZodError
         ? (CREATE_FIELD_ERRORS[String(error.issues[0]?.path[0])] ?? "Vérifiez les informations de l’article")

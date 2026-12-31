@@ -409,6 +409,21 @@ model Shop {
 
 /// Type d'établissement proposé par « Devenir Business ». L'équipe en ajoute,
 /// en retire ou change les champs depuis l'admin, sans toucher au code.
+/// Attributs d'article d'une catégorie, une ligne par version (jamais modifiée).
+model CategoryAttributeSchema {
+  category    String
+  version     Int
+  fields      Json     @default("[]")
+  /// Tailles proposées (« Pointures », « Dimensions »…) ; null : pas de tailles.
+  sizes       Json?
+  colors      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  createdById String?
+
+  @@id([category, version])
+  @@map("category_attribute_schema")
+}
+
 model BusinessType {
   /// Identifiant lisible et stable (« restaurant », « pharmacie »).
   id                   String   @id
@@ -565,6 +580,10 @@ model Product {
   lengthCm             Int?
   widthCm              Int?
   heightCm             Int?
+  /// Caractéristiques selon la catégorie (marque, RAM…), src/lib/product-attributes.
+  attributes           Json           @default("{}")
+  /// Version du schéma de la catégorie utilisée pour les remplir (null : ancien article).
+  attributesVersion    Int?
   status               ProductStatus  @default(DRAFT)
   location             String?
   protectionFeeCents   Int?
