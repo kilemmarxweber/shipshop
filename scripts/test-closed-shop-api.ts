@@ -99,13 +99,13 @@ async function main() {
   await step("création sans boutique : refusée avec un message lisible", async () => {
     const res = await seller.raw("POST", "/api/products", draft);
     assert.equal(res.status, 400);
-    assert.equal(res.data.error, "Choisissez la boutique de l’article");
+    assert.equal(res.data.error, "Choisissez le Business de l’article");
   });
 
   await step("boutique inconnue : refusée", async () => {
     const res = await seller.raw("POST", "/api/products", { ...draft, shopId: "boutique-inconnue" });
     assert.equal(res.status, 404);
-    assert.equal(res.data.error, "Boutique introuvable");
+    assert.equal(res.data.error, "Business introuvable");
   });
 
   await step("boutique ouverte : publication, fil et panier fonctionnent", async () => {
@@ -140,7 +140,7 @@ async function main() {
     const create = await seller.raw("POST", "/api/products", { ...draft, shopId: shop.id });
     assert.equal(create.status, 409);
     assert.equal(create.data.code, "SHOP_CLOSED");
-    assert.match(create.data.error, /suspendue/);
+    assert.match(create.data.error, /suspendu/);
     const one = await seller.raw("PATCH", `/api/products/${hiddenId}`, { status: "ACTIVE" });
     assert.equal(one.status, 409, one.data.error);
     const bulk = await seller.raw("PATCH", "/api/products", { action: "activate_products", productIds: [hiddenId] });
@@ -172,7 +172,7 @@ async function main() {
       assert.equal(res.status, 403, `${path} : ${res.status} ${res.data.error ?? ""}`);
       assert.equal(res.data.code, "SHOP_CLOSED");
     }
-    await assert.rejects(ensureOccasionShop(seller.id, "Test"), /suspendue/);
+    await assert.rejects(ensureOccasionShop(seller.id, "Test"), /suspendu/);
     assert.equal(await prisma.shop.count({ where: { ownerUserId: seller.id } }), 1);
   });
 
@@ -181,7 +181,7 @@ async function main() {
   await step("désactivée : le message le dit", async () => {
     const res = await seller.raw("POST", "/api/products", { ...draft, shopId: shop.id });
     assert.equal(res.status, 409);
-    assert.match(res.data.error, /désactivée/);
+    assert.match(res.data.error, /désactivé/);
   });
 
   await step("désactivée : le vendeur ne peut pas en ouvrir une autre", async () => {
@@ -191,9 +191,9 @@ async function main() {
     ] as const) {
       const res = await seller.raw("POST", path, body);
       assert.equal(res.status, 403, `${path} : ${res.status} ${res.data.error ?? ""}`);
-      assert.match(res.data.error, /désactivée : tu ne peux pas en ouvrir une autre/);
+      assert.match(res.data.error, /désactivé : tu ne peux pas en ouvrir un autre/);
     }
-    await assert.rejects(ensureOccasionShop(seller.id, "Test"), /désactivée/);
+    await assert.rejects(ensureOccasionShop(seller.id, "Test"), /désactivé/);
     assert.equal(await prisma.shop.count({ where: { ownerUserId: seller.id } }), 1);
   });
 

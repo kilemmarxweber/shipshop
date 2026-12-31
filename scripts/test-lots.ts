@@ -287,6 +287,8 @@ async function main() {
     assert.deepEqual(
       moves.map((m) => [m.kind, m.quantity]),
       [
+        // Le stock saisi à la publication, lu par le rapport des entrées et sorties.
+        ["ADJUSTMENT", 5],
         ["LOT_RECEIPT", 0],
         ["LOT_RECEIPT", 4],
       ],
@@ -517,6 +519,29 @@ async function main() {
     assert.deepEqual(s.expiries, {});
     const res = await patch(id, { quantity: 8 });
     assert.equal(res.status, 200);
+  });
+
+  await step("Rapport des entrées et sorties : une vente par lot n'est comptée qu'une fois", async () => {
+    const { buildSellerReport } = await import("../src/lib/report-export/seller");
+    const { reportRange } = await import("../src/lib/reports");
+    const report = await buildSellerReport({
+      shops: [{ id: shop.id, name: shop.name }],
+      range: reportRange(new URLSearchParams()),
+      tz: 0,
+    });
+    const section = (title: string) => report.sections.find((part) => part.title === title)!.rows;
+    const rows = section("Stock par article");
+    assert.ok(rows.length >= 3, "des articles suivis par lot dans le rapport");
+    const wrong = rows.filter(
+      ([, entries, removals, received, pending, stock]) =>
+        stock !== Number(entries) - Number(removals) - Number(received) - Number(pending),
+    );
+    assert.deepEqual(
+      wrong.map((row) => `${String(row[0]).replace(tag, "").trim()} : +${row[1]} −${row[2]} −${row[3]} −${row[4]} ≠ ${row[5]}`),
+      [],
+      "entrées − retraits − sorties = stock",
+    );
+    assert.ok(section("Entrées et sorties").every((row) => row[3] !== 0), "aucune ligne à zéro unité");
   });
 
   const failed = results.filter((r) => !r.ok);

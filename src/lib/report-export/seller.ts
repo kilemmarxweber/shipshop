@@ -75,9 +75,17 @@ export async function buildSellerReport(input: {
       }),
     ),
     // Stock libre seulement : le stock réservé aux précommandes est à part.
+    // Les ventes par lot et leurs retours se lisent dans les commandes, comme
+    // les autres ; une quantité nulle ne change pas le stock (stock rangé dans un lot).
     withDbRetry(() =>
       prisma.stockMovement.findMany({
-        where: { shopId: { in: shopIds }, pool: "FREE", createdAt: range.created },
+        where: {
+          shopId: { in: shopIds },
+          pool: "FREE",
+          createdAt: range.created,
+          kind: { notIn: ["LOT_SALE", "LOT_RETURN"] },
+          quantity: { not: 0 },
+        },
         orderBy: { createdAt: "desc" },
         take: ROW_LIMIT,
         select: {
@@ -107,7 +115,7 @@ export async function buildSellerReport(input: {
     ),
     withDbRetry(() =>
       prisma.stockMovement.findFirst({
-        where: { shopId: { in: shopIds }, pool: "FREE", kind: "ADJUSTMENT" },
+        where: { shopId: { in: shopIds }, pool: "FREE", kind: { in: ["ADJUSTMENT", "LOT_RECEIPT", "LOT_ADJUSTMENT"] } },
         orderBy: { createdAt: "asc" },
         select: { createdAt: true },
       }),

@@ -187,7 +187,7 @@ async function main() {
     const other = await mkUser("closed");
     const { shop } = await createShop({}, other.id);
     await prisma.shop.update({ where: { id: shop.id }, data: { isActive: false } });
-    assert.match((await closedSellerMessage(other.id)) ?? "", /désactivée/);
+    assert.match((await closedSellerMessage(other.id)) ?? "", /désactivé/);
   });
 
   await step("réactivation d'un compte : la pharmacie en attente reste fermée", async () => {
