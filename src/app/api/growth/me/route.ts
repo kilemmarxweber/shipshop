@@ -5,6 +5,7 @@ import { loadMissions } from "@/lib/growth/missions";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { GIFT_CATALOG } from "@/lib/growth/constants";
 import { listSellerLiveShops } from "@/lib/growth/live-shop";
+import { acceptedPromoterShops } from "@/lib/creator/creator.server";
 
 export async function GET() {
   const session = await getSession();
@@ -13,7 +14,7 @@ export async function GET() {
   }
   // Met les badges à jour et rend leur état : un seul calcul.
   const badges = await refreshAccountBadges(session.user.id);
-  const [missions, rewards, meUser, liveShops] = await Promise.all([
+  const [missions, rewards, meUser, liveShops, creatorShops] = await Promise.all([
     loadMissions(session.user.id),
     withDbRetry(() =>
       prisma.rewardGrant.findMany({
@@ -29,6 +30,8 @@ export async function GET() {
       }),
     ),
     listSellerLiveShops(session.user.id),
+    // ShopCreator : boutiques d'autres vendeurs qui l'acceptent en live.
+    acceptedPromoterShops(session.user.id).then((rows) => rows.map(({ id, name }) => ({ id, name }))),
   ]);
   const liveAccessGranted = Boolean(meUser?.liveAccessGrantedAt);
   return NextResponse.json({
@@ -40,5 +43,6 @@ export async function GET() {
     // Tout vendeur (boutique active) peut lancer un live : pas de badge requis.
     canGoLive: liveShops.length > 0,
     liveShops,
+    creatorShops,
   });
 }

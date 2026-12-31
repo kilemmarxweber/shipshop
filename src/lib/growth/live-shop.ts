@@ -1,5 +1,6 @@
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { isShopOpen, OPEN_SHOP, TYPE_ACTIVE } from "@/lib/shop-open";
+import { isAcceptedPromoter } from "@/lib/creator/creator.server";
 
 /** Boutique qui diffuse le live : nom, logo et catalogue montrés aux viewers. */
 export type LiveShop = {
@@ -66,7 +67,12 @@ export async function resolveLiveShop(live: {
       }),
     );
     const shop = product?.shop;
-    if (shop && isShopOpen(shop) && shop.ownerUserId === live.userId) {
+    // Son Business, ou celui qui l'accepte comme promoteur (ShopCreator).
+    if (
+      shop &&
+      isShopOpen(shop) &&
+      (shop.ownerUserId === live.userId || (await isAcceptedPromoter(prisma, shop.id, live.userId)))
+    ) {
       return {
         id: shop.id,
         name: shop.name,

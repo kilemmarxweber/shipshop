@@ -18,8 +18,10 @@ import { cn } from "@/lib/utils";
 import {
   Banknote,
   ChevronDown,
+  ChevronRight,
   CircleAlert,
   MapPin,
+  Megaphone,
   Package,
   Plus,
   Share2,
@@ -458,6 +460,20 @@ export function ShopCard({
               </Link>
             ))}
           </div>
+          {/* ShopCreator : promoteurs qui demandent à présenter le Business en live. */}
+          <Link
+            href={`/shops/promoters?shopId=${shop.id}`}
+            className="mx-3.5 mb-3.5 flex items-center gap-3 rounded-xl border border-[rgba(127,127,140,0.22)] px-3 py-2.5 no-underline hover:bg-[rgba(127,127,140,0.08)]"
+          >
+            <Megaphone aria-hidden className="size-[18px] shrink-0 text-primary" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-bold">Promoteurs en live</span>
+              <span className="block text-xs text-muted-foreground">
+                Accepte ou refuse ceux qui veulent présenter tes produits
+              </span>
+            </span>
+            <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          </Link>
 
           <DrawerRow
             icon={Store}

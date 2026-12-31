@@ -411,6 +411,8 @@ export async function GET(req: Request) {
             compareAtCents: true,
             promoPercent: true,
             promoTier: true,
+            // ShopCreator : le lien partagé porte le code du promoteur si > 0.
+            creatorCommissionBps: true,
             shop: {
               select: {
                 id: true,

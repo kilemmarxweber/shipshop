@@ -2,6 +2,7 @@
 
 import { useBackLevel, usePageBack } from "@/components/back-nav-context";
 import { askConfirm } from "@/lib/confirm";
+import { rememberCreatorLiveVisit } from "@/lib/creator-attribution";
 import {
   BuyProductSheet,
   type BuyProductTarget,
@@ -170,6 +171,8 @@ type LiveDetail = {
   catalogScrollY?: number;
   lastGiftBurst?: { id: string; amountCents: number } | null;
   catalogProducts?: LiveCatalogProduct[];
+  /** ShopCreator : live d'un promoteur pour le Business d'un autre. */
+  creatorPromo?: boolean;
   guests?: LiveGuestCard[];
   myGuest?: LiveGuestCard | null;
   publishers?: LivePublisherPeer[];
@@ -1754,6 +1757,8 @@ export default function LiveRoomPage({
   /** Viewer : achat sans quitter le live (fiche complète : tailles, stock). */
   async function openBuy(p: LiveCatalogProduct) {
     if (buyingId) return;
+    // Live d'un promoteur : la vente qui suit lui est attribuée (7 jours).
+    if (live?.creatorPromo) rememberCreatorLiveVisit(p.id, id);
     setBuyingId(p.id);
     const { data } = await fetchJson<{
       product?: Partial<Omit<BuyProductTarget, "shop">> & {
@@ -2311,9 +2316,17 @@ export default function LiveRoomPage({
                 <UserRound className="size-4 text-white/70" />
               </span>
             )}
-            <p className="min-w-0 flex-1 truncate text-[14px] font-extrabold text-balance">
-              {live.user?.name ?? live.title}
-            </p>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[14px] font-extrabold text-balance">
+                {live.user?.name ?? live.title}
+              </p>
+              {live.creatorPromo ? (
+                // ShopCreator : le public sait que l'animateur est rémunéré.
+                <p className="truncate text-[10px] font-semibold text-white/70">
+                  Touche une commission sur les ventes
+                </p>
+              ) : null}
+            </div>
             <button
               type="button"
               disabled={busy}

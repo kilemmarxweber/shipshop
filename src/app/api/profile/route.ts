@@ -18,6 +18,7 @@ import { recordContactChange, type ProofKind } from "@/lib/security/contact-revi
 import { changesContact, needsContactProof } from "@/lib/security/contact-rules";
 import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { CURRENT_TERMS_VERSION, needsTermsAcceptance } from "@/lib/terms";
+import { creatorCodeOf } from "@/lib/creator/creator";
 import { isPublicUploadPath } from "@/lib/upload-url";
 import { closedSellerMessage } from "@/lib/shop-open";
 import { workAccount } from "@/lib/work-account";
@@ -93,6 +94,8 @@ export async function GET() {
             /** Vérifiée sur la pièce d'identité : seul le support la corrige. */
             birthDateVerified:
               Boolean(user.birthDate) && sellerKyc?.status === "APPROVED",
+            /** ShopCreator : code porté par ses liens (`?via=`), null pour un compte hors format. */
+            creatorCode: creatorCodeOf(user.id),
           }
         : user,
       needsEmail,

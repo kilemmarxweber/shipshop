@@ -17,6 +17,9 @@ type GrowthMe = {
   kycApproved?: boolean;
   liveAccessGranted?: boolean;
   canGoLive?: boolean;
+  liveShops?: { id: string; name: string }[];
+  /** ShopCreator : Business d'autres vendeurs qui acceptent ce compte en live. */
+  creatorShops?: { id: string; name: string }[];
 };
 
 type LiveRow = {
@@ -40,6 +43,7 @@ export function GoLiveCard({ className, variant = "profile" }: Props) {
   const [allowGuests, setAllowGuests] = useState(false);
   const [busy, setBusy] = useState(false);
   const [activeLive, setActiveLive] = useState<LiveRow | null>(null);
+  const [pickedShopId, setPickedShopId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!session?.user?.id) return;
@@ -66,8 +70,13 @@ export function GoLiveCard({ className, variant = "profile" }: Props) {
 
   if (!session?.user?.id) return null;
 
-  // Tout vendeur (boutique active) peut lancer un live — calculé par l'API.
-  const canGoLive = Boolean(me?.canGoLive);
+  // Tout vendeur (boutique active) peut lancer un live — calculé par l'API —,
+  // et le promoteur accepté par un Business (ShopCreator).
+  const ownShops = me?.liveShops ?? [];
+  const promoShops = (me?.creatorShops ?? []).filter((row) => !ownShops.some((own) => own.id === row.id));
+  const liveShops = [...ownShops, ...promoShops];
+  const canGoLive = Boolean(me?.canGoLive) || promoShops.length > 0;
+  const shopId = liveShops.find((row) => row.id === pickedShopId)?.id ?? liveShops[0]?.id ?? null;
   const studio = variant === "studio";
 
   async function startLive() {
@@ -82,6 +91,7 @@ export function GoLiveCard({ className, variant = "profile" }: Props) {
       body: JSON.stringify({
         title: title.trim() || "Live shopping",
         allowGuests,
+        ...(shopId ? { shopId } : {}),
       }),
     });
     setBusy(false);
@@ -91,6 +101,25 @@ export function GoLiveCard({ className, variant = "profile" }: Props) {
     }
     window.location.href = `/live/${data.live.id}`;
   }
+
+  const shopPicker =
+    liveShops.length > 1 || promoShops.length > 0 ? (
+      <label className="flex items-center gap-2">
+        <span className="shrink-0 text-[11px] font-semibold text-white/65">Business</span>
+        <select
+          aria-label="Business présenté en live"
+          value={shopId ?? ""}
+          onChange={(e) => setPickedShopId(e.target.value)}
+          className="h-8 min-w-0 flex-1 rounded-lg border border-white/10 bg-black/35 px-2 text-[12px] text-white"
+        >
+          {liveShops.map((row) => (
+            <option key={row.id} value={row.id}>
+              {promoShops.some((promo) => promo.id === row.id) ? `${row.name} · promoteur` : row.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    ) : null;
 
   const liveDot = (
     <span className="relative flex size-2 shrink-0">
@@ -189,6 +218,7 @@ export function GoLiveCard({ className, variant = "profile" }: Props) {
               aria-label="Titre du live"
               className="h-8 rounded-lg border-white/10 bg-black/30 px-2.5 text-[12px] text-white placeholder:text-white/35 focus-visible:ring-[#ff2d45]/40"
             />
+            {shopPicker}
             <label className="flex cursor-pointer items-center gap-2 py-0.5">
               <input
                 type="checkbox"
@@ -244,6 +274,7 @@ export function GoLiveCard({ className, variant = "profile" }: Props) {
               />
               {goLiveBtn}
             </div>
+            {shopPicker}
             <label className="flex cursor-pointer items-center gap-2">
               <input
                 type="checkbox"

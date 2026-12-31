@@ -1,6 +1,6 @@
 "use client";
 
-import { IdCard, Package, Plus, Receipt, Store, Users } from "lucide-react";
+import { IdCard, Megaphone, Package, Plus, Receipt, Store, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -82,6 +82,8 @@ export function TeamShops({ version = 0 }: { version?: number }) {
             { label: "Publier", icon: Plus, href: `/publish?shopId=${shop.id}`, show: can("catalog.write") },
             { label: "Commandes", icon: Receipt, href: "/shops/orders", show: can("orders.read") },
             { label: "Équipe", icon: Users, href: `/shops/team?shopId=${shop.id}`, show: can("team.manage") },
+            // ShopCreator : accepter ou refuser les promoteurs en live.
+            { label: "Promoteurs", icon: Megaphone, href: `/shops/promoters?shopId=${shop.id}`, show: can("promo.manage") },
           ].filter((item) => item.show);
           return (
             <article key={shop.id} className="overflow-hidden rounded-2xl border border-[rgba(127,127,140,0.22)] bg-card">

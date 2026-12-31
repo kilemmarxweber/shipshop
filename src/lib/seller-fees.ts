@@ -23,6 +23,8 @@ export type FeeOrder = {
   purchaseType: string;
   promoTier: string | null;
   attributedCreatorId: string | null;
+  /** Taux du promoteur figé au paiement (null : commande d'avant le figeage). */
+  creatorBps?: number | null;
   createdAt: Date;
   paidAt: Date | null;
   product: { currency: string; creatorCommissionBps: number };
@@ -69,10 +71,9 @@ export async function quoteSellerFees(
   const volumeBps = saleFeeBpsForMonthlyGmvUsd(monthlyGmvUsd, settings.saleFeeBpsDefault);
   const reward = rewardFeeBps(volumeBps, rewardState, order.promoTier);
   const feeBps = advance ? advance.feeBps : reward.feeBps;
+  // Taux figé à la vente ; ancien taux du produit pour les commandes d'avant.
   const creatorBps =
-    !advance && order.attributedCreatorId && order.product.creatorCommissionBps > 0
-      ? order.product.creatorCommissionBps
-      : 0;
+    !advance && order.attributedCreatorId ? Math.max(0, order.creatorBps ?? order.product.creatorCommissionBps) : 0;
   return {
     advance,
     currency,
@@ -109,6 +110,7 @@ export async function withSettlements<T extends { id: string }>(orders: T[]) {
         purchaseType: true,
         promoTier: true,
         attributedCreatorId: true,
+        creatorBps: true,
         createdAt: true,
         paidAt: true,
         escrowReleasedAt: true,

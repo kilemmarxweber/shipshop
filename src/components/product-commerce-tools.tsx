@@ -578,11 +578,18 @@ export function ProductCommerceTools({
       { method: "POST" },
     );
     setBusy(false);
-    if (!res.ok) {
+    if (!res.ok || !data?.via) {
       toast.error(data?.error ?? "Affiliation impossible");
       return;
     }
-    toast.success("Produit ajouté à ShopCreator — partage le lien de la fiche");
+    // Le lien porte ton code : la vente qui en vient t'est attribuée (7 jours).
+    const link = `${window.location.origin}/product/${productId}?via=${encodeURIComponent(data.via)}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      toast.success("Ton lien est copié : partage-le, la vente qui en vient t'est attribuée");
+    } catch {
+      toast.success(`Ton lien : ${link}`);
+    }
   }
 
   async function savePromo() {

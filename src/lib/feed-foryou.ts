@@ -58,6 +58,8 @@ const POOL_SELECT = {
   compareAtCents: true,
   promoPercent: true,
   promoTier: true,
+  // ShopCreator : le lien partagé depuis le fil porte le code du promoteur.
+  creatorCommissionBps: true,
   _count: { select: { likes: true, comments: true, orders: soldOrdersCount } },
 } as const;
 

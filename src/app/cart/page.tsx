@@ -28,7 +28,7 @@ import { FulfillmentForm, type FulfillmentState } from "@/components/fulfillment
 import { InsufficientFundsSheet } from "@/components/insufficient-funds-sheet";
 import { PageLoader } from "@/components/page-loader";
 import { Button } from "@/components/ui/button";
-import { readCreatorAttribution } from "@/lib/creator-attribution";
+import { flushCreatorVisits } from "@/lib/creator-attribution";
 
 type CartItem = {
   id: string;
@@ -279,6 +279,8 @@ export default function CartPage() {
       checkoutId?: string;
     };
     try {
+      // Liens de promoteurs ouverts avant la connexion : enregistrés avant de payer.
+      await flushCreatorVisits();
       const paid = await fetchPaymentJson<typeof data>(
         "/api/cart/checkout",
         {
@@ -307,7 +309,6 @@ export default function CartPage() {
               fulfillment.fulfillmentType === "DELIVERY" ? fulfillment.shippingCents : null,
             contactPhone,
             cartItemIds,
-            attributedCreatorId: readCreatorAttribution(),
             idempotencyKey,
           }),
         },

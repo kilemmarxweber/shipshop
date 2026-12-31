@@ -66,6 +66,7 @@ import { loadOptionGroups } from "@/lib/options/options.server";
 import { restock, takeStock } from "@/lib/variants/variants.server";
 import { isShopTeamMember } from "@/lib/shop-access";
 import { isShopOpen, SHOP_NOT_SELLING_MESSAGE, TYPE_ACTIVE } from "@/lib/shop-open";
+import { attributeSale } from "@/lib/creator/creator.server";
 import { roleCan } from "@/lib/business/roles";
 
 /** Article à variantes acheté sans variante, ou variante supprimée. */
@@ -121,6 +122,10 @@ export type PurchaseOpts = {
   /** Mission calculée pour tout le panier : prix, société et livreur déjà fixés. */
   mission?: MissionOption;
   shippingCents?: number;
+  /**
+   * Ancien champ envoyé par le site : ignoré. ShopCreator attribue la vente au
+   * serveur (dernier lien de promoteur ouvert, src/lib/creator/creator.server.ts).
+   */
   attributedCreatorId?: string | null;
   checkoutId?: string;
   paymentRef?: string;
@@ -602,6 +607,13 @@ export async function purchaseProduct(
     throw new Error("QR Business introuvable");
   }
 
+  // ShopCreator : dernier promoteur ouvert dans les 7 jours, taux figé ici.
+  // Prix négocié (ShipDeal, « Je cherche ») : pas de commission de lien.
+  const creator =
+    opts?.productCentsOverride == null && !opts?.skipOptions
+      ? await attributeSale(tx, { buyerId, product })
+      : null;
+
   const order = await tx.order.create({
     data: {
       buyerId,
@@ -638,7 +650,10 @@ export async function purchaseProduct(
       etaAt,
       status: initialStatus,
       paidAt: new Date(),
-      attributedCreatorId: opts?.attributedCreatorId || null,
+      attributedCreatorId: creator?.promoterId ?? null,
+      creatorBps: creator?.bps ?? null,
+      creatorSource: creator?.source ?? null,
+      creatorLiveId: creator?.liveId ?? null,
       promoId: opts?.skipCatalogPromo ? null : product.activePromoId || null,
       promoPercent: opts?.skipCatalogPromo ? 0 : (product.promoPercent ?? 0),
       promoTier: opts?.skipCatalogPromo ? null : product.promoTier,
@@ -751,7 +766,7 @@ export async function purchaseProduct(
     kind: "PURCHASE",
     productId: product.id,
     userId: buyerId,
-    source: opts?.attributedCreatorId ? "creator" : "checkout",
+    source: creator ? "creator" : "checkout",
   });
 
   // Décrément atomique : l'UPDATE verrouille la ligne (variante, puis produit)

@@ -33,8 +33,8 @@ import { DEFAULT_VIDEO_SOUND } from "@/components/video-sound-button";
 import { authClient } from "@/lib/auth-client";
 import { CART_UPDATED_EVENT, notifyCartUpdated } from "@/lib/cart-events";
 import {
-  readCreatorAttribution,
-  rememberCreatorAttribution,
+  flushCreatorVisits,
+  rememberCreatorVisit,
 } from "@/lib/creator-attribution";
 import { toggleFavorite } from "@/lib/favorite-client";
 import { fetchJson } from "@/lib/fetch-json";
@@ -215,8 +215,14 @@ function ProductInner() {
   }, [id, attempt]);
 
   useEffect(() => {
-    rememberCreatorAttribution(searchParams.get("via"));
-  }, [searchParams]);
+    // Lien d'un promoteur (ShopCreator) : le serveur lui attribuera la vente.
+    rememberCreatorVisit(id, searchParams.get("via"));
+  }, [id, searchParams]);
+
+  useEffect(() => {
+    // Connecté depuis l'ouverture du lien : l'ouverture part maintenant.
+    if (session) void flushCreatorVisits();
+  }, [session]);
 
   useEffect(() => {
     if (!session) {
@@ -523,6 +529,8 @@ function ProductInner() {
       };
     };
     try {
+      // Lien de promoteur ouvert avant la connexion : enregistré avant de payer.
+      await flushCreatorVisits();
       const paid = await fetchPaymentJson<typeof json>("/api/orders", {
         method: "POST",
         idempotencyKey,
@@ -556,7 +564,6 @@ function ProductInner() {
           optionSize: selectedSize,
           ...(optionIds.length ? { optionIds } : {}),
           ...(buyerNote.trim() ? { buyerNote: buyerNote.trim() } : {}),
-          attributedCreatorId: readCreatorAttribution(),
           idempotencyKey,
         }),
       });

@@ -75,6 +75,11 @@ model User {
   appNotices             AppNotice[]
   creatorShares          ProductCreatorShare[]
   creatorSales           Order[]                 @relation("CreatorSales")
+  /// ShopCreator : ouvertures de ses liens (promoteur) et des liens qu'il a ouverts (acheteur)
+  creatorVisitsMade      CreatorVisit[]          @relation("CreatorVisitPromoter")
+  creatorVisitsOpened    CreatorVisit[]          @relation("CreatorVisitBuyer")
+  /// ShopCreator : Business qu'il demande à présenter en live
+  shopPromotions         ShopPromoter[]
   funnelEvents           CommerceFunnelEvent[]
   brandCampaigns         BrandCampaign[]
   activityDays           UserActivityDay[]
@@ -399,6 +404,8 @@ model Shop {
   customerNotes    ShopCustomerNote[]
   /// Équipe : rôles par boutique (le propriétaire reste `ownerUserId`).
   team             ShopMember[]
+  /// ShopCreator : promoteurs qui demandent à présenter la boutique en live
+  promoters        ShopPromoter[]
 
   /// Deux boutiques ne peuvent pas porter le même nom (plateforme)
   shipments Shipment[]
@@ -651,6 +658,7 @@ model Product {
   wantedOffer      WantedOffer?
   boosts           ShopBoost[]
   creatorShares    ProductCreatorShare[]
+  creatorVisits    CreatorVisit[]
   funnelEvents     CommerceFunnelEvent[]
   lives            CreatorLive[]
   challenges       DailyChallenge[]
@@ -2235,6 +2243,11 @@ model Order {
   attributedCreatorId String?
   attributedCreator   User?           @relation("CreatorSales", fields: [attributedCreatorId], references: [id], onDelete: SetNull)
   creatorFeeCents     Int             @default(0)
+  /// Taux du promoteur figé au paiement (null : commande d'avant le figeage)
+  creatorBps          Int?
+  /// Lien partagé ou live du promoteur
+  creatorSource       CreatorSource?
+  creatorLiveId       String?
   promoId             String?
   promoPercent        Int             @default(0)
   promoTier           String?
@@ -2594,6 +2607,63 @@ model ProductCreatorShare {
   @@map("product_creator_share")
 }
 
+enum CreatorSource {
+  LINK
+  LIVE
+}
+
+/// ShopCreator : dernière ouverture, par un acheteur, du lien d'un promoteur
+/// (ou d'un produit dans son live). La vente va au dernier promoteur ouvert
+/// dans les 7 jours (décision du 31 déc. 2026).
+model CreatorVisit {
+  id         String        @id @default(cuid())
+  promoterId String
+  promoter   User          @relation("CreatorVisitPromoter", fields: [promoterId], references: [id], onDelete: Cascade)
+  buyerId    String
+  buyer      User          @relation("CreatorVisitBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  source     CreatorSource
+  liveId     String?
+  /// Heure du serveur moins l'âge annoncé par l'app (l'horloge du téléphone peut être fausse)
+  openedAt   DateTime
+  /// Ouvertures comptées ; un renvoi de la même ouverture ne compte pas
+  opens      Int           @default(1)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@unique([buyerId, productId, promoterId, source])
+  @@index([buyerId, productId, openedAt])
+  @@index([promoterId])
+  @@map("creator_visit")
+}
+
+enum ShopPromoterStatus {
+  PENDING
+  ACCEPTED
+  REFUSED
+  REVOKED
+}
+
+/// ShopCreator : un promoteur ne présente une boutique en live qu'après son accord.
+model ShopPromoter {
+  id          String             @id @default(cuid())
+  shopId      String
+  shop        Shop               @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status      ShopPromoterStatus @default(PENDING)
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@unique([shopId, userId])
+  @@index([userId, status])
+  @@index([shopId, status])
+  @@map("shop_promoter")
+}
+
 model BrandCampaign {
   id               String           @id @default(cuid())
   title            String
@@ -2791,6 +2861,8 @@ model CreatorLive {
   catalogOpen        Boolean   @default(false)
   /// Fiche produit présentée aux viewers (null = liste seule)
   presentedProductId String?
+  /// Tenu par un promoteur accepté par la boutique (ShopCreator), pas par son vendeur
+  creatorPromo       Boolean   @default(false)
 
   gifts      CreatorGift[]
   chats      LiveChatMessage[]

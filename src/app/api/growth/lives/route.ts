@@ -5,6 +5,7 @@ import {
   latestShopProductId,
   listSellerLiveShops,
 } from "@/lib/growth/live-shop";
+import { acceptedPromoterShops } from "@/lib/creator/creator.server";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { NextResponse } from "next/server";
@@ -57,7 +58,12 @@ export async function POST(req: Request) {
   // Live ouvert à tous les vendeurs (boutique active), sans badge ni seuil
   // d'abonnés. Réservé aux vendeurs : il présente les produits de sa boutique.
   const shops = await listSellerLiveShops(session.user.id);
-  if (!shops.length) {
+  // ShopCreator : boutiques d'autres vendeurs qui l'acceptent (revérifié ici,
+  // sans se fier à l'app). Il présente leur catalogue, sans autre droit.
+  const promoShops = (await acceptedPromoterShops(session.user.id)).filter(
+    (row) => !shops.some((own) => own.id === row.id),
+  );
+  if (!shops.length && !promoShops.length) {
     return NextResponse.json(
       { error: "Le live est réservé aux vendeurs : crée ton Business d'abord" },
       { status: 403 },
@@ -77,9 +83,9 @@ export async function POST(req: Request) {
       title,
       productId: raw.productId ?? null,
     });
-    let shop = shops[0];
+    let shop = shops[0] ?? promoShops[0];
     if (raw.shopId) {
-      const picked = shops.find((row) => row.id === raw.shopId);
+      const picked = [...shops, ...promoShops].find((row) => row.id === raw.shopId);
       if (!picked) {
         return NextResponse.json(
           { error: "Ce Business n'est pas la tienne" },
@@ -96,7 +102,7 @@ export async function POST(req: Request) {
           select: { shopId: true },
         }),
       );
-      const owned = shops.find((row) => row.id === product?.shopId);
+      const owned = [...shops, ...promoShops].find((row) => row.id === product?.shopId);
       if (!owned || (raw.shopId && owned.id !== raw.shopId)) {
         return NextResponse.json(
           { error: "Seuls les produits de ton Business passent en live" },
@@ -109,6 +115,7 @@ export async function POST(req: Request) {
       productId = await latestShopProductId(shop.id);
     }
     const guestJoinLocked = raw.allowGuests !== true;
+    const creatorPromo = !shops.some((own) => own.id === shop.id);
     await endActiveLivesForHost(session.user.id);
     const live = await withDbRetry(() =>
       prisma.creatorLive.create({
@@ -121,14 +128,19 @@ export async function POST(req: Request) {
           plannedMinutes: 60,
           cameraOn: true,
           guestJoinLocked,
+          creatorPromo,
         },
       }),
     );
     // Abonnés de la boutique (et du vendeur) : cloche + push, sans bloquer.
+    // Live d'un promoteur : ses abonnés à lui, sous son nom (le Business a
+    // accepté d'être présenté, pas qu'un autre écrive à ses abonnés).
     void notifySubscribersLiveStarted({
       hostUserId: session.user.id,
-      hostName: shop.name || session.user.name || "Business",
-      shopId: shop.id,
+      hostName: creatorPromo
+        ? session.user.name || "Un promoteur"
+        : shop.name || session.user.name || "Business",
+      shopId: creatorPromo ? null : shop.id,
       liveId: live.id,
       liveTitle: live.title,
     });
