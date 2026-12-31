@@ -46,6 +46,7 @@ import { createShopHandover, maybeCompleteShopHandover } from "@/lib/shop-handov
 import { applyBucketDelta } from "@/lib/wallet-buckets";
 import { variantKey } from "@/lib/shipdeal-preorder/variant";
 import { takeStock } from "@/lib/variants/variants.server";
+import { expireDueLots, takeFromLots } from "@/lib/lots/lots.server";
 
 type Tx = Prisma.TransactionClient;
 
@@ -433,6 +434,8 @@ async function createReplacementOrder(
   // Prix de la commande initiale, même si la boutique a changé le sien depuis.
   const { productCents } = order;
   const sameShop = product.shopId === order.shopId;
+  // Suivi par lot : jamais une unité périmée en remplacement.
+  if (product.lotTracking) await expireDueLots(tx, product.id);
   const taken = await takeStock(tx, {
     productId: product.id,
     optionColor: order.optionColor,
@@ -486,6 +489,15 @@ async function createReplacementOrder(
       paidAt: new Date(),
     },
   });
+  if (product.lotTracking) {
+    await takeFromLots(tx, {
+      productId: product.id,
+      orderId: created.id,
+      optionColor: order.optionColor,
+      optionSize: order.optionSize,
+      quantity,
+    });
+  }
   if (!sent) {
     await attachOrderToMission(tx, {
       orderId: created.id,

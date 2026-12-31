@@ -25,6 +25,7 @@ import { runRefundDueJob } from "../src/lib/shipdeal-preorder/refund-due-job";
 import { runBoostJob } from "../src/lib/boost/job";
 import { runSupervisionJob } from "../src/lib/supervision/job";
 import { reconcilePendingWithdrawals } from "../src/lib/payments/settle-withdrawal";
+import { runLotJob } from "../src/lib/lots/lots.server";
 
 const JOB_INTERVAL_MS = 3_000;
 const RECEIPT_INTERVAL_MS = 5 * 60_000;
@@ -33,6 +34,8 @@ const REFUND_DUE_INTERVAL_MS = 5 * 60_000;
 const COURIER_RETRY_INTERVAL_MS = 2 * 60_000;
 /** ShipBoost : statuts, attribution, alertes, rapports, archivage. */
 const BOOST_INTERVAL_MS = 60_000;
+/** Lots : péremptions (retrait de la vente) et alertes 30 jours avant. */
+const LOT_INTERVAL_MS = 10 * 60_000;
 
 let stopping = false;
 let lastReceipts = 0;
@@ -40,6 +43,7 @@ let lastPurge = 0;
 let lastRefundDue = 0;
 let lastCourierRetry = 0;
 let lastBoost = 0;
+let lastLots = 0;
 
 async function tick() {
   const now = Date.now();
@@ -89,6 +93,15 @@ async function tick() {
       if (busy) console.log("[notify-worker] shipboost", JSON.stringify(boost));
     } catch (error) {
       console.error("[notify-worker] shipboost failed", error);
+    }
+  }
+  if (now - lastLots > LOT_INTERVAL_MS) {
+    lastLots = now;
+    try {
+      const lots = await runLotJob();
+      if (lots.expired || lots.soon) console.log("[notify-worker] lots", JSON.stringify(lots));
+    } catch (error) {
+      console.error("[notify-worker] lots failed", error);
     }
   }
 }

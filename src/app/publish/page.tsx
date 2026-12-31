@@ -76,7 +76,7 @@ const CLOTHING_SIZES = PRESET_SIZES.filter((s) =>
 );
 const SHOE_SIZES = PRESET_SIZES.filter((s) => /^\d+$/.test(s));
 /** Catégories où une taille n'a pas de sens. */
-const UNSIZED = ["Tech", "Aliment", "Beauté", "Parfum", "Savon", "Lotion", "Coiffure", "Livres", "Gaming"];
+const UNSIZED = ["Tech", "Aliment", "Beauté", "Parfum", "Savon", "Lotion", "Coiffure", "Santé", "Livres", "Gaming"];
 
 /** Chiffres + au plus un point décimal (max 2 décimales). */
 function sanitizePriceInput(raw: string) {

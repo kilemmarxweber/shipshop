@@ -4,6 +4,7 @@ import { mediaCoverUrl } from "@/lib/media";
 
 import { variantLabel } from "@/lib/cart-variant";
 import { OrderOptions } from "@/components/order-options";
+import { OrderLots, type OrderLotLine } from "@/components/order-lots";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
@@ -95,6 +96,8 @@ type OrderDetail = {
   /** Accompagnements, suppléments et instructions pour la boutique. */
   selectedOptions?: unknown;
   buyerNote?: string | null;
+  /** Lots vendus (pharmacie) : numéro et péremption. */
+  lots?: OrderLotLine[];
   product: { title: string; images: string[] };
   shop: {
     id: string;
@@ -463,6 +466,7 @@ function OrderInner() {
               <p className="text-xs font-semibold">{variantLabel(order)}</p>
             ) : null}
             <OrderOptions selectedOptions={order.selectedOptions} buyerNote={order.buyerNote} />
+            <OrderLots lots={order.lots} />
             <p className="text-xs text-muted-foreground">@{order.shop.name}</p>
             <ShopHoursNotice hours={order.shop} className="mt-1" />
             <p className="mt-1 font-heading font-bold text-trust">

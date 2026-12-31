@@ -7,7 +7,7 @@ import { ProductMeasuresFields } from "@/components/product-measures-fields";
 import { PageLoader } from "@/components/page-loader";
 import { ShipRewardsDashboard } from "@/components/shiprewards-dashboard";
 import { ShopPicker } from "@/components/shop-picker";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
     Dialog,
     DialogContent,
@@ -26,7 +26,7 @@ import { fetchJson } from "@/lib/fetch-json";
 import { measuresError, pickMeasures, type ProductMeasures } from "@/lib/product-measures";
 import { parseCurrency } from "@/lib/money";
 import { cn, formatMoney } from "@/lib/utils";
-import { Archive, CheckCircle2, Eye, Pencil, Trash2 } from "lucide-react";
+import { Archive, CalendarClock, CheckCircle2, Eye, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -45,8 +45,14 @@ type Product = ProductMeasures & {
   location: string | null;
   ordersCount?: number;
   canDelete?: boolean;
+  /** Stock suivi par lot : il se règle sur l'écran des lots. */
+  lotTracking?: boolean;
   shop: { id: string; name: string; slug?: string };
 };
+
+/** Catégories où les lots et la péremption ont du sens (le lien est proposé). */
+const LOT_CATEGORIES = new Set(["Santé", "Aliment", "Beauté", "Parfum", "Savon", "Lotion"]);
+const lotsLink = (id: string) => `/shops/lots?productId=${encodeURIComponent(id)}`;
 
 type ShopOption = {
   id: string;
@@ -169,7 +175,8 @@ function SellerProductsInner() {
           description: editing.description,
           priceCents: editing.priceCents,
           currency: editing.currency,
-          quantity: editing.quantity,
+          // Suivi par lot : le stock ne se change que par les lots.
+          ...(editing.lotTracking ? {} : { quantity: editing.quantity }),
           category: editing.category,
           images: editing.images,
           location: editing.location,
@@ -436,6 +443,16 @@ function SellerProductsInner() {
                 Modifier
               </Button>
 
+              {p.lotTracking || LOT_CATEGORIES.has(p.category) ? (
+                <Link
+                  href={lotsLink(p.id)}
+                  className={cn(buttonVariants({ size: "sm", variant: "outline" }), "gap-1")}
+                >
+                  <CalendarClock className="size-3" />
+                  {p.lotTracking ? "Lots" : "Lots et péremption"}
+                </Link>
+              ) : null}
+
               {p.status === "DRAFT" && (
                 <Button
                   size="sm"
@@ -581,6 +598,7 @@ function SellerProductsInner() {
                   <Input
                     type="number"
                     min={0}
+                    disabled={editing.lotTracking}
                     value={editing.quantity}
                     onChange={(e) =>
                       setEditing({
@@ -590,6 +608,11 @@ function SellerProductsInner() {
                     }
                     className="bg-surface-2"
                   />
+                  {editing.lotTracking ? (
+                    <Link href={lotsLink(editing.id)} className="block text-[11px] font-bold text-primary">
+                      Stock suivi par lot : gérer les lots
+                    </Link>
+                  ) : null}
                 </div>
               </div>
               <ProductMeasuresFields

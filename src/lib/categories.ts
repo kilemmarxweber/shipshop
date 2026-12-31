@@ -66,6 +66,13 @@ export const CATEGORIES = [
     fill: "bg-[#FF6482]",
     gradient: "bg-[#FF6482]",
   },
+  /** Parapharmacie et matériel : les médicaments ne sont pas encore acceptés. */
+  {
+    id: "Santé",
+    label: "Santé",
+    fill: "bg-[#059669]",
+    gradient: "bg-[#059669]",
+  },
   { id: "Auto", label: "Auto", fill: "bg-[#636366]", gradient: "bg-[#636366]" },
   {
     id: "Livres",
@@ -94,7 +101,7 @@ export const FASHION: readonly string[] = ["Vêtements", "Chaussures", "Sacs & b
 /** Rangement du choix de catégorie : la mode et la beauté se détaillent. */
 export const CATEGORY_GROUPS: readonly { title: string; items: readonly CategoryId[] }[] = [
   { title: "Mode", items: ["Vêtements", "Chaussures", "Sacs & bijoux"] },
-  { title: "Beauté", items: ["Parfum", "Savon", "Lotion", "Beauté", "Coiffure"] },
+  { title: "Beauté et santé", items: ["Parfum", "Savon", "Lotion", "Beauté", "Coiffure", "Santé"] },
   { title: "Maison et autres", items: ["Tech", "Maison", "Aliment", "Auto", "Gaming", "Livres", "Sport"] },
 ];
 

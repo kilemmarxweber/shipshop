@@ -37,6 +37,9 @@ import { planVariantUpdate, VariantInputError, variantsInputSchema } from "@/lib
 import { loadVariants, variantsView, writeVariants } from "@/lib/variants/variants.server";
 import { checkOptionGroups, hasPaidOptions, OptionInputError } from "@/lib/options/options";
 import { loadOptionGroups, writeOptionGroups } from "@/lib/options/options.server";
+import { assertNotMedicine, MedicineError } from "@/lib/health/medicine-guard";
+import { LotInputError } from "@/lib/lots/lots";
+import { nextExpiries } from "@/lib/lots/lots.server";
 
 const updateSchema = z.object({
   title: z.string().min(2).max(120).optional(),
@@ -175,6 +178,8 @@ export async function GET(
     const canPromo = Boolean(editAccess?.ok && roleCan(editAccess.role, "promo.manage"));
     const variants = await withDbRetry(() => loadVariants(prisma, id));
     const optionGroups = await withDbRetry(() => loadOptionGroups(prisma, id));
+    // Suivi par lot : date de péremption du prochain lot vendu (par variante).
+    const expiries = product.lotTracking ? await withDbRetry(() => nextExpiries(prisma, id)) : {};
     return NextResponse.json({
       product: {
         ...rest,
@@ -183,6 +188,8 @@ export async function GET(
         variants: variantsView(product, variants, canManage),
         /** Accompagnements et suppléments ; [] = aucun choix à faire. */
         optionGroups,
+        /** Péremption du prochain lot vendu, par variante ("" : article simple). */
+        expiries,
         shop,
         likesCount,
         commentsCount,
@@ -256,6 +263,10 @@ export async function PATCH(
       currencyChanged: body.currency !== undefined && body.currency !== existing.currency,
     });
     const derived = variantPlan.derived;
+    // Médicaments : refusés (titre ou description modifiés).
+    if (body.title !== undefined || body.description !== undefined) {
+      assertNotMedicine(body.title ?? existing.title, body.description ?? existing.description);
+    }
     // Options : relues entièrement quand elles sont envoyées.
     const optionRows = body.optionGroups !== undefined ? checkOptionGroups(body.optionGroups) : null;
     const currencyChanged = body.currency !== undefined && body.currency !== existing.currency;
@@ -269,6 +280,18 @@ export async function PATCH(
     // Variantes inchangées : on ne réécrit ni le stock ni le prix.
     const nextQuantity = derived ? (variantPlan.rows ? derived.quantity : undefined) : body.quantity;
     const nextPrice = derived ? derived.priceCents : body.priceCents;
+    // Suivi par lot : le stock ne se règle qu'en ajoutant ou corrigeant un lot.
+    if (existing.lotTracking) {
+      const rows = variantPlan.rows;
+      const next = new Map(rows?.map((row) => [row.variantKey, row.quantity]));
+      const stockChanged =
+        (nextQuantity !== undefined && nextQuantity !== existing.quantity) ||
+        Boolean(rows && storedVariants.some((row) => (next.get(row.variantKey) ?? 0) !== row.quantity)) ||
+        Boolean(rows?.some((row) => !storedVariants.some((old) => old.variantKey === row.variantKey) && row.quantity > 0));
+      if (stockChanged) {
+        throw new LotInputError("Le stock de cet article suit ses lots : ajoute ou corrige un lot", "LOT_STOCK", 409);
+      }
+    }
 
     let status = body.status;
     // Ne pas forcer SOLD si le vendeur archive / met en brouillon explicitement
@@ -459,7 +482,12 @@ export async function PATCH(
     if (error instanceof AttributesInputError) {
       return NextResponse.json(attributesErrorBody(error), { status: error.status });
     }
-    if (error instanceof VariantInputError || error instanceof OptionInputError) {
+    if (
+      error instanceof VariantInputError ||
+      error instanceof OptionInputError ||
+      error instanceof LotInputError ||
+      error instanceof MedicineError
+    ) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     const message =

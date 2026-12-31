@@ -478,6 +478,7 @@ export type Messages = {
     Parfum: string;
     Savon: string;
     Lotion: string;
+    Santé: string;
     Auto: string;
     Livres: string;
     Sport: string;
@@ -1353,6 +1354,7 @@ const fr: Messages = {
     Parfum: "Parfum",
     Savon: "Savon",
     Lotion: "Lotion",
+    Santé: "Santé",
     Auto: "Auto",
     Livres: "Livres",
     Sport: "Sport",
@@ -2234,6 +2236,7 @@ const en: Messages = {
     Parfum: "Perfume",
     Savon: "Soap",
     Lotion: "Lotion",
+    Santé: "Health",
     Auto: "Auto",
     Livres: "Books",
     Sport: "Sports",
@@ -3113,6 +3116,7 @@ const pt: Messages = {
     Parfum: "Perfume",
     Savon: "Sabonete",
     Lotion: "Loção",
+    Santé: "Saúde",
     Auto: "Auto",
     Livres: "Livros",
     Sport: "Desporto",

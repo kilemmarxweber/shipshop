@@ -12,6 +12,7 @@ const STYLE_BY_CATEGORY: Record<string, CatalogStyle> = {
   Mode: { style: "mode", soundQuery: "afro pop", modelId: "defile" },
   Beauté: { style: "beaute", soundQuery: "rnb chill", modelId: "gros-plan" },
   Coiffure: { style: "beaute", soundQuery: "rnb chill", modelId: "gros-plan" },
+  Santé: { style: "maison", soundQuery: "chill", modelId: "vitrine" },
   Tech: { style: "tech", soundQuery: "electronic", modelId: "vitrine" },
   Gaming: { style: "tech", soundQuery: "electronic", modelId: "story" },
   Aliment: { style: "aliment", soundQuery: "soul", modelId: "ambiance" },

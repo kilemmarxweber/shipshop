@@ -48,5 +48,8 @@ assert.equal(categoryFamily("Chaussures"), "Mode");
 assert.equal(categoryFamily("Savon"), "Beauté");
 assert.deepEqual(categoryFilter("Beauté"), ["Beauté", "Parfum", "Savon", "Lotion"]);
 assert.equal(categoryFamily("Tech"), "Tech");
+// Santé : catégorie à part (parapharmacie), pas mêlée à « Beauté & soins ».
+assert.equal(categoryFamily("Santé"), "Santé");
+assert.deepEqual(categoryFilter("Santé"), ["Santé"]);
 assert.equal(categoryFamily(null), "");
 console.log("ok - catégories");

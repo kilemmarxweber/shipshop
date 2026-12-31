@@ -9,6 +9,8 @@ import { currentStage, STAGE_LABEL_FR } from "@/lib/delivery/stages";
 import { HANDOVER_CLOSED_STATUSES } from "@/lib/handover";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { ORDER_LOTS } from "@/lib/lots/lots.server";
+import { dayKey } from "@/lib/lots/lots";
 
 /** Facture d'un panier : un seul QR, les articles rangés par boutique. Acheteur seul. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -38,6 +40,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         selectedOptions: true,
         optionsCents: true,
         buyerNote: true,
+        lots: ORDER_LOTS,
         product: { select: { title: true, images: true, currency: true } },
         shop: { select: { id: true, name: true, city: { select: { name: true } } } },
         pickupReceipt: { select: { scannedAt: true, redeemedAt: true } },
@@ -93,6 +96,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
           /** Accompagnements et suppléments choisis (prix compris dans productCents). */
           options: orderOptions(o.selectedOptions).map(({ name, priceCents }) => ({ name, priceCents })),
           buyerNote: o.buyerNote,
+          /** Lots vendus (numéro, péremption « AAAA-MM-JJ »), traçabilité. */
+          lots: o.lots.map((lot) => ({ lotNumber: lot.lotNumber, expiresOn: dayKey(lot.expiresOn), quantity: lot.quantity })),
           image: mediaCoverUrl(o.product.images),
           currency: o.product.currency,
           fulfillmentType: o.fulfillmentType,
