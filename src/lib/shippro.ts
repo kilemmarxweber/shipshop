@@ -187,7 +187,7 @@ async function chargeShipPro(
     },
     select: { id: true },
   });
-  // Compté dans les gains Kwetu Shop.
+  // Compté dans les gains Kuetu Shop.
   await creditTreasury(tx, {
     amountCents: priceCents,
     currency,

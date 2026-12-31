@@ -118,7 +118,7 @@ const VENDOR_INCLUDE = {
 
 /**
  * Boutiques dont le compte ne voit pas les montants (équipier sans « sales.read »,
- * ex. gestionnaire des commandes). Propriétaire et équipe Kwetu Shop : aucune.
+ * ex. gestionnaire des commandes). Propriétaire et équipe Kuetu Shop : aucune.
  */
 async function salesHidden(userId: string, orders: { shopId: string }[], isPlatform: boolean) {
   if (isPlatform || !orders.length) return new Set<string>();

@@ -48,7 +48,7 @@ const schema = z
   .merge(businessBodySchema);
 
 /**
- * Devenir vendeur : le compte est déjà member Kwetu Shop ; crée la boutique.
+ * Devenir vendeur : le compte est déjà member Kuetu Shop ; crée la boutique.
  * Avec un type de Business, ses champs sont contrôlés ; un type vérifié
  * (pharmacie…) crée un Business fermé, en attente de l'équipe.
  */

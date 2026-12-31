@@ -133,7 +133,7 @@ export async function POST(req: Request) {
     const platform = await requirePlatformDeliveryAdmin(session.user.id);
     if (!platform.ok) {
       return NextResponse.json(
-        { error: "Seul le owner Kwetu Shop enregistre un livreur" },
+        { error: "Seul le owner Kuetu Shop enregistre un livreur" },
         { status: 403 },
       );
     }
@@ -191,7 +191,7 @@ export async function POST(req: Request) {
       });
       await replaceCourierZones(tx, created.id, zoneIds);
       // Livreur indépendant ou de boutique : son compte est créé par l'équipe
-      // Kwetu Shop (mot de passe provisoire montré une seule fois).
+      // Kuetu Shop (mot de passe provisoire montré une seule fois).
       const account = secret
         ? await attachCourierAccount(tx, {
             courierId: created.id,

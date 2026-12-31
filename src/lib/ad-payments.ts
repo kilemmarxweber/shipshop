@@ -1,7 +1,7 @@
 /**
  * Argent réellement reçu pour une campagne publicitaire. Le budget annoncé
  * d'une campagne n'est pas un revenu : seuls ces paiements comptent en
- * « Publicité » dans les gains Kwetu Shop.
+ * « Publicité » dans les gains Kuetu Shop.
  */
 import { shopFxRates } from "@/lib/money";
 import { creditTreasury, debitTreasury } from "@/lib/platform-ledger";

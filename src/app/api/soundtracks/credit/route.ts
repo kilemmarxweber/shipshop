@@ -9,7 +9,7 @@ import { creditLine } from "@/lib/sounds/license";
  *   GET /api/soundtracks/credit?id=<soundtrackId>
  *
  * `{ credit: null }` pour un son sans licence à créditer (création
- * Kwetu Shop, CC0 sans crédit, import personnel) ou retiré.
+ * Kuetu Shop, CC0 sans crédit, import personnel) ou retiré.
  */
 export async function GET(req: Request) {
   const id = (new URL(req.url).searchParams.get("id") ?? "").slice(0, 64);

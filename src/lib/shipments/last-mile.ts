@@ -107,7 +107,7 @@ export async function requestDelivery(who: Who, input: { cents: number; currency
       const shipment = await joinSiblings(tx, alone);
       const orders = openOrders(shipment);
       // Un article dont une livraison a été versée puis rendue ne peut pas en porter une autre :
-      // Kwetu Shop n'enregistre sa part qu'une fois par article.
+      // Kuetu Shop n'enregistre sa part qu'une fois par article.
       // Envoi groupé : la course est portée par un article dans la devise du prix annoncé.
       const order = orders.find((row) => !row.platformFees.length && row.product.currency === offer.currency);
       if (!order) {
@@ -193,7 +193,7 @@ export async function cancelDelivery(who: Who, input: { note: string | null }) {
         if (short.cents > 0) {
           throw new ShipmentError(
             409,
-            `Le portefeuille de ta société ne couvre pas ce remboursement : il manque ${formatMoney(short.cents, short.currency!)}. L'équipe Kwetu Shop peut rembourser le client.`,
+            `Le portefeuille de ta société ne couvre pas ce remboursement : il manque ${formatMoney(short.cents, short.currency!)}. L'équipe Kuetu Shop peut rembourser le client.`,
           );
         }
       }

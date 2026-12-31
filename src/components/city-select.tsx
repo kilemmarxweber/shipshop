@@ -28,7 +28,7 @@ type CityData = {
   cities: CityOption[];
   /** Pays du compte connecté, pour présélectionner. */
   homeCountry: string | null;
-  /** Owner ou admin Kwetu Shop : peut ajouter un pays ou une ville. */
+  /** Owner ou admin Kuetu Shop : peut ajouter un pays ou une ville. */
   canEdit: boolean;
 };
 

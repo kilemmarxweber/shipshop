@@ -146,7 +146,7 @@ export function PartnerRates({ partnerId, homeCityId }: { partnerId: string; hom
         Enregistrer les tarifs
       </Button>
       <Muted>
-        Kwetu Shop prélève sa commission sur chaque course. Un nouveau tarif ne change que les prochains achats.
+        Kuetu Shop prélève sa commission sur chaque course. Un nouveau tarif ne change que les prochains achats.
       </Muted>
     </FormSection>
   );

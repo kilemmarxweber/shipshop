@@ -131,8 +131,8 @@ export function ShopLocationFields({ value, onChange, showErrors = false, withQu
       if (!found) {
         toast.error(
           geo.city
-            ? `Kwetu Shop n’est pas encore disponible à ${geo.city}`
-            : "Aucune ville Kwetu Shop à cet endroit : choisissez-la dans la liste",
+            ? `Kuetu Shop n’est pas encore disponible à ${geo.city}`
+            : "Aucune ville Kuetu Shop à cet endroit : choisissez-la dans la liste",
         );
         return;
       }
@@ -211,7 +211,7 @@ export function ShopLocationFields({ value, onChange, showErrors = false, withQu
             onSearch={setCitySearch}
             disabled={!country || closed}
             placeholder={!country ? "Choisissez d’abord le pays" : closed ? "Aucune ville" : "Chercher une ville"}
-            empty="Ville absente : Kwetu Shop n’y est pas encore disponible."
+            empty="Ville absente : Kuetu Shop n’y est pas encore disponible."
             invalid={cityMissing}
             describedBy={cityMissing ? `${id}-city-error` : undefined}
           />
@@ -228,7 +228,7 @@ export function ShopLocationFields({ value, onChange, showErrors = false, withQu
 
       {closed ? (
         <p role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-3 text-sm">
-          {country.name} : Kwetu Shop n’y est pas encore disponible. Vous ne pouvez pas y ouvrir de Business pour le
+          {country.name} : Kuetu Shop n’y est pas encore disponible. Vous ne pouvez pas y ouvrir de Business pour le
           moment.
         </p>
       ) : null}

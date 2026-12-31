@@ -1,6 +1,6 @@
 /**
  * Suivi des transactions : ventes, argent entré et sorti, remboursements,
- * demandes et services payés, réunis en une liste pour l'équipe Kwetu Shop.
+ * demandes et services payés, réunis en une liste pour l'équipe Kuetu Shop.
  */
 import type { OrderStatus, Prisma } from "@/generated/prisma/client";
 import { prisma, withDbRetry } from "@/lib/prisma";
@@ -327,7 +327,7 @@ async function requests(filter: TxFilter): Promise<TxRow[]> {
     ),
   ]);
   const names = await namesOf(cancels.map((r) => r.requesterId));
-  const asker = { BUYER: "Client", SHOP: "Business", PLATFORM: "Kwetu Shop" } as Record<string, string>;
+  const asker = { BUYER: "Client", SHOP: "Business", PLATFORM: "Kuetu Shop" } as Record<string, string>;
   return [
     ...cancels.map((r) => ({
       id: r.id,
@@ -360,7 +360,7 @@ async function requests(filter: TxFilter): Promise<TxRow[]> {
   ];
 }
 
-/** Services payés à Kwetu Shop : ShopBoost, ShopPro, cadeaux, publicité. */
+/** Services payés à Kuetu Shop : ShopBoost, ShopPro, cadeaux, publicité. */
 async function services(filter: TxFilter): Promise<TxRow[]> {
   if (filter.state === "pending") return [];
   const fees = await withDbRetry(() =>

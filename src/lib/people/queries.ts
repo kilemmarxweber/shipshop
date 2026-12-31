@@ -924,7 +924,7 @@ export function listShopPartners(shopId: string, params: ListParams) {
   }));
 }
 
-/** Partenaires gérés : tous (équipe Kwetu Shop) ou ceux dont on est responsable. */
+/** Partenaires gérés : tous (équipe Kuetu Shop) ou ceux dont on est responsable. */
 export function listManagedPartners(companyIds: string[] | null, params: ListParams) {
   return partnerPage(companyIds ? { id: { in: companyIds } } : {}, params, (companyId) => ({
     companyId,
@@ -1001,7 +1001,7 @@ export async function partnerDetail(companyId: string, opts: { shopId?: string; 
     rccm: company.rccm,
     idnat: company.idnat,
     vehicleTypes: company.vehicleTypes,
-    // Position exacte : à ses responsables et à l'équipe Kwetu Shop seulement.
+    // Position exacte : à ses responsables et à l'équipe Kuetu Shop seulement.
     place: opts.manage
       ? placeView(company, company.lat != null && company.lng != null ? { lat: company.lat, lng: company.lng } : null)
       : undefined,

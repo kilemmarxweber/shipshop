@@ -114,7 +114,7 @@ export const DEFAULT_TEMPLATES: {
   {
     eventKey: "HANDOVER_SCANNED",
     name: "Confirmer la réception",
-    body: "{{brand}} · {{shop_name}}\nLe QR de {{product_title}} a été scanné. Confirmez la réception dans Kwetu Shop pour clôturer la commande : {{tracking_url}}",
+    body: "{{brand}} · {{shop_name}}\nLe QR de {{product_title}} a été scanné. Confirmez la réception dans Kuetu Shop pour clôturer la commande : {{tracking_url}}",
   },
   {
     eventKey: "WALLET_SENT",

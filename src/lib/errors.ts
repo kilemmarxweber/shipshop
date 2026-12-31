@@ -35,13 +35,13 @@ const MESSAGES: Record<ErrorLocale, Record<ErrorKind, string>> = {
     offline:
       "Vous êtes hors connexion. Vérifiez votre Wi-Fi ou vos données mobiles, puis réessayez.",
     unreachable:
-      "Impossible de joindre Kwetu Shop pour le moment. Vérifiez votre connexion et réessayez.",
+      "Impossible de joindre Kuetu Shop pour le moment. Vérifiez votre connexion et réessayez.",
     timeout:
       "La connexion est trop lente, le chargement n’a pas abouti. Réessayez dans un instant.",
     server:
       "Un problème temporaire est survenu de notre côté. Réessayez dans quelques instants.",
     maintenance:
-      "Kwetu Shop est en maintenance. Le service revient très vite, merci de patienter.",
+      "Kuetu Shop est en maintenance. Le service revient très vite, merci de patienter.",
     unauthorized: "Votre session a expiré. Reconnectez-vous pour continuer.",
     forbidden: "Vous n’avez pas accès à cette action.",
     notFound: "Ce contenu n’existe plus ou n’est plus disponible.",
@@ -62,11 +62,11 @@ const MESSAGES: Record<ErrorLocale, Record<ErrorKind, string>> = {
   },
   en: {
     offline: "You are offline. Check your Wi-Fi or mobile data, then try again.",
-    unreachable: "We can’t reach Kwetu Shop right now. Check your connection and try again.",
+    unreachable: "We can’t reach Kuetu Shop right now. Check your connection and try again.",
     timeout: "Your connection is too slow and loading didn’t finish. Try again in a moment.",
     server: "Something went wrong on our side. Please try again in a few moments.",
     maintenance:
-      "Kwetu Shop is under maintenance. We’ll be back shortly, thanks for your patience.",
+      "Kuetu Shop is under maintenance. We’ll be back shortly, thanks for your patience.",
     unauthorized: "Your session has expired. Sign in again to continue.",
     forbidden: "You don’t have access to this action.",
     notFound: "This content no longer exists or is unavailable.",
@@ -87,12 +87,12 @@ const MESSAGES: Record<ErrorLocale, Record<ErrorKind, string>> = {
     offline:
       "Está sem ligação à internet. Verifique o Wi-Fi ou os dados móveis e tente novamente.",
     unreachable:
-      "Não é possível contactar o Kwetu Shop neste momento. Verifique a ligação e tente novamente.",
+      "Não é possível contactar o Kuetu Shop neste momento. Verifique a ligação e tente novamente.",
     timeout:
       "A ligação está demasiado lenta e o carregamento não terminou. Tente novamente daqui a pouco.",
     server:
       "Ocorreu um problema temporário do nosso lado. Tente novamente dentro de instantes.",
-    maintenance: "O Kwetu Shop está em manutenção. Voltamos em breve, obrigado pela paciência.",
+    maintenance: "O Kuetu Shop está em manutenção. Voltamos em breve, obrigado pela paciência.",
     unauthorized: "A sua sessão expirou. Inicie sessão novamente para continuar.",
     forbidden: "Não tem acesso a esta ação.",
     notFound: "Este conteúdo já não existe ou não está disponível.",

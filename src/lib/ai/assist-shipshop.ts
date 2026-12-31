@@ -112,7 +112,7 @@ export async function searchEverything(
           title: shop.name,
           subtitle: shop.owner?.name
             ? `Vendeur · ${shop.owner.name}`
-            : (shop.description?.slice(0, 80) ?? "Business Kwetu Shop"),
+            : (shop.description?.slice(0, 80) ?? "Business Kuetu Shop"),
           href: `/shop/${shop.slug}`,
           imageUrl: shop.logoUrl,
         });
@@ -409,7 +409,7 @@ const SEARCH_FOLLOW_UPS = [
 ];
 
 /**
- * Assistant Kwetu Shop : 1) politesse, 2) question sur la boutique / le produit
+ * Assistant Kuetu Shop : 1) politesse, 2) question sur la boutique / le produit
  * ouvert, 3) fonctionnement de l'app (base de connaissances), 4) recherche
  * catalogue, boutiques, lives, billets, commandes.
  */
@@ -499,7 +499,7 @@ export async function assistShipShop(
     ...result,
     followUps: result.products.length
       ? SEARCH_FOLLOW_UPS
-      : ["C’est quoi Kwetu Shop ?", "Comment fonctionne Je cherche ?"],
+      : ["C’est quoi Kuetu Shop ?", "Comment fonctionne Je cherche ?"],
     focus: {
       ...focus,
       shopSlug: firstShop ? firstShop.href.replace("/shop/", "") : focus.shopSlug,

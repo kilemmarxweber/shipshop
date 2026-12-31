@@ -224,7 +224,7 @@ async function scanOrder(input: {
     );
   }
 
-  // Le livreur scanne aussi : seule la boutique reçoit la part Kwetu Shop.
+  // Le livreur scanne aussi : seule la boutique reçoit la part Kuetu Shop.
   const isSeller =
     order.buyer.id !== input.userId && (await canStaffShop(input.userId, order.shopId, "sales.read"));
   const forScanner = <T extends object>(row: T) => (isSeller ? row : hideSaleFees(row));
@@ -234,7 +234,7 @@ async function scanOrder(input: {
       status: "AWAITING_CONFIRM",
       order: forScanner(hideHandoverSecrets(order)),
       message:
-        "Article déjà scanné — en attente de confirmation du client dans Kwetu Shop",
+        "Article déjà scanné — en attente de confirmation du client dans Kuetu Shop",
     });
   }
 

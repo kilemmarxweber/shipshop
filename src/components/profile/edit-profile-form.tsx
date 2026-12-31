@@ -143,7 +143,7 @@ export function EditProfileForm({
       return;
     }
     if (birthChanged && birthTooYoung) {
-      toast.error(`Il faut au moins ${sellerMin} ans pour vendre sur Kwetu Shop.`);
+      toast.error(`Il faut au moins ${sellerMin} ans pour vendre sur Kuetu Shop.`);
       return;
     }
     setSaving(true);
@@ -286,7 +286,7 @@ export function EditProfileForm({
       ) : null}
       {summary.contactReview ? (
         <p className="text-[13px] leading-[18px] text-muted-foreground">
-          En attente de validation par Kwetu Shop :{" "}
+          En attente de validation par Kuetu Shop :{" "}
           {[
             summary.contactReview.email,
             summary.contactReview.phone === null ? "numéro retiré" : summary.contactReview.phone,

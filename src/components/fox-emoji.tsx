@@ -21,7 +21,7 @@ const MOTION_CLASS: Record<Motion, string> = {
 export function FoxEmoji({
   className,
   motion = "idle",
-  alt = "Kwetu Shop",
+  alt = "Kuetu Shop",
 }: Props) {
   return (
     <span

@@ -2,7 +2,7 @@ import type { StructureResolver } from "sanity/structure";
 
 export const deskStructure: StructureResolver = (S) =>
   S.list()
-    .title("Kwetu Shop")
+    .title("Kuetu Shop")
     .items([
       S.listItem()
         .title("Réglages")

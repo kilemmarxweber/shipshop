@@ -5,7 +5,7 @@ import { inviteMember, listTeam, TeamError, teamErrorBody, teamShopId as shopIdO
 import { getSession } from "@/lib/session";
 
 const inviteSchema = z.object({
-  /** Téléphone avec indicatif (+243…) ou e-mail d'un compte Kwetu Shop. */
+  /** Téléphone avec indicatif (+243…) ou e-mail d'un compte Kuetu Shop. */
   contact: z.string().trim().min(3).max(120),
   role: z.enum(SHOP_ROLES),
 });

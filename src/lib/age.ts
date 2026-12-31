@@ -6,7 +6,7 @@ import {
 } from "@/lib/phone";
 
 /**
- * Règles d'âge Kwetu Shop (utilisables côté serveur et navigateur).
+ * Règles d'âge Kuetu Shop (utilisables côté serveur et navigateur).
  *
  * - Acheter : âge minimum pour ouvrir seul un compte en ligne (13 ans, plus
  *   dans certains pays d'Europe). Un mineur peut donc acheter.

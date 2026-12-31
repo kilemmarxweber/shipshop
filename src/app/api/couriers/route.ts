@@ -27,7 +27,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 
-  // Réservé à ceux qui assignent des livreurs : vendeurs et équipe Kwetu Shop.
+  // Réservé à ceux qui assignent des livreurs : vendeurs et équipe Kuetu Shop.
   if ((await listManagedShops(session.user.id)).length === 0) {
     return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
   }

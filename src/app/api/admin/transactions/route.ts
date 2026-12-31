@@ -18,7 +18,7 @@ function day(raw: string | null, plus = 0) {
   return new Date(y, m - 1, d + plus);
 }
 
-/** Transactions des boutiques : réservé à l'équipe Kwetu Shop. */
+/** Transactions des boutiques : réservé à l'équipe Kuetu Shop. */
 export async function GET(req: Request) {
   const auth = await requirePlatformSession();
   if (auth.error) return auth.error;

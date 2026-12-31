@@ -47,7 +47,7 @@ function noticeText(data: DeliveryChat) {
 function closedText(data: DeliveryChat) {
   if (data.role === "company") return "Lecture seule : seuls le client et le livreur écrivent.";
   if (!data.open) return "La course est terminée : la discussion est fermée.";
-  return "Ce livreur n’a pas l’app Kwetu Shop : appelez-le ou écrivez-lui sur WhatsApp.";
+  return "Ce livreur n’a pas l’app Kuetu Shop : appelez-le ou écrivez-lui sur WhatsApp.";
 }
 
 export default function DeliveryChatPage() {

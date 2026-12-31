@@ -33,7 +33,7 @@ async function requirePlatformAdmin(req: Request) {
   if (!isOwner) {
     return {
       error: NextResponse.json(
-        { error: "Réservé à l'owner ou à un admin Kwetu Shop" },
+        { error: "Réservé à l'owner ou à un admin Kuetu Shop" },
         { status: 403 },
       ),
     };

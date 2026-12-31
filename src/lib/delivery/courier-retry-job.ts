@@ -88,7 +88,7 @@ export async function runCourierRetryJob(opts: { limit?: number; now?: Date } = 
       let best =
         held?.proposal ??
         (await findBestCourier({ ...request, companyId: order.deliveryCompanyId, excludeIds }));
-      // La société facturée n'a plus personne : Kwetu Shop en prend une autre,
+      // La société facturée n'a plus personne : Kuetu Shop en prend une autre,
       // sans changer le prix déjà payé.
       let companyId = order.deliveryCompanyId;
       // Remplacement d'un colis perdu : la même société le livre elle-même.

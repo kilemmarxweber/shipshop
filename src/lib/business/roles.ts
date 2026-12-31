@@ -18,7 +18,7 @@ export const SHOP_ROLES = [
   "VIEWER",
 ] as const;
 export type ShopRole = (typeof SHOP_ROLES)[number];
-/** Rôle effectif : OWNER = propriétaire, PLATFORM = équipe Kwetu Shop. */
+/** Rôle effectif : OWNER = propriétaire, PLATFORM = équipe Kuetu Shop. */
 export type ShopActorRole = ShopRole | "OWNER" | "PLATFORM";
 
 export const SHOP_PERMISSIONS = [
@@ -72,7 +72,7 @@ const GRID: Record<ShopRole, readonly ShopPermission[]> = {
 
 export const ROLE_LABELS: Record<ShopActorRole, string> = {
   OWNER: "Propriétaire",
-  PLATFORM: "Équipe Kwetu Shop",
+  PLATFORM: "Équipe Kuetu Shop",
   ADMIN: "Administrateur",
   MANAGER: "Responsable commercial",
   PRODUCT_MANAGER: "Gestionnaire du catalogue",

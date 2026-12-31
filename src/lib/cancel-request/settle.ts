@@ -13,7 +13,7 @@ export async function settleCancelReturn(orderId: string) {
   await prisma.$transaction(
     (tx) =>
       cancelOrderByPlatform(tx, request.decidedById!, orderId, {
-        note: `Annulation acceptée par Kwetu Shop, colis revenu : ${request.reason}`.slice(0, 500),
+        note: `Annulation acceptée par Kuetu Shop, colis revenu : ${request.reason}`.slice(0, 500),
         restoreStock: request.restoreStock,
       }),
     { timeout: 20_000 },

@@ -35,7 +35,7 @@ async function staffOrder(orderId: string) {
   if (!order) {
     return { error: NextResponse.json({ error: "Commande introuvable" }, { status: 404 }) };
   }
-  // Étiquette = preuve de retrait : boutique (propriétaire) et équipe Kwetu Shop.
+  // Étiquette = preuve de retrait : boutique (propriétaire) et équipe Kuetu Shop.
   // Entre villes, le partenaire de destination détient le colis.
   const companyId = order.handover?.shipment?.partner?.companyId;
   const holds =

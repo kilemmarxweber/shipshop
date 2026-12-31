@@ -1,4 +1,4 @@
-# Kwetu Shop
+# Kuetu Shop
 
 Marketplace RDC — tiers de confiance avec portefeuille Mobile Money prépayé.
 
@@ -40,7 +40,7 @@ Compte démo : `demo@chipshop.cd` / `demo12345` (solde $500).
 - Achat uniquement si solde suffisant
 - Org Better Auth → 1..N shops → produits
 - Publication en 3 étapes
-- Shell tablette responsive (design Kwetu Shop)
+- Shell tablette responsive (design Kuetu Shop)
 
 ## Docker (optionnel)
 

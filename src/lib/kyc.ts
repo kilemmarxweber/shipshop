@@ -3,7 +3,7 @@ import { isPublicUploadPath } from "@/lib/upload-url";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { ensureSystemOrganization } from "@/lib/system-org";
 
-/** Owner ou admin Kwetu Shop (l'admin n'a pas le droit de supprimer l'org). */
+/** Owner ou admin Kuetu Shop (l'admin n'a pas le droit de supprimer l'org). */
 export async function assertChipShopOwner(userId: string) {
   const org = await ensureSystemOrganization();
   const member = await withDbRetry(() =>

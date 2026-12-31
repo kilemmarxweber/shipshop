@@ -16,8 +16,8 @@ import {
 } from "./match";
 
 const LIBRARY: (SoundDoc & { id: string })[] = [
-  { id: "gombe", title: "Soleil de Gombe", artist: "Kwetu Shop Studio", genre: "rumba", moods: ["chaleureux"] },
-  { id: "matonge", title: "Nuit à Matongé", artist: "Kwetu Shop Studio", genre: "afrobeats", moods: ["festif"] },
+  { id: "gombe", title: "Soleil de Gombe", artist: "Kuetu Shop Studio", genre: "rumba", moods: ["chaleureux"] },
+  { id: "matonge", title: "Nuit à Matongé", artist: "Kuetu Shop Studio", genre: "afrobeats", moods: ["festif"] },
   { id: "velours", title: "Velours", artist: "Kalia", genre: "rnb", moods: ["doux", "romantique"] },
   { id: "beat", title: "Kinshasa Beat (Instrumental)", artist: "Mokili", genre: "hiphop", moods: ["urbain"] },
   { id: "piano", title: "Piano du soir", artist: "Lounge Trio", album: "Lumières de Kin", genre: "chill", moods: ["calme"] },

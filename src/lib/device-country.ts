@@ -5,7 +5,7 @@
  * `ShipShop/src/device-country.ts`).
  *
  * 1. Position déjà autorisée (Permissions API : Chrome, Firefox, Safari ≥ 16)
- *    → géocodage inverse Kwetu Shop, valable 6 h. On ne DEMANDE jamais la
+ *    → géocodage inverse Kuetu Shop, valable 6 h. On ne DEMANDE jamais la
  *    position juste pour un champ téléphone.
  * 2. Sinon : fuseau horaire, puis RDC. Pas la langue du navigateur : « en-US »
  *    est courant à Kinshasa et donnait l'indicatif +1.

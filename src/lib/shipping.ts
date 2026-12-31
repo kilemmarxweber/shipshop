@@ -33,7 +33,7 @@ export type ShippingQuote = {
   flatCents: number | null;
   shippingCents: number;
   busStopName?: string | null;
-  /** Qui transporte : la boutique elle-même, une société de livraison, ou le tarif de zone Kwetu Shop. */
+  /** Qui transporte : la boutique elle-même, une société de livraison, ou le tarif de zone Kuetu Shop. */
   provider?: "SHOP" | "COMPANY" | "PLATFORM";
   deliveryCompanyId?: string | null;
   shopLat: number;
@@ -368,7 +368,7 @@ export async function shopDeliversItself(shopId: string, cityId: string) {
 type CompanyRate = { companyId: string; baseCents: number; ratePerKmCents: number };
 
 /**
- * Kwetu Shop choisit la société : celle du livreur dont c'est le tour, parmi les
+ * Kuetu Shop choisit la société : celle du livreur dont c'est le tour, parmi les
  * sociétés qui ont un tarif dans la ville. Ex aequo : la moins chère. Son tarif
  * est celui que le client paie, et la société annoncée ne change pas entre
  * l'affichage et le paiement.

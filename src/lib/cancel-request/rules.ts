@@ -1,6 +1,6 @@
 /**
  * Demandes d'annulation : tant que le colis n'est pas parti, on annule comme
- * avant. La demande, décidée par l'équipe Kwetu Shop, ne sert que là où
+ * avant. La demande, décidée par l'équipe Kuetu Shop, ne sert que là où
  * l'annulation directe est aujourd'hui refusée.
  */
 import { isOrderCancellable } from "@/lib/order-cancel";

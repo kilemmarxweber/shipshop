@@ -16,7 +16,7 @@ async function activeMember(userId: string, shopId: string) {
 
 /**
  * Droit d'agir sur une boutique. Sans `permission` (« owner ») : propriétaire
- * ou équipe Kwetu Shop seulement, comme avant les équipes. Avec une
+ * ou équipe Kuetu Shop seulement, comme avant les équipes. Avec une
  * permission : aussi l'équipier dont le rôle la donne (src/lib/business/roles.ts).
  */
 export async function assertCanManageShop(
@@ -75,7 +75,7 @@ export async function assertCanManageShop(
 }
 
 /**
- * Vendeur de la boutique (owner) ou owner Kwetu Shop — pas tout membre de l'org système.
+ * Vendeur de la boutique (owner) ou owner Kuetu Shop — pas tout membre de l'org système.
  * Avec une permission : aussi l'équipier qui l'a.
  */
 export async function canStaffShop(

@@ -381,7 +381,7 @@ const MONEY_EVENTS: ReadonlySet<string> = new Set([
 
 /**
  * Acheteur, boutique (propriétaire), partenaire à qui le colis est attribué, ou
- * équipe Kwetu Shop ; personne d'autre.
+ * équipe Kuetu Shop ; personne d'autre.
  */
 async function roleOf(
   userId: string,
@@ -604,7 +604,7 @@ function extraFees(
     return { customs: 0, fees: 0, feesLabel: null };
   }
   if (rateCustoms != null && input.customsCents != null && input.customsCents !== rateCustoms) {
-    throw new ShipmentError(400, "La douane de ce tarif est fixée par Kwetu Shop : elle ne peut pas être modifiée");
+    throw new ShipmentError(400, "La douane de ce tarif est fixée par Kuetu Shop : elle ne peut pas être modifiée");
   }
   const customs = rateCustoms ?? input.customsCents;
   if (customs == null) {
@@ -652,7 +652,7 @@ export async function proposeQuote(
     }
     amountCents = manualCents;
   } else if (manualCents != null) {
-    throw new ShipmentError(400, "Le prix de ce tarif est calculé par Kwetu Shop : il ne peut pas être modifié");
+    throw new ShipmentError(400, "Le prix de ce tarif est calculé par Kuetu Shop : il ne peut pas être modifié");
   }
   const cargo = Math.max(1, amountCents);
   const { customs, fees, feesLabel } = extraFees(before.kind === "INTERNATIONAL", option.customsCents, input);

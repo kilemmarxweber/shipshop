@@ -59,7 +59,7 @@ export const ORDER_NOTICES = [
   "COURIER_TRANSFER_OUT",
   "SHOP_COURIER_CHANGED",
   "SHOP_COURIER_ARRIVED",
-  // Demandes d'annulation décidées par Kwetu Shop
+  // Demandes d'annulation décidées par Kuetu Shop
   "PLATFORM_CANCEL_REQUEST",
   "CANCEL_REQUEST_ACCEPTED",
   "CANCEL_REQUEST_REJECTED",
@@ -162,7 +162,7 @@ const TEXTS: Record<UserLocale, Record<OrderNotice, Template>> = {
     },
     BUYER_PARCEL_INCIDENT: {
       title: "Problème sur votre colis",
-      body: "{courier} signale un problème sur {product} : {reason}. La société de livraison et Kwetu Shop sont prévenues.",
+      body: "{courier} signale un problème sur {product} : {reason}. La société de livraison et Kuetu Shop sont prévenues.",
     },
     PLATFORM_PARCEL_INCIDENT: {
       title: "Incident sur un colis",
@@ -217,7 +217,7 @@ const TEXTS: Record<UserLocale, Record<OrderNotice, Template>> = {
       body: "{shop} a bien reçu {product}. La suite de votre signalement arrive dans vos messages.",
     },
     SHOP_ITEM_RETURN_AUTHORIZED: {
-      title: "Retour accepté par Kwetu Shop",
+      title: "Retour accepté par Kuetu Shop",
       body: "Le client va rapporter {product}. Confirmez dans la conversation quand vous l'avez en main.",
     },
     BUYER_RUN_OFFERED: {
@@ -342,7 +342,7 @@ const TEXTS: Record<UserLocale, Record<OrderNotice, Template>> = {
     },
     BUYER_PARCEL_INCIDENT: {
       title: "Problem with your parcel",
-      body: "{courier} reports a problem with {product}: {reason}. The delivery company and Kwetu Shop have been told.",
+      body: "{courier} reports a problem with {product}: {reason}. The delivery company and Kuetu Shop have been told.",
     },
     PLATFORM_PARCEL_INCIDENT: {
       title: "Parcel incident",
@@ -397,7 +397,7 @@ const TEXTS: Record<UserLocale, Record<OrderNotice, Template>> = {
       body: "{shop} has received {product}. The answer to your report will arrive in your messages.",
     },
     SHOP_ITEM_RETURN_AUTHORIZED: {
-      title: "Return accepted by Kwetu Shop",
+      title: "Return accepted by Kuetu Shop",
       body: "The customer will bring {product} back. Confirm in the conversation when you have it.",
     },
     BUYER_RUN_OFFERED: {
@@ -522,7 +522,7 @@ const TEXTS: Record<UserLocale, Record<OrderNotice, Template>> = {
     },
     BUYER_PARCEL_INCIDENT: {
       title: "Problema com a sua encomenda",
-      body: "{courier} comunica um problema com {product}: {reason}. A empresa de entregas e a Kwetu Shop foram avisadas.",
+      body: "{courier} comunica um problema com {product}: {reason}. A empresa de entregas e a Kuetu Shop foram avisadas.",
     },
     PLATFORM_PARCEL_INCIDENT: {
       title: "Incidente num volume",
@@ -577,7 +577,7 @@ const TEXTS: Record<UserLocale, Record<OrderNotice, Template>> = {
       body: "{shop} recebeu {product}. A resposta ao seu pedido chega nas suas mensagens.",
     },
     SHOP_ITEM_RETURN_AUTHORIZED: {
-      title: "Devolução aceite pela Kwetu Shop",
+      title: "Devolução aceite pela Kuetu Shop",
       body: "O cliente vai devolver {product}. Confirme na conversa quando o tiver em mãos.",
     },
     BUYER_RUN_OFFERED: {

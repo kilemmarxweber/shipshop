@@ -152,7 +152,7 @@ export async function companyNames(ids: (string | null)[]) {
   return new Map(rows.map((row) => [row.id, row.legalName]));
 }
 
-/** Dossier complet d'une commande contestée (équipe Kwetu Shop seulement). */
+/** Dossier complet d'une commande contestée (équipe Kuetu Shop seulement). */
 export async function complaintDossier(complaintId: string) {
   const complaint = await withDbRetry(() => prisma.deliveryComplaint.findUnique({ where: { id: complaintId } }));
   if (!complaint) throw fail("Plainte introuvable", 404, "NOT_FOUND");

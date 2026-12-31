@@ -91,7 +91,7 @@ export function buildMontage(input: MontageInput): MontageSpec {
   const beatMs = 60_000 / bpm;
   const floorBeat = (t: number) => Math.floor(t / beatMs) * beatMs;
 
-  // Image de fin (logo, « Disponible sur Kwetu Shop ») sur un temps.
+  // Image de fin (logo, « Disponible sur Kuetu Shop ») sur un temps.
   let contentEnd = durationMs;
   let endCard: MontageSpec["endCard"] = null;
   if (durationMs >= 10_000) {
@@ -193,7 +193,7 @@ export function buildMontage(input: MontageInput): MontageSpec {
     const shop = input.shopName ? shorten(input.shopName, 28) : "";
     texts.push({
       kind: "cta",
-      text: shop ? `${shop} · sur Kwetu Shop` : "Disponible sur Kwetu Shop",
+      text: shop ? `${shop} · sur Kuetu Shop` : "Disponible sur Kuetu Shop",
       startMs: endCard.startMs,
       endMs: endCard.endMs,
       position: "bottom",

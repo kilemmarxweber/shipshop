@@ -1,5 +1,5 @@
 /**
- * Motion côté web (port de Kwetu Shop mobile `src/animations/`).
+ * Motion côté web (port de Kuetu Shop mobile `src/animations/`).
  * Les animations elles-mêmes sont en CSS (`.ss-*` dans globals.css) et se
  * coupent seules avec `prefers-reduced-motion`.
  */

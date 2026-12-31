@@ -19,7 +19,7 @@ const PROVIDERS: Record<string, string> = {
   ORANGE: "Orange",
   AIRTEL: "Airtel",
   CARD: "Visa / Mastercard",
-  INTERNAL: "Solde Kwetu Shop",
+  INTERNAL: "Solde Kuetu Shop",
 };
 
 /** Un total par devise et par sens : jamais de dollars additionnés à des francs. */

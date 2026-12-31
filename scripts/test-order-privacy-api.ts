@@ -267,7 +267,7 @@ async function main() {
       assert.ok(fees.depositFeePct >= 0);
       assert.deepEqual(Object.keys(fees).filter((key) => /^(sale|shipping)/.test(key)), []);
     }
-    for (const message of ["Comment vendre sur Kwetu Shop ?", "Que veut dire ShopBoost ?", "Quelle commission ?"]) {
+    for (const message of ["Comment vendre sur Kuetu Shop ?", "Que veut dire ShopBoost ?", "Quelle commission ?"]) {
       const { reply } = await buyer.call("POST", "/api/ai/chat", { message });
       assert.ok(!/commission\s*:?\s*\d/i.test(reply), `client « ${message} » : ${reply}`);
     }

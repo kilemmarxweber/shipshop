@@ -1129,7 +1129,7 @@ function ProductInner() {
               </div>
               {editing.variants?.length ? (
                 <p className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted-foreground">
-                  Prix, stock et monnaie se règlent variante par variante dans l’application Kwetu Shop.
+                  Prix, stock et monnaie se règlent variante par variante dans l’application Kuetu Shop.
                 </p>
               ) : (
                 <>

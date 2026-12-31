@@ -323,7 +323,7 @@ async function seedCourier(tx: Tx, seed: SeedCourier, partner: SeedPartner, comp
     lng: zone?.centerLng ?? partner.base.lng,
     isAvailable: !seed.state,
     archivedAt: seed.state === "archived" ? new Date() : null,
-    archivedReason: seed.state === "archived" ? "Test : livreur suspendu par Kwetu Shop" : null,
+    archivedReason: seed.state === "archived" ? "Test : livreur suspendu par Kuetu Shop" : null,
   };
   // Même numéro : la fiche créée par `pnpm db:seed` est reprise, pas doublée.
   const existing = await tx.courier.findFirst({ where: { OR: [{ id }, { phone: seed.phone }] } });
@@ -430,7 +430,7 @@ async function courierAccount(tx: Tx, courier: { id: string; name: string; phone
     await setPassword(tx, userId, password);
     return { user, password };
   }
-  return { user, password: teamIds.has(userId) ? "(inchangé, équipe Kwetu Shop)" : "(inchangé)" };
+  return { user, password: teamIds.has(userId) ? "(inchangé, équipe Kuetu Shop)" : "(inchangé)" };
 }
 
 const STATUS_FR: Record<Status, string> = { active: "actif", suspended: "suspendu", ended: "terminé" };
@@ -488,7 +488,7 @@ async function seed(tx: Tx, password: string) {
       telephone: user.phone ?? "-",
       motDePasse: shown,
       etat: courier.archivedAt
-        ? "suspendu par Kwetu Shop"
+        ? "suspendu par Kuetu Shop"
         : blocked
           ? "partenaire inactif"
           : courier.isAvailable

@@ -387,7 +387,7 @@ export default function LiveRoomPage({
       typeof window !== "undefined"
         ? `${window.location.origin}/live/${id}`
         : `/live/${id}`;
-    const title = live?.title || "Live Kwetu Shop";
+    const title = live?.title || "Live Kuetu Shop";
     const text = `${live?.user?.name ?? "Créateur"} est en live — ${title}`;
     try {
       if (typeof navigator !== "undefined" && navigator.share) {

@@ -79,11 +79,11 @@ export async function POST(req: Request) {
   );
 
   const text =
-    `Kwetu Shop — code de réinitialisation\n\n` +
+    `Kuetu Shop — code de réinitialisation\n\n` +
     `Bonjour ${user.name},\n` +
     `Ton code est : ${code}\n` +
     `Il expire dans ${minutes} minutes.\n\n` +
-    `Ne le donne à personne, même pas au support Kwetu Shop.`;
+    `Ne le donne à personne, même pas au support Kuetu Shop.`;
 
   // WhatsApp (numéro du compte) et e-mail en même temps, quel que soit
   // l'identifiant saisi. En arrière-plan : la réponse part sans attendre
@@ -92,7 +92,7 @@ export async function POST(req: Request) {
     const delivery = await sendSecurityCode({
       phone: user.phone || (parsed.kind === "phone" ? parsed.phone : null),
       email: user.email,
-      subject: "Kwetu Shop — ton code de réinitialisation",
+      subject: "Kuetu Shop — ton code de réinitialisation",
       title: "Code de réinitialisation",
       text,
       code,

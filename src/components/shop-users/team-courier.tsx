@@ -1,6 +1,6 @@
 "use client";
 
-/** « Nouveau livreur » par l'équipe Kwetu Shop : bouton, formulaire et identifiants du compte créé. */
+/** « Nouveau livreur » par l'équipe Kuetu Shop : bouton, formulaire et identifiants du compte créé. */
 import { CredentialsDialog, type ShownCredentials } from "@/components/shop-users/credentials-dialog";
 import { FormSection } from "@/components/shop-users/form-parts";
 import { CourierForm } from "@/components/shop-users/forms";

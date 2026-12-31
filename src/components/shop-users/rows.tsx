@@ -119,7 +119,7 @@ export function FleetBadges({ courier }: { courier: Courier }) {
   return (
     <>
       {courier.suspended ? (
-        <Badge tone="red" label="Suspendu par Kwetu Shop" />
+        <Badge tone="red" label="Suspendu par Kuetu Shop" />
       ) : courier.available ? (
         <Badge tone="green" label="Disponible" />
       ) : (

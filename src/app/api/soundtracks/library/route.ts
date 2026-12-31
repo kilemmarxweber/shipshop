@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { listLibrary } from "@/lib/sounds/library.server";
 
 /**
- * Bibliothèque de sons complète (créations Kwetu Shop + sons libres vérifiés).
+ * Bibliothèque de sons complète (créations Kuetu Shop + sons libres vérifiés).
  * L'app la garde en cache et ne la relit que si la version change.
  */
 export async function GET(req: Request) {

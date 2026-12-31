@@ -1498,7 +1498,7 @@ html[data-tabbar-open] .feed-actions-rail.feed-rail-app {
 }
 
 /* ===================================================================
- * Motion system (port de Kwetu Shop mobile : src/animations/motion.tokens)
+ * Motion system (port de Kuetu Shop mobile : src/animations/motion.tokens)
  * Durées : rapide 160 ms, normale 240 ms, ressort ≈ cubic-bezier(.34,1.56,.64,1)
  * =================================================================== */
 :root {

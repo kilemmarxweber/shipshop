@@ -6,13 +6,13 @@ Audit du 26/12/2026, branche `master` du site et code de l'app mobile.
 
 ## Verdict
 
-L'administration Kwetu Shop peut **suspendre** un partenaire ou un livreur, **changer de livreur** et **traiter les colis perdus**. Elle **ne peut pas superviser** les engagements de délai : pas de taux de ponctualité, pas d'alerte de retard à l'équipe, pas de plainte client pendant la livraison, pas de dossier unique, pas d'avertissements.
+L'administration Kuetu Shop peut **suspendre** un partenaire ou un livreur, **changer de livreur** et **traiter les colis perdus**. Elle **ne peut pas superviser** les engagements de délai : pas de taux de ponctualité, pas d'alerte de retard à l'équipe, pas de plainte client pendant la livraison, pas de dossier unique, pas d'avertissements.
 
 ### Cinq problèmes à traiter en premier
 
 1. **Le client ne peut rien signaler avant la remise.** Retard, colis non reçu, livreur injoignable : refusé. Le signalement n'est ouvert que 48 h après une remise confirmée ([issues/route.ts](../src/app/api/orders/[id]/issues/route.ts)).
 2. **Les incidents livreur ne se ferment jamais.** `DeliveryIncident` est créé avec `status: OPEN` et aucun code ne le met à jour. Aucun écran d'administration ne les liste.
-3. **Un retard n'alerte ni Kwetu Shop ni la société.** Il n'est détecté que si le téléphone du livreur envoie sa position. Un livreur silencieux ne déclenche rien ([service.ts](../src/lib/delivery/service.ts), fin de `evaluateOrderPosition`).
+3. **Un retard n'alerte ni Kuetu Shop ni la société.** Il n'est détecté que si le téléphone du livreur envoie sa position. Un livreur silencieux ne déclenche rien ([service.ts](../src/lib/delivery/service.ts), fin de `evaluateOrderPosition`).
 4. **Les délais annoncés ne sont pas conservés.** `etaAt` est écrasée à chaque position GPS et à chaque réaffectation. Seule `etaPromisedAt` (au départ) reste, sans motif ni historique. La première heure annoncée au client est perdue.
 5. **Les statistiques effacent les courses abandonnées.** Elles suivent le livreur *actuel* de la commande. Une course refusée, retirée ou réaffectée ne compte plus contre le premier livreur ni sa société.
 
@@ -85,7 +85,7 @@ Existant : `GET /api/partners/[id]/performance` (période), [company-wallet.tsx]
 | Réaffecter après collecte | Partielle | Voir ci-dessous |
 | Suspendre un partenaire | Fonctionnelle | `POST /api/partners/[id]`, motif, plus de nouvelles affectations |
 | Bloquer un livreur | Fonctionnelle | [partners.ts](../src/lib/people/partners.ts) |
-| Autorisations par rôle | Partielle | Un seul niveau « équipe Kwetu Shop » sur ces routes |
+| Autorisations par rôle | Partielle | Un seul niveau « équipe Kuetu Shop » sur ces routes |
 | Suivre la nouvelle affectation | Partielle | Suivi de la commande, pas de file des interventions |
 
 Les courses déjà confiées à un partenaire suspendu restent chez lui : rien ne les signale.

@@ -26,7 +26,7 @@ export async function POST(
   const { isOwner } = await assertChipShopOwner(session.user.id);
   if (!isOwner) {
     return NextResponse.json(
-      { error: "Réservé à l'owner ou à un admin Kwetu Shop" },
+      { error: "Réservé à l'owner ou à un admin Kuetu Shop" },
       { status: 403 },
     );
   }

@@ -8,7 +8,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 
 /**
  * Connexion Google / Facebook dont l'e-mail appartient déjà à un compte
- * Kwetu Shop qui n'a pas encore ce réseau. Better Auth refuse (pas de fusion
+ * Kuetu Shop qui n'a pas encore ce réseau. Better Auth refuse (pas de fusion
  * implicite) : on garde l'identité sociale derrière un ticket à usage unique
  * pour que l'app propose « Relier à ton compte » avec une preuve (code e-mail,
  * mot de passe, ou e-mail déjà vérifié des deux côtés).
@@ -180,7 +180,7 @@ export const LINK_PROVIDER_LABEL: Record<LinkProvider, string> = {
 
 /**
  * Sans code ni mot de passe seulement si l'adresse est prouvée des deux
- * côtés : Google la certifie et le compte Kwetu Shop l'a déjà vérifiée.
+ * côtés : Google la certifie et le compte Kuetu Shop l'a déjà vérifiée.
  */
 export function canQuickLink(
   link: PendingSocialLink,

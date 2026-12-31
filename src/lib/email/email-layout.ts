@@ -7,7 +7,7 @@ import { escapeHtml } from "@/lib/html-escape";
 export { escapeHtml };
 
 /**
- * Couleurs Kwetu Shop (mêmes valeurs que l'app : BRAND dans src/theme.ts).
+ * Couleurs Kuetu Shop (mêmes valeurs que l'app : BRAND dans src/theme.ts).
  * Les e-mails n'ont pas de variables CSS : tout est écrit en clair, en ligne.
  */
 export const EMAIL_COLORS = {
@@ -43,7 +43,7 @@ const MONO = "'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace";
 export type EmailTone = "brand" | "success" | "warning" | "danger";
 
 const TONE: Record<EmailTone, { tint: string; line: string; fg: string; badge: string }> = {
-  brand: { tint: C.orangeTint, line: C.orangeLine, fg: "#B34700", badge: "Kwetu Shop" },
+  brand: { tint: C.orangeTint, line: C.orangeLine, fg: "#B34700", badge: "Kuetu Shop" },
   success: { tint: C.greenTint, line: C.greenLine, fg: C.greenDeep, badge: "✓ Confirmé" },
   warning: { tint: C.amberTint, line: C.amberLine, fg: C.amber, badge: "⚠ Sécurité" },
   danger: { tint: C.redTint, line: C.redLine, fg: C.red, badge: "⚠ Urgent" },
@@ -140,7 +140,7 @@ type EmailLayoutInput = {
   preheader?: string;
 };
 
-/** Mot « Kwetu Shop » : « Kwetu » en blanc, « Shop » en vert (comme le site). */
+/** Mot « Kuetu Shop » : « Kuetu » en blanc, « Shop » en vert (comme le site). */
 function wordmark(appName: string) {
   const at = appName.toLowerCase().lastIndexOf("shop");
   if (at <= 0) {
@@ -251,9 +251,9 @@ export function emailLayoutHtml(input: EmailLayoutInput): string {
 </html>`;
 }
 
-/** Première ligne « Kwetu Shop — … » : déjà dans le titre et l'en-tête. */
+/** Première ligne « Kuetu Shop — … » : déjà dans le titre et l'en-tête. */
 function isBrandLine(line: string) {
-  return /^\s*(?:kwetu|ship)\s*shop\s*[—–-]/i.test(line);
+  return /^\s*(?:k[uw]etu|ship)\s*shop\s*[—–-]/i.test(line);
 }
 
 /** Durée de validité d'un code lue dans le texte (« expire dans 10 minutes »). */
@@ -264,7 +264,7 @@ function minutesIn(text: string) {
 
 /**
  * Enveloppe un texte simple (même texte que SMS / WhatsApp) dans la mise en
- * page Kwetu Shop. `code` : affiché en grand, et retiré des lignes de texte.
+ * page Kuetu Shop. `code` : affiché en grand, et retiré des lignes de texte.
  */
 export function wrapTextEmail(input: {
   title: string;
@@ -295,6 +295,6 @@ export function wrapTextEmail(input: {
     bodyHtml,
     cta: input.cta,
     tone: input.tone,
-    preheader: input.preheader ?? (code ? `Ton code Kwetu Shop : ${code}` : first),
+    preheader: input.preheader ?? (code ? `Ton code Kuetu Shop : ${code}` : first),
   });
 }

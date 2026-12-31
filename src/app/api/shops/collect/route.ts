@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     }
   }
   const scan = body.success && "qr" in body.data ? parseCollectPayload(body.data.qr) : null;
-  if (!scan) return refuse(400, "Ce QR n'est pas un QR de collecte Kwetu Shop");
+  if (!scan) return refuse(400, "Ce QR n'est pas un QR de collecte Kuetu Shop");
 
   const [rows, courier] = await withDbRetry(() =>
     Promise.all([

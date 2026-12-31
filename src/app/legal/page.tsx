@@ -13,9 +13,9 @@ import {
 import { currentLegalDoc } from "@/lib/legal/current";
 
 export const metadata: Metadata = {
-  title: "Conditions et politiques · Kwetu Shop",
+  title: "Conditions et politiques · Kuetu Shop",
   description:
-    "CGU, politique d’utilisation, confidentialité, politique vendeur, mentions légales et lexique de Kwetu Shop.",
+    "CGU, politique d’utilisation, confidentialité, politique vendeur, mentions légales et lexique de Kuetu Shop.",
 };
 
 /** Un taux changé dans les réglages change aussi la date du document. */
@@ -65,11 +65,11 @@ export default function LegalIndexPage() {
         Conditions et politiques
       </h1>
       <p className="text-sm leading-relaxed text-muted-foreground">
-        Les règles de Kwetu Shop, ce que nous faisons de tes données, et les mots
+        Les règles de Kuetu Shop, ce que nous faisons de tes données, et les mots
         de l’app expliqués simplement. La version française fait foi.
       </p>
       <DocList title="Documents" slugs={POLICY_SLUGS} />
-      <DocList title="Comprendre Kwetu Shop" slugs={HELP_SLUGS} />
+      <DocList title="Comprendre Kuetu Shop" slugs={HELP_SLUGS} />
       <Link
         href="/legal/suppression-donnees"
         className="inline-block text-sm font-semibold text-primary underline underline-offset-4"

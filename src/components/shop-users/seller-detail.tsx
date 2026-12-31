@@ -26,7 +26,7 @@ export function SellerDetail({ seller }: { seller: Seller }) {
       <SectionTitle label="Informations" />
       <Card>
         <ContactRows phone={seller.phone} email={seller.email} />
-        <InfoRow icon={Calendar} label="Inscrit sur Kwetu Shop" value={formatDay(seller.joinedAt)} />
+        <InfoRow icon={Calendar} label="Inscrit sur Kuetu Shop" value={formatDay(seller.joinedAt)} />
         <InfoRow icon={Store} label="Vendeur depuis" value={formatDay(seller.sellerSince)} />
       </Card>
       <SectionTitle label="Activité commerciale" />
@@ -44,9 +44,9 @@ export function SellerDetail({ seller }: { seller: Seller }) {
       <ActionButton icon={ChartColumn} label="Voir les rapports de vente" href="/shops/reports" />
       <ActionButton icon={Tags} label="Voir les produits" tone="blue" href="/shops/products" />
       <Muted>
-        Le propriétaire ne peut pas être retiré de son Business, et son compte Kwetu Shop n’est jamais
+        Le propriétaire ne peut pas être retiré de son Business, et son compte Kuetu Shop n’est jamais
         supprimé depuis cette page. Une équipe de vendeurs par Business n’existe pas encore dans
-        Kwetu Shop.
+        Kuetu Shop.
       </Muted>
     </>
   );

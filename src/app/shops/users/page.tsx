@@ -127,7 +127,7 @@ export default function ShopUsersPage() {
             <div className="flex gap-2 rounded-[14px] border border-[rgba(127,127,140,0.22)] p-3 text-xs leading-[17px] text-muted-foreground">
               <Info aria-hidden className="size-[18px] shrink-0" />
               <p>
-                Les livreurs sont gérés par l’équipe Kwetu Shop et leurs partenaires de livraison. Vous
+                Les livreurs sont gérés par l’équipe Kuetu Shop et leurs partenaires de livraison. Vous
                 consultez ici ceux qui travaillent pour votre Business.
               </p>
             </div>
@@ -141,7 +141,7 @@ export default function ShopUsersPage() {
             accent
             label={
               partnerRole === "platform"
-                ? "Partenaires de livraison (équipe Kwetu Shop)"
+                ? "Partenaires de livraison (équipe Kuetu Shop)"
                 : "Mon espace partenaire"
             }
             href="/partner"

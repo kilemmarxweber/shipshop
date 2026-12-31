@@ -111,7 +111,7 @@ async function main() {
   const orderId = await delivered();
   let issueId = "";
 
-  await step("photo d'un autre site refusée ; photo envoyée à Kwetu Shop acceptée", async () => {
+  await step("photo d'un autre site refusée ; photo envoyée à Kuetu Shop acceptée", async () => {
     assert.equal((await report(orderId, ["https://ailleurs.test/pixel.jpg"])).status, 400);
     const res = await report(orderId, [photo]);
     assert.equal(res.status, 201, res.data.error);
@@ -168,7 +168,7 @@ async function main() {
     assert.equal((await act(seller, orderId, issueId, "authorize_return")).status, 400, "dossier clos");
   });
 
-  await step("Kwetu Shop accepte à la place de la boutique : elle est prévenue", async () => {
+  await step("Kuetu Shop accepte à la place de la boutique : elle est prévenue", async () => {
     const other = await delivered();
     const opened = await report(other, []);
     assert.equal(opened.status, 201, opened.data.error);

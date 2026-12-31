@@ -447,7 +447,7 @@ function VendorOrders({ scan }: { scan: boolean }) {
             ) : null}
             {awaitingClient ? (
               <p className="font-semibold text-amber-600 dark:text-amber-400">
-                Remis : le client doit confirmer dans Kwetu Shop
+                Remis : le client doit confirmer dans Kuetu Shop
               </p>
             ) : null}
             {redeemed ? <p className="font-semibold text-trust">Livré, confirmé par le client</p> : null}
@@ -586,7 +586,7 @@ function VendorOrders({ scan }: { scan: boolean }) {
             </button>
           ) : null}
         </div>
-        {/* Colis parti ou déjà remis : l'annulation se demande à Kwetu Shop. */}
+        {/* Colis parti ou déjà remis : l'annulation se demande à Kuetu Shop. */}
         {!canCancel && o.status !== "CANCELLED" && o.status !== "REFUNDED" ? (
           <div className="mt-2">
             <CancelRequestCard orderId={o.id} lazy={!withCourier} />

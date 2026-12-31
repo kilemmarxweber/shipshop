@@ -205,7 +205,7 @@ export function CourierForm({
   busy: boolean;
   onClose: () => void;
   onSubmit: (input: CourierInput) => void;
-  /** Rattachement, choisi par l'équipe Kwetu Shop. */
+  /** Rattachement, choisi par l'équipe Kuetu Shop. */
   children?: ReactNode;
 }) {
   const [draft, setDraft] = useState(() => ({
@@ -273,7 +273,7 @@ export function CourierForm({
       message={
         initial
           ? "Le numéro est aussi l’identifiant de connexion du livreur."
-          : "Un compte Kwetu Shop est créé avec ce numéro ; son mot de passe provisoire s’affiche ensuite."
+          : "Un compte Kuetu Shop est créé avec ce numéro ; son mot de passe provisoire s’affiche ensuite."
       }
       submitLabel={submitLabel}
       busy={busy}
@@ -353,7 +353,7 @@ export function CourierForm({
   );
 }
 
-/** Infos du partenaire. `legal` : champs légaux (équipe Kwetu Shop). */
+/** Infos du partenaire. `legal` : champs légaux (équipe Kuetu Shop). */
 export function PartnerForm({
   partner,
   legal,
@@ -425,7 +425,7 @@ export function PartnerForm({
       message={
         legal
           ? undefined
-          : "Le nom légal et les numéros d’enregistrement se modifient par l’équipe Kwetu Shop."
+          : "Le nom légal et les numéros d’enregistrement se modifient par l’équipe Kuetu Shop."
       }
       submitLabel={partner ? "Enregistrer" : "Créer"}
       busy={busy}
@@ -493,7 +493,7 @@ export function PartnerForm({
       {partner ? null : (
         <FormSection
           title="Accès à l’espace partenaire"
-          hint="Facultatif. Le responsable doit déjà avoir un compte Kwetu Shop avec ce numéro."
+          hint="Facultatif. Le responsable doit déjà avoir un compte Kuetu Shop avec ce numéro."
         >
           <PhoneField
             id={`${id}-manager`}
@@ -509,7 +509,7 @@ export function PartnerForm({
   );
 }
 
-/** Numéro de compte Kwetu Shop d'un nouveau responsable. */
+/** Numéro de compte Kuetu Shop d'un nouveau responsable. */
 export function ManagerForm({
   busy,
   onClose,
@@ -524,7 +524,7 @@ export function ManagerForm({
   return (
     <FormSheet
       title="Ajouter un responsable"
-      message="La personne doit avoir un compte Kwetu Shop avec ce numéro. Elle pourra gérer les livreurs du partenaire."
+      message="La personne doit avoir un compte Kuetu Shop avec ce numéro. Elle pourra gérer les livreurs du partenaire."
       submitLabel="Ajouter"
       busy={busy}
       canSubmit={isValidContactPhone(phone)}

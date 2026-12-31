@@ -8,7 +8,7 @@ import { requirePlatformSession } from "@/lib/tickets/auth";
 const OPEN: OrderIssueStatus[] = ["OPEN", "SELLER_REPLIED"];
 
 /**
- * Signalements après remise, pour l'équipe Kwetu Shop.
+ * Signalements après remise, pour l'équipe Kuetu Shop.
  * `?status=open` : à trancher ; `closed` : clos par la boutique ou l'équipe ;
  * `refunds` : remboursements encore en attente de l'argent du vendeur.
  */

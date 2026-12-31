@@ -240,7 +240,7 @@ export async function buildSellerReport(input: {
       { label: "Montant en cours (USD)", value: totals.pending.cents, kind: "money" },
       { label: "Annulées ou remboursées", value: totals.closed.count, kind: "int" },
       { label: "Montant annulé (USD)", value: totals.closed.cents, kind: "money" },
-      { label: "Frais Kwetu Shop (USD)", value: totals.feeCents, kind: "money" },
+      { label: "Frais Kuetu Shop (USD)", value: totals.feeCents, kind: "money" },
       { label: "Net sur ventes reçues (USD)", value: totals.netCents, kind: "money" },
       { label: "Unités entrées", value: sum((row) => row.entries), kind: "int" },
       { label: "Unités sorties", value: sum((row) => row.soldReceived + row.soldPending), kind: "int" },

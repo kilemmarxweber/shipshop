@@ -34,7 +34,7 @@ const NETWORKS: Record<string, string> = {
 
 /**
  * Compte ouvert avec un réseau qui n'a pas partagé l'e-mail : relier un
- * e-mail vérifié par code. Si l'e-mail a déjà un compte Kwetu Shop, le réseau
+ * e-mail vérifié par code. Si l'e-mail a déjà un compte Kuetu Shop, le réseau
  * y est rattaché ; il faut alors se reconnecter sur ce compte.
  */
 export function EmailClaimSheet({
@@ -156,7 +156,7 @@ export function EmailClaimSheet({
             <SheetDescription>
               {step === "email"
                 ? `${network ? `${network} ne partage pas ton e-mail.` : "Ton compte n’a pas encore d’e-mail."} Relie-le pour retrouver ton compte, tes commandes et récupérer l’accès.`
-                : `Code à 6 chiffres envoyé à ${email}. Si cet e-mail a déjà un compte Kwetu Shop, ${network ?? "ce réseau"} y sera relié.`}
+                : `Code à 6 chiffres envoyé à ${email}. Si cet e-mail a déjà un compte Kuetu Shop, ${network ?? "ce réseau"} y sera relié.`}
             </SheetDescription>
           </div>
         </div>

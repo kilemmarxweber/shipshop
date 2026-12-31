@@ -88,7 +88,7 @@ export function ShopQrButton({
       { name, url: pageUrl, logoUrl, verified, description, location },
       {
         badgeVerified: words?.verifiedBy ?? t("shop.posterBadgeVerified"),
-        badge: words?.onKwetu ?? t("shop.posterBadge"),
+        badge: words?.onKuetu ?? t("shop.posterBadge"),
         scan: t("shop.posterScan"),
         pitch: words?.pitch ?? t("shop.posterPitch"),
         steps: [t("shop.posterStep1"), t("shop.posterStep2"), t("shop.posterStep3")],

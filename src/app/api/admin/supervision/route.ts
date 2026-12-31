@@ -1,4 +1,4 @@
-/** Supervision des sociétés de livraison (équipe Kwetu Shop). */
+/** Supervision des sociétés de livraison (équipe Kuetu Shop). */
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { assertChipShopOwner } from "@/lib/kyc";
@@ -37,7 +37,7 @@ const body = z.discriminatedUnion("op", [
 ]);
 
 async function platformOnly(userId: string) {
-  return (await assertChipShopOwner(userId)).isOwner ? null : jsonError(403, "Réservé à l'équipe Kwetu Shop", "FORBIDDEN");
+  return (await assertChipShopOwner(userId)).isOwner ? null : jsonError(403, "Réservé à l'équipe Kuetu Shop", "FORBIDDEN");
 }
 
 export function GET(req: Request) {

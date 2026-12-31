@@ -122,7 +122,7 @@ function TransactionsInner() {
   if (!session || allowed === false) {
     return (
       <p className="px-4 py-12 text-center text-sm text-muted-foreground">
-        Réservé à l’équipe Kwetu Shop.
+        Réservé à l’équipe Kuetu Shop.
       </p>
     );
   }

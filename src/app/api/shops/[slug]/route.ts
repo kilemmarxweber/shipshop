@@ -145,7 +145,7 @@ export async function GET(
       suspendedAt,
       ...rest
     } = shop;
-    // « Vérifiée » = identité du vendeur contrôlée (KYC approuvé par Kwetu Shop)
+    // « Vérifiée » = identité du vendeur contrôlée (KYC approuvé par Kuetu Shop)
     // et, pour un établissement réglementé, ses documents acceptés : l’équipe de la
     // boutique voit sa page avant cela, et ne doit pas y lire « vérifiée ».
     const verified =

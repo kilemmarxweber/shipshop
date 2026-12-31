@@ -1,4 +1,4 @@
-# Kwetu Shop — unit economics (illustratif, pas des prévisions)
+# Kuetu Shop — unit economics (illustratif, pas des prévisions)
 
 Ces scénarios servent à discuter le modèle. Ils **ne sont pas** des forecasts. Remplacer chaque hypothèse dès qu’il y a du GMV réel.
 

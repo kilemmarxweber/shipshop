@@ -20,7 +20,7 @@ export const REPORT_REASONS = [
   { code: "SEXUAL", label: "Nudité ou contenu sexuel" },
   { code: "VIOLENCE", label: "Violence, menaces ou incitation" },
   { code: "HATE", label: "Haine, harcèlement ou insultes" },
-  { code: "SCAM", label: "Arnaque, fraude ou paiement hors Kwetu Shop" },
+  { code: "SCAM", label: "Arnaque, fraude ou paiement hors Kuetu Shop" },
   { code: "PROHIBITED", label: "Produit interdit ou dangereux" },
   { code: "COUNTERFEIT", label: "Contrefaçon" },
   { code: "IMPERSONATION", label: "Usurpation d'identité ou faux compte" },

@@ -60,6 +60,6 @@ export const ISSUE_STATUS_LABEL: Record<string, string> = {
 export const SERVICE_LABEL: Record<string, string> = {
   BOOST: "ShopBoost",
   PRO: "Abonnement ShopPro",
-  GIFT: "Part Kwetu Shop sur un cadeau",
+  GIFT: "Part Kuetu Shop sur un cadeau",
   ADS: "Publicité",
 };

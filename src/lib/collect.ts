@@ -19,7 +19,7 @@ export function collectPayload(checkoutId: string, courierId: string) {
   return `${PREFIX}${checkoutId}.${courierId}.${signature(checkoutId, courierId)}`;
 }
 
-/** Null si le QR n'est pas un QR de collecte émis par Kwetu Shop. */
+/** Null si le QR n'est pas un QR de collecte émis par Kuetu Shop. */
 export function parseCollectPayload(raw: string) {
   const value = raw.trim();
   if (!value.startsWith(PREFIX) || value.length > 200) return null;

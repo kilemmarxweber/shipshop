@@ -16,7 +16,7 @@ import { loadFunnelSummary, loadWantedIntent } from "@/lib/commerce-funnel";
 
 /**
  * Rapport analytics :
- * - owner Kwetu Shop → toutes les boutiques + soldes + alertes
+ * - owner Kuetu Shop → toutes les boutiques + soldes + alertes
  * - vendeur → ses boutiques (1..N) uniquement
  */
 export async function GET(req: Request) {

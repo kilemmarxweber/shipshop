@@ -1,7 +1,7 @@
 import { qrSvgMarkup } from "@/lib/qr-svg";
 import { STATUS_WORDS } from "@/lib/status-words";
 
-/** Payload QR Kwetu Shop pour remise commande (retrait / livraison). */
+/** Payload QR Kuetu Shop pour remise commande (retrait / livraison). */
 
 export type HandoverQrPayload = {
   v: 1 | 2 | 3;

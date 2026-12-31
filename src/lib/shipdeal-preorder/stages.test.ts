@@ -75,7 +75,7 @@ assert.equal(isCancellableStage("READY"), true);
 
 // Les étapes terminales n'ont aucune sortie pour l'acheteur ni le vendeur.
 // Seule exception, par le système : remboursement après remise décidé par
-// l'équipe Kwetu Shop (COMPLETED → REFUNDED).
+// l'équipe Kuetu Shop (COMPLETED → REFUNDED).
 for (const stage of TERMINAL_PREORDER_STAGES) {
   for (const actor of ["BUYER", "SELLER"] as const) {
     assert.deepEqual(nextStagesFor(stage, actor), []);

@@ -198,7 +198,7 @@ export default function SettingsRootPage() {
 
       <SettingsSection title="Aide et informations">
         <SettingsRow icon={CircleHelp} label="Aide et guide" href="/legal/aide" />
-        <SettingsRow icon={BookOpen} label="Lexique Kwetu Shop" href="/legal/lexique" />
+        <SettingsRow icon={BookOpen} label="Lexique Kuetu Shop" href="/legal/lexique" />
         {noSelling ? null : (
           <>
             <SettingsRow
@@ -221,7 +221,7 @@ export default function SettingsRootPage() {
         />
       </SettingsCard>
       <p className="mt-1 text-center text-[11px] text-muted-foreground">
-        Kwetu Shop
+        Kuetu Shop
       </p>
 
       <Dialog

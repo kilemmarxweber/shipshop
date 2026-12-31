@@ -6,7 +6,7 @@ import { ManagedPartner } from "@/components/shop-users/managed-partner";
 import { useRequireSession } from "@/lib/use-require-session";
 import { useParams } from "next/navigation";
 
-/** Fiche d'un partenaire (équipe Kwetu Shop et ses responsables). */
+/** Fiche d'un partenaire (équipe Kuetu Shop et ses responsables). */
 export default function PartnerPage() {
   const { id } = useParams<{ id: string }>();
   usePageBack({ fallbackHref: "/partner" });

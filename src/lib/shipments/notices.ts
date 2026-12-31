@@ -101,7 +101,7 @@ const TEXTS: Record<UserLocale, Record<Key, Text>> = {
     },
     AT_PARTNER: {
       title: "Votre colis est prêt",
-      body: "Retirez {product} chez {partner}, {address}, avec votre code Kwetu Shop, ou faites-vous livrer.",
+      body: "Retirez {product} chez {partner}, {address}, avec votre code Kuetu Shop, ou faites-vous livrer.",
     },
     DELIVERY_REFUNDED: {
       title: "Livraison remboursée",
@@ -173,7 +173,7 @@ const TEXTS: Record<UserLocale, Record<Key, Text>> = {
     },
     FREE_RUN_SHOP_TEAM: {
       title: "Colis à renvoyer, sans transport à payer",
-      body: "{product} : préparez-le de nouveau pour {city}. Le client ne paie rien ; voyez le départ avec l'équipe Kwetu Shop.",
+      body: "{product} : préparez-le de nouveau pour {city}. Le client ne paie rien ; voyez le départ avec l'équipe Kuetu Shop.",
     },
     FREE_RUN_PARTNER: {
       title: "Course à refaire sans frais",
@@ -212,7 +212,7 @@ const TEXTS: Record<UserLocale, Record<Key, Text>> = {
     },
     AT_PARTNER: {
       title: "Your parcel is ready",
-      body: "Collect {product} at {partner}, {address}, with your Kwetu Shop code, or have it delivered.",
+      body: "Collect {product} at {partner}, {address}, with your Kuetu Shop code, or have it delivered.",
     },
     DELIVERY_REFUNDED: {
       title: "Delivery refunded",
@@ -284,7 +284,7 @@ const TEXTS: Record<UserLocale, Record<Key, Text>> = {
     },
     FREE_RUN_SHOP_TEAM: {
       title: "Parcel to send again, no shipping to charge",
-      body: "{product}: prepare it again for {city}. The customer pays nothing; arrange the departure with the Kwetu Shop team.",
+      body: "{product}: prepare it again for {city}. The customer pays nothing; arrange the departure with the Kuetu Shop team.",
     },
     FREE_RUN_PARTNER: {
       title: "Trip to redo free of charge",
@@ -323,7 +323,7 @@ const TEXTS: Record<UserLocale, Record<Key, Text>> = {
     },
     AT_PARTNER: {
       title: "O seu volume está pronto",
-      body: "Levante {product} em {partner}, {address}, com o seu código Kwetu Shop, ou peça a entrega.",
+      body: "Levante {product} em {partner}, {address}, com o seu código Kuetu Shop, ou peça a entrega.",
     },
     DELIVERY_REFUNDED: {
       title: "Entrega reembolsada",
@@ -395,7 +395,7 @@ const TEXTS: Record<UserLocale, Record<Key, Text>> = {
     },
     FREE_RUN_SHOP_TEAM: {
       title: "Volume a reenviar, sem transporte a pagar",
-      body: "{product}: prepare-o de novo para {city}. O cliente não paga nada; combine a partida com a equipa Kwetu Shop.",
+      body: "{product}: prepare-o de novo para {city}. O cliente não paga nada; combine a partida com a equipa Kuetu Shop.",
     },
     FREE_RUN_PARTNER: {
       title: "Transporte a refazer sem custos",

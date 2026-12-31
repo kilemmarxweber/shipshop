@@ -13,7 +13,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
 /**
- * Administration ShipBoost (owner Kwetu Shop) :
+ * Administration ShipBoost (owner Kuetu Shop) :
  *   GET   supervision (campagnes, zones, budgets, sous-performantes,
  *         suspendues) + réglages et leur historique ;
  *   PATCH nouvelle version des réglages (jamais d'écrasement) ;

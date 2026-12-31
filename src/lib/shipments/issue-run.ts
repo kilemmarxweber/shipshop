@@ -365,7 +365,7 @@ export async function payRun(
     if (runs.some(isOpen)) return null;
     const kind = payableRun((await issueFiles([issue], tx)).get(issue.id)!);
     if (!kind) throw new DeliveryError("Aucune course à payer pour ce signalement", 409);
-    if (runs.length >= MAX_RUNS) throw new DeliveryError("Trop de trajets pour ce signalement : contactez Kwetu Shop", 409);
+    if (runs.length >= MAX_RUNS) throw new DeliveryError("Trop de trajets pour ce signalement : contactez Kuetu Shop", 409);
     const id = runId(issue.id, runs.length + 1);
     if (plan.cents > 0) {
       await debitBuyerWallet(tx, {
@@ -466,7 +466,7 @@ export async function offerRun(issue: Issue, actorUserId: string) {
   );
 }
 
-/** Rend la course en entier. `force` : l'équipe Kwetu Shop, article perdu ou livreur injoignable. */
+/** Rend la course en entier. `force` : l'équipe Kuetu Shop, article perdu ou livreur injoignable. */
 async function cancelInTx(tx: Tx, run: Run, actorUserId: string | null, force = false) {
   await tx.deliveryMission.updateMany({ where: { id: run.id }, data: { updatedAt: new Date() } });
   const fresh = await tx.deliveryMission.findUniqueOrThrow({ where: { id: run.id }, select: runSelect });
@@ -490,7 +490,7 @@ export async function cancelRun(issue: Issue, userId: string) {
   }
 }
 
-/** Annulation par l'équipe Kwetu Shop, même si le livreur a déjà l'article. */
+/** Annulation par l'équipe Kuetu Shop, même si le livreur a déjà l'article. */
 export async function cancelRunByTeam(missionId: string, actorUserId: string) {
   const run = await withDbRetry(() => prisma.deliveryMission.findUnique({ where: { id: missionId }, select: runSelect }));
   if (!run || !isIssueRun(run.kind)) throw new DeliveryError("Mission introuvable", 404);

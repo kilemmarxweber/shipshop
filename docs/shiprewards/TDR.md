@@ -1,22 +1,22 @@
 # TERMES DE RÉFÉRENCE (TDR)
-## Programme ShopRewards — récompense des vendeurs Kwetu Shop
+## Programme ShopRewards — récompense des vendeurs Kuetu Shop
 
 **Version :** 1.0  
 **Statut :** Politique opérationnelle  
-**Public :** vendeurs (boutiques) utilisant exclusivement les outils promotionnels Kwetu Shop
+**Public :** vendeurs (boutiques) utilisant exclusivement les outils promotionnels Kuetu Shop
 
 ## 1. Objet
 
-Mettre en place un programme qui transforme chaque réduction créée dans Kwetu Shop en investissement : visibilité, ventes, fidélisation, et compensation partielle (ShopCash + ShopPoints), tout en préservant la rentabilité vendeur et la confiance acheteur.
+Mettre en place un programme qui transforme chaque réduction créée dans Kuetu Shop en investissement : visibilité, ventes, fidélisation, et compensation partielle (ShopCash + ShopPoints), tout en préservant la rentabilité vendeur et la confiance acheteur.
 
-Slogan : *Sur Kwetu Shop, vos réductions ne sont pas une perte. Elles deviennent un investissement qui génère davantage de clients, de visibilité et de ventes.*
+Slogan : *Sur Kuetu Shop, vos réductions ne sont pas une perte. Elles deviennent un investissement qui génère davantage de clients, de visibilité et de ventes.*
 
 ## 2. Objectifs
 
 - Augmenter le nombre de promotions **authentiques** sur la plateforme.
 - Améliorer l’attractivité des offres (prix barré / prix promo).
 - Stimuler les ventes et la fidélisation.
-- Encourager l’usage exclusif des outils promo Kwetu Shop.
+- Encourager l’usage exclusif des outils promo Kuetu Shop.
 
 ## 3. Périmètre
 
@@ -51,7 +51,7 @@ Plafond de remise affichable : 70 %. Au-delà, la promo est **signalée** à la 
 
 ## 5. Prix de référence et anti-faux-prix
 
-- Le prix barré (`compareAtCents`) est le prix **avant** la promo Kwetu Shop.
+- Le prix barré (`compareAtCents`) est le prix **avant** la promo Kuetu Shop.
 - Il doit correspondre à un prix **affiché ou vendu pendant au moins 14 jours** (historique `ProductPriceHistory`).
 - Un simple PATCH de `priceCents` **sans** fiche promo n’ouvre aucune récompense.
 - Une seule promo **ACTIVE** par produit.
@@ -88,7 +88,7 @@ Plafond de remise affichable : 70 %. Au-delà, la promo est **signalée** à la 
 
 Le vendeur s’engage à :
 
-1. N’utiliser que l’outil Réduction Kwetu Shop pour ouvrir des récompenses.
+1. N’utiliser que l’outil Réduction Kuetu Shop pour ouvrir des récompenses.
 2. Ne pas gonfler un prix pour simuler une remise.
 3. Honorer le prix vert affiché jusqu’à la fin de la promo.
 4. Accepter clawback, KYC et conservation des journaux promo.
@@ -101,4 +101,4 @@ Les classements « meilleures offres » exposent le nom boutique, le % et le vol
 
 ## 12. Fiscalité
 
-ShopCash est un crédit commercial interne. Le vendeur reste responsable de ses obligations fiscales locales. Kwetu Shop ne fournit pas de conseil fiscal.
+ShopCash est un crédit commercial interne. Le vendeur reste responsable de ses obligations fiscales locales. Kuetu Shop ne fournit pas de conseil fiscal.

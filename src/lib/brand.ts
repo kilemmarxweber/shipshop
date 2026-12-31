@@ -1,14 +1,14 @@
 /** Nom public de la plateforme. */
-export const BRAND = "Kwetu Shop";
+export const BRAND = "Kuetu Shop";
 
 /**
- * Anciens noms (« Chip Shop », puis « ShipShop ») encore écrits en base, dans
+ * Anciens noms (« Chip Shop », « ShipShop », puis « Kwetu Shop ») encore écrits en base, dans
  * Sanity ou dans les variables du serveur, que le code ne réécrit jamais.
  * Restent tels quels : les adresses (chipshop.cd, ShipShop@…) et les codes QR
  * (SHIPSHOP-PARCEL).
  */
 const OLD_NAMES =
-  /(?<![\w@./-])(?:(?:Chip|Ship) ?Shop|(?:CHIP|SHIP) ?SHOP)(?![\w@/-]|\.\w)/g;
+  /(?<![\w@./-])(?:(?:Chip|Ship|Kwetu) ?Shop|(?:CHIP|SHIP|KWETU) ?SHOP)(?![\w@/-]|\.\w)/g;
 
 /** Services « Ship… » devenus « Shop… » (ShipDeal → ShopDeal). Les valeurs en majuscules restent. */
 const OLD_SERVICES =
@@ -17,3 +17,7 @@ const OLD_SERVICES =
 /** Texte enregistré avant le changement de nom : corrigé à la lecture. */
 export const currentBrand = (text: string) =>
   text.replace(OLD_NAMES, BRAND).replace(OLD_SERVICES, "Shop");
+
+/** La même correction pour des textes rangés dans un champ JSON (aides des formulaires). */
+export const currentBrandJson = (value: unknown): unknown =>
+  value == null ? value : JSON.parse(currentBrand(JSON.stringify(value)));

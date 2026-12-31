@@ -55,7 +55,7 @@ export function shopPosterHtml(data: ShopPosterData, text: ShopPosterText, origi
   const k = A4.width / BASE_WIDTH;
   const s = (n: number) => `${(n * k).toFixed(2)}px`;
   const logo = absolute(data.logoUrl, origin);
-  const brand = `${origin}/kwetu-shop-logo.png`;
+  const brand = `${origin}/kuetu-shop-logo.png`;
   const qr = shopPosterQrUrl(data.url, 600);
   const location = data.location?.replace(/\s+/g, " ").trim() || posterShortUrl(data.url);
   const stepColors = [COLORS.orange, COLORS.green, COLORS.orange];
@@ -71,7 +71,7 @@ export function shopPosterHtml(data: ShopPosterData, text: ShopPosterText, origi
     .join("");
 
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"/>
-<title>${escapeHtml(data.name)} · Kwetu Shop</title>
+<title>${escapeHtml(data.name)} · Kuetu Shop</title>
 <style>
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -110,7 +110,7 @@ body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-se
 ${logo ? `<img class="logo" src="${escapeHtml(logo)}" alt=""/>` : ""}</div>
 <div class="body">
 <div class="intro"><div class="txt"><div class="title">${escapeHtml(text.scan)}</div><div class="pitch">${escapeHtml(posterPitch(data, text.pitch))}</div></div>
-<img class="brand" src="${escapeHtml(brand)}" alt="Kwetu Shop"/></div>
+<img class="brand" src="${escapeHtml(brand)}" alt="Kuetu Shop"/></div>
 <div class="qrwrap"><div class="qrbox"><img src="${escapeHtml(qr)}" alt="QR"/><div class="dot">K</div></div>
 <div class="url">${escapeHtml(posterShortUrl(data.url))}</div></div>
 <div class="steps">${steps}</div>

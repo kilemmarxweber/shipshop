@@ -1,7 +1,7 @@
 /**
  * Tâche périodique : relance les remboursements en attente de l'argent du
  * vendeur (avance de précommande, remboursements après remise décidés par
- * l'équipe Kwetu Shop, transport de colis annulés). Lancée par le worker de notifications
+ * l'équipe Kuetu Shop, transport de colis annulés). Lancée par le worker de notifications
  * (scripts/notify-worker.mts, toutes les 5 min) et par /api/notify/tick.
  *
  * Chaque précommande est traitée dans sa propre transaction : un échec

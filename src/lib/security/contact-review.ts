@@ -183,7 +183,7 @@ export async function releaseHold(actor: Actor, userId: string, reason: string) 
     event: RELEASED,
     log: false,
     title: "Retraits et transferts réactivés",
-    body: "Après vérification par Kwetu Shop, tu peux de nouveau retirer et transférer.",
+    body: "Après vérification par Kuetu Shop, tu peux de nouveau retirer et transférer.",
     message: true,
   });
 }
@@ -199,7 +199,7 @@ export async function blockHold(actor: Actor, userId: string, reason: string) {
     event: BLOCKED,
     log: false,
     title: "Retraits et transferts suspendus",
-    body: "Kwetu Shop vérifie le changement de tes coordonnées. Contacte le support.",
+    body: "Kuetu Shop vérifie le changement de tes coordonnées. Contacte le support.",
     message: true,
   });
 }

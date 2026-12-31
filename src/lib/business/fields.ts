@@ -91,7 +91,7 @@ export function readBusinessInfo(raw: unknown): BusinessInfo {
 /**
  * Réponses du vendeur, contrôlées d'après les champs du type. Les clés
  * inconnues sont ignorées ; chaque erreur est rangée sous la clé du champ.
- * `isPhoto` dit si une adresse est bien un fichier envoyé sur Kwetu Shop.
+ * `isPhoto` dit si une adresse est bien un fichier envoyé sur Kuetu Shop.
  */
 export function validateBusinessInfo(
   fields: BusinessField[],
@@ -136,7 +136,7 @@ export function validateBusinessInfo(
       }
       case "photo": {
         const value = typeof raw === "string" ? raw.trim() : "";
-        if (value && !isPhoto(value)) errors[field.key] = "Photo invalide : envoie-la depuis Kwetu Shop";
+        if (value && !isPhoto(value)) errors[field.key] = "Photo invalide : envoie-la depuis Kuetu Shop";
         else if (value) info[field.key] = value;
         else if (field.required) errors[field.key] = "Ajoute la photo";
         break;

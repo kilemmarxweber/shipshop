@@ -85,7 +85,7 @@ export function walletEntryWord(row: { type: string; reference?: string | null; 
   switch (row.type) {
     case "PLATFORM_FEE":
       if (detail.kind === "SHIPPRO") return "Abonnement ShopPro";
-      return row.reference?.startsWith("BOOST-") ? "ShopBoost" : "Service Kwetu Shop";
+      return row.reference?.startsWith("BOOST-") ? "ShopBoost" : "Service Kuetu Shop";
     case "ESCROW_RELEASE":
       if (detail.preorderAdvance) return "Précommande encaissée";
       return detail.kind === "ticket" ? "Billet vendu" : "Vente encaissée";

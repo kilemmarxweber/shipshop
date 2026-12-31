@@ -1,6 +1,6 @@
 /**
  * Équipe d'une boutique : invitation par téléphone ou e-mail d'un compte
- * Kwetu Shop existant, acceptation par l'invité (aucun droit avant), rôle
+ * Kuetu Shop existant, acceptation par l'invité (aucun droit avant), rôle
  * changé ou retiré par le propriétaire ou un administrateur. Chaque geste est
  * écrit dans shop_member_event.
  */
@@ -168,7 +168,7 @@ export async function inviteMember(actorId: string, shopId: string, input: { con
     select: { id: true, name: true, disabledAt: true },
   });
   if (!target || target.disabledAt) {
-    throw new TeamError("Aucun compte Kwetu Shop avec ce numéro ou cet e-mail", 404, "USER_NOT_FOUND");
+    throw new TeamError("Aucun compte Kuetu Shop avec ce numéro ou cet e-mail", 404, "USER_NOT_FOUND");
   }
   if (target.id === actorId) throw new TeamError("Tu fais déjà partie de cette boutique", 400, "SELF");
   if (target.id === shop.ownerUserId) throw new TeamError("C'est le propriétaire de la boutique", 409, "IS_OWNER");

@@ -79,7 +79,7 @@ async function orderDetail(orderId: string): Promise<TxDetail | null> {
       { label: "Total payé", amountCents: order.totalCents, currency },
       { label: "Article", amountCents: order.productCents, currency },
       { label: "Livraison", amountCents: order.shippingCents, currency },
-      { label: "Commission Kwetu Shop", amountCents: order.saleFeeCents, currency },
+      { label: "Commission Kuetu Shop", amountCents: order.saleFeeCents, currency },
       ...(order.supportRefund
         ? [
             {
@@ -179,7 +179,7 @@ async function serviceDetail(id: string): Promise<TxDetail | null> {
     title: SERVICE_LABEL[f.kind] ?? f.kind,
     status: f.reversedAt ? "Retiré" : "Encaissé",
     facts: [...fact("Business", shop?.name), ...fact("Précision", f.note)],
-    money: [{ label: "Reçu par Kwetu Shop", amountCents: f.amountCents, currency: f.currency }],
+    money: [{ label: "Reçu par Kuetu Shop", amountCents: f.amountCents, currency: f.currency }],
     history: [
       { at: f.createdAt, text: "Encaissé", who: null },
       ...(f.reversedAt ? [{ at: f.reversedAt, text: "Retiré des revenus", who: null }] : []),

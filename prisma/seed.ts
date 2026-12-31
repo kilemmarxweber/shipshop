@@ -198,7 +198,7 @@ async function main() {
   if (!org) {
     org = await prisma.organization.create({
       data: {
-        name: "Kwetu Shop",
+        name: "Kuetu Shop",
         slug: "chipshop",
         metadata: JSON.stringify({ system: true }),
         members: {
@@ -369,7 +369,7 @@ async function main() {
     {
       id: "st-news",
       title: "Flash actualités",
-      artist: "Kwetu Shop",
+      artist: "Kuetu Shop",
       mood: "news",
       durationMs: tracks[0]!.durationMs,
       audioUrl: tracks[0]!.url,
@@ -377,7 +377,7 @@ async function main() {
     {
       id: "st-market",
       title: "Marché Kin",
-      artist: "Kwetu Shop",
+      artist: "Kuetu Shop",
       mood: "upbeat",
       durationMs: tracks[1]!.durationMs,
       audioUrl: tracks[1]!.url,
@@ -385,7 +385,7 @@ async function main() {
     {
       id: "st-soft",
       title: "Doux matin",
-      artist: "Kwetu Shop",
+      artist: "Kuetu Shop",
       mood: "calm",
       durationMs: tracks[2]!.durationMs,
       audioUrl: tracks[2]!.url,
@@ -438,7 +438,7 @@ async function main() {
     },
     {
       title: "Citation partenaire",
-      body: "« Le style commence ici. » — Kwetu Shop × marques locales.",
+      body: "« Le style commence ici. » — Kuetu Shop × marques locales.",
       category: "quote",
       productIndex: 1,
       ctaUrl: "/discover",

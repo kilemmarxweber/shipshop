@@ -1,7 +1,7 @@
 /**
  * Référentiel géographique initial : pays, provinces (ISO 3166-2) et villes
  * principales. Inséré par la migration `geo_referential` ; ensuite la base fait
- * foi et l'équipe Kwetu Shop l'administre. Les coordonnées sont des centres-villes
+ * foi et l'équipe Kuetu Shop l'administre. Les coordonnées sont des centres-villes
  * approximatifs : repère de départ, pas une adresse.
  */
 import { geoSlug } from "@/lib/kinshasa-geo";

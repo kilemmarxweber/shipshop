@@ -1,10 +1,10 @@
-# KWETU SHOP — Système logistique multi-villes, multi-provinces et international
+# KUETU SHOP — Système logistique multi-villes, multi-provinces et international
 
 ## OBJECTIF GÉNÉRAL
 
-Faire évoluer Kwetu Shop pour qu'il puisse fonctionner dans toutes les villes et provinces de la République démocratique du Congo, et permettre progressivement les livraisons internationales vers les pays voisins, notamment l'Angola et le Congo-Brazzaville.
+Faire évoluer Kuetu Shop pour qu'il puisse fonctionner dans toutes les villes et provinces de la République démocratique du Congo, et permettre progressivement les livraisons internationales vers les pays voisins, notamment l'Angola et le Congo-Brazzaville.
 
-Kwetu Shop ne doit plus être limité à Kinshasa ou à une seule ville.
+Kuetu Shop ne doit plus être limité à Kinshasa ou à une seule ville.
 
 Créer un système logistique intelligent capable de :
 - Identifier automatiquement la ville de départ et la ville de destination.
@@ -15,7 +15,7 @@ Créer un système logistique intelligent capable de :
 - Assurer le suivi du colis entre deux villes.
 - Permettre aux boutiques de gérer leurs expéditions interurbaines.
 
-IMPORTANT : commencer par auditer toute l'architecture existante avant de développer. Réutiliser les fonctionnalités existantes de Kwetu Shop, notamment les commandes, les livreurs, les partenaires, les paiements et le suivi.
+IMPORTANT : commencer par auditer toute l'architecture existante avant de développer. Réutiliser les fonctionnalités existantes de Kuetu Shop, notamment les commandes, les livreurs, les partenaires, les paiements et le suivi.
 
 ---
 
@@ -291,7 +291,7 @@ Pour une livraison interurbaine :
 - Enregistrer l'arrivée dans la ville de destination.
 - Notifier le client et les partenaires concernés.
 
-Si un partenaire Kwetu Shop est disponible dans la ville d'arrivée :
+Si un partenaire Kuetu Shop est disponible dans la ville d'arrivée :
 - Lui transmettre le colis.
 - Lui permettre de confirmer sa réception.
 - Lui permettre d'affecter un livreur local.
@@ -506,4 +506,4 @@ Présenter :
 - Les tests réalisés.
 - Les éventuels points restant à configurer.
 
-IMPORTANT : développer progressivement en préservant le fonctionnement actuel de Kwetu Shop. Ne pas remplacer le système de livraison local existant : l'étendre pour gérer les trajets interurbains et internationaux.
+IMPORTANT : développer progressivement en préservant le fonctionnement actuel de Kuetu Shop. Ne pas remplacer le système de livraison local existant : l'étendre pour gérer les trajets interurbains et internationaux.

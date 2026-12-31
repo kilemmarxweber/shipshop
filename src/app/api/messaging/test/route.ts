@@ -22,7 +22,7 @@ export async function POST(req: Request) {
   const { isOwner } = await assertChipShopOwner(session.user.id);
   if (!isOwner) {
     return NextResponse.json(
-      { error: "Réservé à l'owner ou à un admin Kwetu Shop" },
+      { error: "Réservé à l'owner ou à un admin Kuetu Shop" },
       { status: 403 },
     );
   }
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
     if (body.channel === "email") {
       const sent = await sendDirectEmail({
         to: body.to,
-        subject: "Kwetu Shop — message test",
+        subject: "Kuetu Shop — message test",
         title: "Test configuration messaging",
         text: body.message,
       });

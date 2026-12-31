@@ -119,7 +119,7 @@ export async function listCityCatalog(city: { id: string; name: string }): Promi
 /**
  * Ajoute au catalogue un quartier ou une avenue saisis par un client.
  * Une commune inconnue n'ouvre plus de zone de livraison : elle fixerait un
- * tarif et une couverture que seule l'équipe Kwetu Shop décide.
+ * tarif et une couverture que seule l'équipe Kuetu Shop décide.
  */
 export async function saveGeoTerms(input: {
   cityId?: string;

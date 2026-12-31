@@ -52,9 +52,9 @@ export const RATE_PASSAGES: Partial<Record<LegalSlug, string[]>> = {
     "Plus de 10~000~$ | {vente4}",
     "| Dépôt par Mobile Money | {depot} (",
     "| Retrait des Recharges ou des gains de livraison | {retrait}",
-    "| Envoi vers un autre compte Kwetu Shop | {interne}",
-    "| Envoi hors Kwetu Shop | {externe}",
-    "Kwetu Shop retient {livraison} des frais de livraison",
+    "| Envoi vers un autre compte Kuetu Shop | {interne}",
+    "| Envoi hors Kuetu Shop | {externe}",
+    "Kuetu Shop retient {livraison} des frais de livraison",
   ],
   vendeur: ["Commission~: {vente} de base, puis {vente2}, {vente3} ou {vente4} selon"],
 };

@@ -1,5 +1,5 @@
 /**
- * Reçu de commande A4 (port de `ShipShop/src/receipt.ts`) : vert Kwetu Shop,
+ * Reçu de commande A4 (port de `ShipShop/src/receipt.ts`) : vert Kuetu Shop,
  * article, mode, livreur, commune, montants, tampon « colis reçu ».
  * Seule la commune figure (pas l'adresse) : le reçu peut être partagé.
  */
@@ -79,8 +79,8 @@ const TEXT: Record<
     titleDelivery: "Reçu de livraison",
     order: "Commande",
     stamp: "✓ Colis reçu et confirmé par le client · Paiement versé au Business",
-    foot1: "Paiement protégé par Kwetu Shop : l’argent reste bloqué jusqu’à la confirmation du client.",
-    foot2: "Document généré depuis Kwetu Shop.",
+    foot1: "Paiement protégé par Kuetu Shop : l’argent reste bloqué jusqu’à la confirmation du client.",
+    foot2: "Document généré depuis Kuetu Shop.",
   },
   en: {
     intl: "en-GB",
@@ -97,8 +97,8 @@ const TEXT: Record<
     titleDelivery: "Delivery receipt",
     order: "Order",
     stamp: "✓ Parcel received and confirmed by the customer · Payment released to the shop",
-    foot1: "Payment protected by Kwetu Shop: the money stays on hold until the customer confirms.",
-    foot2: "Document generated from Kwetu Shop.",
+    foot1: "Payment protected by Kuetu Shop: the money stays on hold until the customer confirms.",
+    foot2: "Document generated from Kuetu Shop.",
   },
   pt: {
     intl: "pt-PT",
@@ -115,8 +115,8 @@ const TEXT: Record<
     titleDelivery: "Recibo de entrega",
     order: "Encomenda",
     stamp: "✓ Encomenda recebida e confirmada pelo cliente · Pagamento entregue à loja",
-    foot1: "Pagamento protegido pela Kwetu Shop: o dinheiro fica retido até à confirmação do cliente.",
-    foot2: "Documento gerado a partir da Kwetu Shop.",
+    foot1: "Pagamento protegido pela Kuetu Shop: o dinheiro fica retido até à confirmação do cliente.",
+    foot2: "Documento gerado a partir da Kuetu Shop.",
   },
 };
 
@@ -219,7 +219,7 @@ td.v { text-align: right; font-weight: 700; }
 .foot { text-align: center; color: #5B6B63; font-size: 12px; margin-top: 20px; line-height: 1.5; }
 </style></head><body data-export-root><div class="card">
 <div class="head"><div class="check"><svg viewBox="0 0 24 24" width="34" height="34"><path fill="${BRAND.green}" d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></div>
-<div><div class="brand">KWETU SHOP</div><div class="title">${escapeHtml(receiptTitle(data, locale))}</div><div class="ref">${escapeHtml(text.order)} #${escapeHtml(data.ref)}</div></div></div>
+<div><div class="brand">KUETU SHOP</div><div class="title">${escapeHtml(receiptTitle(data, locale))}</div><div class="ref">${escapeHtml(text.order)} #${escapeHtml(data.ref)}</div></div></div>
 <div class="body">
 <div class="product">${image ? `<img src="${escapeHtml(image)}" alt=""/>` : ""}<div><div class="t">${escapeHtml(data.productTitle)}</div><div class="s">${escapeHtml(data.shopName)}</div></div></div>
 <table>${rows.join("")}</table>

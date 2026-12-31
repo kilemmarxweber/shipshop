@@ -1,5 +1,5 @@
 /**
- * Type attribué par l'équipe Kwetu Shop à des Business existants : ceux créés
+ * Type attribué par l'équipe Kuetu Shop à des Business existants : ceux créés
  * avant les types n'en ont pas, aucun interrupteur ne les atteint.
  *
  * Hors de portée : la vitrine d'occasion d'un particulier et tout Business à

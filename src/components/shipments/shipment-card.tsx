@@ -292,7 +292,7 @@ export function ShipmentCard({ shipment, onChanged }: { shipment: OrderShipment;
             Livraison à : <strong>{delivery.address ?? offer.commune}</strong>
           </p>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Tarif {offer.commune}. La somme est gardée par Kwetu Shop et versée au livreur quand vous avez le colis.
+            Tarif {offer.commune}. La somme est gardée par Kuetu Shop et versée au livreur quand vous avez le colis.
             {offer.covers.length ? ` Ce prix couvre aussi le colis de ${offer.covers.join(", ")}.` : ""}
             {offer.later.length
               ? ` Le colis de ${offer.later.join(", ")} arrive encore : attendez-le pour ne payer qu'une livraison.`

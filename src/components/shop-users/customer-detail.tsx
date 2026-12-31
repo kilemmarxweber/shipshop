@@ -74,7 +74,7 @@ export function CustomerDetail({
       <SectionTitle label="Contact" />
       <Card>
         <ContactRows phone={customer.phone} email={customer.email} />
-        <InfoRow icon={Calendar} label="Inscrit sur Kwetu Shop" value={formatDay(customer.joinedAt)} />
+        <InfoRow icon={Calendar} label="Inscrit sur Kuetu Shop" value={formatDay(customer.joinedAt)} />
         <InfoRow icon={Clock} label="Dernière activité" value={formatAgo(customer.lastActivityAt)} />
       </Card>
 
@@ -118,7 +118,7 @@ export function CustomerDetail({
 
       <SectionTitle label="Notes internes" />
       <Card>
-        <Muted>Visibles par vous et l’équipe Kwetu Shop uniquement, jamais par le client.</Muted>
+        <Muted>Visibles par vous et l’équipe Kuetu Shop uniquement, jamais par le client.</Muted>
         <Textarea
           value={draft}
           onChange={(event) => setDraft(event.target.value)}

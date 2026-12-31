@@ -1,5 +1,5 @@
 /**
- * Gains Kwetu Shop : regroupement des lignes `platform_fee` par source et par
+ * Gains Kuetu Shop : regroupement des lignes `platform_fee` par source et par
  * date. La période choisit ce qu'on compte ; le pas (heure, jour, mois, année) ne fait
  * que regrouper, il ne raccourcit jamais la période.
  */

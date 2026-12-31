@@ -224,7 +224,7 @@ export function AppShell({
     >
       <div className="grid size-8 min-[360px]:size-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-transparent">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/kwetu-shop-logo.png" alt="" className="size-8 min-[360px]:size-9 object-contain" />
+        <img src="/kuetu-shop-logo.png" alt="" className="size-8 min-[360px]:size-9 object-contain" />
       </div>
       {iconOnly ? null : (
         <span className="font-heading truncate text-lg font-bold tracking-tight whitespace-nowrap">

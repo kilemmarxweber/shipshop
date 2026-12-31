@@ -248,7 +248,7 @@ export async function listPlatformUsers(params: AdminUserParams) {
  * réactivation, seule une fiche suspendue avec ce motif est relevée : une
  * suspension décidée à part reste en place.
  */
-export const ACCOUNT_DISABLED_COURIER_REASON = "Compte désactivé par l'équipe Kwetu Shop";
+export const ACCOUNT_DISABLED_COURIER_REASON = "Compte désactivé par l'équipe Kuetu Shop";
 /** Le même motif, écrit avant le changement de nom : ces fiches se relèvent aussi. */
 const OLD_DISABLED_COURIER_REASON = "Compte désactivé par l'équipe ShipShop";
 

@@ -38,7 +38,7 @@ export async function isRevoked(userId: string, deviceHash: string | null) {
   return Boolean(row?.revokedAt);
 }
 
-const APP_LABEL = "Application Kwetu Shop";
+const APP_LABEL = "Application Kuetu Shop";
 
 /** Nom que le téléphone se donne, envoyé par l'application (encodé). */
 function phoneName(req: Request) {

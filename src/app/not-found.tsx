@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 const TITLE = { fr: "Page introuvable", en: "Page not found", pt: "Página não encontrada" };
 
-export const metadata: Metadata = { title: "Page introuvable · Kwetu Shop" };
+export const metadata: Metadata = { title: "Page introuvable · Kuetu Shop" };
 
 /** Adresse inconnue ou `notFound()` : écran dans la langue de l'app. */
 export default async function NotFound() {
