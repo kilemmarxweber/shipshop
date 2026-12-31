@@ -57,6 +57,10 @@ import {
   attributesErrorBody,
   productAttributesData,
 } from "@/lib/product-attributes/attributes.server";
+import { checkVariants, VariantInputError, variantsInputSchema, variantTotals } from "@/lib/variants/variants";
+import { VARIANT_SELECT } from "@/lib/variants/variants.server";
+import { checkOptionGroups, OptionInputError } from "@/lib/options/options";
+import { OPTION_GROUPS_INCLUDE, optionGroupsCreate } from "@/lib/options/options.server";
 
 type ZoneBoostRow = {
   productId: string;
@@ -179,6 +183,10 @@ const createSchema = z.object({
   ...measuresShape,
   /** Caractéristiques selon la catégorie ; absentes (anciennes applications) : rien d'imposé. */
   attributes: z.record(z.string(), z.unknown()).optional(),
+  /** Prix, stock et référence par couleur × taille : le stock et le prix « à partir de » en découlent. */
+  variants: variantsInputSchema.optional(),
+  /** Groupes d'options (accompagnements, suppléments…) ; absents = aucun. Vérifiés à part (messages clairs). */
+  optionGroups: z.unknown().optional(),
   location: z.string().max(200).optional(),
   soundtrackId: z.string().min(1).optional().nullable(),
   soundtrackStartMs: z
@@ -271,6 +279,7 @@ export async function GET(req: Request) {
       }
       const { where: shopWhere, isPlatform } = await managedShopsWhere(
         session.user.id,
+        "catalog.read",
       );
       // Une seule fois par ouverture de liste, pas à chaque page de scroll.
       if (!isPlatform && !cursor) {
@@ -379,6 +388,10 @@ export async function GET(req: Request) {
             // Caractéristiques : modifiables depuis « Éditer » (app vendeur).
             attributes: true,
             attributesVersion: true,
+            // Variantes : prix, stock et référence, modifiables depuis « Éditer ».
+            ...(mine ? { variants: { select: VARIANT_SELECT, orderBy: { createdAt: "asc" as const } } } : {}),
+            // Options (accompagnements, suppléments), modifiables depuis « Éditer ».
+            ...(mine ? { optionGroups: OPTION_GROUPS_INCLUDE } : {}),
             location: true,
             createdAt: true,
             // Son attaché : modifiable depuis « Éditer » (app vendeur).
@@ -1013,7 +1026,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const access = await assertCanManageShop(session.user.id, shop.id);
+    const access = await assertCanManageShop(session.user.id, shop.id, "catalog.write");
     if (!access.ok) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
@@ -1092,6 +1105,12 @@ export async function POST(req: Request) {
 
     const category = storedCategory(body.category, body.title);
     const attributeData = await productAttributesData(category, body.attributes);
+    const variantRows = checkVariants({ colors: body.colors, sizes: body.sizes }, body.variants ?? []);
+    const variantStock = variantRows.length ? variantTotals(variantRows) : null;
+    if (variantStock && variantStock.quantity <= 0) {
+      throw new VariantInputError("Mets du stock sur au moins une variante", "VARIANT_STOCK");
+    }
+    const optionRows = body.optionGroups !== undefined ? checkOptionGroups(body.optionGroups) : [];
 
     const product = await prisma.$transaction(async (tx) => {
       const created = await tx.product.create({
@@ -1099,9 +1118,11 @@ export async function POST(req: Request) {
           shopId: body.shopId,
           title: body.title,
           description: body.description,
-          priceCents: body.priceCents,
+          priceCents: variantStock?.priceCents ?? body.priceCents,
           currency: body.currency ?? parseCurrency(shop.currency),
-          quantity: body.quantity,
+          quantity: variantStock?.quantity ?? body.quantity,
+          ...(variantRows.length ? { variants: { create: variantRows } } : {}),
+          ...(optionRows.length ? { optionGroups: optionGroupsCreate(optionRows) } : {}),
           category,
           ...attributeData,
           images: images.length
@@ -1206,6 +1227,9 @@ export async function POST(req: Request) {
       console.warn("[products] création refusée :", error.message);
       return NextResponse.json(attributesErrorBody(error), { status: error.status });
     }
+    if (error instanceof VariantInputError || error instanceof OptionInputError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     const message =
       error instanceof z.ZodError
         ? (CREATE_FIELD_ERRORS[String(error.issues[0]?.path[0])] ?? "Vérifiez les informations de l’article")
@@ -1233,7 +1257,7 @@ export async function PATCH(req: Request) {
     const body = bulkSchema.parse(await req.json());
     const nextStatus = body.action === "hide_products" ? "HIDDEN" : "ACTIVE";
 
-    const { where: shopWhere, isPlatform } = await managedShopsWhere(session.user.id);
+    const { where: shopWhere, isPlatform } = await managedShopsWhere(session.user.id, "catalog.write");
     if (nextStatus === "ACTIVE") {
       const closed = await withDbRetry(() =>
         prisma.product.findFirst({

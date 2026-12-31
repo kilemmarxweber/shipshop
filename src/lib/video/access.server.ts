@@ -11,7 +11,7 @@ export async function canManageProductVideo(userId: string, productId: string) {
     select: { shopId: true },
   });
   if (!product) return { ok: false as const, status: 404 as const };
-  const access = await assertCanManageShop(userId, product.shopId);
+  const access = await assertCanManageShop(userId, product.shopId, "catalog.write");
   return access.ok
     ? { ok: true as const, status: 200 as const }
     : { ok: false as const, status: access.status };

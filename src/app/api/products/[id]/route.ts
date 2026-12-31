@@ -3,7 +3,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { storedCategory } from "@/lib/categories";
 import { getAppConfig } from "@/lib/content-source";
-import { assertCanManageShop } from "@/lib/shop-access";
+import { assertCanManageShop, isShopTeamMember } from "@/lib/shop-access";
+import { roleCan, stockOnlyIssue, type ShopPermission } from "@/lib/business/roles";
+import { variantKey } from "@/lib/shipdeal-preorder/variant";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { isOwnProduct } from "@/lib/own-product";
 import { loadFavoriteInfo } from "@/lib/product-favorites";
@@ -32,6 +34,10 @@ import {
   productAttributesUpdate,
   productAttributeView,
 } from "@/lib/product-attributes/attributes.server";
+import { planVariantUpdate, VariantInputError, variantsInputSchema } from "@/lib/variants/variants";
+import { loadVariants, variantsView, writeVariants } from "@/lib/variants/variants.server";
+import { checkOptionGroups, hasPaidOptions, OptionInputError } from "@/lib/options/options";
+import { loadOptionGroups, writeOptionGroups } from "@/lib/options/options.server";
 
 const updateSchema = z.object({
   title: z.string().min(2).max(120).optional(),
@@ -46,6 +52,10 @@ const updateSchema = z.object({
   ...measuresShape,
   /** Caractéristiques selon la catégorie, contrôlées seulement quand elles sont envoyées. */
   attributes: z.record(z.string(), z.unknown()).optional(),
+  /** Prix, stock et référence par couleur × taille ; [] = plus de variantes. */
+  variants: variantsInputSchema.optional(),
+  /** Groupes d'options (accompagnements, suppléments) ; [] = plus d'options. Vérifiés à part. */
+  optionGroups: z.unknown().optional(),
   location: z.string().max(200).optional().nullable(),
   soundtrackId: z.string().min(1).optional().nullable(),
   soundtrackStartMs: z.number().int().min(0).max(SOUNDTRACK_START_MAX_MS).optional(),
@@ -59,8 +69,9 @@ const updateSchema = z.object({
 });
 
 
-async function assertCanEdit(userId: string, shopId: string) {
-  const access = await assertCanManageShop(userId, shopId);
+/** Propriétaire, équipe Kwetu Shop, ou équipier dont le rôle donne cette permission. */
+async function assertCanEdit(userId: string, shopId: string, permission: ShopPermission) {
+  const access = await assertCanManageShop(userId, shopId, permission);
   return access.ok ? access.shop : null;
 }
 
@@ -117,7 +128,7 @@ export async function GET(
     // Brouillons, archivés et boutiques fermées : réservés au vendeur
     if (product.status === "DRAFT" || product.status === "HIDDEN" || !shop.isActive) {
       const canEdit = session
-        ? await assertCanEdit(session.user.id, product.shopId)
+        ? await assertCanEdit(session.user.id, product.shopId, "catalog.read")
         : null;
       if (!canEdit) {
         return NextResponse.json({ error: "Produit introuvable" }, { status: 404 });
@@ -157,13 +168,23 @@ export async function GET(
 
     const { _count, ...rest } = product;
     const attributeView = await productAttributeView(product);
-    const canManage = session
-      ? Boolean(await assertCanEdit(session.user.id, product.shopId))
-      : false;
+    const editAccess = session
+      ? await assertCanManageShop(session.user.id, product.shopId, "catalog.write")
+      : null;
+    const canManage = Boolean(editAccess?.ok);
+    /** ShopBoost se paie avec le solde du propriétaire : pas pour son équipe. */
+    const canBoost = Boolean(editAccess?.ok && roleCan(editAccess.role, "owner"));
+    const canPromo = Boolean(editAccess?.ok && roleCan(editAccess.role, "promo.manage"));
+    const variants = await withDbRetry(() => loadVariants(prisma, id));
+    const optionGroups = await withDbRetry(() => loadOptionGroups(prisma, id));
     return NextResponse.json({
       product: {
         ...rest,
         ...attributeView,
+        /** Prix payé et stock par couleur × taille ; [] = article sans variantes. */
+        variants: variantsView(product, variants, canManage),
+        /** Accompagnements et suppléments ; [] = aucun choix à faire. */
+        optionGroups,
         shop,
         likesCount,
         commentsCount,
@@ -175,8 +196,12 @@ export async function GET(
         soldCount,
         canDelete: _count.orders === 0,
         canManage,
-        /** Sa propre boutique : l'achat est refusé, autant le dire avant. */
-        own: isOwnProduct(shop.ownerUserId, session?.user.id),
+        canBoost,
+        canPromo,
+        /** Sa propre boutique (ou son équipe) : l'achat est refusé, autant le dire avant. */
+        own:
+          isOwnProduct(shop.ownerUserId, session?.user.id) ||
+          (session ? await isShopTeamMember(prisma, shop.id, session.user.id) : false),
       },
     });
   } catch (error) {
@@ -206,18 +231,54 @@ export async function PATCH(
       return NextResponse.json({ error: "Produit introuvable" }, { status: 404 });
     }
 
-    const shop = await assertCanEdit(session.user.id, existing.shopId);
+    const access = await assertCanManageShop(session.user.id, existing.shopId, "stock.write");
+    const shop = access.ok ? access.shop : null;
     if (!shop) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
+    // Gestionnaire des stocks : le stock, rien d'autre (ni prix, ni variante en plus).
+    if (!roleCan(access.role, "catalog.write")) {
+      const current = await withDbRetry(() => loadVariants(prisma, id));
+      const issue = stockOnlyIssue(body, current, variantKey);
+      if (issue) {
+        return NextResponse.json({ error: issue, code: "ROLE_STOCK_ONLY" }, { status: 403 });
+      }
+    }
+
+    // Variantes : le stock et le prix de l'article en découlent.
+    const storedVariants = await withDbRetry(() => loadVariants(prisma, id));
+    const variantPlan = planVariantUpdate({
+      product: { colors: body.colors ?? existing.colors, sizes: body.sizes ?? existing.sizes },
+      optionsChanged: body.colors !== undefined || body.sizes !== undefined,
+      stored: storedVariants,
+      variants: body.variants,
+      current: existing,
+      priceCents: body.priceCents,
+      quantity: body.quantity,
+      currencyChanged: body.currency !== undefined && body.currency !== existing.currency,
+    });
+    const derived = variantPlan.derived;
+    // Options : relues entièrement quand elles sont envoyées.
+    const optionRows = body.optionGroups !== undefined ? checkOptionGroups(body.optionGroups) : null;
+    const currencyChanged = body.currency !== undefined && body.currency !== existing.currency;
+    if (currencyChanged && !optionRows && hasPaidOptions(await withDbRetry(() => loadOptionGroups(prisma, id)))) {
+      throw new OptionInputError(
+        "Les suppléments sont dans l'ancienne devise : renvoie-les avec la nouvelle",
+        "OPTION_PRICE",
+        409,
+      );
+    }
+    // Variantes inchangées : on ne réécrit ni le stock ni le prix.
+    const nextQuantity = derived ? (variantPlan.rows ? derived.quantity : undefined) : body.quantity;
+    const nextPrice = derived ? derived.priceCents : body.priceCents;
 
     let status = body.status;
     // Ne pas forcer SOLD si le vendeur archive / met en brouillon explicitement
     if (
-      body.quantity !== undefined &&
+      nextQuantity !== undefined &&
       body.status === undefined
     ) {
-      const quantity = body.quantity;
+      const quantity = nextQuantity;
       if (quantity <= 0 && existing.status === "ACTIVE") status = "SOLD";
       else if (existing.status === "SOLD" && quantity > 0) status = "ACTIVE";
     }
@@ -248,18 +309,17 @@ export async function PATCH(
             cfg.maxImages,
           )
         : undefined;
-    if (
-      body.priceCents !== undefined &&
-      body.priceCents !== existing.priceCents &&
-      existing.activePromoId
-    ) {
+    const endPromo = derived
+      ? derived.endPromo
+      : nextPrice !== undefined && nextPrice !== existing.priceCents && Boolean(existing.activePromoId);
+    if (endPromo) {
       await withDbRetry(() =>
         prisma.$transaction((tx) => endProductPromo(tx, existing.id, false)),
       );
     }
     const priceChanged =
-      body.priceCents !== undefined &&
-      body.priceCents !== existing.priceCents;
+      nextPrice !== undefined &&
+      nextPrice !== existing.priceCents;
     const nextCategory =
       body.category !== undefined
         ? storedCategory(body.category, body.title ?? existing.title)
@@ -270,9 +330,11 @@ export async function PATCH(
       prisma.$transaction(async (tx) => {
         // Lu ici : une vente a pu passer depuis la lecture du début.
         const before =
-          body.quantity === undefined
+          nextQuantity === undefined
             ? null
             : await tx.product.findUnique({ where: { id }, select: { quantity: true } });
+        if (variantPlan.rows) await writeVariants(tx, id, variantPlan.rows);
+        if (optionRows) await writeOptionGroups(tx, id, optionRows);
         const updated = await tx.product.update({
           where: { id },
           data: {
@@ -280,11 +342,14 @@ export async function PATCH(
             ...(body.description !== undefined
               ? { description: body.description }
               : {}),
-            ...(body.priceCents !== undefined
-              ? { priceCents: body.priceCents }
+            ...(nextPrice !== undefined
+              ? { priceCents: nextPrice }
+              : {}),
+            ...(derived?.compareAtCents !== undefined
+              ? { compareAtCents: derived.compareAtCents }
               : {}),
             ...(body.currency !== undefined ? { currency: body.currency } : {}),
-            ...(body.quantity !== undefined ? { quantity: body.quantity } : {}),
+            ...(nextQuantity !== undefined ? { quantity: nextQuantity } : {}),
             ...(body.category !== undefined ? { category: nextCategory } : {}),
             ...attributeData,
             ...(nextImages !== undefined ? { images: nextImages } : {}),
@@ -319,11 +384,11 @@ export async function PATCH(
             },
           });
         }
-        if (before && body.quantity !== undefined) {
+        if (before && nextQuantity !== undefined) {
           await logStockChange(tx, {
             shopId: updated.shopId,
             productId: updated.id,
-            delta: body.quantity - before.quantity,
+            delta: nextQuantity - before.quantity,
             actorUserId: session.user.id,
             note: "Stock corrigé par le Business",
           });
@@ -389,6 +454,7 @@ export async function PATCH(
       }
     }
     const { _count, ...rest } = product;
+    const savedVariants = variantPlan.rows ?? storedVariants;
     revalidatePath(`/product/${id}`);
     revalidatePath("/");
     if (product.shop.slug) revalidatePath(`/shop/${product.shop.slug}`);
@@ -399,6 +465,8 @@ export async function PATCH(
         ...(mixedImages ? { images: mixedImages } : {}),
         ordersCount: _count.orders,
         canDelete: _count.orders === 0,
+        variants: variantsView(product, savedVariants, true),
+        optionGroups: await withDbRetry(() => loadOptionGroups(prisma, id)),
       },
       montageJob,
       ...(videoMixes ? { videoMixes } : {}),
@@ -406,6 +474,9 @@ export async function PATCH(
   } catch (error) {
     if (error instanceof AttributesInputError) {
       return NextResponse.json(attributesErrorBody(error), { status: error.status });
+    }
+    if (error instanceof VariantInputError || error instanceof OptionInputError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     const message =
       error instanceof Error ? error.message : "Mise à jour impossible";
@@ -434,7 +505,7 @@ export async function DELETE(
     if (!existing) {
       return NextResponse.json({ error: "Produit introuvable" }, { status: 404 });
     }
-    const shop = await assertCanEdit(session.user.id, existing.shopId);
+    const shop = await assertCanEdit(session.user.id, existing.shopId, "catalog.write");
     if (!shop) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }

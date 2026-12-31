@@ -71,6 +71,8 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { usePartnerAccount } from "@/lib/use-work-account";
+import { findVariant, firstVariant, optionInStock, type VariantView } from "@/lib/variants/pick";
+import { optionsState, ProductOptionsPicker, type OptionGroupView } from "@/components/product-options-picker";
 
 type Product = ProductMeasures & {
   id: string;
@@ -96,6 +98,10 @@ type Product = ProductMeasures & {
   attributeLines?: { key: string; label: string; text: string }[];
   /** Titre des tailles (« Pointure », « Dimension ») ; absent : « Taille ». */
   sizeLabel?: string | null;
+  /** Prix et stock par couleur × taille ; vide : article sans variantes. */
+  variants?: VariantView[];
+  /** Accompagnements, suppléments… ; vide ou absent : rien à choisir. */
+  optionGroups?: OptionGroupView[];
   location: string | null;
   status: string;
   likesCount: number;
@@ -169,6 +175,9 @@ function ProductInner() {
   );
   const [cartHasItems, setCartHasItems] = useState(false);
   const [inCart, setInCart] = useState(false);
+  /** Options choisies (identifiants) et instructions pour la boutique. */
+  const [optionIds, setOptionIds] = useState<string[]>([]);
+  const [buyerNote, setBuyerNote] = useState("");
   const { confirm, ConfirmDialog } = useConfirmDialog();
   useProductDwell(product?.id ?? id, Boolean(session && product));
 
@@ -186,8 +195,10 @@ function ProductInner() {
         }
         setFailure(null);
         setProduct(data.product);
-        setSelectedColor(data.product.colors[0] ?? null);
-        setSelectedSize(data.product.sizes[0] ?? null);
+        // Article à variantes : on propose la première en stock.
+        const first = firstVariant(data.product.variants);
+        setSelectedColor(first ? first.optionColor : (data.product.colors[0] ?? null));
+        setSelectedSize(first ? first.optionSize : (data.product.sizes[0] ?? null));
       })
       .catch(() => {
         if (cancelled) return;
@@ -298,6 +309,19 @@ function ProductInner() {
   }
 
   const isOwner = Boolean(product?.canManage);
+  // Variante choisie : son prix et son stock remplacent ceux de l'article.
+  const hasVariants = Boolean(product?.variants?.length);
+  const picked = findVariant(product?.variants, selectedColor, selectedSize);
+  const shownPrice = picked?.priceCents ?? product?.priceCents ?? 0;
+  const shownCompareAt = picked ? picked.compareAtCents : product?.compareAtCents;
+  const remaining = hasVariants ? (picked?.quantity ?? 0) : (product?.quantity ?? 0);
+  const variantMissing = hasVariants && remaining <= 0;
+  // Options : le supplément s'ajoute au prix ; un choix obligatoire manquant bloque l'achat.
+  const options = optionsState(product?.optionGroups, optionIds);
+  const unitPrice = shownPrice + options.optionsCents;
+  const unitCompareAt =
+    shownCompareAt != null && options.optionsCents ? shownCompareAt + options.optionsCents : shownCompareAt;
+  const optionsMissing = Boolean(product?.optionGroups?.length && options.problem);
 
   async function setStatus(status: "ACTIVE" | "HIDDEN") {
     if (!product) return;
@@ -374,9 +398,14 @@ function ProductInner() {
       body: JSON.stringify({
         title: editing.title,
         description: editing.description,
-        priceCents: editing.priceCents,
-        currency: editing.currency,
-        quantity: editing.quantity,
+        // Article à variantes : prix, stock et monnaie se règlent dans l'application.
+        ...(editing.variants?.length
+          ? {}
+          : {
+              priceCents: editing.priceCents,
+              currency: editing.currency,
+              quantity: editing.quantity,
+            }),
         category: editing.category,
         images: editing.images,
         location: editing.location,
@@ -431,6 +460,8 @@ function ProductInner() {
         productId: id,
         optionColor: selectedColor,
         optionSize: selectedSize,
+        optionIds,
+        buyerNote: buyerNote.trim() || null,
       }),
     });
     if (!res.ok) {
@@ -496,7 +527,7 @@ function ProductInner() {
             {
               currency: product?.currency ?? "USD",
               cents:
-                (product?.priceCents ?? 0) +
+                unitPrice +
                 (fulfillment.fulfillmentType === "DELIVERY" ? fulfillment.shippingCents : 0),
             },
           ],
@@ -517,6 +548,8 @@ function ProductInner() {
           contactPhone,
           optionColor: selectedColor,
           optionSize: selectedSize,
+          ...(optionIds.length ? { optionIds } : {}),
+          ...(buyerNote.trim() ? { buyerNote: buyerNote.trim() } : {}),
           attributedCreatorId: readCreatorAttribution(),
           idempotencyKey,
         }),
@@ -538,7 +571,7 @@ function ProductInner() {
     if (res.status === 402) {
       toast.error(json?.error ?? t("product.insufficientTitle"));
       setNeeded(
-        json?.needed ?? (product?.priceCents ?? 0) + fulfillment.shippingCents,
+        json?.needed ?? unitPrice + fulfillment.shippingCents,
       );
       setBalance(json?.balance ?? 0);
       setShowTopUp(true);
@@ -605,9 +638,9 @@ function ProductInner() {
               <ProductPriceTag
                 className="mt-1"
                 size="lg"
-                priceCents={product.priceCents}
+                priceCents={unitPrice}
                 currency={product.currency}
-                compareAtCents={product.compareAtCents}
+                compareAtCents={unitCompareAt}
                 promoPercent={product.promoPercent}
               />
               <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
@@ -726,7 +759,7 @@ function ProductInner() {
             openLabel={t("buy.zoomOpen")}
             closeLabel={t("buy.zoomClose")}
             sold={product.soldCount ?? 0}
-            remaining={product.quantity}
+            remaining={remaining}
             taking={1}
           />
           {soundOf(product) ? (
@@ -752,7 +785,7 @@ function ProductInner() {
         />
 
         <ProductStockCard
-          remaining={product.quantity}
+          remaining={remaining}
           sold={product.soldCount ?? 0}
           active={product.status === "ACTIVE"}
         />
@@ -833,23 +866,34 @@ function ProductInner() {
                   {selectedColor ? ` · ${selectedColor}` : ""}
                 </p>
                 <div className="h-scroll gap-2">
-                  {product.colors.map((c) => (
+                  {product.colors.map((c) => {
+                    const soldOut = !optionInStock(product.variants, c, null);
+                    return (
                     <button
                       key={c}
                       type="button"
-                      title={c}
-                      aria-label={c}
+                      title={soldOut ? `${c} · épuisé` : c}
+                      aria-label={soldOut ? `${c}, épuisé` : c}
                       aria-pressed={selectedColor === c}
-                      onClick={() => setSelectedColor(c)}
+                      disabled={soldOut}
+                      onClick={() => {
+                        setSelectedColor(c);
+                        // Taille épuisée dans cette couleur : la première encore en stock.
+                        if (hasVariants && !optionInStock(product.variants, c, selectedSize)) {
+                          const size = product.sizes.find((s) => optionInStock(product.variants, c, s));
+                          if (size) setSelectedSize(size);
+                        }
+                      }}
                       className={cn(
-                        "size-8 shrink-0 cursor-pointer rounded-full border-2 transition",
+                        "size-8 shrink-0 cursor-pointer rounded-full border-2 transition disabled:cursor-not-allowed disabled:opacity-30",
                         selectedColor === c
                           ? "border-primary scale-110"
                           : "border-white/20",
                       )}
                       style={{ backgroundColor: colorHex(c) }}
                     />
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -861,14 +905,19 @@ function ProductInner() {
                   {selectedSize ? ` · ${selectedSize}` : ""}
                 </p>
                 <div className="h-scroll gap-2">
-                  {product.sizes.map((s) => (
+                  {product.sizes.map((s) => {
+                    // Épuisée dans la couleur choisie (ou dans toutes).
+                    const soldOut = !optionInStock(product.variants, selectedColor, s);
+                    return (
                     <button
                       key={s}
                       type="button"
                       aria-pressed={selectedSize === s}
+                      aria-label={soldOut ? `${s}, épuisé` : s}
+                      disabled={soldOut}
                       onClick={() => setSelectedSize(s)}
                       className={cn(
-                        "min-w-10 shrink-0 cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold whitespace-nowrap",
+                        "min-w-10 shrink-0 cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-40 disabled:line-through",
                         selectedSize === s
                           ? "border-primary bg-primary text-white"
                           : "border-border bg-surface-2",
@@ -876,12 +925,24 @@ function ProductInner() {
                     >
                       {s}
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
           </section>
         )}
+
+        {product.status === "ACTIVE" && !product.own && product.optionGroups?.length ? (
+          <ProductOptionsPicker
+            groups={product.optionGroups}
+            value={optionIds}
+            onChange={setOptionIds}
+            note={buyerNote}
+            onNoteChange={setBuyerNote}
+            currency={product.currency ?? "USD"}
+          />
+        ) : null}
 
         {product.attributeLines?.length ? (
           <section className="rounded-2xl border border-border bg-surface p-4">
@@ -948,15 +1009,24 @@ function ProductInner() {
                   <FulfillmentForm
                     compact
                     parcels={[{ shopId: product.shop.id, items: [{ productId: product.id, quantity: 1 }] }]}
-                    productCents={product.priceCents}
+                    productCents={unitPrice}
                     currency={product.currency}
                     defaultPhone={profilePhone}
                     value={fulfillment}
                     onChange={setFulfillment}
                   />
+                  {variantMissing ? (
+                    <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-600 dark:text-amber-400">
+                      Cette variante est épuisée : choisis une autre couleur ou taille.
+                    </p>
+                  ) : optionsMissing ? (
+                    <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-600 dark:text-amber-400">
+                      {options.problem}
+                    </p>
+                  ) : null}
                   <Button
                     onClick={buyNow}
-                    disabled={loading !== null}
+                    disabled={loading !== null || variantMissing || optionsMissing}
                     className="h-12 w-full cursor-pointer text-base font-bold"
                   >
                     {loading === "buy"
@@ -970,7 +1040,7 @@ function ProductInner() {
                   ) : null}
                   <AddToCartButton
                     onAdd={addToCart}
-                    disabled={loading !== null}
+                    disabled={loading !== null || variantMissing || optionsMissing}
                     className="h-11 w-full cursor-pointer text-sm font-semibold"
                     label={inCart ? `${t("product.addToCart")} +1` : t("product.addToCart")}
                     busyLabel={t("product.adding")}
@@ -1042,68 +1112,76 @@ function ProductInner() {
                   className="bg-surface-2"
                 />
               </div>
-              <div className="space-y-1">
-                <Label>Monnaie</Label>
-                <CurrencyPicker
-                  value={parseCurrency(editing.currency)}
-                  onChange={async (next) => {
-                    const prev = parseCurrency(editing.currency);
-                    if (next === prev) return;
-                    if (
-                      editing.priceCents > 0 &&
-                      !(await confirm({
-                        title: "Changer la monnaie ?",
-                        description:
-                          "Changer de monnaie vide le prix. Continuer ?",
-                      }))
-                    ) {
-                      return;
-                    }
-                    setEditing({
-                      ...editing,
-                      currency: next,
-                      priceCents: 0,
-                    });
-                  }}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <Label>Prix ({editing.currency ?? "USD"})</Label>
-                  <Input
-                    type="number"
-                    value={
-                      editing.priceCents
-                        ? (editing.priceCents / 100).toString()
-                        : ""
-                    }
-                    onChange={(e) =>
-                      setEditing({
-                        ...editing,
-                        priceCents: Math.round(
-                          parseFloat(e.target.value || "0") * 100,
-                        ),
-                      })
-                    }
-                    className="bg-surface-2"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label>Stock</Label>
-                  <Input
-                    type="number"
-                    min={0}
-                    value={editing.quantity}
-                    onChange={(e) =>
-                      setEditing({
-                        ...editing,
-                        quantity: parseInt(e.target.value || "0", 10) || 0,
-                      })
-                    }
-                    className="bg-surface-2"
-                  />
-                </div>
-              </div>
+              {editing.variants?.length ? (
+                <p className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted-foreground">
+                  Prix, stock et monnaie se règlent variante par variante dans l’application Kwetu Shop.
+                </p>
+              ) : (
+                <>
+                  <div className="space-y-1">
+                    <Label>Monnaie</Label>
+                    <CurrencyPicker
+                      value={parseCurrency(editing.currency)}
+                      onChange={async (next) => {
+                        const prev = parseCurrency(editing.currency);
+                        if (next === prev) return;
+                        if (
+                          editing.priceCents > 0 &&
+                          !(await confirm({
+                            title: "Changer la monnaie ?",
+                            description:
+                              "Changer de monnaie vide le prix. Continuer ?",
+                          }))
+                        ) {
+                          return;
+                        }
+                        setEditing({
+                          ...editing,
+                          currency: next,
+                          priceCents: 0,
+                        });
+                      }}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <Label>Prix ({editing.currency ?? "USD"})</Label>
+                      <Input
+                        type="number"
+                        value={
+                          editing.priceCents
+                            ? (editing.priceCents / 100).toString()
+                            : ""
+                        }
+                        onChange={(e) =>
+                          setEditing({
+                            ...editing,
+                            priceCents: Math.round(
+                              parseFloat(e.target.value || "0") * 100,
+                            ),
+                          })
+                        }
+                        className="bg-surface-2"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label>Stock</Label>
+                      <Input
+                        type="number"
+                        min={0}
+                        value={editing.quantity}
+                        onChange={(e) =>
+                          setEditing({
+                            ...editing,
+                            quantity: parseInt(e.target.value || "0", 10) || 0,
+                          })
+                        }
+                        className="bg-surface-2"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
               <ProductMeasuresFields
                 value={editing}
                 onChange={(changed) => setEditing({ ...editing, ...changed })}

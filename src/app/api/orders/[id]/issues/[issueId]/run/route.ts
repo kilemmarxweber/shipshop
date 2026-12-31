@@ -50,7 +50,7 @@ async function open(params: Params["params"]) {
   const { id, issueId } = await params;
   const issue = await loadIssue(id, issueId);
   const buyer = issue.buyerId === session.user.id;
-  if (!buyer && !(await canStaffShop(session.user.id, issue.shopId))) {
+  if (!buyer && !(await canStaffShop(session.user.id, issue.shopId, "orders.manage"))) {
     throw new DeliveryError("Signalement introuvable", 404);
   }
   return { issue, userId: session.user.id, viewer: buyer ? ("BUYER" as const) : ("SHOP" as const) };

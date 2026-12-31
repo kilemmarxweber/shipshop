@@ -5,6 +5,13 @@ import { hideHandoverSecrets } from "@/lib/handover";
 import { NextResponse } from "next/server";
 import { withSettlements } from "@/lib/seller-fees";
 import { z } from "zod";
+import {
+  buyerNoteSchema,
+  cleanBuyerNote,
+  OptionInputError,
+  optionIdsSchema,
+  optionsKeyOf,
+} from "@/lib/options/options";
 import type { Prisma } from "@/generated/prisma/client";
 import { isInsufficientFunds, purchaseProduct } from "@/lib/checkout";
 import { announceLivePurchases } from "@/lib/growth/live-purchase";
@@ -25,7 +32,8 @@ import {
 import { lossViews } from "@/lib/delivery/loss-status";
 import { authorizedReturns } from "@/lib/delivery/return-authorization";
 import { SHOP_HOURS_SELECT } from "@/lib/shop-hours";
-import { assertCanManageShop } from "@/lib/shop-access";
+import { assertCanManageShop, shopRolesOf } from "@/lib/shop-access";
+import { roleCan } from "@/lib/business/roles";
 import { TRANSPORT_MODES } from "@/lib/transport/rules";
 import {
   MULTI_SHOP_ORDERS,
@@ -50,6 +58,9 @@ const createSchema = z.object({
   contactPhone: z.string().min(10).max(24),
   optionColor: z.string().max(40).optional().nullable(),
   optionSize: z.string().max(20).optional().nullable(),
+  /** Options choisies (accompagnements, suppléments) : prix relus sur le serveur. */
+  optionIds: optionIdsSchema.optional().nullable(),
+  buyerNote: buyerNoteSchema,
   attributedCreatorId: z.string().min(1).optional().nullable(),
   /** Boutique dans une autre ville : moyen de transport choisi. */
   transportMode: z.enum(TRANSPORT_MODES).optional().nullable(),
@@ -102,15 +113,34 @@ const VENDOR_INCLUDE = {
   buyer: { select: { id: true, name: true, phone: true, email: true } },
 } satisfies Prisma.OrderInclude;
 
+/**
+ * Boutiques dont le compte ne voit pas les montants (équipier sans « sales.read »,
+ * ex. gestionnaire des commandes). Propriétaire et équipe Kwetu Shop : aucune.
+ */
+async function salesHidden(userId: string, orders: { shopId: string }[], isPlatform: boolean) {
+  if (isPlatform || !orders.length) return new Set<string>();
+  const ids = [...new Set(orders.map((order) => order.shopId))];
+  const shops = await withDbRetry(() =>
+    prisma.shop.findMany({ where: { id: { in: ids } }, select: { id: true, ownerUserId: true } }),
+  );
+  const roles = await shopRolesOf(userId, shops);
+  return new Set(ids.filter((id) => !roleCan(roles.get(id), "sales.read")));
+}
+
 /** Règlement, accord de retour, colis perdu et téléphone joignable ; jamais le code de remise. */
-async function vendorView(orders: Prisma.OrderGetPayload<{ include: typeof VENDOR_INCLUDE }>[]) {
+async function vendorView(
+  orders: Prisma.OrderGetPayload<{ include: typeof VENDOR_INCLUDE }>[],
+  hidden: Set<string> = new Set(),
+) {
   const [settled, returnsOk, losses] = await Promise.all([
     withSettlements(orders),
     authorizedReturns(orders),
     lossViews(orders.filter((order) => order.courierPickedUpAt).map((order) => order.id), "SHOP"),
   ]);
   return settled.map((order) => ({
-    ...hideHandoverSecrets(order),
+    ...(hidden.has(order.shopId)
+      ? hideSaleFees({ ...hideHandoverSecrets(order), settlement: null })
+      : hideHandoverSecrets(order)),
     returnAuthorized: returnsOk.has(order.id),
     loss: losses.get(order.id) ?? null,
     buyer: { ...order.buyer, phone: reachablePhone(order.buyer.phone) },
@@ -172,7 +202,8 @@ export async function GET(req: Request) {
         ),
         shopOrderCounts(where, OPEN),
       ]);
-      return NextResponse.json({ orders: await vendorView(orders), shopCounts });
+      const hidden = await salesHidden(session.user.id, orders, scope.isPlatform);
+      return NextResponse.json({ orders: await vendorView(orders, hidden), shopCounts });
     }
 
     // Vendor shop filter
@@ -183,7 +214,7 @@ export async function GET(req: Request) {
       if (!shop) {
         return NextResponse.json({ error: "Business introuvable" }, { status: 404 });
       }
-      const access = await assertCanManageShop(session.user.id, shop.id);
+      const access = await assertCanManageShop(session.user.id, shop.id, "orders.read");
       if (!access.ok) {
         return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
       }
@@ -200,7 +231,9 @@ export async function GET(req: Request) {
           take: 80,
         }),
       );
-      return NextResponse.json({ orders: await vendorView(orders) });
+      // Sans « sales.read » (gestionnaire des commandes) : ni commission ni montant net.
+      const hidden = roleCan(access.role, "sales.read") ? new Set<string>() : new Set([shop.id]);
+      return NextResponse.json({ orders: await vendorView(orders, hidden) });
     }
 
     const orders = await withDbRetry(() =>
@@ -273,6 +306,9 @@ async function handlePOST(req: Request) {
       contactPhone: body.contactPhone,
       optionColor: body.optionColor,
       optionSize: body.optionSize,
+      // Absents des anciennes apps : leur empreinte reste la même.
+      ...(body.optionIds?.length ? { optionIds: optionsKeyOf(body.optionIds) } : {}),
+      ...(cleanBuyerNote(body.buyerNote) ? { buyerNote: cleanBuyerNote(body.buyerNote) } : {}),
       attributedCreatorId: body.attributedCreatorId,
       ...(body.transportMode ? { transportMode: body.transportMode } : {}),
     });
@@ -316,6 +352,8 @@ async function handlePOST(req: Request) {
             contactPhone: body.contactPhone,
             optionColor: body.optionColor,
             optionSize: body.optionSize,
+            optionIds: body.optionIds,
+            buyerNote: body.buyerNote,
             transportMode: body.transportMode,
           },
           { attributedCreatorId: body.attributedCreatorId },
@@ -387,6 +425,9 @@ async function handlePOST(req: Request) {
         },
         { status: 402 },
       );
+    }
+    if (error instanceof OptionInputError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     const message =
       error instanceof Error ? error.message : "Erreur commande";

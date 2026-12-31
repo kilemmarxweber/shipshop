@@ -47,7 +47,7 @@ export async function GET(
   }
   const isBuyer = handover.buyerId === session.user.id;
   // Pas « membre de l'organisation » : tous les comptes de l'app le sont.
-  if (!isBuyer && !(await canStaffShop(session.user.id, handover.shopId))) {
+  if (!isBuyer && !(await canStaffShop(session.user.id, handover.shopId, "orders.read"))) {
     return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
   }
   const orders = await Promise.all(

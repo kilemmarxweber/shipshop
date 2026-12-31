@@ -17,6 +17,8 @@ import {
 } from "@/lib/shipdeal-preorder/flags";
 import { assertNoRefundDue } from "@/lib/shipdeal-preorder/refund-due";
 import { payPreorder, validateVariant } from "@/lib/shipdeal-preorder/service";
+import { variantKey } from "@/lib/shipdeal-preorder/variant";
+import { variantUnitPrice } from "@/lib/variants/variants";
 import { randomBytes } from "node:crypto";
 
 type Tx = Prisma.TransactionClient;
@@ -588,13 +590,24 @@ export async function createSellerOffer(
       throw shipDealError("Stock insuffisant", "INSUFFICIENT_STOCK");
     }
   }
+  // Article à variantes : une variante est obligatoire, avec son prix et son stock.
+  const variantRows = await tx.productVariant.findMany({
+    where: { productId: product.id },
+    select: { variantKey: true, priceCents: true, quantity: true },
+  });
   const variant =
-    preorder || input.optionColor || input.optionSize
+    preorder || variantRows.length || input.optionColor || input.optionSize
       ? validateVariant(product, input.optionColor, input.optionSize)
       : { optionColor: null, optionSize: null };
+  const variantRow = variantRows.find(
+    (row) => row.variantKey === variantKey(variant.optionColor, variant.optionSize),
+  );
+  if (!preorder && variantRows.length && (!variantRow || variantRow.quantity < qty)) {
+    throw shipDealError("Stock insuffisant pour cette variante", "INSUFFICIENT_STOCK");
+  }
 
   const amounts = computeShipDealAmounts({
-    publicPriceCents: product.priceCents,
+    publicPriceCents: variantRow ? variantUnitPrice(product, variantRow).priceCents : product.priceCents,
     negotiatedCents: input.negotiatedCents,
     quantity: qty,
     shippingCents: preorder ? 0 : input.shippingCents,
@@ -986,6 +999,9 @@ export async function checkoutShipDeal(
         deliveryLat: input.deliveryLat,
         deliveryLng: input.deliveryLng,
         contactPhone: input.contactPhone,
+        // Variante négociée : sur la commande, et prise sur son stock.
+        optionColor: deal.optionColor,
+        optionSize: deal.optionSize,
       },
       {
         handoverId: handover.id,

@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { authClient } from "@/lib/auth-client";
+import { useTeamPresence } from "@/components/seller/team-invitations";
 import { useAccountSummary } from "@/lib/use-account-summary";
 import { usePartnerRole } from "@/lib/use-partner-role";
 import { usePartnerAccount } from "@/lib/use-work-account";
@@ -42,6 +43,7 @@ import {
   Store,
   Trophy,
   User,
+  Users,
   Wallet,
   WandSparkles,
 } from "lucide-react";
@@ -54,6 +56,8 @@ export default function SettingsRootPage() {
   const { t } = useI18n();
   const router = useRouter();
   const { summary } = useAccountSummary();
+  /** Équipier d'une boutique (ou invité) : entrée « Équipes de boutiques ». */
+  const team = useTeamPresence(Boolean(summary));
   const partnerRole = usePartnerRole();
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -174,6 +178,18 @@ export default function SettingsRootPage() {
           ) : (
             <SettingsRow icon={Building2} label="Ouvrir mon Business" href="/onboarding" />
           )}
+          {team.teamShops || team.invitations ? (
+            <SettingsRow
+              icon={Users}
+              label="Équipes de boutiques"
+              value={
+                team.invitations
+                  ? `${team.invitations} invitation${team.invitations > 1 ? "s" : ""}`
+                  : `${team.teamShops} boutique${team.teamShops > 1 ? "s" : ""}`
+              }
+              href={team.invitations && !team.teamShops ? "/shops/invitations" : "/shops"}
+            />
+          ) : null}
           {summary?.isOwner ? (
             <SettingsRow icon={Settings} label="Administration" href={page("admin")} />
           ) : null}

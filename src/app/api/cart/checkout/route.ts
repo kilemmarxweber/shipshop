@@ -1,4 +1,5 @@
 import { withWalletPin } from "@/lib/security/wallet-pin/guard";
+import { OptionInputError } from "@/lib/options/options";
 import { refusePendingPasswordChange } from "@/lib/security/money-access";
 import { isInsufficientFunds, purchaseProduct } from "@/lib/checkout";
 import { recordCheckout } from "@/lib/checkout-record";
@@ -219,6 +220,7 @@ async function handlePOST(req: Request) {
                 status: true,
                 shopId: true,
                 quantity: true,
+                variants: { select: { variantKey: true, quantity: true } },
                 shop: {
                   select: {
                     id: true,
@@ -239,7 +241,8 @@ async function handlePOST(req: Request) {
               cartItems.map((item) => ({
                 productId: item.productId,
                 quantity: item.quantity,
-                variantKey: item.variantKey,
+                // Options : un autre panier. Sans options, même empreinte qu'avant.
+                variantKey: item.optionsKey ? `${item.variantKey}|${item.optionsKey}` : item.variantKey,
               })),
             )
           : "";
@@ -274,16 +277,28 @@ async function handlePOST(req: Request) {
           throw new Error("Le panier a changé : vérifiez-le avant de payer");
         }
 
-        // Stock par produit, toutes variantes confondues.
+        // Stock par produit, toutes variantes confondues ; puis par variante.
         const wanted = new Map<string, number>();
         for (const item of cartItems) {
           wanted.set(item.productId, (wanted.get(item.productId) ?? 0) + Math.max(1, item.quantity));
         }
+        // Une variante peut être sur plusieurs lignes (options différentes) : on additionne.
+        const perVariant = new Map<string, number>();
+        for (const item of cartItems) {
+          const slot = `${item.productId}|${item.variantKey}`;
+          perVariant.set(slot, (perVariant.get(slot) ?? 0) + Math.max(1, item.quantity));
+        }
+        const variantShort = (item: (typeof cartItems)[number]) => {
+          if (!item.product.variants.length) return false;
+          const row = item.product.variants.find((entry) => entry.variantKey === item.variantKey);
+          return !row || row.quantity < (perVariant.get(`${item.productId}|${item.variantKey}`) ?? 1);
+        };
         const unavailable = cartItems.filter(
           (item) =>
             item.product.status !== "ACTIVE" ||
             item.product.quantity <= 0 ||
-            item.product.quantity < (wanted.get(item.productId) ?? 1),
+            item.product.quantity < (wanted.get(item.productId) ?? 1) ||
+            variantShort(item),
         );
         if (unavailable.length > 0) {
           throw new Error("Certains produits ne sont plus disponibles");
@@ -345,6 +360,9 @@ async function handlePOST(req: Request) {
                   ...fulfillment,
                   optionColor: item.optionColor,
                   optionSize: item.optionSize,
+                  // Toujours ceux de la ligne, jamais ceux du corps de la requête.
+                  optionIds: item.optionIds,
+                  buyerNote: item.buyerNote,
                 },
                 {
                   handoverId: handover.id,
@@ -482,6 +500,10 @@ async function handlePOST(req: Request) {
     }
     if (error instanceof Error && error.message === SHIPPING_CHANGED) {
       return NextResponse.json({ error: SHIPPING_CHANGED, code: "SHIPPING_CHANGED" }, { status: 400 });
+    }
+    // Option épuisée ou retirée depuis l'ajout au panier : le dire précisément.
+    if (error instanceof OptionInputError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     const message = publicCheckoutError(error);
     return NextResponse.json({ error: message }, { status: 400 });

@@ -11,7 +11,7 @@ import { courierNote } from "@/lib/delivery/event-note";
 import { attachOrderToMission, type MissionStop } from "@/lib/delivery/mission";
 import type { MissionOption } from "@/lib/delivery/mission-plan";
 import { buildHandoverQrPayload } from "@/lib/handover";
-import { isOwnProduct, OWN_PRODUCT_MESSAGE } from "@/lib/own-product";
+import { isOwnProduct, OWN_PRODUCT_MESSAGE, TEAM_PRODUCT_MESSAGE } from "@/lib/own-product";
 import {
     APP_CURRENCIES,
     fromUsdCents,
@@ -58,6 +58,16 @@ import {
     onShipDealOrderSettled,
 } from "@/lib/shipdeal-preorder/settle";
 import type { TransportEstimate } from "@/lib/transport/service";
+import { variantKey } from "@/lib/shipdeal-preorder/variant";
+import { variantUnitPrice } from "@/lib/variants/variants";
+import { cleanBuyerNote, pickOptions } from "@/lib/options/options";
+import { loadOptionGroups } from "@/lib/options/options.server";
+import { restock, takeStock } from "@/lib/variants/variants.server";
+import { isShopTeamMember } from "@/lib/shop-access";
+import { roleCan } from "@/lib/business/roles";
+
+/** Article à variantes acheté sans variante, ou variante supprimée. */
+const VARIANT_REQUIRED_MESSAGE = "Choisis une couleur et une taille disponibles";
 import { applyBucketDelta, drainBucketsData } from "@/lib/wallet-buckets";
 
 type Tx = Prisma.TransactionClient;
@@ -93,6 +103,10 @@ export type PurchaseFulfillment = {
   contactPhone?: string | null;
   optionColor?: string | null;
   optionSize?: string | null;
+  /** Options choisies (accompagnements, suppléments) : prix relus sur le serveur. */
+  optionIds?: readonly string[] | null;
+  /** Instructions du client pour la boutique (« sans piment »). */
+  buyerNote?: string | null;
   /** Envoi vers une autre ville : moyen choisi. Le transport se paie après la pesée. */
   transportMode?: TransportMode | null;
   /** Aucune route ouverte : l'acheteur accepte un prix proposé par la boutique. */
@@ -119,6 +133,8 @@ export type PurchaseOpts = {
   compareAtCentsOverride?: number | null;
   /** Désactive la copie des promos catalogue sur la commande. */
   skipCatalogPromo?: boolean;
+  /** Article acheté tel que proposé (offre « Je cherche ») : sans choix d'options. */
+  skipOptions?: boolean;
 };
 
 /**
@@ -350,8 +366,33 @@ export async function purchaseProduct(
   if (product.quantity < buyQty || product.status !== "ACTIVE") {
     throw new Error("Produit indisponible");
   }
+  // Article à variantes : la variante choisie fixe le prix et le stock.
+  const variantCount = await tx.productVariant.count({ where: { productId: product.id } });
+  const pickedKey = variantKey(fulfillment.optionColor, fulfillment.optionSize);
+  const variant =
+    variantCount && pickedKey
+      ? await tx.productVariant.findUnique({
+          where: { productId_variantKey: { productId: product.id, variantKey: pickedKey } },
+        })
+      : null;
+  if (variantCount && !variant) {
+    throw new Error(VARIANT_REQUIRED_MESSAGE);
+  }
+  if (variant && variant.quantity < buyQty) {
+    throw new Error("Cette variante n’est plus disponible");
+  }
+  // Options : vérifiées et chiffrées ici. Prix figé (ShipDeal, offre « Je
+  // cherche ») : le montant convenu est final, sans supplément.
+  const options =
+    opts?.productCentsOverride != null || opts?.skipOptions
+      ? { picked: [], optionsCents: 0 }
+      : pickOptions(await loadOptionGroups(tx, product.id), fulfillment.optionIds);
   if (isOwnProduct(product.shop.ownerUserId, buyerId)) {
     throw new Error(OWN_PRODUCT_MESSAGE);
+  }
+  // Équipier de la boutique : pas d'achat chez soi (ventes fictives, ShipRewards).
+  if (await isShopTeamMember(tx, product.shopId, buyerId)) {
+    throw new Error(TEAM_PRODUCT_MESSAGE);
   }
   if (
     opts?.productCentsOverride != null &&
@@ -511,10 +552,13 @@ export async function purchaseProduct(
     initialStatus = "READY_FOR_PICKUP";
   }
 
+  // Prix figé par ShipDeal : jamais celui de la variante.
+  const variantPrice = variant && opts?.productCentsOverride == null ? variantUnitPrice(product, variant) : null;
+  // Supplément des options par unité ; la réduction ne s'applique qu'au prix de l'article.
   const productCents =
     opts?.productCentsOverride != null
       ? Math.floor(opts.productCentsOverride)
-      : product.priceCents * buyQty;
+      : ((variantPrice?.priceCents ?? product.priceCents) + options.optionsCents) * buyQty;
   const totalCents = productCents + shippingCents;
   const currency = parseCurrency(product.currency);
   const shopFx = shopFxRates(product.shop);
@@ -542,6 +586,7 @@ export async function purchaseProduct(
       checkoutId: opts?.checkoutId ?? null,
       optionColor: fulfillment.optionColor ?? null,
       optionSize: fulfillment.optionSize ?? null,
+      optionIds: options.picked.map((option) => option.optionId),
     },
   });
 
@@ -575,6 +620,8 @@ export async function purchaseProduct(
       contactPhone: fulfillment.contactPhone.trim(),
       optionColor: fulfillment.optionColor?.trim() || null,
       optionSize: fulfillment.optionSize?.trim() || null,
+      ...(options.picked.length ? { selectedOptions: options.picked, optionsCents: options.optionsCents } : {}),
+      buyerNote: cleanBuyerNote(fulfillment.buyerNote),
       handoverId: handover.id,
       zoneId,
       courierId,
@@ -590,10 +637,16 @@ export async function purchaseProduct(
       promoId: opts?.skipCatalogPromo ? null : product.activePromoId || null,
       promoPercent: opts?.skipCatalogPromo ? 0 : (product.promoPercent ?? 0),
       promoTier: opts?.skipCatalogPromo ? null : product.promoTier,
-      compareAtCents:
-        opts?.compareAtCentsOverride !== undefined
-          ? opts.compareAtCentsOverride
-          : product.compareAtCents,
+      // Prix barré : celui de l'article, plus les mêmes suppléments.
+      compareAtCents: (() => {
+        const base =
+          opts?.compareAtCentsOverride !== undefined
+            ? opts.compareAtCentsOverride
+            : variantPrice
+              ? variantPrice.compareAtCents
+              : product.compareAtCents;
+        return base != null && options.optionsCents ? base + options.optionsCents : base;
+      })(),
     },
     include: {
       product: true,
@@ -620,6 +673,8 @@ export async function purchaseProduct(
         orderId: order.id,
         optionColor: fulfillment.optionColor ?? null,
         optionSize: fulfillment.optionSize ?? null,
+        optionIds: options.picked.map((option) => option.optionId),
+        optionsCents: options.optionsCents,
         fx: conversions,
         cdfPerUsd: shopFx.cdfPerUsd,
         kwPerUsd: shopFx.kwPerUsd,
@@ -694,15 +749,17 @@ export async function purchaseProduct(
     source: opts?.attributedCreatorId ? "creator" : "checkout",
   });
 
-  // Décrément atomique : l'UPDATE verrouille la ligne produit et la condition
-  // est réévaluée après l'attente — deux acheteurs simultanés ne peuvent plus
-  // payer la même dernière unité (avant : lecture puis écriture de la valeur).
-  const taken = await tx.product.updateMany({
-    where: { id: product.id, status: "ACTIVE", quantity: { gte: buyQty } },
-    data: { quantity: { decrement: buyQty } },
+  // Décrément atomique : l'UPDATE verrouille la ligne (variante, puis produit)
+  // et la condition est réévaluée après l'attente — deux acheteurs simultanés
+  // ne peuvent pas payer la même dernière unité.
+  const taken = await takeStock(tx, {
+    productId: product.id,
+    optionColor: fulfillment.optionColor,
+    optionSize: fulfillment.optionSize,
+    quantity: buyQty,
   });
-  if (taken.count !== 1) {
-    throw new Error("Produit indisponible");
+  if (taken !== "ok") {
+    throw new Error(taken === "variant-required" ? VARIANT_REQUIRED_MESSAGE : "Produit indisponible");
   }
   const stockAfter = await tx.product.findUniqueOrThrow({
     where: { id: product.id },
@@ -921,14 +978,20 @@ async function refundOrderInternal(
       note: opts.note,
     });
   } else if (opts.restoreStock !== false) {
-    await tx.product.update({
-      where: { id: order.productId },
-      data: {
-        // toutes les unités de la commande (avant : toujours 1)
-        quantity: { increment: Math.max(1, order.quantity) },
-        status: "ACTIVE",
-      },
+    // Toutes les unités de la commande, sur sa variante s'il y en a une.
+    // Variante supprimée depuis : rien n'est remis, le statut ne bouge pas.
+    const restocked = await restock(tx, {
+      productId: order.productId,
+      optionColor: order.optionColor,
+      optionSize: order.optionSize,
+      quantity: Math.max(1, order.quantity),
     });
+    if (restocked) {
+      await tx.product.update({
+        where: { id: order.productId },
+        data: { status: "ACTIVE" },
+      });
+    }
   } else {
     // Stock épuisé / défectueux : ne pas remettre en vente
     await tx.product.update({
@@ -1017,7 +1080,14 @@ export async function cancelOrderByVendor(
       organizationId: order.shop.organizationId,
     },
   });
-  if (!member) {
+  // Équipe du Business : seulement un rôle qui peut annuler (administrateur, gérant).
+  const teamRole = member
+    ? null
+    : await tx.shopMember.findFirst({
+        where: { shopId: order.shopId, userId: vendorUserId, status: "ACTIVE" },
+        select: { role: true },
+      });
+  if (!member && !(teamRole && roleCan(teamRole.role, "orders.cancel"))) {
     throw new Error("Réservé au vendeur du Business");
   }
 

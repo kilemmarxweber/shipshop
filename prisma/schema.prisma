@@ -129,6 +129,9 @@ model User {
 
   deliveryMissions DeliveryMission[]
 
+  /// Équipes de boutiques dont le compte fait partie (invité ou actif).
+  shopTeams ShopMember[]
+
   @@unique([email])
   @@map("user")
 }
@@ -393,6 +396,8 @@ model Shop {
   shipDealSupplies ShipDealSupply[]
   stockMovements   StockMovement[]
   customerNotes    ShopCustomerNote[]
+  /// Équipe : rôles par boutique (le propriétaire reste `ownerUserId`).
+  team             ShopMember[]
 
   /// Deux boutiques ne peuvent pas porter le même nom (plateforme)
   shipments Shipment[]
@@ -409,6 +414,27 @@ model Shop {
 
 /// Type d'établissement proposé par « Devenir Business ». L'équipe en ajoute,
 /// en retire ou change les champs depuis l'admin, sans toucher au code.
+/// Une combinaison couleur × taille d'un article, avec son prix et son stock.
+/// Quand un article en a, Product.quantity est leur somme et Product.priceCents
+/// le plus petit de leurs prix (ce que montre le fil).
+model ProductVariant {
+  id          String   @id @default(cuid())
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  optionColor String?
+  optionSize  String?
+  /// Même clé que le panier et les commandes (variantKey(couleur, taille)).
+  variantKey  String
+  priceCents  Int
+  quantity    Int      @default(0)
+  sku         String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([productId, variantKey])
+  @@map("product_variant")
+}
+
 /// Attributs d'article d'une catégorie, une ligne par version (jamais modifiée).
 model CategoryAttributeSchema {
   category    String
@@ -630,6 +656,10 @@ model Product {
   externalMappings ProductExternalMapping[]
   shipDealSupplies ShipDealSupply[]
   stockMovements   StockMovement[]
+  /// Prix, stock et référence par couleur × taille (src/lib/variants). Aucune : article simple.
+  variants         ProductVariant[]
+  /// Options au choix (accompagnements, suppléments, cuisson…) : phase 5.
+  optionGroups     ProductOptionGroup[]
 
   @@index([category, status])
   @@index([shopId, status])
@@ -1187,12 +1217,17 @@ model CartItem {
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   quantity  Int      @default(1)
   createdAt DateTime @default(now())
-  /// Variante choisie ; une ligne par produit et par variante.
+  /// Variante choisie ; une ligne par produit, par variante et par options.
   optionColor String?
   optionSize  String?
   variantKey  String  @default("")
+  /// Options choisies (identifiants) ; `optionsKey` = les mêmes, triés, pour l'unicité.
+  optionIds   String[] @default([])
+  optionsKey  String   @default("")
+  /// Instructions du client pour cet article.
+  buyerNote   String?
 
-  @@unique([userId, productId, variantKey])
+  @@unique([userId, productId, variantKey, optionsKey])
   @@index([userId])
   @@map("cart_item")
 }
@@ -2160,6 +2195,12 @@ model Order {
   contactPhone        String?
   optionColor         String?
   optionSize          String?
+  /// Options choisies, figées à l'achat : [{ groupId, group, optionId, name, priceCents }].
+  selectedOptions     Json?
+  /// Suppléments par unité (déjà compris dans productCents).
+  optionsCents        Int             @default(0)
+  /// Instructions du client (« sans piment », « bien cuit »…).
+  buyerNote           String?
   escrowReleasedAt    DateTime?
   handoverId          String?
   handover            ShopHandover?   @relation(fields: [handoverId], references: [id], onDelete: SetNull)
@@ -4933,4 +4974,90 @@ model TrustedDevice {
 
   @@unique([userId, deviceHash])
   @@map("trusted_device")
+}
+
+/// Rôle d'un équipier dans UNE boutique. Le propriétaire n'est pas stocké ici :
+/// c'est `Shop.ownerUserId`, le seul à toucher à l'argent et aux réglages.
+enum ShopRole {
+  ADMIN
+  MANAGER
+  PRODUCT_MANAGER
+  STOCK_MANAGER
+  ORDER_MANAGER
+  VIEWER
+}
+
+enum ShopMemberStatus {
+  /// Invité, pas encore accepté : aucun droit.
+  INVITED
+  ACTIVE
+}
+
+/// Équipier d'une boutique. Refus ou retrait : la ligne est supprimée (trace
+/// gardée dans shop_member_event).
+model ShopMember {
+  id          String           @id @default(cuid())
+  shopId      String
+  shop        Shop             @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        ShopRole
+  status      ShopMemberStatus @default(INVITED)
+  invitedById String?
+  invitedAt   DateTime         @default(now())
+  acceptedAt  DateTime?
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([shopId, userId])
+  @@index([userId, status])
+  @@map("shop_member")
+}
+
+/// Journal de l'équipe : invitations, acceptations, changements de rôle, retraits.
+model ShopMemberEvent {
+  id           String   @id @default(cuid())
+  shopId       String
+  actorUserId  String?
+  targetUserId String
+  /// INVITED, ACCEPTED, DECLINED, ROLE_CHANGED, REMOVED, LEFT, CANCELLED
+  action       String
+  role         String?
+  previousRole String?
+  createdAt    DateTime @default(now())
+
+  @@index([shopId, createdAt])
+  @@map("shop_member_event")
+}
+
+/// Groupe d'options d'un article (phase 5) : accompagnements, suppléments,
+/// cuisson… Obligatoire = au moins `minSelect` choix ; au plus `maxSelect`.
+model ProductOptionGroup {
+  id        String          @id @default(cuid())
+  productId String
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name      String
+  required  Boolean         @default(false)
+  minSelect Int             @default(0)
+  maxSelect Int             @default(1)
+  position  Int             @default(0)
+  createdAt DateTime        @default(now())
+  options   ProductOption[]
+
+  @@index([productId, position])
+  @@map("product_option_group")
+}
+
+/// Une option d'un groupe : supplément par unité dans la devise de l'article (0 = gratuit).
+model ProductOption {
+  id          String             @id @default(cuid())
+  groupId     String
+  group       ProductOptionGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name        String
+  priceCents  Int                @default(0)
+  /// Épuisé pour l'instant (ex. plus de frites) : visible, pas choisissable.
+  isAvailable Boolean            @default(true)
+  position    Int                @default(0)
+
+  @@index([groupId, position])
+  @@map("product_option")
 }

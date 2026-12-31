@@ -2,6 +2,7 @@
 
 import { mediaCoverUrl } from "@/lib/media";
 import { variantLabel } from "@/lib/cart-variant";
+import { OrderOptions } from "@/components/order-options";
 import { SettlementLines } from "@/components/settlement-lines";
 import type { Settlement } from "@/lib/settlement";
 
@@ -71,6 +72,9 @@ type Order = {
   contactPhone: string | null;
   optionColor?: string | null;
   optionSize?: string | null;
+  /** Accompagnements, suppléments et instructions du client. */
+  selectedOptions?: unknown;
+  buyerNote?: string | null;
   product: { title: string; images: string[] };
   buyer: { name: string; phone: string | null };
   courier: {
@@ -394,6 +398,7 @@ function VendorOrders({ scan }: { scan: boolean }) {
             {variantLabel(o) ? (
               <p className="text-xs font-bold text-foreground">{variantLabel(o)}</p>
             ) : null}
+            <OrderOptions selectedOptions={o.selectedOptions} buyerNote={o.buyerNote} />
             <p className="break-words">
               {o.buyer.name} ·{" "}
               <span className="whitespace-nowrap">{o.contactPhone || o.buyer.phone || "—"}</span>

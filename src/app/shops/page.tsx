@@ -2,6 +2,8 @@
 
 import { usePageBack } from "@/components/back-nav-context";
 import { ShopCard, type SellerShop as Shop } from "@/components/seller/shop-card";
+import { TeamInvitationsList } from "@/components/seller/team-invitations";
+import { TeamShops } from "@/components/seller/team-shops";
 import { Button } from "@/components/ui/button";
 import { DrawerRow } from "@/components/ui/drawer-row";
 import { Input } from "@/components/ui/input";
@@ -106,6 +108,8 @@ export default function ShopsPage() {
   const [proBusyId, setProBusyId] = useState<string | null>(null);
   const { confirm, ConfirmDialog } = useConfirmDialog();
   const [shopQuery, setShopQuery] = useState("");
+  /** Relit « Boutiques de ton équipe » après une invitation acceptée. */
+  const [teamVersion, setTeamVersion] = useState(0);
   const activatedOrg = useRef<string | null>(null);
   /** Sans cela, « Aucune boutique » s'affichait avant la réponse. */
   const [loaded, setLoaded] = useState(false);
@@ -627,6 +631,11 @@ export default function ShopsPage() {
           </Select>
         </div>
       )}
+
+      <div className="mb-4">
+        <TeamInvitationsList onAnswered={() => setTeamVersion((value) => value + 1)} />
+      </div>
+      <TeamShops version={teamVersion} />
 
       <div className="mb-4 flex items-center justify-between">
         <h2 className="font-heading text-sm font-semibold">

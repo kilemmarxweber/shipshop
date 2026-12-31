@@ -29,7 +29,7 @@ const schema = z.object({
 });
 
 async function assertShopMember(userId: string, shopId: string) {
-  return canStaffShop(userId, shopId);
+  return canStaffShop(userId, shopId, "orders.read");
 }
 
 export async function POST(

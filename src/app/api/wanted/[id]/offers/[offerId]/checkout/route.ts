@@ -176,6 +176,8 @@ async function handlePOST(
             handoverId: handover.id,
             checkoutId,
             paymentRef: `PAY:${checkoutId}`,
+            // L'offre est l'article tel que proposé : pas de choix d'options.
+            skipOptions: true,
           },
         );
 

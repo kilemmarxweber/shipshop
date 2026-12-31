@@ -301,8 +301,12 @@ export async function endProductPromo(
       data: { status: "ENDED", endsAt: new Date() },
     });
   }
+  // Article à variantes : il reprend le plus petit prix de ses variantes.
+  const variantMin = restorePrice
+    ? (await tx.productVariant.aggregate({ where: { productId }, _min: { priceCents: true } }))._min.priceCents
+    : null;
   const nextPrice = restorePrice
-    ? (promo?.compareAtSnapshot ?? product.compareAtCents ?? product.priceCents)
+    ? (variantMin ?? promo?.compareAtSnapshot ?? product.compareAtCents ?? product.priceCents)
     : product.priceCents;
   await tx.product.update({
     where: { id: productId },

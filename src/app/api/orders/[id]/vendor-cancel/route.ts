@@ -48,7 +48,7 @@ async function handlePOST(
     if (!target) {
       return NextResponse.json({ error: "Commande introuvable" }, { status: 404 });
     }
-    if (!(await canStaffShop(session.user.id, target.shopId))) {
+    if (!(await canStaffShop(session.user.id, target.shopId, "orders.cancel"))) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
 

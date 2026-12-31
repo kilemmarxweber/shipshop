@@ -63,6 +63,7 @@ import {
   type PreorderStage,
 } from "./stages";
 import { variantKey } from "./variant";
+import { restock } from "@/lib/variants/variants.server";
 
 export const OPEN_SUPPLY_STATUSES: ShipDealSupplyStatus[] = [
   "PLANNED",
@@ -993,13 +994,23 @@ export async function releaseSurplusToStock(
     data: { releasedToStockQty: { increment: qty } },
   });
   const product = await tx.product.findUniqueOrThrow({ where: { id: supply.productId } });
-  await tx.product.update({
-    where: { id: product.id },
-    data: {
-      quantity: { increment: qty },
-      ...(product.status === "SOLD" ? { status: "ACTIVE" as const } : {}),
-    },
+  // Article à variantes : les unités vont sur la variante du lot.
+  const restocked = await restock(tx, {
+    productId: product.id,
+    optionColor: supply.optionColor,
+    optionSize: supply.optionSize,
+    quantity: qty,
   });
+  if (!restocked) {
+    throw preorderError(
+      "Cette variante n'existe plus sur l'article : recrée-la avant de libérer le lot",
+      "VARIANT_MISSING",
+      409,
+    );
+  }
+  if (product.status === "SOLD") {
+    await tx.product.update({ where: { id: product.id }, data: { status: "ACTIVE" } });
+  }
   const base = {
     shopId: supply.shopId,
     productId: supply.productId,

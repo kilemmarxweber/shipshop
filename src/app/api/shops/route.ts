@@ -4,8 +4,9 @@ import { shopLocationBodySchema } from "@/lib/geo/shop-location";
 import { prisma } from "@/lib/prisma";
 import { enforceApiSecurity } from "@/lib/security";
 import { getSession } from "@/lib/session";
-import { managedShopsWhere } from "@/lib/shop-access";
+import { managedShopsWhere, shopRolesOf } from "@/lib/shop-access";
 import { shopPageParams, shopSearch } from "@/lib/shop-list-page";
+import { permissionsOf, type ShopActorRole } from "@/lib/business/roles";
 import { shopContactBodySchema, shopContactData } from "@/lib/shop-contact";
 import { assertUniqueShopName } from "@/lib/shop-name";
 import { normalizeShopSocials, shopSocialBodySchema } from "@/lib/shop-social";
@@ -69,9 +70,11 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const organizationId = searchParams.get("organizationId");
   const mine = searchParams.get("mine") === "1";
+  /** Avec les boutiques où le compte est équipier (écrans prévus pour l'équipe). */
+  const team = searchParams.get("team") === "1";
 
   if (mine && session) {
-    const { where, isPlatform } = await managedShopsWhere(session.user.id);
+    const { where, isPlatform } = await managedShopsWhere(session.user.id, team ? "catalog.read" : "owner");
     // `light=1` (listes de choix) : sans la description complète du type, la moitié du poids.
     const light = searchParams.get("light") === "1";
     // Plateforme qui le demande : par pages, ses propres Business en tête de la première.
@@ -113,17 +116,32 @@ export async function GET(req: Request) {
       ? [...(page.cursor ? [] : ownRows), ...found.slice(0, page.take)]
       : found;
     const owned = page ? ownRows : found.filter((s) => s.ownerUserId === session.user.id);
-    const view = <T extends (typeof found)[number]>(shop: T, full: boolean) => ({
-      ...shop,
-      ...shopBusinessView(shop, { full }),
-    });
+    // Plateforme : toutes les boutiques, pas besoin de chercher un rôle d'équipe.
+    const roles = team && !isPlatform ? await shopRolesOf(session.user.id, rows) : null;
+    const view = <T extends (typeof found)[number]>(shop: T, full: boolean) => {
+      const myRole: ShopActorRole =
+        shop.ownerUserId === session.user.id
+          ? "OWNER"
+          : isPlatform
+            ? "PLATFORM"
+            : (roles?.get(shop.id) ?? "VIEWER");
+      const trusted = myRole === "OWNER" || myRole === "PLATFORM";
+      return {
+        ...shop,
+        ...shopBusinessView(shop, { full }),
+        // Équipier : le nom du propriétaire, jamais son e-mail.
+        ...(trusted ? {} : { owner: shop.owner ? { id: shop.owner.id, name: shop.owner.name } : null }),
+        ...(team ? { myRole, permissions: permissionsOf(myRole) } : {}),
+      };
+    };
     const shops = rows.map((shop) => {
       const seen = view(shop, !light);
       if (light) for (const key of LIGHT_OMIT) delete (seen as Record<string, unknown>)[key];
       return seen;
     });
     // Boutique principale du compte : la plus ancienne dont il est propriétaire.
-    const main = owned.at(-1) ?? rows.at(-1);
+    // Équipier sans Business à lui : pas de boutique principale choisie à sa place.
+    const main = owned.at(-1) ?? (team && !isPlatform ? undefined : rows.at(-1));
     return NextResponse.json({
       shops,
       // Le dossier à corriger a besoin des champs du type : toujours complet.
