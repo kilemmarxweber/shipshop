@@ -127,7 +127,7 @@ async function main() {
     assert.equal(res.status, 200, res.data.error);
     await stage("arrive_store");
     assert.equal(await told(seller.id, "SHOP_COURIER_ARRIVED"), 1);
-    assert.equal(await bell(), "Livreur vers la boutique");
+    assert.equal(await bell(), "Livreur vers le Business");
     assert.equal((await jobView())?.parcel.scannedAt, null, "colis pas encore pris");
   });
 
