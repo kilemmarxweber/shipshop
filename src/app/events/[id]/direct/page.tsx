@@ -8,6 +8,7 @@ import { LiveStudio } from "@/components/events/live-studio";
 import type { LiveInfo } from "@/components/events/live-types";
 import { PageLoader } from "@/components/page-loader";
 import { authClient } from "@/lib/auth-client";
+import { eventDay, eventTime } from "@/lib/events/when";
 import { fetchJson } from "@/lib/fetch-json";
 import { eventPosterUrl } from "@/lib/tickets/posters";
 import Link from "next/link";
@@ -128,7 +129,9 @@ export default function EventLivePage() {
       <p className="text-sm text-muted-foreground">
         {event.organizerName} · {event.venue}, {event.city}
       </p>
-      <p className="text-sm text-muted-foreground">{starts}</p>
+      <p className="mt-1 text-sm font-bold">
+        Début : {eventDay(event.startsAt)} à {eventTime(event.startsAt)}
+      </p>
       {info.paid && !info.staff ? (
         <p className="mt-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
           Accès payé : regarde sans limite, la rediffusion est dans{" "}
@@ -139,7 +142,7 @@ export default function EventLivePage() {
         </p>
       ) : null}
       {below ? <div className="mt-5">{below}</div> : null}
-      {info.staff ? <LiveStudio eventId={event.id} onChange={() => void load().catch(() => {})} /> : null}
+      {info.staff ? <LiveStudio eventId={event.id} startsAt={event.startsAt} onChange={() => void load().catch(() => {})} /> : null}
       <Link href={`/events/${event.id}`} className="mt-5 block text-center text-sm text-primary">
         Voir l’événement
       </Link>

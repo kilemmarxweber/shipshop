@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { askConfirm } from "@/lib/confirm";
+import { eventDay, eventTime } from "@/lib/events/when";
 import { fetchJson } from "@/lib/fetch-json";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -77,7 +78,15 @@ function Field({ label, value, secret }: { label: string; value: string; secret?
 }
 
 /** Panneau de l'organisateur : annoncer, brancher la caméra, envoyer la rediffusion. */
-export function LiveStudio({ eventId, onChange }: { eventId: string; onChange: () => void }) {
+export function LiveStudio({
+  eventId,
+  startsAt,
+  onChange,
+}: {
+  eventId: string;
+  startsAt: string;
+  onChange: () => void;
+}) {
   const [studio, setStudio] = useState<Studio | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
@@ -150,6 +159,9 @@ export function LiveStudio({ eventId, onChange }: { eventId: string; onChange: (
         <>
           <p className="mt-1 text-sm text-muted-foreground">
             Annonce le direct pour afficher le bouton sur la fiche, puis l’alerte le jour même.
+          </p>
+          <p className="mt-2 text-sm font-bold">
+            Date du direct : {eventDay(startsAt)} à {eventTime(startsAt)} (début de l’événement)
           </p>
           <Button className="mt-3 w-full" disabled={busy} onClick={() => void act("announce")}>
             Annoncer le direct

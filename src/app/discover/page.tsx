@@ -39,6 +39,7 @@ import { firstVisualUrl } from "@/lib/growth/challenge-look";
 import { useGrowthSurface } from "@/lib/growth/use-growth-surface";
 import { PUBLIC_PAGE_SIZE } from "@/lib/list-cursor";
 import { mediaCoverUrl } from "@/lib/media";
+import { eventWhen } from "@/lib/events/when";
 import { eventCardPoster, usePublicEvents } from "@/lib/public-events";
 import {
     disableFeedSound,
@@ -436,14 +437,24 @@ export default function DiscoverPage() {
                   >
                     <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
                     <span className="absolute left-2 top-2 rounded-full bg-[#ff4d8d] px-2 py-0.5 text-[10px] font-extrabold text-white">
-                      {event.organizerKind === "ORGANIZATION" ? "ORG" : "LIVE"}
+                      {event.organizerKind === "ORGANIZATION" ? "CONCERT" : "ÉVÉNEMENT"}
                     </span>
+                    {event.liveEnabled ? (
+                      <span className="absolute right-2 top-2 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                        ● DIRECT
+                      </span>
+                    ) : null}
                     <div className="absolute inset-x-0 bottom-0 p-2.5 md:p-3.5">
                       <p className="line-clamp-2 text-sm font-extrabold text-white md:text-lg md:leading-tight">
                         {event.title}
                       </p>
                       <p className="truncate text-[11px] text-white/70 md:mt-0.5 md:text-[13px]">
                         {event.organizerName}
+                      </p>
+                      {/* Jamais coupée : la date et l'heure passent à la ligne s'il le faut. */}
+                      <p className="mt-0.5 text-[11px] font-extrabold leading-tight text-white md:text-[13px]">
+                        {event.liveEnabled ? "Direct : " : ""}
+                        {eventWhen(event.startsAt)}
                       </p>
                     </div>
                   </div>

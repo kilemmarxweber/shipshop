@@ -4,6 +4,7 @@ import { AuthInline } from "@/components/auth-inline";
 import { useLeaveGuard, usePageBack } from "@/components/back-nav-context";
 import { useI18n } from "@/components/i18n-provider";
 import { LiveEntry } from "@/components/events/live-entry";
+import { EventWhen } from "@/components/events/event-when";
 import type { LiveInfo } from "@/components/events/live-types";
 import { PageLoader } from "@/components/page-loader";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import {
     fetchPaymentJson,
     paymentIdempotencyKey,
 } from "@/lib/payments/idempotency-client";
+import { eventWhen } from "@/lib/events/when";
 import { eventPosterUrl } from "@/lib/tickets/posters";
 import { usePartnerAccount } from "@/lib/use-work-account";
 import { notifyWalletUpdated } from "@/lib/wallet-events";
@@ -36,6 +38,7 @@ type EventDetail = {
   organizerName: string;
   startsAt: string;
   endsAt: string;
+  liveEnabled?: boolean;
   accessNote: string | null;
   ticketTypes: {
     id: string;
@@ -173,10 +176,7 @@ export default function EventPage() {
       <p className="mt-1 text-sm text-muted-foreground">
         {event.venue}, {event.city}
       </p>
-      <p className="mt-1 text-sm text-muted-foreground">
-        {new Date(event.startsAt).toLocaleString()} —{" "}
-        {new Date(event.endsAt).toLocaleString()}
-      </p>
+      <EventWhen startsAt={event.startsAt} endsAt={event.endsAt} live={event.liveEnabled || live?.enabled} />
       {event.description ? (
         <p className="mt-3 whitespace-pre-wrap text-sm">{event.description}</p>
       ) : null}
@@ -224,6 +224,10 @@ export default function EventPage() {
         />
         <span>{t("tickets.nonRefundable")}</span>
       </label>
+
+      <p className="mt-3 text-center text-sm font-semibold">
+        {event.liveEnabled || live?.enabled ? "Direct" : "Début"} : {eventWhen(event.startsAt)}
+      </p>
 
       {!session?.user ? (
         <div className="mt-4">

@@ -16,9 +16,11 @@ export type PublicEventCard = {
   organizerName: string;
   organizerKind?: string;
   imageUrl: string | null;
+  startsAt: string;
+  liveEnabled?: boolean;
 };
 
-const STORE = "public-events.v1";
+const STORE = "public-events.v2";
 const FRESH_MS = 60_000;
 
 let memory: PublicEventCard[] | null = null;
@@ -47,13 +49,17 @@ export function prefetchPublicEvents() {
         return;
       }
       fetchedAt = Date.now();
-      const events = data.events.map(({ id, title, organizerName, organizerKind, imageUrl }) => ({
-        id,
-        title,
-        organizerName,
-        organizerKind,
-        imageUrl,
-      }));
+      const events = data.events.map(
+        ({ id, title, organizerName, organizerKind, imageUrl, startsAt, liveEnabled }) => ({
+          id,
+          title,
+          organizerName,
+          organizerKind,
+          imageUrl,
+          startsAt,
+          liveEnabled,
+        }),
+      );
       // Premières affiches téléchargées d'avance.
       for (const event of events.slice(0, 3)) new window.Image().src = eventCardPoster(event);
       try {
