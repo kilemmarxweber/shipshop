@@ -9,8 +9,8 @@ const SETTLE_MS = 700;
 
 /**
  * Mur « Pour toi » à deux cartes (tablette, Fold ouvert, ordinateur) : une
- * rangée occupe exactement la zone visible de `.app-main` (voir globals.css),
- * et un geste de molette avance d'une rangée, jamais entre deux.
+ * rangée occupe la zone visible de `.app-main` sous la barre fixe (voir
+ * globals.css), et un geste de molette avance d'une rangée, jamais entre deux.
  */
 export function useFeedRowPaging(
   listRef: RefObject<HTMLElement | null>,
@@ -33,16 +33,22 @@ export function useFeedRowPaging(
     (direction: 1 | -1) => {
       const scroller = getScroller();
       const list = listRef.current;
-      // Hauteur exacte (un écran à 125 % donne des fractions de pixel).
-      const page = scroller?.getBoundingClientRect().height ?? 0;
-      if (!scroller || !list || page <= 0) return;
+      const cards = list?.querySelectorAll<HTMLElement>(":scope > .feed-snap-item");
+      const first = cards?.[0];
+      const end = cards?.[cards.length - 1];
+      if (!scroller || !list || !first || !end) return;
+      // Pas d'une rangée : la carte et l'espace qui la suit, au pixel exact (un
+      // écran à 125 % donne des fractions). La barre fixe ne compte pas.
+      const page =
+        first.getBoundingClientRect().height + (Number.parseFloat(getComputedStyle(list).rowGap) || 0);
+      if (page <= 0) return;
       const now = performance.now();
       const from =
         now - goal.current.at < SETTLE_MS
           ? goal.current.row
           : Math.round(scroller.scrollTop / page);
-      // La ligne « … » de chargement, sous la dernière rangée, ne compte pas.
-      const last = Math.max(0, Math.floor((list.offsetHeight + 1) / page) - 1);
+      // Dernière rangée de cartes : la ligne « … » de chargement ne compte pas.
+      const last = Math.max(0, Math.round((end.offsetTop - first.offsetTop) / page));
       const row = Math.max(0, Math.min(last, from + direction));
       goal.current = { row, at: now };
       scroller.scrollTo({

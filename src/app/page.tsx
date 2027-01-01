@@ -733,6 +733,7 @@ export default function FeedPage() {
         <button
           type="button"
           data-feed-sound="1"
+          data-on={tab === "following"}
           onClick={() => selectTab("following")}
           className={tabClass("following", overlay)}
         >
@@ -741,6 +742,7 @@ export default function FeedPage() {
         <button
           type="button"
           data-feed-sound="1"
+          data-on={tab === "foryou"}
           onClick={() => selectTab("foryou")}
           className={tabClass("foryou", overlay)}
         >
@@ -748,6 +750,7 @@ export default function FeedPage() {
         </button>
         <button
           type="button"
+          data-on={tab === "wanted"}
           onClick={() => selectTab("wanted")}
           className={tabClass("wanted", overlay)}
         >
@@ -854,18 +857,21 @@ export default function FeedPage() {
 
   return (
     <div className="feed-reel-root relative flex h-full min-h-0 flex-col overflow-hidden">
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-30">
+      {/* Téléphone : sur la vidéo. Deux cartes : barre fixe (globals.css). */}
+      <div className="feed-head pointer-events-none absolute inset-x-0 top-0 z-30">
         <div className="pointer-events-auto">{tabs(true)}</div>
-        {tab === "foryou" ? (
-          <div className="pointer-events-auto">
-            <GrowthFeedFormats variant="feed" />
-          </div>
-        ) : null}
-        {tab === "following" ? (
-          <div className="flex justify-center">
-            <MyLivesChip className="pointer-events-auto" />
-          </div>
-        ) : null}
+        <div className="feed-head-extras">
+          {tab === "foryou" ? (
+            <div className="pointer-events-auto">
+              <GrowthFeedFormats variant="feed" />
+            </div>
+          ) : null}
+          {tab === "following" ? (
+            <div className="flex justify-center">
+              <MyLivesChip className="pointer-events-auto" />
+            </div>
+          ) : null}
+        </div>
       </div>
       {tab === "foryou" || tab === "following" ? <LiveScrollTeaser /> : null}
 
