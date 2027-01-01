@@ -97,7 +97,8 @@ export function FollowShopButton({
           avatar
             ? "absolute bottom-0 left-1/2 z-[2] size-[22px] -translate-x-1/2"
             : "size-10 sm:size-12",
-          followedByMe ? "bg-[#FF4D8D]" : "bg-[#FF453A]",
+          // Couleurs de l'app : orange pour suivre, vert pour écrire.
+          followedByMe ? "bg-[#00855A]" : "bg-[#FF6600]",
         )}
         aria-label={
           followedByMe
@@ -126,8 +127,10 @@ export function FollowShopButton({
             {avatar}
             {badge}
           </div>
-          <span className="text-[11px] font-bold leading-none text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.85)]">
-            {compactCount(Math.max(0, count), locale)}
+          {/* Comme l'app : le badge seul sous l'avatar, le nombre d'abonnés reste lu à voix haute. */}
+          <span className="sr-only">
+            {compactCount(Math.max(0, count), locale)}{" "}
+            {t(count > 1 ? "shopExtra.followerOther" : "shopExtra.followerOne")}
           </span>
         </div>
       );

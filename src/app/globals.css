@@ -928,7 +928,11 @@
 .feed-rail-icon:active {
   transform: scale(0.88);
 }
-/* Écran bas : le rail ne doit pas monter sur LIVE ; le favori reste dans la fiche. */
+/*
+ * Favori gardé comme dans l'app. Écran bas : pendant un direct, le cadeau prend
+ * sa place ; sinon les boutons se resserrent, puis il part quand la carte est
+ * trop basse. Rien ici ne dépend du compte, pour qu'il ne disparaisse pas après.
+ */
 @media (max-height: 700px) {
   .feed-actions-rail .feed-rail-favorite {
     display: none;
@@ -937,10 +941,40 @@
 
 /* « Je cherche » : mêmes teintes que l'app. */
 .wanted-pane,
+  .feed-actions-rail[data-live] .feed-rail-favorite {
+    display: none;
+  }
+}
+/*
+ * Pastille LIVE du vendeur, grand écran bas : sous le chip de catégorie, à
+ * gauche, pour laisser la colonne entière. Elle arrive après le chargement du
+ * compte : la colonne ne doit pas changer à ce moment-là.
+ */
+@media (min-width: 768px) and (max-height: 699px),
+  (orientation: landscape) and (min-width: 640px) and (max-height: 699px),
+  (orientation: portrait) and (min-width: 600px) and (max-height: 699px) {
+  .app-main.app-main-feed:not(.app-main-shop-feed) .feed-product-list .feed-live-badge[data-feed-golive] {
+    top: 2.75rem;
+    right: auto;
+    left: 1rem;
+  }
+}
+@media (max-height: 639px) {
+  .feed-actions-rail.feed-rail-app {
+    gap: 3px;
+  }
+}
+@media (max-height: 599px) {
 .sell-pane {
   --card: #ffffff;
   --muted: #ececf2;
   --border: rgba(0, 0, 0, 0.08);
+/* Téléphone très bas : sans le bouton IA non plus, comme l'app. */
+@media (max-width: 639px) and (max-height: 539px) {
+  .feed-actions-rail.feed-rail-app > .ai-chat-rail-hit {
+    display: none;
+  }
+}
   --foreground: #0f0f16;
   --muted-foreground: #5b6475;
   --trust: #007a55;

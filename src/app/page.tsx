@@ -31,6 +31,7 @@ import { PageLoader } from "@/components/page-loader";
 import { ProductCommentsSheet } from "@/components/product-comments-sheet";
 import { ProductImageCarousel } from "@/components/product-image-carousel";
 import { ShareMenu } from "@/components/share-menu";
+import { ShareArrowIcon } from "@/components/share-arrow-icon";
 import { ShopBrand, ShopLiveAvatar } from "@/components/shop-brand";
 import { ShopStoryViewer } from "@/components/shop-story-viewer";
 import {
@@ -96,7 +97,7 @@ import { AnimatedCounter } from "@/components/motion/animated-counter";
 import { useStoryShops } from "@/lib/shop-stories";
 import { cn, formatMoney } from "@/lib/utils";
 import { peekWantedNavigation } from "@/lib/wanted-list-events";
-import { Forward, MessageCircle, Sparkles } from "lucide-react";
+import { Gift, MessageCircle, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { launchHearts } from "@/lib/like-hearts";
 import { useTopBar } from "@/components/layout/app-shell";
@@ -132,6 +133,7 @@ type Product = {
   viewsCount?: number;
   commentsCount: number;
   likedByMe: boolean;
+  sharesCount?: number;
   favoritedByMe?: boolean;
   favoritesCount?: number;
   soundtrackStartMs?: number;
@@ -1011,7 +1013,10 @@ export default function FeedPage() {
                 />
               ) : null}
 
-              <div className="feed-actions-rail feed-rail-app absolute right-1 z-20 flex w-[52px] flex-col items-center gap-2 sm:right-2">
+              <div
+                className="feed-actions-rail feed-rail-app absolute right-1 z-20 flex w-[52px] flex-col items-center gap-2 sm:right-2"
+                data-live={liveId ? "" : undefined}
+              >
                 <button
                   type="button"
                   onClick={() => {
@@ -1151,12 +1156,28 @@ export default function FeedPage() {
                     className="feed-rail-icon size-9 text-white"
                     aria-label={t("feed.share")}
                   >
-                    <Forward className="size-7" />
+                    <ShareArrowIcon className="size-7" />
+                  </span>
+                  <span className="text-xs font-extrabold leading-none text-white drop-shadow">
+                    {compactCount(p.sharesCount || 0, locale)}
                   </span>
                 </ShareMenu>
               </div>
 
               <div className="feed-buy-pad relative z-10 mt-auto px-3 pt-3 text-white sm:px-4">
+                {/* Direct en cours : le cadeau ouvre le direct, comme l'app. */}
+                {liveId ? (
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/live/${liveId}`)}
+                    className="grid cursor-pointer place-items-center"
+                    aria-label="Envoyer un cadeau en live"
+                  >
+                    <span className="feed-rail-icon size-9 text-[#ff8a3d]">
+                      <Gift className="size-[26px]" />
+                    </span>
+                  </button>
+                ) : null}
                 <div className="pr-12">
                   {p.sponsored ? (
                     <SponsoredMark productId={p.id} boost={p.boost} className="mb-2" />
