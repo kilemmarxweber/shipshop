@@ -340,6 +340,10 @@ export const auth = betterAuth({
     storage: "database",
     modelName: "rateLimit",
     customRules: {
+      // Lecture de session, à chaque ouverture de page : jamais limitée. Le
+      // compteur est par adresse IP, et les abonnés d'un opérateur mobile
+      // partagent la même : au-delà du quota, tous passaient pour déconnectés.
+      "/get-session": false,
       "/sign-in/email": {
         window: 60,
         max: 20,

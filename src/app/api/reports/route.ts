@@ -41,6 +41,15 @@ export async function GET(req: Request) {
         series: [],
         weekdayHeat: buildWeekdayHeat([]),
         hourHeat: buildHourHeat([]),
+        insights: {
+          peakWeekday: null,
+          peakWeekdayCents: 0,
+          peakHour: null,
+          peakHourCents: 0,
+          sellThrough: 0,
+          inventoryValueCents: 0,
+          soldInventoryCents: 0,
+        },
         products: [],
         vendors: [],
         attention: {

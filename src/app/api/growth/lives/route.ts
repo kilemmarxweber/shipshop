@@ -91,7 +91,7 @@ export async function POST(req: Request) {
       const picked = [...shops, ...promoShops].find((row) => row.id === raw.shopId);
       if (!picked) {
         return NextResponse.json(
-          { error: "Ce Business n'est pas la tienne" },
+          { error: "Ce Business n'est pas le tien" },
           { status: 403 },
         );
       }
