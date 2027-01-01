@@ -619,16 +619,24 @@ export function EventTicketSettings() {
             />
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <Input
-              type="datetime-local"
-              value={startsAt}
-              onChange={(e) => setStartsAt(e.target.value)}
-            />
-            <Input
-              type="datetime-local"
-              value={endsAt}
-              onChange={(e) => setEndsAt(e.target.value)}
-            />
+            <label className="text-xs font-semibold text-muted-foreground">
+              Début (date et heure de lancement, aussi celles du direct)
+              <Input
+                className="mt-1 text-foreground"
+                type="datetime-local"
+                value={startsAt}
+                onChange={(e) => setStartsAt(e.target.value)}
+              />
+            </label>
+            <label className="text-xs font-semibold text-muted-foreground">
+              Fin
+              <Input
+                className="mt-1 text-foreground"
+                type="datetime-local"
+                value={endsAt}
+                onChange={(e) => setEndsAt(e.target.value)}
+              />
+            </label>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <select

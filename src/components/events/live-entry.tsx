@@ -1,4 +1,6 @@
 import type { LiveInfo } from "@/components/events/live-types";
+import { eventWhen } from "@/lib/events/when";
+import { Radio } from "lucide-react";
 import Link from "next/link";
 
 /** Bouton du direct sur la fiche d'un événement ; l'organisateur y prépare le sien. */
@@ -16,6 +18,29 @@ export function LiveEntry({ info }: { info: LiveInfo | null }) {
         : info.state === "REPLAY"
           ? "Revoir l’événement"
           : "Voir le direct";
+  // Pas encore annoncé : c'est le bouton à faire remarquer (halo et battement).
+  if (!info.enabled && !over) {
+    return (
+      <div className="mt-5">
+        <div className="relative motion-safe:animate-broadcast-beat">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0 rounded-2xl border-2 border-red-600 opacity-0 motion-safe:animate-broadcast-ring"
+          />
+          <Link
+            href={href}
+            className="relative flex min-h-14 w-full items-center justify-center gap-2.5 rounded-2xl bg-red-600 px-4 py-2 text-center text-base font-extrabold text-white no-underline shadow-lg shadow-red-600/40 hover:bg-red-700"
+          >
+            <Radio className="size-5 shrink-0" />
+            {label}
+          </Link>
+        </div>
+        <p className="mt-2 text-center text-xs text-muted-foreground">
+          Lancement prévu : {eventWhen(info.event.startsAt)}
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="mt-4">
       <Link

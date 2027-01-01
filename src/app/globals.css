@@ -51,6 +51,29 @@
   --animate-publish-attract: publish-attract 2.6s ease-in-out infinite;
   --animate-publish-ring: publish-attract-ring 2.6s ease-out infinite;
   --animate-publish-plus: publish-attract-plus 2.6s ease-in-out infinite;
+  --animate-broadcast-beat: broadcast-beat 1.6s ease-in-out infinite;
+  --animate-broadcast-ring: broadcast-ring 1.6s ease-out infinite;
+  /* « Diffuser cet événement en direct » : léger battement et halo, comme l'app. */
+  @keyframes broadcast-beat {
+    0%,
+    50%,
+    100% {
+      transform: scale(1);
+    }
+    25% {
+      transform: scale(1.025);
+    }
+  }
+  @keyframes broadcast-ring {
+    0% {
+      opacity: 0.7;
+      transform: scale(1, 1);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.05, 1.4);
+    }
+  }
   @keyframes publish-attract {
     0%,
     62%,
