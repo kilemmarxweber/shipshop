@@ -49,6 +49,14 @@ const patchSchema = z.object({
   brandPrefix: z.string().min(2).max(40).optional(),
 });
 
+/** Champs refusés par `patchSchema`, avec leur nom à l'écran. */
+const FIELD_ERRORS: Record<string, string> = {
+  brandPrefix: "Préfixe marque : entre 2 et 40 caractères",
+  klamboDefaultCountry: "Pays Klambo : 2 lettres, par exemple CD",
+  smsSender: "Expéditeur SMS : entre 2 et 20 caractères",
+  whatsappProvider: "Provider WhatsApp : écris klambo ou infobip",
+};
+
 function normalizeBaseUrl(raw: string | undefined, label: string) {
   if (raw === undefined) return undefined;
   const input = raw.trim();
@@ -121,6 +129,13 @@ export async function PATCH(req: Request) {
       smtpConfigured: isSmtpConfigured(),
     });
   } catch (error) {
+    if (error instanceof z.ZodError) {
+      const field = String(error.issues[0]?.path[0] ?? "");
+      return NextResponse.json(
+        { error: FIELD_ERRORS[field] ?? "Réglage invalide" },
+        { status: 400 },
+      );
+    }
     const message =
       error instanceof Error ? error.message : "Mise à jour impossible";
     return NextResponse.json({ error: message }, { status: 400 });
