@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { assertChipShopOwner, kycPublic } from "@/lib/kyc";
 import { ageProfile } from "@/lib/age";
+import { shopFxRates, WALLET_BALANCE_SELECT, walletUsdCents } from "@/lib/money";
 import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { MEASURES_SELECT } from "@/lib/product-measures.server";
@@ -76,6 +77,8 @@ export async function GET(req: Request) {
             logoUrl: true,
             createdAt: true,
             ownerUserId: true,
+            fxCdfPerUsd: true,
+            fxKwPerUsd: true,
             owner: {
               select: {
                 id: true,
@@ -88,7 +91,7 @@ export async function GET(req: Request) {
                 createdAt: true,
                 liveAccessGrantedAt: true,
                 sellerKyc: true,
-                wallet: { select: { balanceCents: true } },
+                wallet: { select: WALLET_BALANCE_SELECT },
               },
             },
             _count: {
@@ -126,7 +129,7 @@ export async function GET(req: Request) {
                 disabledReason: true,
                 liveAccessGrantedAt: true,
                 sellerKyc: true,
-                wallet: { select: { balanceCents: true } },
+                wallet: { select: WALLET_BALANCE_SELECT },
                 _count: { select: { orders: true } },
               },
             },
@@ -161,7 +164,7 @@ export async function GET(req: Request) {
     }
 
     const vendors = shops.map((shop) => {
-      const { _count, owner, ...rest } = shop;
+      const { _count, owner, fxCdfPerUsd, fxKwPerUsd, ...rest } = shop;
       const ownerMember = owner ? memberByUserId.get(owner.id) : null;
       return {
         ...rest,
@@ -177,7 +180,10 @@ export async function GET(req: Request) {
               ...ageProfile(owner),
               image: owner.image,
               createdAt: owner.createdAt,
-              walletBalanceCents: owner.wallet?.balanceCents ?? 0,
+              walletBalanceCents: walletUsdCents(
+                owner.wallet ?? {},
+                shopFxRates({ fxCdfPerUsd, fxKwPerUsd }),
+              ),
               liveAccessGranted: Boolean(owner.liveAccessGrantedAt),
               memberId: ownerMember?.id ?? null,
               role: ownerMember?.role ?? "member",
@@ -203,7 +209,7 @@ export async function GET(req: Request) {
         disabledAt: m.user.disabledAt,
         disabledReason: m.user.disabledReason,
         ordersCount: m.user._count.orders,
-        walletBalanceCents: m.user.wallet?.balanceCents ?? 0,
+        walletBalanceCents: walletUsdCents(m.user.wallet ?? {}),
         deletionRequestedAt: deletionRequestedAt.get(m.user.id) ?? null,
         liveAccessGranted: Boolean(m.user.liveAccessGrantedAt),
         kyc: m.user.sellerKyc ? kycPublic(m.user.sellerKyc) : null,

@@ -9,6 +9,7 @@ import {
   loadVendorBalances,
   reportRange,
   resolveReportScope,
+  sellerNetCents,
   summarizeOrders,
 } from "@/lib/reports";
 import { getSession } from "@/lib/session";
@@ -111,6 +112,8 @@ export async function GET(req: Request) {
         shopName: string;
         soldCents: number;
         feeCents: number;
+        creatorFeeCents: number;
+        gainCents: number;
         orders: number;
       }
     >();
@@ -120,6 +123,8 @@ export async function GET(req: Request) {
         shopName: s.name,
         soldCents: 0,
         feeCents: 0,
+        creatorFeeCents: 0,
+        gainCents: 0,
         orders: 0,
       });
     }
@@ -129,6 +134,8 @@ export async function GET(req: Request) {
       if (!row) continue;
       row.soldCents += o.productCents || o.amountCents || 0;
       row.feeCents += o.saleFeeCents || 0;
+      row.creatorFeeCents += o.creatorFeeCents || 0;
+      row.gainCents += sellerNetCents(o);
       row.orders += 1;
     }
 
@@ -140,8 +147,7 @@ export async function GET(req: Request) {
           ...v,
           ownerName: bal?.ownerName ?? null,
           balanceCents: bal?.balanceCents ?? 0,
-          gainCents: Math.max(0, v.soldCents - v.feeCents),
-          profitCents: Math.max(0, v.soldCents - v.feeCents),
+          profitCents: v.gainCents,
         };
       })
       .sort((a, b) => b.soldCents - a.soldCents);

@@ -1,23 +1,32 @@
 import assert from "node:assert/strict";
 import { dayRange, isByMonth, isOneDay, reportQuery } from "./day-filter";
+import { shopFxRates, walletUsdCents } from "./money";
 import {
   buildHourHeat,
   buildSeries,
   buildWeekdayHeat,
   reportRange,
+  sellerNetCents,
   summarizeOrders,
   toUsdOrder,
   type OrderRow,
 } from "./reports";
 
-function order(status: string, cents: number, createdAt: Date, currency = "USD") {
+function order(
+  status: string,
+  cents: number,
+  createdAt: Date,
+  currency = "USD",
+  fees: { sale?: number; creator?: number } = {},
+) {
   return toUsdOrder({
     id: `${status}-${createdAt.getTime()}`,
     status,
     productCents: cents,
     shippingCents: 0,
     protectionFeeCents: 0,
-    saleFeeCents: 0,
+    saleFeeCents: fees.sale ?? 0,
+    creatorFeeCents: fees.creator ?? 0,
     totalCents: cents,
     amountCents: cents,
     createdAt,
@@ -34,6 +43,35 @@ const daysAgo = (n: number) => {
 
 // Une commande en francs compte pour sa valeur en dollars.
 assert.equal(summarizeOrders([order("DELIVERED", 2_400_000, daysAgo(1), "CDF")]).soldCents, 1000);
+
+// Le gain du vendeur : sans la commission ni la part du promoteur, comme au paiement.
+{
+  const sales = [
+    order("DELIVERED", 10_000, daysAgo(1), "USD", { sale: 500, creator: 800 }),
+    order("PICKED_UP", 2_400_000, daysAgo(1), "CDF", { sale: 120_000, creator: 240_000 }),
+    order("DELIVERED", 1000, daysAgo(1), "USD", { sale: 50 }), // vente sans promoteur
+    order("PAID", 9000, daysAgo(1)), // pas encore remise : aucun gain
+    order("REFUNDED", 7000, daysAgo(1), "USD", { sale: 350, creator: 700 }),
+  ];
+  assert.deepEqual(sales.slice(0, 3).map(sellerNetCents), [8700, 850, 950]);
+  const summary = summarizeOrders(sales);
+  assert.deepEqual(
+    [summary.soldCents, summary.platformFeeCents, summary.creatorFeeCents, summary.vendorGainCents],
+    [12_000, 600, 900, 10_500],
+  );
+  assert.equal(sellerNetCents(order("DELIVERED", 100, daysAgo(1), "USD", { sale: 80, creator: 80 })), 0);
+}
+
+// Le solde compte toutes les monnaies, en dollars au taux de la boutique.
+{
+  const shop = shopFxRates({ fxCdfPerUsd: 2400, fxKwPerUsd: 1 });
+  assert.equal(walletUsdCents({ balanceCents: 0, usdCents: 0, cdfCents: 41_040_000 }, shop), 17_100);
+  assert.equal(walletUsdCents({ balanceCents: 5000, usdCents: 5000, cdfCents: 240_000 }, shop), 5100);
+  assert.equal(walletUsdCents({ balanceCents: 5000, usdCents: 5000 }, shop), 5000, "dollars comptés une fois");
+  assert.equal(walletUsdCents({ cdfCents: 300_000 }, shopFxRates({ fxCdfPerUsd: 3000 })), 100, "taux de la boutique");
+  assert.equal(walletUsdCents({ cdfCents: 240_000 }), 100, "sans boutique : taux par défaut");
+  assert.equal(walletUsdCents({}, shop), 0);
+}
 
 // « Tout » regroupe par mois et garde les ventes récentes (avant : coupé à 120 jours).
 {

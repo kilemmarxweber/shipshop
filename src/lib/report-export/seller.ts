@@ -5,7 +5,7 @@
 import { orderStatusWord } from "@/lib/admin-transactions/words";
 import { shopFxRates, toUsdCents } from "@/lib/money";
 import { prisma, withDbRetry } from "@/lib/prisma";
-import { CLOSED_BAD, COMPLETED, productRevenue, toUsdOrder, type OrderRow } from "@/lib/reports";
+import { CLOSED_BAD, COMPLETED, productRevenue, sellerNetCents, toUsdOrder, type OrderRow } from "@/lib/reports";
 import type { Cell, ReportDoc } from "./doc";
 import type { ExportRange } from "./range";
 
@@ -66,6 +66,7 @@ export async function buildSellerReport(input: {
           shippingCents: true,
           protectionFeeCents: true,
           saleFeeCents: true,
+          creatorFeeCents: true,
           totalCents: true,
           amountCents: true,
           product: { select: { title: true, currency: true, priceCents: true } },
@@ -123,6 +124,8 @@ export async function buildSellerReport(input: {
   ]);
 
   const orders = orderRows.map(toUsdOrder);
+  // La colonne des promoteurs n'apparaît que si l'un d'eux a été payé.
+  const promoted = orders.some((order) => situationOf(order.status) !== "closed" && order.creatorFeeCents > 0);
 
   const stock = new Map<string, StockRow>(
     products.map((product) => [
@@ -161,6 +164,7 @@ export async function buildSellerReport(input: {
     pending: { count: 0, cents: 0 },
     closed: { count: 0, cents: 0 },
     feeCents: 0,
+    creatorCents: 0,
     netCents: 0,
   };
 
@@ -168,11 +172,13 @@ export async function buildSellerReport(input: {
     const situation = situationOf(order.status);
     const amount = productRevenue(order as unknown as OrderRow);
     const fee = situation === "closed" ? 0 : order.saleFeeCents || 0;
-    const net = situation === "closed" ? 0 : Math.max(0, amount - fee);
+    const creator = situation === "closed" ? 0 : order.creatorFeeCents || 0;
+    const net = situation === "closed" ? 0 : sellerNetCents(order);
     totals[situation].count += 1;
     totals[situation].cents += amount;
     if (situation === "received") {
       totals.feeCents += fee;
+      totals.creatorCents += creator;
       totals.netCents += net;
     }
 
@@ -204,6 +210,7 @@ export async function buildSellerReport(input: {
       orderStatusWord(order),
       amount,
       fee,
+      ...(promoted ? [creator] : []),
       net,
     ];
   });
@@ -241,6 +248,9 @@ export async function buildSellerReport(input: {
       { label: "Annulées ou remboursées", value: totals.closed.count, kind: "int" },
       { label: "Montant annulé (USD)", value: totals.closed.cents, kind: "money" },
       { label: "Frais Kuetu Shop (USD)", value: totals.feeCents, kind: "money" },
+      ...(promoted
+        ? [{ label: "Part des promoteurs (USD)", value: totals.creatorCents, kind: "money" as const }]
+        : []),
       { label: "Net sur ventes reçues (USD)", value: totals.netCents, kind: "money" },
       { label: "Unités entrées", value: sum((row) => row.entries), kind: "int" },
       { label: "Unités sorties", value: sum((row) => row.soldReceived + row.soldPending), kind: "int" },
@@ -263,6 +273,7 @@ export async function buildSellerReport(input: {
           { label: "État" },
           { label: "Montant (USD)", kind: "money" },
           { label: "Frais (USD)", kind: "money" },
+          ...(promoted ? [{ label: "Promoteurs (USD)", kind: "money" as const }] : []),
           { label: "Net (USD)", kind: "money" },
         ],
         rows: salesRows,
