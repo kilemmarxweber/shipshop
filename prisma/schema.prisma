@@ -96,6 +96,8 @@ model User {
   eventsCreated          Event[]                 @relation("EventCreator")
   eventsOrganized        Event[]                 @relation("EventOrganizer")
   ticketsBought          Ticket[]                @relation("TicketBuyer")
+  eventViews              EventViewer[]
+  livePasses              LivePass[]
   ticketsCheckedIn       Ticket[]                @relation("TicketChecker")
   ticketRefundReviews    TicketRefundRequest[]   @relation("TicketRefundReviewer")
   ticketRefunds          TicketRefundRequest[]   @relation("TicketRefundBuyer")
@@ -3325,6 +3327,8 @@ enum PlatformFeeKind {
   GIFT
   /// Argent réellement reçu pour une campagne publicitaire
   ADS
+  /// Forfait jour ou mois des directs (part des organisateurs à répartir)
+  LIVE_PASS
 }
 
 enum WalletBucket {
@@ -3355,6 +3359,11 @@ model PlatformFeeSettings {
   shippingFeeBps              Int      @default(1000)
   /// Heures avant que les retraits reprennent seuls après un changement de numéro ou d'e-mail.
   contactHoldHours            Int      @default(24)
+  /// Forfaits des directs, en centimes de dollar ; 0 = non proposé
+  liveDayPassCents            Int      @default(0)
+  liveMonthPassCents          Int      @default(0)
+  /// Part des artistes sur chaque forfait (6000 = 60 %, le reste à Kuetu Shop).
+  liveOrganizerShareBps       Int      @default(6000)
   updatedAt                   DateTime @updatedAt
 
   @@map("platform_fee_settings")
@@ -3593,9 +3602,23 @@ model Event {
   accessStartsAt   DateTime?
   accessEndsAt     DateTime?
   settledAt        DateTime?
+  /// Événement diffusé en direct (bouton « Direct », forfaits, rediffusion)
+  liveEnabled      Boolean               @default(false)
+  /// Entrée caméra professionnelle (ingress RTMP LiveKit) ; la clé n'est pas gardée
+  liveIngressId    String?
+  /// Première image reçue de la caméra
+  liveStartedAt    DateTime?
+  liveEndedAt      DateTime?
+  /// Fichier de la rediffusion, dans le dossier privé (jamais servi par /uploads)
+  replayPath       String?
+  replayAddedAt    DateTime?
+  /// Direct annulé ou jamais diffusé : les forfaits ont déjà été prolongés
+  passExtendedAt   DateTime?
   createdAt        DateTime              @default(now())
   updatedAt        DateTime              @updatedAt
   ticketTypes      TicketType[]
+  liveViewers      EventViewer[]
+  livePassShares   LivePassShare[]
   tickets          Ticket[]
   campaigns        BrandCampaign[]
   challenges       DailyChallenge[]
@@ -3604,6 +3627,68 @@ model Event {
   @@index([organizerUserId])
   @@index([createdByUserId])
   @@map("event")
+}
+
+/// Spectateur d'un direct : minutes gratuites entamées et droit d'accès vu la dernière fois.
+model EventViewer {
+  id               String    @id @default(cuid())
+  eventId          String
+  event            Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// STAFF | TICKET | PASS | PREVIEW
+  access           String    @default("PREVIEW")
+  previewStartedAt DateTime?
+  lastSeenAt       DateTime  @default(now())
+  createdAt        DateTime  @default(now())
+
+  @@unique([eventId, userId])
+  @@index([userId])
+  @@map("event_viewer")
+}
+
+enum LivePassKind {
+  DAY
+  MONTH
+}
+
+/// Forfait spectateur : ouvre tous les directs de sa période, et leurs rediffusions.
+model LivePass {
+  id         String       @id @default(cuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind       LivePassKind
+  priceCents Int
+  currency   String       @default("USD")
+  startsAt   DateTime
+  endsAt     DateTime
+  /// Part des artistes, figée à l'achat ; gardée jusqu'à la fin du forfait.
+  organizerBps   Int
+  organizerCents Int
+  settledAt      DateTime?
+  createdAt  DateTime     @default(now())
+  shares     LivePassShare[]
+
+  @@index([userId, endsAt])
+  @@index([startsAt, endsAt])
+  @@index([settledAt, endsAt])
+  @@map("live_pass")
+}
+
+/// Ce qu'un forfait a rapporté à l'organisateur d'un concert.
+model LivePassShare {
+  id              String   @id @default(cuid())
+  passId          String
+  pass            LivePass @relation(fields: [passId], references: [id], onDelete: Cascade)
+  eventId         String
+  event           Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  organizerUserId String
+  amountCents     Int
+  createdAt       DateTime @default(now())
+
+  @@unique([passId, eventId])
+  @@index([organizerUserId])
+  @@map("live_pass_share")
 }
 
 model TicketType {

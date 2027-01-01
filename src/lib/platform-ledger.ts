@@ -17,7 +17,8 @@ export type PlatformFeeLedgerKind =
   | "BOOST"
   | "PRO"
   | "GIFT"
-  | "ADS";
+  | "ADS"
+  | "LIVE_PASS";
 
 function treasuryKey(currency: AppCurrency) {
   if (currency === "CDF") return "cdfCents" as const;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useChanged, useLeaveGuard } from "@/components/back-nav-context";
+import { LivePassPrices } from "@/components/events/live-pass-prices";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { askConfirm } from "@/lib/confirm";
@@ -463,6 +464,8 @@ export function EventTicketSettings() {
           ou montant) → compte de revenu plateforme.
         </p>
       </div>
+
+      <LivePassPrices />
 
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={resetNew}>

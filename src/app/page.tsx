@@ -3,6 +3,7 @@
 import { AuthInline } from "@/components/auth-inline";
 import { BuyProductSheet } from "@/components/buy-product-sheet";
 import { DwellArticle } from "@/components/dwell-article";
+import { MyLivesChip } from "@/components/events/my-lives";
 import { FeedBuyCard } from "@/components/feed-buy-card";
 import { SponsoredMark } from "@/components/sponsored-mark";
 import {
@@ -813,6 +814,7 @@ export default function FeedPage() {
         <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
           {tab === "following" ? (
             <>
+              <MyLivesChip className="mb-5" />
               <p className="font-heading text-lg font-bold">
                 {t("feed.emptyFollowingTitle")}
               </p>
@@ -855,6 +857,11 @@ export default function FeedPage() {
         {tab === "foryou" ? (
           <div className="pointer-events-auto">
             <GrowthFeedFormats variant="feed" />
+          </div>
+        ) : null}
+        {tab === "following" ? (
+          <div className="flex justify-center">
+            <MyLivesChip className="pointer-events-auto" />
           </div>
         ) : null}
       </div>

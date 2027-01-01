@@ -46,6 +46,7 @@ export const STATUS_WORDS = {
     PRO: "Abonnement ShopPro",
     GIFT: "Part sur les cadeaux",
     ADS: "Publicité",
+    LIVE_PASS: "Forfait direct",
   },
   issue: {
     WRONG_SIZE: "Mauvaise taille",
@@ -88,6 +89,7 @@ export function walletEntryWord(row: { type: string; reference?: string | null; 
       return row.reference?.startsWith("BOOST-") ? "ShopBoost" : "Service Kuetu Shop";
     case "ESCROW_RELEASE":
       if (detail.preorderAdvance) return "Précommande encaissée";
+      if (detail.kind === "livePass") return "Part d’un forfait direct";
       return detail.kind === "ticket" ? "Billet vendu" : "Vente encaissée";
     case "COURIER_PAYOUT":
       return "Course payée";
