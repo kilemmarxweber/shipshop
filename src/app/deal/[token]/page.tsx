@@ -25,6 +25,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { usePartnerAccount } from "@/lib/use-work-account";
 import { statusWord } from "@/lib/status-words";
+import { mediaCoverUrl } from "@/lib/media";
 
 type ShipDealPayload = {
   id: string;
@@ -251,7 +252,7 @@ export default function ShipDealPayPage() {
   }
 
   const currency = deal.currency;
-  const image = deal.product.images[0] ?? null;
+  const image = mediaCoverUrl(deal.product.images);
   const variant = variantLabel(deal.optionColor, deal.optionSize);
   const eta = formatDay(deal.estimatedReadyAt);
 

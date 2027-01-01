@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { mediaCoverUrl } from "@/lib/media";
 
 export type LiveCatalogProduct = {
   id: string;
@@ -244,10 +245,10 @@ export function LiveProductPicker({
                 En présentation par le vendeur
               </p>
             ) : null}
-            {presented.images[0] ? (
+            {mediaCoverUrl(presented.images) ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={presented.images[0]}
+                src={mediaCoverUrl(presented.images) ?? undefined}
                 alt=""
                 className="h-44 w-full rounded-2xl object-cover"
               />
@@ -428,10 +429,10 @@ export function LiveProductPicker({
                           isPresented ? "border-[#7dffb3]/70" : "border-white/10",
                         )}
                       >
-                        {p.images[0] ? (
+                        {mediaCoverUrl(p.images) ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
-                            src={p.images[0]}
+                            src={mediaCoverUrl(p.images) ?? undefined}
                             alt=""
                             className="size-14 shrink-0 rounded-xl object-cover"
                           />

@@ -11,7 +11,7 @@ import { useI18n, type MessagePath } from "@/components/i18n-provider";
 import { PageLoader } from "@/components/page-loader";
 import { Input } from "@/components/ui/input";
 import { mediaUploadToastMessage, uploadCompressedMedia } from "@/lib/compress-media";
-import { isVideoUrl } from "@/lib/media";
+import { isVideoUrl, mediaCoverUrl } from "@/lib/media";
 import { parseCurrency, type AppCurrency } from "@/lib/money";
 import { fetchMyShops } from "@/lib/my-shops";
 import { notifyNewListing } from "@/lib/new-listing-events";
@@ -203,7 +203,7 @@ function QuickPublish() {
           priceCents: created.priceCents,
           currency: created.currency,
           createdAt: created.createdAt,
-          cover: created.images?.[0] ?? null,
+          cover: mediaCoverUrl(created.images ?? []),
           shop: {
             id: created.shop.id,
             name: created.shop.name,

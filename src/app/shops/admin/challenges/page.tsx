@@ -36,6 +36,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { copyText } from "@/lib/copy-text";
+import { mediaCoverUrl } from "@/lib/media";
 
 type LinkedProduct = {
   id: string;
@@ -149,7 +150,7 @@ function ChallengeLivePreview({
   const headline = title.trim() || "Titre du challenge";
   const copy =
     body.trim() || "La consigne s’affiche ici — like, commente, partage.";
-  const cover = spotlight?.url || product?.images[0] || teaser.image || null;
+  const cover = spotlight?.url || mediaCoverUrl(product?.images ?? []) || teaser.image || null;
   const productLabel =
     focus === "catalog" && product
       ? product.title
@@ -953,10 +954,10 @@ export default function ChallengesAdminPage() {
               <div className="space-y-2">
                 {product ? (
                   <div className="flex items-center gap-2 rounded-xl border border-border bg-surface-2 p-2">
-                    {product.images[0] ? (
+                    {mediaCoverUrl(product.images) ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={product.images[0]}
+                        src={mediaCoverUrl(product.images) ?? undefined}
                         alt=""
                         className="size-12 rounded-lg object-cover"
                       />
@@ -1018,10 +1019,10 @@ export default function ChallengesAdminPage() {
                             className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-surface"
                             onClick={() => pickProduct(p)}
                           >
-                            {p.images[0] ? (
+                            {mediaCoverUrl(p.images) ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img
-                                src={p.images[0]}
+                                src={mediaCoverUrl(p.images) ?? undefined}
                                 alt=""
                                 className="size-9 rounded-md object-cover"
                               />
@@ -1393,7 +1394,7 @@ export default function ChallengesAdminPage() {
               const spot = parseChallengeSpotlight(row.spotlight);
               const thumb =
                 spot?.url ||
-                row.product?.images[0] ||
+                mediaCoverUrl(row.product?.images ?? []) ||
                 parseChallengeTeaser(row.productTeaser)?.image ||
                 null;
               return (

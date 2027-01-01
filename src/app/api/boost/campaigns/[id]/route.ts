@@ -6,6 +6,7 @@ import { assertChipShopOwner } from "@/lib/kyc";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { assertCanManageShop } from "@/lib/shop-access";
+import { mediaCoverUrl } from "@/lib/media";
 
 /**
  * Détail d'une campagne + rapport : figé si la campagne est terminée,
@@ -46,7 +47,7 @@ export async function GET(
       product: {
         id: row.product.id,
         title: row.product.title,
-        image: row.product.images[0] ?? null,
+        image: mediaCoverUrl(row.product.images),
       },
       hasReport: Boolean(row.report),
     },

@@ -5,6 +5,7 @@ import { shopFxRates, toUsdCents } from "@/lib/money";
 import { DAY_HOURS, hourKey, hourOf, seriesKey } from "@/lib/platform-revenue";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { customRange } from "@/lib/report-custom-range";
+import { mediaCoverUrl } from "@/lib/media";
 
 type RollingPeriod = "7d" | "30d" | "90d" | "all";
 /**
@@ -510,7 +511,7 @@ export async function loadProductStats(
       priceCents: toUsdCents(p.priceCents, p.currency, fx),
       stockQty,
       status: p.status,
-      image: p.images[0] ?? null,
+      image: mediaCoverUrl(p.images),
       soldQty: sold.soldQty,
       soldCents: sold.soldCents,
       unsoldCents,

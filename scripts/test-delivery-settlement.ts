@@ -28,7 +28,8 @@ async function main() {
     where: {
       status: "ACTIVE",
       quantity: { gte: 1 },
-      shop: { ownerUserId: { not: null } },
+      // Un compte ne peut pas acheter son propre article.
+      shop: { AND: [{ ownerUserId: { not: null } }, { ownerUserId: { not: buyer.id } }] },
     },
     include: { shop: true },
     orderBy: { createdAt: "desc" },

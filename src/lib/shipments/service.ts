@@ -55,6 +55,7 @@ import {
 } from "@/lib/shipments/rules";
 import { billableGrams, MODE_LABEL, totalGrams, type Parcel } from "@/lib/transport/rules";
 import { estimateTransport } from "@/lib/transport/service";
+import { mediaCoverUrl } from "@/lib/media";
 
 export class ShipmentError extends Error {
   constructor(
@@ -277,7 +278,7 @@ export function view(shipment: Full, role: ShipmentRole): ShipmentView {
     orders: shown.map((order) => ({
       id: order.id,
       title: order.product.title,
-      image: order.product.images[0] ?? null,
+      image: mediaCoverUrl(order.product.images),
       quantity: order.quantity,
       parcel: parcelOf(order),
       ready: Boolean(order.parcelLabel?.readyAt),

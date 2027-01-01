@@ -138,7 +138,10 @@ export async function enqueueVideoAsset(
 
   const dir = videoSourceDirectory();
   await mkdir(dir, { recursive: true });
-  const sourcePath = path.join(dir, `${randomUUID()}.${safeExt(input.ext)}`);
+  const sourcePath = path.join(
+    /*turbopackIgnore: true*/ dir,
+    `${randomUUID()}.${safeExt(input.ext)}`,
+  );
   if (Buffer.isBuffer(input.source)) {
     await writeFile(sourcePath, input.source);
   } else if (input.source.move) {
@@ -487,7 +490,7 @@ export async function createVideoUpload(input: {
   const dir = videoSourceDirectory();
   await mkdir(dir, { recursive: true });
   const key = randomUUID();
-  const sourcePath = path.join(dir, `${key}.part`);
+  const sourcePath = path.join(/*turbopackIgnore: true*/ dir, `${key}.part`);
   await writeFile(sourcePath, Buffer.alloc(0));
   const row = await prisma.videoAsset.create({
     data: {

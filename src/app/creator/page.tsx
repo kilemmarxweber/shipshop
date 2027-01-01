@@ -63,7 +63,7 @@ export default function CreatorStudioPage() {
           title: "Lance un live",
           text: "Le live est ouvert aux vendeurs : crée ton Business pour montrer tes articles.",
           action: "Créer mon Business",
-          href: "/shops/new",
+          href: "/onboarding",
         };
 
   return (

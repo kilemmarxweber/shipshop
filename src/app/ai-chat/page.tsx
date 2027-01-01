@@ -23,6 +23,7 @@ import {
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
+import { mediaCoverUrl } from "@/lib/media";
 
 type ProductCard = {
   id: string;
@@ -370,9 +371,9 @@ function AiChat() {
                             className="w-40 shrink-0 snap-start overflow-hidden rounded-2xl border border-border bg-card no-underline"
                           >
                             <span className="relative block aspect-square bg-muted">
-                              {p.images?.[0] ? (
+                              {mediaCoverUrl(p.images ?? []) ? (
                                 // eslint-disable-next-line @next/next/no-img-element
-                                <img src={p.images[0]} alt="" loading="lazy" className="size-full object-cover" />
+                                <img src={mediaCoverUrl(p.images ?? []) ?? undefined} alt="" loading="lazy" className="size-full object-cover" />
                               ) : (
                                 <ShoppingBag className="absolute inset-0 m-auto size-7 text-muted-foreground" />
                               )}

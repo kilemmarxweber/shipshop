@@ -495,7 +495,7 @@ export default function DiscoverPage() {
               .slice(0, 12)
               .map((live) => {
                 const cover =
-                  live.product?.images?.[0] ||
+                  mediaCoverUrl(live.product?.images ?? []) ||
                   live.shop?.logoUrl ||
                   live.user?.image ||
                   "";

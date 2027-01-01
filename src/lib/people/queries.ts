@@ -8,6 +8,7 @@ import { reachablePhone } from "@/lib/phone";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { partnerStatus } from "@/lib/people/partner-status";
 import { surveyedPosition } from "@/lib/people/place";
+import { mediaCoverUrl } from "@/lib/media";
 
 // ─── Paramètres de liste ────────────────────────────────────────────────────
 
@@ -461,7 +462,7 @@ export async function customerDetail(shopId: string, userId: string) {
       product: {
         id: order.product.id,
         title: order.product.title,
-        image: order.product.images[0] ?? null,
+        image: mediaCoverUrl(order.product.images),
       },
     })),
     notes,
@@ -684,7 +685,7 @@ function deliveryRow(order: DeliveryRow) {
     createdAt: order.createdAt,
     deliveredAt: order.deliveredAt,
     shop: order.shop,
-    product: { title: order.product.title, image: order.product.images[0] ?? null },
+    product: { title: order.product.title, image: mediaCoverUrl(order.product.images) },
   };
 }
 

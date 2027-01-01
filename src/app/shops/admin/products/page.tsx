@@ -19,6 +19,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { mediaCoverUrl } from "@/lib/media";
 
 type Product = ProductMeasures & {
   id: string;
@@ -310,8 +311,8 @@ function AdminProductsInner() {
               <div
                 className="size-14 shrink-0 rounded-xl bg-cover bg-center bg-muted"
                 style={
-                  p.images[0]
-                    ? { backgroundImage: `url(${p.images[0]})` }
+                  mediaCoverUrl(p.images)
+                    ? { backgroundImage: `url(${mediaCoverUrl(p.images)})` }
                     : undefined
                 }
               />

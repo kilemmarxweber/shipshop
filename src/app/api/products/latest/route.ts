@@ -3,6 +3,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { enforceApiSecurity } from "@/lib/security";
 import { getSession } from "@/lib/session";
 import { OPEN_SHOP } from "@/lib/shop-open";
+import { mediaCoverUrl } from "@/lib/media";
 
 /** Dernières annonces actives — flash nouveautés (léger). */
 export async function GET(req: Request) {
@@ -46,7 +47,7 @@ export async function GET(req: Request) {
         priceCents: p.priceCents,
         currency: p.currency,
         createdAt: p.createdAt,
-        cover: p.images[0] ?? null,
+        cover: mediaCoverUrl(p.images),
         shop: p.shop,
       })),
     });
