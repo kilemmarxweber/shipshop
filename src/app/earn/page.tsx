@@ -8,7 +8,7 @@ import { usePageBack } from "@/components/back-nav-context";
 import { PageLoader } from "@/components/page-loader";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
-import { ATTRIBUTION_DAYS, creatorGainCents } from "@/lib/creator/creator";
+import { ATTRIBUTION_DAYS, creatorGainCents, PROMO_NAME } from "@/lib/creator/creator";
 import { fetchJson } from "@/lib/fetch-json";
 import { isVideoUrl } from "@/lib/media";
 import { formatMoney } from "@/lib/money";
@@ -70,7 +70,7 @@ function linkFor(productId: string, code: string) {
 }
 
 /**
- * ShopCreator, « Gagner sans stock » : produits à promouvoir avec ton lien,
+ * ShopCreator, « Partage et gagne » : produits à promouvoir avec ton lien,
  * tes gains, et les Business que tu peux présenter en live. Même écran que l'app.
  */
 export default function EarnPage() {
@@ -195,7 +195,7 @@ export default function EarnPage() {
   return (
     <div className="mx-auto w-full min-w-0 max-w-xl space-y-3 px-4 pb-10 md:px-8">
       <div>
-        <h1 className="font-heading text-2xl font-extrabold">Gagner sans stock</h1>
+        <h1 className="font-heading text-2xl font-extrabold">{PROMO_NAME}</h1>
         <p className="text-[13px] text-muted-foreground">
           Partage le lien d’un produit. Si la personne l’achète dans les {ATTRIBUTION_DAYS} jours, tu touches la
           commission quand le colis lui est remis.

@@ -8,6 +8,7 @@ import { useBackNav, useLeaveGuard, usePageBack } from "@/components/back-nav-co
 import { useI18n, type MessagePath } from "@/components/i18n-provider";
 import { EMPTY_ADDRESS, type AddressState } from "@/components/kinshasa-address-form";
 import { MediaUploader, type MediaUploaderHandle } from "@/components/media-uploader";
+import { PublishChooser } from "@/components/publish-chooser";
 import { PublishStudio } from "@/components/publish-studio";
 import { ProductMeasuresFields } from "@/components/product-measures-fields";
 import { MyStorySheet } from "@/components/my-story-sheet";
@@ -52,7 +53,6 @@ import { useRequireSession } from "@/lib/use-require-session";
 import { noShopReason, useWorkAccount } from "@/lib/use-work-account";
 import { cn } from "@/lib/utils";
 import { fetchMyShops } from "@/lib/my-shops";
-import type { LucideIcon } from "lucide-react";
 import {
     ArrowRight,
     Check,
@@ -64,9 +64,7 @@ import {
     Pencil,
     Plus,
     Rocket,
-    Search,
     ShieldCheck,
-    ShoppingBag,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -103,8 +101,7 @@ type Shop = {
   owner?: { name: string } | null;
 };
 
-/* Surtitre du choix « Publier », champs et boutons ronds : comme l'app. */
-const KICKER = "text-xs font-extrabold tracking-[1.2px] text-primary uppercase";
+/* Champs et boutons ronds : comme l'app. */
 const SELL_LABEL = "text-xs font-bold text-muted-foreground";
 const SELL_FIELD = "h-[52px] rounded-2xl border-border bg-muted";
 const SELL_ROUND =
@@ -244,35 +241,14 @@ function PublishInner() {
   const noShop = shops.length === 0 ? noShopReason(work) : null;
 
   if (mode !== "sell") {
+    // Avant la liste des Business, « Ajout rapide » manquerait puis apparaîtrait.
+    if (!shopsLoaded) return <PageLoader />;
     return (
-      <div className="tablet-grow mx-auto flex w-full max-w-lg flex-col gap-3.5 px-5 pt-6 pb-8">
-        <div className="mb-1 flex flex-col gap-2">
-          <p className={KICKER}>Publication</p>
-          <h1 className="text-[26px] leading-8 font-extrabold">
-            Que veux-tu publier ?
-          </h1>
-          <p className="text-sm leading-[22px] text-muted-foreground">
-            {noShop
-              ? "Demande ce que tu cherches : les vendeurs te répondent."
-              : "Publie un article, ou demande ce que tu cherches — tout le monde voit les demandes."}
-          </p>
-        </div>
-        {noShop ? null : (
-          <ChoiceCard
-            href="/publish?mode=sell"
-            Icon={ShoppingBag}
-            title={t("wanted.publishSell")}
-            subtitle="Photos ou vidéos, son, prix — puis tu publies"
-          />
-        )}
-        <ChoiceCard
-          href="/wanted/new"
-          Icon={Search}
-          trust
-          title={t("wanted.publishWanted")}
-          subtitle="Budget, neuf ou occasion — les Business te répondent"
-        />
-      </div>
+      <PublishChooser
+        hasShop={shops.length > 0}
+        buyerOnly={Boolean(noShop)}
+        shopId={linkedShopId || undefined}
+      />
     );
   }
 
@@ -914,41 +890,6 @@ function sizeGroups(category: string, picked: string[]) {
     shoes: (!unsized && category !== "Vêtements") || picked.some((s) => SHOE_SIZES.includes(s as never)),
     bed: !category || category === "Maison" || picked.some((s) => (BED_SIZES as readonly string[]).includes(s)),
   };
-}
-
-function ChoiceCard({
-  href,
-  Icon,
-  title,
-  subtitle,
-  trust = false,
-}: {
-  href: string;
-  Icon: LucideIcon;
-  title: string;
-  subtitle: string;
-  trust?: boolean;
-}) {
-  const tint = trust ? "bg-trust/15 text-trust" : "bg-primary/15 text-primary";
-  return (
-    <Link
-      href={href}
-      className="flex min-h-[76px] items-center gap-3.5 rounded-[20px] border border-border bg-card p-4 no-underline transition active:scale-[0.98]"
-    >
-      <span className={cn("grid size-[52px] shrink-0 place-items-center rounded-2xl", tint)}>
-        <Icon aria-hidden className="size-6" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-lg font-extrabold text-foreground">{title}</span>
-        <span className="mt-1 block text-[13px] leading-[18px] text-muted-foreground">
-          {subtitle}
-        </span>
-      </span>
-      <span className={cn("grid size-8 shrink-0 place-items-center rounded-full", tint)}>
-        <ArrowRight aria-hidden className="size-4" />
-      </span>
-    </Link>
-  );
 }
 
 export default function PublishPage() {

@@ -58,3 +58,6 @@ export class CreatorError extends Error {
     super(message);
   }
 }
+
+/** Nom donné à « vendre les articles des autres », comme dans l'application. */
+export const PROMO_NAME = "Partage et gagne";
