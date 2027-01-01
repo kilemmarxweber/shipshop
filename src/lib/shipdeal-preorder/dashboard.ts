@@ -6,6 +6,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { preorderBlock, preorderFeatureEnabled } from "./flags";
 import { OPEN_SUPPLY_STATUSES } from "./service";
 import { variantKey } from "./variant";
+import { mediaCoverUrl } from "@/lib/media";
 
 /** Étapes où la précommande attend encore des unités. */
 const WAITING_STAGES: ShipDealStage[] = ["SUPPLY_PENDING", "SUPPLYING", "PARTIALLY_RECEIVED"];
@@ -332,7 +333,7 @@ export async function loadSellerDashboard(shopIds: string[], stage?: ShipDealSta
         optionColor: row.optionColor,
         optionSize: row.optionSize,
         title: row.product.title,
-        image: row.product.images[0] ?? null,
+        image: mediaCoverUrl(row.product.images),
         deals: 0,
         neededQty: 0,
         incomingQty: 0,

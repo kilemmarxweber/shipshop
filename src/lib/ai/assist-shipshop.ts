@@ -18,6 +18,7 @@ import { answerProductQuestion, answerShopQuestion } from "@/lib/ai/shop-answers
 import { dictionaries } from "@/lib/i18n/dictionaries";
 import { OPEN_SHOP } from "@/lib/shop-open";
 import { orderStep } from "@/lib/order-step";
+import { mediaCoverUrl } from "@/lib/media";
 
 export async function searchEverything(
   message: string,
@@ -59,7 +60,7 @@ export async function searchEverything(
         title: p.title,
         subtitle: `${p.shop.name} · ${p.category}`,
         href: `/product/${p.id}`,
-        imageUrl: p.images[0] ?? null,
+        imageUrl: mediaCoverUrl(p.images),
       });
       if (p.shop?.slug) {
         links.push({
@@ -160,7 +161,7 @@ export async function searchEverything(
           title: live.title,
           subtitle: `${live.user.name} · ${live.status === "PAUSED" ? "En pause" : "En direct"}`,
           href: `/live/${live.id}`,
-          imageUrl: live.product?.images?.[0] ?? null,
+          imageUrl: mediaCoverUrl(live.product?.images ?? []),
         });
       }
     } else if (intent.live) {
@@ -311,7 +312,7 @@ export async function searchEverything(
           title: order.product.title,
           subtitle: `${order.shop.name} · ${order.buyer.name} · ${dictionaries.fr.orderStatus[orderStep(order)]}`,
           href: `/orders/${order.id}`,
-          imageUrl: order.product.images[0] ?? null,
+          imageUrl: mediaCoverUrl(order.product.images),
         });
       }
     } else if (intent.order) {

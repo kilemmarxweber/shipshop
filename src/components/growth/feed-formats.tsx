@@ -21,6 +21,7 @@ import {
   VideoSoundButton,
   type VideoSoundState,
 } from "@/components/video-sound-button";
+import { mediaCoverUrl } from "@/lib/media";
 
 type PartnerStory = NonNullable<GrowthSurface["stories"]>[number];
 
@@ -46,7 +47,7 @@ function PartnerStoryCard({
         {story.mediaUrl?.trim() ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={story.mediaUrl}
+            src={mediaCoverUrl([story.mediaUrl.trim()]) ?? undefined}
             alt=""
             className="absolute inset-0 size-full object-cover"
           />

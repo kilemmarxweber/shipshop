@@ -17,6 +17,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { takeRateLimit } from "@/lib/rate-limit";
 import { getSession } from "@/lib/session";
 import { haversineKm } from "@/lib/shipping";
+import { mediaCoverUrl } from "@/lib/media";
 
 const BOX_DEG = 0.14; // ~15 km
 const MAX_KM = 15;
@@ -56,8 +57,6 @@ type NearbyAlert = {
   image: string | null;
   reason: "liked" | "popular";
 };
-
-const isVideo = (url: string) => /\.(mp4|webm|mov|m4v|mkv|avi|3gp)$/i.test(url);
 
 function distanceLabel(km: number) {
   return km < 1 ? `${Math.max(50, Math.round(km * 1000 / 50) * 50)} m` : `${km.toFixed(1).replace(".", ",")} km`;
@@ -148,7 +147,7 @@ export async function GET(req: Request) {
     list.push(p);
     byShop.set(p.shopId, list);
   }
-  const still = (images: string[]) => images.find((u) => !isVideo(u)) ?? images[0] ?? null;
+  const still = mediaCoverUrl;
 
   const scored = shortlist.map((shop) => {
     const list = byShop.get(shop.id) ?? [];

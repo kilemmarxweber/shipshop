@@ -1,5 +1,6 @@
 "use client";
 
+import { mediaCoverUrl } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import {
   normalizeStoryTemplate,
@@ -28,7 +29,7 @@ export function PartnerStoryFrame({
   sponsoredLabel = "Sponsorisé",
 }: PartnerStoryFrameProps) {
   const template = templateProp ?? normalizeStoryTemplate(category);
-  const cover = mediaUrl?.trim() || null;
+  const cover = mediaUrl?.trim() ? mediaCoverUrl([mediaUrl.trim()]) : null;
   const headline = title.trim() || "Titre de la story";
   const copy = (body ?? "").trim();
 

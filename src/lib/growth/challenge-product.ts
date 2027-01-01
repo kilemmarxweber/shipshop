@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { mediaCoverUrl } from "@/lib/media";
 
 /** Ancrage produit d’un challenge — aligné growth Kuetu Shop. */
 export const CHALLENGE_PRODUCT_FOCUSES = ["none", "catalog", "teaser"] as const;
@@ -68,7 +69,7 @@ export function challengeProductCueFromRow(row: {
   if (focus === "catalog" && row.product) {
     const image = row.firstVisual
       ? row.firstVisual(row.product.images)
-      : (row.product.images[0] ?? null);
+      : mediaCoverUrl(row.product.images);
     return {
       kind: "catalog",
       id: row.product.id,

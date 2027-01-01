@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { ATTRIBUTION_DAYS, creatorGainCents, PROMO_NAME } from "@/lib/creator/creator";
 import { fetchJson } from "@/lib/fetch-json";
-import { isVideoUrl } from "@/lib/media";
+import { mediaCoverUrl } from "@/lib/media";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -232,12 +232,12 @@ export default function EarnPage() {
         ) : (
           <ul className="space-y-2">
             {products.map((product) => {
-              const cover = product.images.find((url) => !isVideoUrl(url)) ?? product.images[0];
+              const cover = mediaCoverUrl(product.images);
               const gain = creatorGainCents(product.priceCents, product.creatorCommissionBps);
               return (
                 <li key={product.id} className="flex gap-3 rounded-2xl border border-[rgba(127,127,140,0.22)] bg-card p-2.5">
                   <Link href={`/product/${product.id}`} className="size-16 shrink-0 overflow-hidden rounded-xl bg-muted">
-                    {cover && !isVideoUrl(cover) ? (
+                    {cover ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={cover} alt="" loading="lazy" className="size-full object-cover" />
                     ) : null}

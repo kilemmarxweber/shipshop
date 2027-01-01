@@ -4,6 +4,7 @@ import { summarizeCampaign } from "@/lib/boost/campaigns";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { assertCanManageShop } from "@/lib/shop-access";
+import { mediaCoverUrl } from "@/lib/media";
 
 /**
  * Tableau de bord ShipBoost du vendeur : campagnes actives, terminées,
@@ -108,7 +109,7 @@ export async function GET(req: Request) {
       product: {
         id: row.product.id,
         title: row.product.title,
-        image: row.product.images[0] ?? null,
+        image: mediaCoverUrl(row.product.images),
       },
       hasReport: Boolean(row.report),
     })),

@@ -22,6 +22,7 @@ import { canStaffShop } from "@/lib/shop-access";
 import { cargoCost, type TransportMode } from "@/lib/transport/rules";
 import type { TransportEstimate } from "@/lib/transport/service";
 import { normalizeUserLocale } from "@/lib/user-locale";
+import { mediaCoverUrl } from "@/lib/media";
 
 export type CollectCandidate = {
   shopId: string;
@@ -308,7 +309,7 @@ export async function collectScan(input: { userId: string; scan: string; confirm
     reference: label.order.id.slice(-8).toUpperCase(),
     parcelCode: label.code,
     shopName: label.order.shop.name,
-    product: { title: label.order.product.title, image: label.order.product.images[0] ?? null },
+    product: { title: label.order.product.title, image: mediaCoverUrl(label.order.product.images) },
     quantity: members.reduce((sum, row) => sum + row.order.quantity, 0),
     items: members.map((row) => ({ title: row.order.product.title, quantity: row.order.quantity })),
     destination: `À déposer chez ${lead.name}`,

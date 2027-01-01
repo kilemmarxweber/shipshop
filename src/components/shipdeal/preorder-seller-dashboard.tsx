@@ -26,6 +26,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { mediaCoverUrl } from "@/lib/media";
 
 type ShopAccess = {
   id: string;
@@ -1239,7 +1240,7 @@ function DealCard({
             onChange={(event) => onSelect(event.target.checked)}
           />
         ) : null}
-        <Thumb src={deal.product.images[0]} alt={deal.product.title} />
+        <Thumb src={mediaCoverUrl(deal.product.images)} alt={deal.product.title} />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <p className="truncate font-medium text-zinc-900">{deal.product.title}</p>
@@ -1414,7 +1415,7 @@ function SupplyCard({
   return (
     <li className={cn("rounded-2xl border bg-white p-4 shadow-sm", supply.status === "CANCELLED" ? "border-zinc-100 opacity-70" : "border-zinc-200")}>
       <div className="flex items-start gap-3">
-        <Thumb src={supply.product.images[0]} alt={supply.product.title} />
+        <Thumb src={mediaCoverUrl(supply.product.images)} alt={supply.product.title} />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <p className="truncate font-medium text-zinc-900">{supply.product.title}</p>

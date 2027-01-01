@@ -43,6 +43,7 @@ import {
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { mediaCoverUrl } from "@/lib/media";
 
 type ShopProduct = ProductMeasures & {
   id: string;
@@ -1393,8 +1394,8 @@ export default function AdminVendorsPage() {
                     <div
                       className="size-12 shrink-0 rounded-lg bg-cover bg-center bg-muted"
                       style={
-                        p.images?.[0]
-                          ? { backgroundImage: `url(${p.images[0]})` }
+                        mediaCoverUrl(p.images ?? [])
+                          ? { backgroundImage: `url(${mediaCoverUrl(p.images ?? [])})` }
                           : undefined
                       }
                     />

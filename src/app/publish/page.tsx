@@ -40,7 +40,7 @@ import {
     type ProductMeasures,
 } from "@/lib/product-measures";
 import { APP_CURRENCIES, formatMoney, parseCurrency, type AppCurrency } from "@/lib/money";
-import { isVideoUrl } from "@/lib/media";
+import { isVideoUrl, mediaCoverUrl } from "@/lib/media";
 import {
     LOCAL_SOUNDTRACK_ID,
     normalizeMotions,
@@ -427,7 +427,7 @@ function PublishInner() {
             typeof created.createdAt === "string"
               ? created.createdAt
               : undefined,
-          cover: created.images?.[0] ?? null,
+          cover: mediaCoverUrl(created.images ?? []),
           shop: {
             id: created.shop.id,
             name: created.shop.name,

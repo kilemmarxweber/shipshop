@@ -11,6 +11,7 @@ import { messagePreview, pushImageUrl } from "@/lib/notify/routing";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { publishChat } from "./chat-events";
 import { currentStage, stageRank } from "./stages";
+import { mediaCoverUrl } from "@/lib/media";
 
 export type ChatRole = "buyer" | "courier" | "company";
 
@@ -126,7 +127,7 @@ export async function chatView(order: ChatOrder, role: ChatRole, userId: string)
     order: {
       id: order.id,
       title: order.product.title,
-      image: order.product.images[0] ?? null,
+      image: mediaCoverUrl(order.product.images),
     },
     buyer: { name: order.buyer.name?.trim() || "Client", image: order.buyer.image },
     courier: order.courier
@@ -277,7 +278,7 @@ export async function listChats(userId: string): Promise<ChatThread[]> {
       orderId: order.id,
       role,
       title: order.product.title,
-      image: order.product.images[0] ?? null,
+      image: mediaCoverUrl(order.product.images),
       name,
       last: last
         ? {

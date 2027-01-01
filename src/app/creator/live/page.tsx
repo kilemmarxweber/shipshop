@@ -17,6 +17,7 @@ import { fetchJson } from "@/lib/fetch-json";
 import { setShowcase } from "@/lib/live-showcase";
 import { useRequireSession } from "@/lib/use-require-session";
 import { cn, formatMoney } from "@/lib/utils";
+import { mediaCoverUrl } from "@/lib/media";
 
 const MAX_PICKS = 20;
 const GO =
@@ -292,9 +293,9 @@ export default function PrepareLivePage() {
                         onClick={() => toggle(row.id)}
                         className="flex w-full cursor-pointer items-center gap-3 rounded-2xl bg-[#232325] p-2 text-left"
                       >
-                        {row.images?.[0] ? (
+                        {mediaCoverUrl(row.images ?? []) ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={row.images[0]} alt="" className="size-[52px] shrink-0 rounded-[10px] object-cover" />
+                          <img src={mediaCoverUrl(row.images ?? []) ?? undefined} alt="" className="size-[52px] shrink-0 rounded-[10px] object-cover" />
                         ) : (
                           <span className="size-[52px] shrink-0 rounded-[10px] bg-[#3A3A3C]" />
                         )}

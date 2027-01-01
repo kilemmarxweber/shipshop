@@ -125,6 +125,7 @@ import { toast } from "sonner";
 import { usePartnerAccount } from "@/lib/use-work-account";
 import { copyText } from "@/lib/copy-text";
 import { compactCount } from "@/lib/growth/challenge-look";
+import { mediaCoverUrl } from "@/lib/media";
 
 type LiveDetail = {
   id: string;
@@ -1738,7 +1739,7 @@ export default function LiveRoomPage({
       kind: "product",
       productId: p.id,
       title: p.title,
-      image: p.images[0] ?? null,
+      image: mediaCoverUrl(p.images),
       priceCents: p.priceCents,
       currency: p.currency,
       note,
@@ -1824,7 +1825,7 @@ export default function LiveRoomPage({
   const ended = live.status === "ENDED";
   const paused = live.status === "PAUSED";
   const cover =
-    live.product?.images[0] ??
+    mediaCoverUrl(live.product?.images ?? []) ??
     overlays.find((o) => o.kind === "product")?.image ??
     null;
   const hasBackdrop = Boolean(live.backdropUrl?.trim() || live.backdropPreset);

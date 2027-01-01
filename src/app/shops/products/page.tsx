@@ -32,6 +32,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { mediaCoverUrl } from "@/lib/media";
 
 type Product = ProductMeasures & {
   id: string;
@@ -394,7 +395,11 @@ function SellerProductsInner() {
             <div className="flex gap-3">
               <div
                 className="size-14 shrink-0 rounded-xl bg-cover bg-center"
-                style={{ backgroundImage: `url(${p.images[0]})` }}
+                style={
+                  mediaCoverUrl(p.images)
+                    ? { backgroundImage: `url(${mediaCoverUrl(p.images)})` }
+                    : undefined
+                }
               />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{p.title}</p>

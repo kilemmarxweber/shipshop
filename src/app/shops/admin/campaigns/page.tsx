@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageLoader } from "@/components/page-loader";
 import { useLeaveGuard, usePageBack } from "@/components/back-nav-context";
+import { mediaCoverUrl } from "@/lib/media";
 
 type Pack = {
   objective: "DISCOVERY" | "ENGAGEMENT" | "CONVERSION";
@@ -383,7 +384,7 @@ export default function CampaignsAdminPage() {
                 <div className="flex items-center gap-3 rounded-xl border border-border bg-surface-2 p-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={mediaUrl}
+                    src={mediaCoverUrl([mediaUrl]) ?? undefined}
                     alt=""
                     className="size-14 shrink-0 rounded-lg object-cover outline outline-1 outline-black/10"
                   />
@@ -504,10 +505,10 @@ export default function CampaignsAdminPage() {
                 <div className="mt-2 space-y-2">
                   {product ? (
                     <div className="flex items-center gap-2 rounded-xl border border-border bg-surface-2 p-2">
-                      {product.images[0] ? (
+                      {mediaCoverUrl(product.images) ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
-                          src={product.images[0]}
+                          src={mediaCoverUrl(product.images) ?? undefined}
                           alt=""
                           className="size-10 shrink-0 rounded-lg object-cover"
                         />
@@ -574,10 +575,10 @@ export default function CampaignsAdminPage() {
                                 onClick={() => pickProduct(p)}
                                 className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-surface"
                               >
-                                {p.images[0] ? (
+                                {mediaCoverUrl(p.images) ? (
                                   // eslint-disable-next-line @next/next/no-img-element
                                   <img
-                                    src={p.images[0]}
+                                    src={mediaCoverUrl(p.images) ?? undefined}
                                     alt=""
                                     className="size-8 shrink-0 rounded-md object-cover"
                                   />

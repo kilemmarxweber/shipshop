@@ -3,6 +3,7 @@ import { normalizeText } from "@/lib/ai/shipshop-knowledge";
 import { trustWords } from "@/lib/business/shop-words";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { OPEN_SHOP } from "@/lib/shop-open";
+import { mediaCoverUrl } from "@/lib/media";
 
 /** Sous-questions sur une boutique précise. */
 const SHOP_ASK = {
@@ -289,7 +290,7 @@ export async function answerProductQuestion(
   return {
     reply: `${p.title}\n${lines.join("\n")}`,
     links: [
-      { id: p.id, kind: "product", title: p.title, subtitle: p.shop.name, href: `/product/${p.id}`, imageUrl: p.images[0] ?? null },
+      { id: p.id, kind: "product", title: p.title, subtitle: p.shop.name, href: `/product/${p.id}`, imageUrl: mediaCoverUrl(p.images) },
     ],
     products: [
       { id: p.id, title: p.title, priceCents: p.priceCents, currency: p.currency, quantity: p.quantity, category: p.category, images: p.images },
