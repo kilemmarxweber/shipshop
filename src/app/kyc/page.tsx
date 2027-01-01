@@ -229,7 +229,7 @@ export default function KycPage() {
           Dossier en revue
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          L&apos;équipe Kwetu Shop examine vos documents. Vous serez notifié
+          L&apos;équipe Kuetu Shop examine vos documents. Vous serez notifié
           après décision.
         </p>
         <Link

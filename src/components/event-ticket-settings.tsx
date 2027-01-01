@@ -1,6 +1,7 @@
 "use client";
 
 import { useChanged, useLeaveGuard } from "@/components/back-nav-context";
+import { LivePassPrices } from "@/components/events/live-pass-prices";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { askConfirm } from "@/lib/confirm";
@@ -459,10 +460,12 @@ export function EventTicketSettings() {
           Vente de billets
         </h2>
         <p className="text-sm text-muted-foreground">
-          Sur demande d’un artiste ou d’une organisation. Commission Kwetu Shop (%
+          Sur demande d’un artiste ou d’une organisation. Commission Kuetu Shop (%
           ou montant) → compte de revenu plateforme.
         </p>
       </div>
+
+      <LivePassPrices />
 
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={resetNew}>
@@ -810,7 +813,7 @@ export function EventTicketSettings() {
           )}
           {sales ? (
             <p className="text-sm text-muted-foreground">
-              GMV {formatMoney(sales.gmv, selected?.currency)} · Kwetu Shop{" "}
+              GMV {formatMoney(sales.gmv, selected?.currency)} · Kuetu Shop{" "}
               {formatMoney(sales.platformRevenue, selected?.currency)} · dû org{" "}
               {formatMoney(sales.organizerDue, selected?.currency)} · versé{" "}
               {formatMoney(sales.organizerPaid, selected?.currency)} ·{" "}

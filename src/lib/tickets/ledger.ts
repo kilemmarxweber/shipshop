@@ -300,7 +300,7 @@ export async function refundTicket(input: {
 
     if (ticket.settledAt) {
       try {
-        // Décidé par l'équipe Kwetu Shop : pas de PIN de l'organisateur.
+        // Décidé par l'équipe Kuetu Shop : pas de PIN de l'organisateur.
         await asSystemSpend(() => debitWalletLocked(
           tx,
           ticket.event.organizerUserId,

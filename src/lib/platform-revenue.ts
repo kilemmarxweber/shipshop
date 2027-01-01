@@ -1,5 +1,5 @@
 /**
- * Gains Kwetu Shop : regroupement des lignes `platform_fee` par source et par
+ * Gains Kuetu Shop : regroupement des lignes `platform_fee` par source et par
  * date. La période choisit ce qu'on compte ; le pas (heure, jour, mois, année) ne fait
  * que regrouper, il ne raccourcit jamais la période.
  */
@@ -17,7 +17,7 @@ export const REVENUE_GROUPS: { label: string; sources: string[] }[] = [
   { label: "Recharges et retraits", sources: ["deposit", "withdrawal", "transferExternal", "transferInternal"] },
   { label: "ShopBoost et ShopPro", sources: ["boost", "pro"] },
   { label: "Publicité", sources: ["ads"] },
-  { label: "Cadeaux et billets", sources: ["gift", "ticket"] },
+  { label: "Cadeaux et billets", sources: ["gift", "ticket", "livePass"] },
   { label: "Autres", sources: ["challenges", "other"] },
 ];
 
@@ -39,6 +39,7 @@ export const REVENUE_SOURCES = [
   "pro",
   "gift",
   "ads",
+  "livePass",
   "challenges",
   "other",
 ] as const;
@@ -57,6 +58,7 @@ export const REVENUE_SOURCE_LABELS: Record<RevenueSource, string> = {
   pro: "Abonnements ShopPro",
   gift: "Cadeaux",
   ads: "Publicité",
+  livePass: "Forfaits direct",
   challenges: "Défis",
   other: "Autres",
 };
@@ -73,6 +75,7 @@ const SOURCE_BY_KIND: Record<string, RevenueSource> = {
   PRO: "pro",
   GIFT: "gift",
   ADS: "ads",
+  LIVE_PASS: "livePass",
 };
 
 export const REVENUE_KINDS = [...Object.keys(SOURCE_BY_KIND), "LOSS_PENALTY"];

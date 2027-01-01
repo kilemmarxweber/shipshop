@@ -60,7 +60,7 @@ export type TrackingView = {
     name: string;
     photoUrl: string | null;
     phone: string | null;
-    /** Le livreur a l'app : discussion possible dans Kwetu Shop. */
+    /** Le livreur a l'app : discussion possible dans Kuetu Shop. */
     inApp?: boolean;
   } | null;
   timeline: {

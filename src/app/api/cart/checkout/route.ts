@@ -150,7 +150,7 @@ function asPayload(value: unknown): CheckoutPayload | null {
   return row;
 }
 
-/** Achats : solde Kwetu Shop uniquement. CinetPay = dépôt / retrait. */
+/** Achats : solde Kuetu Shop uniquement. CinetPay = dépôt / retrait. */
 async function handlePOST(req: Request) {
   const session = await getSession();
   if (!session) {

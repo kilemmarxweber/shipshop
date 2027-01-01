@@ -11,6 +11,7 @@ import {
   type AttributeLine,
   type CategorySchemaInput,
 } from "./fields";
+import { currentBrandJson } from "@/lib/brand";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -20,7 +21,7 @@ export type CategorySchemaView = ReturnType<typeof readCategorySchema> & {
 };
 
 function view(row: { category: string; version: number; fields: unknown; sizes: unknown; colors: boolean }) {
-  return { category: row.category, version: row.version, ...readCategorySchema(row) } satisfies CategorySchemaView;
+  return { category: row.category, version: row.version, ...readCategorySchema({ ...row, fields: currentBrandJson(row.fields) }) } satisfies CategorySchemaView;
 }
 
 /** Dernière version de chaque catégorie. */
@@ -120,7 +121,7 @@ export async function productAttributeView(product: {
   };
 }
 
-/* ─── Équipe Kwetu Shop ─────────────────────────────────────────────── */
+/* ─── Équipe Kuetu Shop ─────────────────────────────────────────────── */
 
 const KNOWN = new Set<string>(CATEGORIES.map((item) => item.id));
 

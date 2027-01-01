@@ -81,7 +81,7 @@ for (const tpl of MONTAGE_TEMPLATES) {
   assert.equal(spec.texts[0]!.text, "Robe wax verte taille M");
   assert.equal(spec.texts[1]!.text, "-20 %");
   assert.equal(spec.texts[2]!.size, "xl");
-  assert.equal(spec.texts[3]!.text, "Kin Mode · sur Kwetu Shop");
+  assert.equal(spec.texts[3]!.text, "Kin Mode · sur Kuetu Shop");
   assert.equal(spec.texts[3]!.endMs, 30_000);
 }
 // Sans titre ni prix (vidéo de base, au « Suivant ») : aucun texte à saisir.

@@ -46,7 +46,7 @@ type OrgMember = {
   user: { id: string; name: string; email: string; phone?: string | null };
 };
 
-/** L'équipe Kwetu Shop voit tous les Business : reçus par paquets. */
+/** L'équipe Kuetu Shop voit tous les Business : reçus par paquets. */
 const SHOPS_PAGE = 30;
 
 type MineShops = {

@@ -15,9 +15,9 @@ const origin = (
   .replace(/\/$/, "");
 
 const monitors = [
-  { friendly_name: "Kwetu Shop Web", url: origin },
-  { friendly_name: "Kwetu Shop Health", url: `${origin}/api/health` },
-  { friendly_name: "Kwetu Shop Ready", url: `${origin}/api/ready` },
+  { friendly_name: "Kuetu Shop Web", url: origin },
+  { friendly_name: "Kuetu Shop Health", url: `${origin}/api/health` },
+  { friendly_name: "Kuetu Shop Ready", url: `${origin}/api/ready` },
 ];
 
 if (!apiKey) {

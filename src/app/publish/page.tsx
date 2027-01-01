@@ -462,7 +462,7 @@ function PublishInner() {
         });
       }
       toast.success("Publication réussie", {
-        description: `« ${publishedTitle} » est maintenant visible pour les acheteurs sur Kwetu Shop.`,
+        description: `« ${publishedTitle} » est maintenant visible pour les acheteurs sur Kuetu Shop.`,
         duration: 6000,
       });
       resetPublishForm();

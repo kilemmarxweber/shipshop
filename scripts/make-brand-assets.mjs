@@ -1,6 +1,6 @@
 /**
- * Fabrique toutes les images du logo Kwetu Shop (site et app mobile) à partir
- * de `public/kwetu-shop-logo.svg` et `public/kwetu-shop-logo-nom.svg`.
+ * Fabrique toutes les images du logo Kuetu Shop (site et app mobile) à partir
+ * de `public/kuetu-shop-logo.svg` et `public/kuetu-shop-logo-nom.svg`.
  *
  *   node scripts/make-brand-assets.mjs            → site
  *   node scripts/make-brand-assets.mjs ../ShipShop → site et app
@@ -16,8 +16,8 @@ const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const app = process.argv[2] ? path.resolve(process.argv[2]) : null;
 if (app && !existsSync(path.join(app, "app.json"))) throw new Error(`App introuvable : ${app}`);
 
-const symbol = readFileSync(path.join(web, "public/kwetu-shop-logo.svg"), "utf8");
-const lockup = readFileSync(path.join(web, "public/kwetu-shop-logo-nom.svg"), "utf8");
+const symbol = readFileSync(path.join(web, "public/kuetu-shop-logo.svg"), "utf8");
+const lockup = readFileSync(path.join(web, "public/kuetu-shop-logo-nom.svg"), "utf8");
 const WHITE = { r: 255, g: 255, b: 255, alpha: 1 };
 const CLEAR = { r: 0, g: 0, b: 0, alpha: 0 };
 
@@ -74,9 +74,10 @@ async function ico(files, svg) {
 }
 
 const pub = (name) => path.join(web, "public", name);
-await png(pub("kwetu-shop-logo.png"), symbol, { width: 256, fill: 1 });
+await png(pub("kuetu-shop-logo.png"), symbol, { width: 256, fill: 1 });
 // Anciennes adresses : encore citées par des liens externes ou APP_LOGO_URL.
 await png(pub("shipshop-fox.png"), symbol, { width: 256, fill: 1 });
+await png(pub("kwetu-shop-logo.png"), symbol, { width: 256, fill: 1 });
 await png(pub("shipshop-logo.png"), symbol, { width: 512, fill: 1 });
 await png(pub("icon.png"), symbol, { width: 256, fill: 1 });
 await png(path.join(web, "src/app/icon.png"), symbol, { width: 256, fill: 1 });
@@ -91,7 +92,7 @@ await jpg(pub("tiktok-icon-small.jpg"), symbol, { width: 1024, fill: 0.68 });
 
 if (app) {
   const img = (name) => path.join(app, "assets/images", name);
-  await png(img("kwetu-shop-logo.png"), symbol, { width: 512, fill: 1 });
+  await png(img("kuetu-shop-logo.png"), symbol, { width: 512, fill: 1 });
   await png(img("icon.png"), symbol, { width: 1024, fill: 0.68, background: WHITE });
   // Android rogne l'icône : le dessin tient dans le cercle toujours visible.
   await png(img("android-icon-foreground.png"), symbol, { width: 1024, fill: 0.52 });
@@ -109,4 +110,4 @@ if (app) {
     background: WHITE,
   });
 }
-console.log(`Logo Kwetu Shop : images du site${app ? " et de l'app" : ""} prêtes`);
+console.log(`Logo Kuetu Shop : images du site${app ? " et de l'app" : ""} prêtes`);

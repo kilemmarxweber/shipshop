@@ -22,7 +22,7 @@ export type PinStatus = {
   lockedUntil?: string | null;
   attemptsLeft?: number;
   pendingResetAt?: string | null;
-  /** Un nouveau code attend la validation d'un admin Kwetu Shop. */
+  /** Un nouveau code attend la validation d'un admin Kuetu Shop. */
   reviewPending?: boolean;
   withdrawHoldUntil?: string | null;
   withdrawBlocked?: boolean;
@@ -167,7 +167,7 @@ export function PinFlow({
       const review = (flow.type === "reset" || flow.type === "change") && data?.reviewPending;
       toast.success(
         review
-          ? "Demande envoyée : l'équipe Kwetu Shop doit la valider, car tes coordonnées ont changé il y a moins de 48 heures"
+          ? "Demande envoyée : l'équipe Kuetu Shop doit la valider, car tes coordonnées ont changé il y a moins de 48 heures"
           : flow.type === "reset"
           ? "Demande enregistrée : le nouveau code sera actif dans 24 heures"
           : flow.type === "unfreeze"
@@ -230,7 +230,7 @@ export function PinFlow({
       ? flow.type === "reset"
         ? `Pour te reconnaître, il faut ${needsPassword ? "ton mot de passe et " : ""}un code envoyé ${byEmail ? "par e-mail" : "sur ton téléphone"}. Le nouveau code PIN sera actif dans 24 heures.`
         : needsPassword
-          ? "Entre d'abord ton mot de passe Kwetu Shop."
+          ? "Entre d'abord ton mot de passe Kuetu Shop."
           : `Demande un code ${byEmail ? "par e-mail" : "sur ton téléphone"}, puis entre-le.`
       : step === "current"
         ? flow.type === "change" ? "Ton code PIN actuel" : "Ton code PIN"

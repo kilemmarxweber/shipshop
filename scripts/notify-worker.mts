@@ -26,6 +26,7 @@ import { runBoostJob } from "../src/lib/boost/job";
 import { runSupervisionJob } from "../src/lib/supervision/job";
 import { reconcilePendingWithdrawals } from "../src/lib/payments/settle-withdrawal";
 import { runLotJob } from "../src/lib/lots/lots.server";
+import { runEventPassJob } from "../src/lib/events/live.server";
 
 const JOB_INTERVAL_MS = 3_000;
 const RECEIPT_INTERVAL_MS = 5 * 60_000;
@@ -102,6 +103,12 @@ async function tick() {
       if (lots.expired || lots.soon) console.log("[notify-worker] lots", JSON.stringify(lots));
     } catch (error) {
       console.error("[notify-worker] lots failed", error);
+    }
+    try {
+      const passes = await runEventPassJob();
+      if (passes.missed || passes.shared) console.log("[notify-worker] forfaits direct", JSON.stringify(passes));
+    } catch (error) {
+      console.error("[notify-worker] forfaits direct failed", error);
     }
   }
 }

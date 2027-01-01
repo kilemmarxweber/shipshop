@@ -72,7 +72,7 @@ const updateSchema = z.object({
 });
 
 
-/** Propriétaire, équipe Kwetu Shop, ou équipier dont le rôle donne cette permission. */
+/** Propriétaire, équipe Kuetu Shop, ou équipier dont le rôle donne cette permission. */
 async function assertCanEdit(userId: string, shopId: string, permission: ShopPermission) {
   const access = await assertCanManageShop(userId, shopId, permission);
   return access.ok ? access.shop : null;

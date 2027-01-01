@@ -1,4 +1,4 @@
-// Kwetu Shop — Prisma schema (Better Auth + domain)
+// Kuetu Shop — Prisma schema (Better Auth + domain)
 
 generator client {
   provider = "prisma-client"
@@ -101,6 +101,8 @@ model User {
   eventsCreated          Event[]                 @relation("EventCreator")
   eventsOrganized        Event[]                 @relation("EventOrganizer")
   ticketsBought          Ticket[]                @relation("TicketBuyer")
+  eventViews              EventViewer[]
+  livePasses              LivePass[]
   ticketsCheckedIn       Ticket[]                @relation("TicketChecker")
   ticketRefundReviews    TicketRefundRequest[]   @relation("TicketRefundReviewer")
   ticketRefunds          TicketRefundRequest[]   @relation("TicketRefundBuyer")
@@ -366,7 +368,7 @@ model Shop {
   /// avant les types de Business, traitée comme une boutique générale.
   businessTypeId          String?
   businessType            BusinessType? @relation(fields: [businessTypeId], references: [id], onDelete: SetNull)
-  /// Bandeau de la page Business (fichier envoyé sur Kwetu Shop).
+  /// Bandeau de la page Business (fichier envoyé sur Kuetu Shop).
   coverUrl                String?
   /// Réponses aux champs propres au type (cuisine, licence…) : clé → valeur.
   businessInfo            Json         @default("{}")
@@ -813,7 +815,7 @@ model Soundtrack {
   energy         Int?
   /// Le fichier est déjà coupé au refrain : 0 pour la bibliothèque.
   hookMs         Int        @default(0)
-  /// CC0, CC-BY-4.0… (null = création Kwetu Shop ou import utilisateur)
+  /// CC0, CC-BY-4.0… (null = création Kuetu Shop ou import utilisateur)
   license        String?
   licenseUrl     String?
   /// Page d'origine du son (crédit CC BY).
@@ -1133,7 +1135,7 @@ enum OrderIssueStatus {
 
 /// Signalement client (taille / erreur) → message urgent vendeur
 
-/// Demande d'annulation décidée par l'équipe Kwetu Shop (colis parti ou déjà remis).
+/// Demande d'annulation décidée par l'équipe Kuetu Shop (colis parti ou déjà remis).
 model OrderCancelRequest {
   id            String    @id @default(cuid())
   orderId       String
@@ -1179,7 +1181,7 @@ model OrderIssue {
   @@map("order_issue")
 }
 
-/// Remboursement APRÈS remise, décidé par l'équipe Kwetu Shop sur un
+/// Remboursement APRÈS remise, décidé par l'équipe Kuetu Shop sur un
 /// signalement (« Signaler un souci »). Montants figés à la décision.
 /// PENDING_FUNDS : le portefeuille du vendeur ne couvre pas encore ce qu'il
 /// a reçu pour la vente ; l'acheteur est remboursé dès qu'il le couvre
@@ -1194,7 +1196,7 @@ model OrderRefund {
   buyerId             String
   /// Vendeur payé à la remise (portefeuille repris)
   sellerUserId        String
-  /// Membre de l'équipe Kwetu Shop qui a décidé
+  /// Membre de l'équipe Kuetu Shop qui a décidé
   decidedById         String
   note                String?
   currency            String
@@ -1694,7 +1696,7 @@ model ShopDeliveryRate {
   @@map("shop_delivery_rate")
 }
 
-/// Partenaire de livraison : créé par l'équipe Kwetu Shop, il ajoute ses livreurs.
+/// Partenaire de livraison : créé par l'équipe Kuetu Shop, il ajoute ses livreurs.
 /// Statut : actif (isActive), suspendu (isActive = false), terminé (endedAt).
 model CourierCompany {
   id                  String                 @id @default(cuid())
@@ -1781,7 +1783,7 @@ enum CompanyEntryKind {
   LOSS_CHARGE
 }
 
-/// Compte Kwetu Shop qui gère un partenaire de livraison (ajoute ses livreurs).
+/// Compte Kuetu Shop qui gère un partenaire de livraison (ajoute ses livreurs).
 model CourierCompanyMember {
   id            String         @id @default(cuid())
   companyId     String
@@ -1855,10 +1857,10 @@ model Courier {
   lastLat                       Float?
   lastLng                       Float?
   lastSeenAt                    DateTime?
-  /// Compte Kwetu Shop créé pour le livreur par une organisation (mot de passe
+  /// Compte Kuetu Shop créé pour le livreur par une organisation (mot de passe
   /// provisoire). null : le livreur a son propre compte (ou pas encore).
   accountProvisionedAt          DateTime?
-  /// Partenaire qui a créé le compte ; null avec une date : l'équipe Kwetu Shop.
+  /// Partenaire qui a créé le compte ; null avec une date : l'équipe Kuetu Shop.
   accountProvisionedByCompanyId String?
   accountProvisionedByCompany   CourierCompany? @relation("CourierAccountProvider", fields: [accountProvisionedByCompanyId], references: [id], onDelete: SetNull)
   createdAt                     DateTime        @default(now())
@@ -3259,7 +3261,7 @@ model NotificationPreference {
   @@map("notification_preference")
 }
 
-// ─── Messaging plateforme (config owner Kwetu Shop) ─────────────────
+// ─── Messaging plateforme (config owner Kuetu Shop) ─────────────────
 
 enum WhatsappProvider {
   klambo
@@ -3397,6 +3399,8 @@ enum PlatformFeeKind {
   GIFT
   /// Argent réellement reçu pour une campagne publicitaire
   ADS
+  /// Forfait jour ou mois des directs (part des organisateurs à répartir)
+  LIVE_PASS
 }
 
 enum WalletBucket {
@@ -3423,10 +3427,15 @@ model PlatformFeeSettings {
   transferExternalCinetPayBps Int      @default(300)
   transferInternalFeeBps      Int      @default(0)
   saleFeeBpsDefault           Int      @default(500)
-  /// Part Kwetu Shop sur le prix course (reste = coursier). Défaut 10 %.
+  /// Part Kuetu Shop sur le prix course (reste = coursier). Défaut 10 %.
   shippingFeeBps              Int      @default(1000)
   /// Heures avant que les retraits reprennent seuls après un changement de numéro ou d'e-mail.
   contactHoldHours            Int      @default(24)
+  /// Forfaits des directs, en centimes de dollar ; 0 = non proposé
+  liveDayPassCents            Int      @default(0)
+  liveMonthPassCents          Int      @default(0)
+  /// Part des artistes sur chaque forfait (6000 = 60 %, le reste à Kuetu Shop).
+  liveOrganizerShareBps       Int      @default(6000)
   updatedAt                   DateTime @updatedAt
 
   @@map("platform_fee_settings")
@@ -3445,7 +3454,7 @@ model PlatformTreasury {
 model PlatformFee {
   id                  String          @id @default(cuid())
   kind                PlatformFeeKind
-  /// Crédit treasury (= net Kwetu Shop).
+  /// Crédit treasury (= net Kuetu Shop).
   amountCents         Int
   currency            String          @default("USD")
   amountUsdCents      Int
@@ -3665,9 +3674,23 @@ model Event {
   accessStartsAt   DateTime?
   accessEndsAt     DateTime?
   settledAt        DateTime?
+  /// Événement diffusé en direct (bouton « Direct », forfaits, rediffusion)
+  liveEnabled      Boolean               @default(false)
+  /// Entrée caméra professionnelle (ingress RTMP LiveKit) ; la clé n'est pas gardée
+  liveIngressId    String?
+  /// Première image reçue de la caméra
+  liveStartedAt    DateTime?
+  liveEndedAt      DateTime?
+  /// Fichier de la rediffusion, dans le dossier privé (jamais servi par /uploads)
+  replayPath       String?
+  replayAddedAt    DateTime?
+  /// Direct annulé ou jamais diffusé : les forfaits ont déjà été prolongés
+  passExtendedAt   DateTime?
   createdAt        DateTime              @default(now())
   updatedAt        DateTime              @updatedAt
   ticketTypes      TicketType[]
+  liveViewers      EventViewer[]
+  livePassShares   LivePassShare[]
   tickets          Ticket[]
   campaigns        BrandCampaign[]
   challenges       DailyChallenge[]
@@ -3676,6 +3699,68 @@ model Event {
   @@index([organizerUserId])
   @@index([createdByUserId])
   @@map("event")
+}
+
+/// Spectateur d'un direct : minutes gratuites entamées et droit d'accès vu la dernière fois.
+model EventViewer {
+  id               String    @id @default(cuid())
+  eventId          String
+  event            Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// STAFF | TICKET | PASS | PREVIEW
+  access           String    @default("PREVIEW")
+  previewStartedAt DateTime?
+  lastSeenAt       DateTime  @default(now())
+  createdAt        DateTime  @default(now())
+
+  @@unique([eventId, userId])
+  @@index([userId])
+  @@map("event_viewer")
+}
+
+enum LivePassKind {
+  DAY
+  MONTH
+}
+
+/// Forfait spectateur : ouvre tous les directs de sa période, et leurs rediffusions.
+model LivePass {
+  id         String       @id @default(cuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind       LivePassKind
+  priceCents Int
+  currency   String       @default("USD")
+  startsAt   DateTime
+  endsAt     DateTime
+  /// Part des artistes, figée à l'achat ; gardée jusqu'à la fin du forfait.
+  organizerBps   Int
+  organizerCents Int
+  settledAt      DateTime?
+  createdAt  DateTime     @default(now())
+  shares     LivePassShare[]
+
+  @@index([userId, endsAt])
+  @@index([startsAt, endsAt])
+  @@index([settledAt, endsAt])
+  @@map("live_pass")
+}
+
+/// Ce qu'un forfait a rapporté à l'organisateur d'un concert.
+model LivePassShare {
+  id              String   @id @default(cuid())
+  passId          String
+  pass            LivePass @relation(fields: [passId], references: [id], onDelete: Cascade)
+  eventId         String
+  event           Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  organizerUserId String
+  amountCents     Int
+  createdAt       DateTime @default(now())
+
+  @@unique([passId, eventId])
+  @@index([organizerUserId])
+  @@map("live_pass_share")
 }
 
 model TicketType {
@@ -4103,7 +4188,7 @@ model ShipDeal {
   /// Avance vendeur (boutique vérifiée) : prix net crédité au portefeuille
   /// vendeur dès le paiement de la précommande, pour préparer la commande.
   sellerAdvanceCents       Int?
-  /// Commission Kwetu Shop retenue sur l'avance (enregistrée à la remise)
+  /// Commission Kuetu Shop retenue sur l'avance (enregistrée à la remise)
   sellerAdvanceFeeCents    Int?
   sellerAdvanceFeeBps      Int?
   sellerAdvancedAt         DateTime?
@@ -4892,7 +4977,7 @@ model LossClaim {
   buyerRefundedAt    DateTime?
   cededToCompanyId   String?
   settledAt          DateTime?
-  /// Facture avancée par Kwetu Shop (paidBy PLATFORM) puis remboursée avec 50 % d'amende
+  /// Facture avancée par Kuetu Shop (paidBy PLATFORM) puis remboursée avec 50 % d'amende
   repaidAt           DateTime?
   penaltyCents       Int            @default(0)
   repaymentReference String?

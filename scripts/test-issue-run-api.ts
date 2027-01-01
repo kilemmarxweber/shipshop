@@ -241,7 +241,7 @@ async function main() {
     assert.deepEqual(answers.map((res) => res.status).sort(), [200, 409]);
     const net = (await money(rider.id)) - before;
     assert.ok(net > 0);
-    assert.equal(net + (await treasury()) - bank, price, "livreur + Kwetu Shop = prix payé");
+    assert.equal(net + (await treasury()) - bank, price, "livreur + Kuetu Shop = prix payé");
     assert.ok((await missionOf(id)).releasedAt);
     assert.equal((await run(buyer, f)).data.returnState, "RECEIVED");
     assert.deepEqual(await jobs(rider), []);

@@ -2,6 +2,7 @@
 
 import { ProductGridSkeleton } from "@/components/motion/skeleton";
 import { BusinessEntries } from "@/components/business-entries";
+import { TodayLives } from "@/components/events/today-lives";
 import { staggerDelay } from "@/lib/motion";
 import { BuyProductSheet } from "@/components/buy-product-sheet";
 import { FeedLoadSentinel } from "@/components/feed-load-trigger";
@@ -415,14 +416,8 @@ export default function DiscoverPage() {
 
       {searching ? null : (
       <>
-      {/* Boutiques, restaurants, pharmacies… : l'annuaire des Business. */}
-      <BusinessEntries />
-      <GrowthFeedFormats
-        variant="discover"
-        // Partenaire de livraison : il regarde, sans défi à relever.
-        pinChallenges={!partner}
-        afterChallenge={
-          liveEvents.length ? (
+      <TodayLives />
+      {liveEvents.length ? (
         <section className="mb-6">
           <h2 className="mb-3.5 font-heading text-[1.05rem] font-bold tracking-tight">
             {t("tickets.events")}
@@ -459,8 +454,13 @@ export default function DiscoverPage() {
             })}
           </EventCarousel>
         </section>
-      ) : null
-        }
+      ) : null}
+      {/* Boutiques, restaurants, pharmacies… : l'annuaire des Business. */}
+      <BusinessEntries />
+      <GrowthFeedFormats
+        variant="discover"
+        // Partenaire de livraison : il regarde, sans défi à relever.
+        pinChallenges={!partner}
         playback={{
           clipMs: appConfig.clipMs,
           soundFor,

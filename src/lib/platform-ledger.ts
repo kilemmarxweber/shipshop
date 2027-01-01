@@ -17,7 +17,8 @@ export type PlatformFeeLedgerKind =
   | "BOOST"
   | "PRO"
   | "GIFT"
-  | "ADS";
+  | "ADS"
+  | "LIVE_PASS";
 
 function treasuryKey(currency: AppCurrency) {
   if (currency === "CDF") return "cdfCents" as const;
@@ -36,7 +37,7 @@ export async function ensureTreasury(tx: Tx) {
 export async function creditTreasury(
   tx: Tx,
   input: {
-    /** Montant crédité en treasury (= net Kwetu Shop). */
+    /** Montant crédité en treasury (= net Kuetu Shop). */
     amountCents: number;
     currency: string;
     kind: PlatformFeeLedgerKind;
@@ -254,7 +255,7 @@ export async function reverseShippingFee(tx: Tx, orderId: string) {
 }
 
 /**
- * Kwetu Shop prend à sa charge une part d'un remboursement qu'il ne peut pas
+ * Kuetu Shop prend à sa charge une part d'un remboursement qu'il ne peut pas
  * reprendre (ex. commission déjà dépensée par un créateur) : sortie de
  * trésorerie écrite et tracée, jamais un crédit sans contrepartie.
  */

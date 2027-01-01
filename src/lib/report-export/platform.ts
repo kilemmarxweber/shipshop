@@ -68,7 +68,7 @@ export async function buildPlatformReport(input: {
     tz,
     generatedAt: new Date(),
     summary: [
-      { label: "Net Kwetu Shop (USD)", value: total.shipshopNetUsdCents, kind: "money" },
+      { label: "Net Kuetu Shop (USD)", value: total.shipshopNetUsdCents, kind: "money" },
       { label: "Brut des frais (USD)", value: total.grossUsdCents, kind: "money" },
       { label: "Coût CinetPay (USD)", value: total.providerCostUsdCents, kind: "money" },
       { label: "Parts partenaires (USD)", value: total.partnerShareUsdCents, kind: "money" },

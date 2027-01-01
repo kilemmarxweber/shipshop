@@ -131,7 +131,7 @@ async function main() {
     assert.equal((await jobView())?.parcel.scannedAt, null, "colis pas encore pris");
   });
 
-  await step("colis abîmé signalé avec photo : client, boutique et équipe Kwetu Shop prévenus", async () => {
+  await step("colis abîmé signalé avec photo : client, boutique et équipe Kuetu Shop prévenus", async () => {
     const report = () =>
       rider.raw("POST", `/api/courier/jobs/${order.id}/incident`, {
         type: "PACKAGE_DAMAGED",

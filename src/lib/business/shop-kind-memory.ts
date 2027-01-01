@@ -9,7 +9,7 @@ type KnownShop = { id?: string; slug?: string | null; businessType?: ShopKind | 
 export type MyShopsAnswer = {
   shops?: KnownShop[];
   pendingShops?: KnownShop[];
-  /** Boutiques du compte lui-même (l'équipe Kwetu Shop les reçoit toutes). */
+  /** Boutiques du compte lui-même (l'équipe Kuetu Shop les reçoit toutes). */
   ownShopIds?: string[];
   isPlatformOwner?: boolean;
 };

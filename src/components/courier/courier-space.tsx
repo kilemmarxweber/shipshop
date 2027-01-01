@@ -94,7 +94,7 @@ type Job = {
   returnAuthorized?: boolean;
   createdAt: string;
   quantity: number;
-  /** Ce que touche le livreur, part Kwetu Shop déduite. */
+  /** Ce que touche le livreur, part Kuetu Shop déduite. */
   gainCents: number;
   currency: string;
   deliveryAddress: string | null;
@@ -473,7 +473,7 @@ export function CourierSpace() {
           {gps === "denied"
             ? "Localisation refusée : autorisez-la dans les réglages du navigateur pour que le client vous suive et pour confirmer l’arrivée."
             : gps === "unsupported"
-              ? "Ce navigateur ne fournit pas la position GPS. Utilisez l’app Kwetu Shop."
+              ? "Ce navigateur ne fournit pas la position GPS. Utilisez l’app Kuetu Shop."
               : "Recherche du signal GPS… Gardez cette page ouverte pendant la course."}
         </div>
       )}

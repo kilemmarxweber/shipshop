@@ -245,7 +245,7 @@ export async function initiateDeposit(input: DepositInput) {
     });
     if (!exists) {
       throw new Error(
-        "Bénéficiaire introuvable — il doit avoir un compte Kwetu Shop",
+        "Bénéficiaire introuvable — il doit avoir un compte Kuetu Shop",
       );
     }
   }
@@ -398,7 +398,7 @@ async function openCinetPay(
   const given = parts[0] ?? "Client";
   const surname = parts.slice(1).join(" ") || given;
   if (currency !== "CDF" && currency !== "USD") {
-    throw new Error("CinetPay accepte CDF et USD. Le KW reste dans Kwetu Shop.");
+    throw new Error("CinetPay accepte CDF et USD. Le KW reste dans Kuetu Shop.");
   }
   try {
     const payment = await initiateCinetPayPayment({
@@ -906,7 +906,7 @@ export async function transferFromBalance(input: {
   });
   if (!beneficiary) {
     throw new Error(
-      "Bénéficiaire introuvable — il doit avoir un compte Kwetu Shop",
+      "Bénéficiaire introuvable — il doit avoir un compte Kuetu Shop",
     );
   }
 

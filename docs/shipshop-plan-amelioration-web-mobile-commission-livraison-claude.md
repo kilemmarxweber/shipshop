@@ -1,11 +1,11 @@
-# Kwetu Shop — Plan global d’amélioration Web et Mobile
+# Kuetu Shop — Plan global d’amélioration Web et Mobile
 ## Rapport de test du 24 décembre 2026
 
 **Périmètre :** site web, application mobile, API, base de données, espace vendeur, livreur et société de livraison.
 
 ## Règle financière prioritaire : commission uniquement côté boutique
 
-La commission Kwetu Shop ne doit jamais être affichée au client acheteur, ni dans son interface, ni sur sa facture, son reçu, ses emails, ses notifications ou les réponses API qui lui sont destinées.
+La commission Kuetu Shop ne doit jamais être affichée au client acheteur, ni dans son interface, ni sur sa facture, son reçu, ses emails, ses notifications ou les réponses API qui lui sont destinées.
 
 ### Côté client
 Afficher uniquement :
@@ -16,16 +16,16 @@ Afficher uniquement :
 - montant payé et reçu.
 
 Ne jamais afficher :
-- le pourcentage de commission Kwetu Shop ;
+- le pourcentage de commission Kuetu Shop ;
 - le montant prélevé au vendeur ;
 - le montant net revenant au vendeur ;
-- une ligne « Kwetu Shop » représentant la commission ;
+- une ligne « Kuetu Shop » représentant la commission ;
 - le partage de revenus entre la plateforme et la boutique.
 
 ### Côté boutique / vendeur
 Dans l'espace privé vendeur et sur sa facture/relevé vendeur, afficher dès la confirmation de vente :
 - montant brut de la vente ;
-- taux et montant de commission Kwetu Shop ;
+- taux et montant de commission Kuetu Shop ;
 - autres frais ou ajustements éventuels ;
 - montant net dû au vendeur ;
 - état du règlement : en attente, disponible, payé, ajusté ou remboursé.
@@ -57,7 +57,7 @@ Le calcul doit être effectué côté serveur et historisé. Le net vendeur peut
 ## P1 — Fiches produits et expérience d'achat
 1. Conserver tailles, couleurs et variantes dans le panier, la commande, la facture et le reçu ; garder le choix visuellement sélectionné.
 2. Traduire les codes techniques (`READY_FOR_PICKUP`, `AWAITING_CONFIRM`, `PICKED_UP`, `SUCCESS`, `PLATFORM_FEE`) en libellés compréhensibles.
-3. Remplacer « Chip Shop » par « Kwetu Shop » partout, y compris emails et notifications.
+3. Remplacer « Chip Shop » par « Kuetu Shop » partout, y compris emails et notifications.
 4. Définir le pays et l'indicatif par défaut selon le pays de l'utilisateur ; proposer +243 par défaut en RDC tout en permettant le changement.
 5. Prioriser les produits correspondant à la recherche avant événements, stories et contenus éditoriaux.
 6. Afficher une miniature pour les articles qui n'ont qu'une vidéo, notamment panier, QR et suivi.
@@ -106,12 +106,12 @@ Un simple bouton « Retour effectué » ne suffit jamais.
 
 ## 2.3 Perte ou dommage : prise en charge par la société
 1. Le livreur ouvre un incident avec motif obligatoire, description et preuves disponibles.
-2. La société de livraison et l'équipe habilitée Kwetu Shop sont alertées.
+2. La société de livraison et l'équipe habilitée Kuetu Shop sont alertées.
 3. Le client est informé ; la commande n'est pas déclarée livrée.
 4. La société de livraison prend en charge le remplacement selon ses engagements contractuels et les règles applicables.
-5. Elle finance auprès de Kwetu Shop le rachat du même produit au prix de référence de la commande initiale, sous réserve de disponibilité et de validation du dossier.
+5. Elle finance auprès de Kuetu Shop le rachat du même produit au prix de référence de la commande initiale, sous réserve de disponibilité et de validation du dossier.
 6. Le vendeur prépare le remplacement.
-7. Kwetu Shop organise une nouvelle livraison.
+7. Kuetu Shop organise une nouvelle livraison.
 8. Le client ne paie pas une deuxième fois.
 9. Si le produit est indisponible, ouvrir le processus alternatif autorisé : remboursement, produit équivalent accepté par le client ou autre résolution.
 10. Conserver le colis initial comme « perdu » ou « endommagé », jamais comme livré.
@@ -178,8 +178,8 @@ Créer un système centralisé d'événements et de notifications. Chaque évén
 | Incident déclaré | Client, boutique concernée, société, équipe habilitée |
 | Perte ou dommage | Client, société, équipe habilitée, boutique selon le cas |
 | Retour autorisé / confirmé | Client, boutique, livreur, société |
-| Remplacement financé/préparé/livré | Client, vendeur, société, Kwetu Shop |
-| Livraison confirmée | Client, boutique, société, Kwetu Shop |
+| Remplacement financé/préparé/livré | Client, vendeur, société, Kuetu Shop |
+| Livraison confirmée | Client, boutique, société, Kuetu Shop |
 
 Canaux : push mobile, notifications web, centre interne et email pour événements importants. Garantir idempotence, reprise après panne et historique consultable. Un like ne doit jamais devenir un message privé.
 
@@ -231,7 +231,7 @@ Une commande globale peut avoir plusieurs sous-commandes, colis, missions et liv
 
 ## Séparation stricte des données financières
 - Vue client : prix article, réduction, frais de livraison/cargo et total. Aucune commission ni net vendeur.
-- Vue vendeur : ventes brutes, commission Kwetu Shop, frais éventuels, net vendeur et statut de règlement.
+- Vue vendeur : ventes brutes, commission Kuetu Shop, frais éventuels, net vendeur et statut de règlement.
 - Vue finance/admin : détails complets selon permissions.
 
 Ne pas seulement masquer la commission en CSS. Ne pas l'inclure dans les réponses API client, PDF, emails, reçus, exports, notifications ou endpoints mobiles destinés au client.
@@ -293,7 +293,7 @@ Calculer la commission côté serveur. Enregistrer le taux et le montant appliqu
 
 # 9. Prompt à exécuter dans Claude Code
 
-Tu interviens sur le projet Kwetu Shop existant. Ta mission est d'auditer puis d'améliorer le web et le mobile en respectant strictement le présent document.
+Tu interviens sur le projet Kuetu Shop existant. Ta mission est d'auditer puis d'améliorer le web et le mobile en respectant strictement le présent document.
 
 **Règles impératives :**
 1. Commencer uniquement par l'audit sans modification.

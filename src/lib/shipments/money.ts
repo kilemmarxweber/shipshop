@@ -11,9 +11,9 @@
  *
  * La livraison à domicile, depuis le partenaire de destination, est différente :
  * elle est gardée dans la commande (`shippingCents`) jusqu'à ce que le livreur
- * prenne le colis, puis versée à sa société, moins la part Kwetu Shop
+ * prenne le colis, puis versée à sa société, moins la part Kuetu Shop
  * (`courier-step.ts`). Rendue ensuite au client (trajet raté) : elle est reprise
- * sur le portefeuille de la société, et Kwetu Shop rend sa part.
+ * sur le portefeuille de la société, et Kuetu Shop rend sa part.
  *
  * Jamais de solde négatif, jamais de crédit sans débit. N'importe pas
  * checkout.ts (qui appelle ce fichier à l'annulation d'une commande).
@@ -139,7 +139,7 @@ async function releaseDeliveryOf(tx: Tx, shipmentId: string, orderId: string) {
 
 /**
  * Livraison déjà versée puis rendue au client : la société du livreur la rend
- * sur son portefeuille, Kwetu Shop rend sa part et prend à sa charge ce que la
+ * sur son portefeuille, Kuetu Shop rend sa part et prend à sa charge ce que la
  * société n'a plus (et l'écart d'arrondi entre les deux parts).
  */
 async function takeBackDelivery(tx: Tx, order: { id: string; shippingCents: number; product: { currency: string } }) {
@@ -506,7 +506,7 @@ export async function refundRun(tx: Tx, missionId: string, actorUserId: string |
 
 /**
  * La boutique qui expédie a tout reçu : les frais de collecte sont versés au
- * livreur, ou à sa société, moins la part Kwetu Shop. Une seule fois.
+ * livreur, ou à sa société, moins la part Kuetu Shop. Une seule fois.
  */
 export async function releaseCollectRun(tx: Tx, missionId: string, ignoreOrderId?: string) {
   const mission = await tx.deliveryMission.findUnique({
@@ -525,7 +525,7 @@ export async function releaseCollectRun(tx: Tx, missionId: string, ignoreOrderId
   return releaseRun(tx, mission, "COLLECT");
 }
 
-/** Verse une course finie à son livreur, ou à sa société, moins la part Kwetu Shop. Une seule fois. */
+/** Verse une course finie à son livreur, ou à sa société, moins la part Kuetu Shop. Une seule fois. */
 export async function releaseRun(
   tx: Tx,
   mission: {

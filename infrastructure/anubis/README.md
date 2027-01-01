@@ -1,4 +1,4 @@
-# Anubis — protection trafic web Kwetu Shop (sans Docker)
+# Anubis — protection trafic web Kuetu Shop (sans Docker)
 
 Install native Ubuntu (`.deb` + systemd), comme Redis/Postgres locaux.  
 **Ne protège pas les API mobile** : Nginx envoie `/api/` et `/uploads/` directement à Node.

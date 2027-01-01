@@ -13,7 +13,7 @@ const m = (one: string, many: string): Noun => ({ one, many, feminine: false });
 /** Type inconnu (ancien Business sans type, réponse pas encore arrivée). */
 const UNKNOWN = m("Business", "Business");
 
-/** Les types fournis avec Kwetu Shop (migration business_types). */
+/** Les types fournis avec Kuetu Shop (migration business_types). */
 const BY_ID: Record<string, Noun> = {
   boutique: f("boutique", "boutiques"),
   supermarche: m("supermarché", "supermarchés"),
@@ -187,12 +187,12 @@ export function trustWords(kind?: ShopKind | null) {
     /** « PHARMACIE VÉRIFIÉE » */
     verified: `${one} vérifié${e}`.toUpperCase(),
     unverified: `${one} non vérifié${e}`.toUpperCase(),
-    verifiedBy: `${one} vérifié${e} par Kwetu Shop`.toUpperCase(),
-    onKwetu: `${one} sur Kwetu Shop`.toUpperCase(),
+    verifiedBy: `${one} vérifié${e} par Kuetu Shop`.toUpperCase(),
+    onKuetu: `${one} sur Kuetu Shop`.toUpperCase(),
     /** « Restaurant vérifié » */
     verifiedShort: capital(`${one} vérifié${e}`),
     unverifiedShort: capital(`${one} non vérifié${e}`),
-    unverifiedWarn: `${capital(thisOne)} n’a pas encore été vérifié${e} par Kwetu Shop. Restez prudent avant de payer.`,
+    unverifiedWarn: `${capital(thisOne)} n’a pas encore été vérifié${e} par Kuetu Shop. Restez prudent avant de payer.`,
     pitch: `Découvre ${theOne}, les prix et les nouveautés en vidéo.`,
     /** « La pharmacie « Chez Mado » est vérifiée » */
     named: (name: string) => `${capital(theOne)} « ${name} » est vérifié${e}`,

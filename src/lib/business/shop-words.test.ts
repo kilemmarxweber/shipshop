@@ -51,18 +51,18 @@ assert.equal(custom("constructor", "Constructor"), "Chargement de mon Business�
 // Textes de confiance : le mot et l'accord suivent le type.
 const pharma = trustWords({ id: "pharmacie" });
 assert.equal(pharma.verified, "PHARMACIE VÉRIFIÉE");
-assert.equal(pharma.verifiedBy, "PHARMACIE VÉRIFIÉE PAR KWETU SHOP");
+assert.equal(pharma.verifiedBy, "PHARMACIE VÉRIFIÉE PAR KUETU SHOP");
 assert.equal(pharma.unverified, "PHARMACIE NON VÉRIFIÉE");
 assert.equal(pharma.thisVerified, "cette pharmacie vérifiée");
 assert.equal(pharma.pronoun, "elle");
 const resto = trustWords({ id: "restaurant" });
-assert.equal(resto.onKwetu, "RESTAURANT SUR KWETU SHOP");
+assert.equal(resto.onKuetu, "RESTAURANT SUR KUETU SHOP");
 assert.equal(resto.unverifiedShort, "Restaurant non vérifié");
 assert.equal(resto.pitch, "Découvre le restaurant, les prix et les nouveautés en vidéo.");
 assert.ok(resto.unverifiedWarn.startsWith("Ce restaurant n’a pas encore été vérifié par"));
 assert.equal(trustWords({ id: "hypermarche" }).thisVerified, "cet hypermarché vérifié");
 assert.equal(trustWords({ id: "epicerie" }).thisVerified, "cette épicerie vérifiée");
-assert.equal(trustWords(null).verifiedBy, "BUSINESS VÉRIFIÉ PAR KWETU SHOP");
+assert.equal(trustWords(null).verifiedBy, "BUSINESS VÉRIFIÉ PAR KUETU SHOP");
 
 // « Boutique générale » reste court : « boutique », pour tenir sur un téléphone.
 assert.equal(trustWords({ id: "boutique", label: "Boutique générale" }).verified, "BOUTIQUE VÉRIFIÉE");

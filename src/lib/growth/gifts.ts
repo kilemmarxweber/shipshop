@@ -175,7 +175,7 @@ export async function sendCreatorGift(input: {
           metadata: { kind, fromUserId: input.fromUserId },
         },
       });
-      // Part Kwetu Shop du cadeau, comptée dans les gains.
+      // Part Kuetu Shop du cadeau, comptée dans les gains.
       await creditTreasury(tx, {
         amountCents: Math.round((amountCents * PLATFORM_GIFT_SHARE_BPS) / 10_000),
         currency: "USD",

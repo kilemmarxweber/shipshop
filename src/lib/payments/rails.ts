@@ -1,5 +1,5 @@
 /**
- * Rails argent Kwetu Shop
+ * Rails argent Kuetu Shop
  *
  * - Achat / panier : solde interne uniquement (provider INTERNAL).
  *   CinetPay n'est jamais appelé.

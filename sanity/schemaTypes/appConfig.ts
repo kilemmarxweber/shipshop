@@ -2,7 +2,7 @@ import { defineField, defineType } from "sanity";
 
 export const appConfigType = defineType({
   name: "appConfig",
-  title: "Réglages Kwetu Shop",
+  title: "Réglages Kuetu Shop",
   type: "document",
   fields: [
     defineField({
@@ -70,19 +70,19 @@ export const appConfigType = defineType({
           name: "rejectFr",
           title: "Message de refus (FR)",
           type: "string",
-          initialValue: "Contenu pornographique interdit sur Kwetu Shop",
+          initialValue: "Contenu pornographique interdit sur Kuetu Shop",
         }),
         defineField({
           name: "rejectEn",
           title: "Reject message (EN)",
           type: "string",
-          initialValue: "Pornographic content is forbidden on Kwetu Shop",
+          initialValue: "Pornographic content is forbidden on Kuetu Shop",
         }),
         defineField({
           name: "rejectPt",
           title: "Mensagem de recusa (PT)",
           type: "string",
-          initialValue: "Conteúdo pornográfico é proibido no Kwetu Shop",
+          initialValue: "Conteúdo pornográfico é proibido no Kuetu Shop",
         }),
       ],
     }),
@@ -93,6 +93,6 @@ export const appConfigType = defineType({
     }),
   ],
   preview: {
-    prepare: () => ({ title: "Réglages Kwetu Shop" }),
+    prepare: () => ({ title: "Réglages Kuetu Shop" }),
   },
 });

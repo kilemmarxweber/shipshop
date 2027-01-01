@@ -54,7 +54,7 @@ import { useState } from "react";
 /**
  * Fiche livreur. Sans `partnerId` : vue boutique en lecture seule, courses de
  * la boutique. Avec : toutes ses courses et les actions réservées au
- * partenaire et à l'équipe Kwetu Shop. `fleet` : vue du responsable de la
+ * partenaire et à l'équipe Kuetu Shop. `fleet` : vue du responsable de la
  * société, limitée à ce qui sert au travail, courses filtrées par date.
  */
 export function CourierDetail({
@@ -104,7 +104,7 @@ export function CourierDetail({
             <InfoRow icon={Calendar} label="Inscrit le" value={formatDay(courier.joinedAt)} />
             <InfoRow
               icon={CircleUser}
-              label="Compte Kwetu Shop"
+              label="Compte Kuetu Shop"
               value={courier.hasAccount ? "Relié" : "Pas encore relié"}
             />
           </>
@@ -112,7 +112,7 @@ export function CourierDetail({
       </Card>
       {fleet && !courier.hasAccount ? (
         <Muted>
-          Pas encore de compte Kwetu Shop relié. Ce livreur doit s’inscrire avec ce numéro.
+          Pas encore de compte Kuetu Shop relié. Ce livreur doit s’inscrire avec ce numéro.
         </Muted>
       ) : null}
 
@@ -249,7 +249,7 @@ function ManageCourier({
     setPending({
       title: "Voulez-vous vraiment retirer ce livreur de ce partenaire ?",
       message:
-        "Il redevient livreur indépendant. Son compte Kwetu Shop, ses courses en cours et son historique sont conservés.",
+        "Il redevient livreur indépendant. Son compte Kuetu Shop, ses courses en cours et son historique sont conservés.",
       label: "Retirer",
       destructive: true,
       run: async () => {

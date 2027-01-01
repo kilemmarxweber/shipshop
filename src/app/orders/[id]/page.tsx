@@ -905,7 +905,7 @@ function OrderInner() {
       {handedOver && !canRefund && !order.supportRefund && (
         <p className="mt-4 text-center text-[11px] text-muted-foreground">
           Remise confirmée : l&apos;annulation est fermée. En cas de problème,
-          utilisez « Signaler un souci » : l&apos;équipe Kwetu Shop peut accorder
+          utilisez « Signaler un souci » : l&apos;équipe Kuetu Shop peut accorder
           un remboursement.
         </p>
       )}
@@ -913,7 +913,7 @@ function OrderInner() {
   );
 }
 
-/** Remboursement après remise décidé par l'équipe Kwetu Shop. */
+/** Remboursement après remise décidé par l'équipe Kuetu Shop. */
 function SupportRefundCard({
   refund,
   shippingCents,
@@ -952,7 +952,7 @@ function SupportRefundCard({
           ? isBuyer
             ? `Le Business doit d'abord rendre l'argent de la vente${deadline ? `, au plus tard le ${deadline}` : ""}. Vous serez remboursé automatiquement.`
             : `Il faut ${due ?? amount} sur votre portefeuille${deadline ? ` avant le ${deadline}` : ""}. Passé ce délai, vos Business sont suspendus.`
-          : "Décision de l'équipe Kwetu Shop après le signalement."}
+          : "Décision de l'équipe Kuetu Shop après le signalement."}
         {shippingCents > 0
           ? refund.shippingRefundCents > 0
             ? " Les frais de livraison sont inclus : le livreur n'a pas récupéré l'article."

@@ -20,6 +20,7 @@ export function publicEvent(event: {
   salesEndsAt: Date | null;
   accessStartsAt: Date | null;
   accessEndsAt: Date | null;
+  liveEnabled?: boolean;
   ticketTypes?: {
     id: string;
     name: string;
@@ -50,6 +51,7 @@ export function publicEvent(event: {
     capacity: event.capacity,
     accessNote: event.accessNote,
     status: event.status,
+    liveEnabled: Boolean(event.liveEnabled),
     organizerKind: event.organizerKind,
     organizerName: event.organizerName,
     startsAt: event.startsAt.toISOString(),

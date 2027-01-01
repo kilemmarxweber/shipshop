@@ -1,6 +1,6 @@
 /**
  * Changer le livreur d'une commande déjà affectée (souvent automatiquement au
- * paiement). Autorisé à la boutique et à l'équipe Kwetu Shop pour tout livreur
+ * paiement). Autorisé à la boutique et à l'équipe Kuetu Shop pour tout livreur
  * proposé, et au partenaire de livraison pour ses propres livreurs.
  */
 import { currentStage, type DeliveryStage } from "@/lib/delivery/stages";
@@ -49,7 +49,7 @@ export function courierAllowed(
 }
 
 export const SHARED_MISSION_ERROR =
-  "Course partagée avec d'autres Business : Kwetu Shop ou la société de livraison change le livreur.";
+  "Course partagée avec d'autres Business : Kuetu Shop ou la société de livraison change le livreur.";
 
 /**
  * Une boutique ne change pas le livreur d'une course partagée, sauf pour la

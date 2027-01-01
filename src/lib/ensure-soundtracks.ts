@@ -10,7 +10,7 @@ export async function ensureDefaultSoundtracks() {
     {
       id: "st-news",
       title: "Flash actualités",
-      artist: "Kwetu Shop",
+      artist: "Kuetu Shop",
       mood: "news",
       durationMs: files[0]!.durationMs,
       audioUrl: files[0]!.url,
@@ -18,7 +18,7 @@ export async function ensureDefaultSoundtracks() {
     {
       id: "st-market",
       title: "Marché Kin",
-      artist: "Kwetu Shop",
+      artist: "Kuetu Shop",
       mood: "upbeat",
       durationMs: files[1]!.durationMs,
       audioUrl: files[1]!.url,
@@ -26,7 +26,7 @@ export async function ensureDefaultSoundtracks() {
     {
       id: "st-soft",
       title: "Doux matin",
-      artist: "Kwetu Shop",
+      artist: "Kuetu Shop",
       mood: "calm",
       durationMs: files[2]!.durationMs,
       audioUrl: files[2]!.url,

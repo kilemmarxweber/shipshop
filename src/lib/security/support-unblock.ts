@@ -90,15 +90,15 @@ export async function findAccount(query: string, adminId: string) {
 const NOTICES: Record<UnblockAction, { title: string; body: string }> = {
   pin: {
     title: "Code PIN débloqué",
-    body: "Le support Kwetu Shop a débloqué ton code PIN. Si tu n'as rien demandé, gèle ton portefeuille et contacte-nous.",
+    body: "Le support Kuetu Shop a débloqué ton code PIN. Si tu n'as rien demandé, gèle ton portefeuille et contacte-nous.",
   },
   login: {
     title: "Connexion débloquée",
-    body: "Le support Kwetu Shop a débloqué la connexion à ton compte. Si tu n'as rien demandé, change ton mot de passe.",
+    body: "Le support Kuetu Shop a débloqué la connexion à ton compte. Si tu n'as rien demandé, change ton mot de passe.",
   },
   activate_pin: {
     title: "Nouveau code PIN actif",
-    body: "Le support Kwetu Shop a activé ton nouveau code PIN sans attendre 24 heures. Si tu n'as rien demandé, gèle ton portefeuille et contacte-nous.",
+    body: "Le support Kuetu Shop a activé ton nouveau code PIN sans attendre 24 heures. Si tu n'as rien demandé, gèle ton portefeuille et contacte-nous.",
   },
 };
 

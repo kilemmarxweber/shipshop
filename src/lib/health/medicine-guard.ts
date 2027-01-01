@@ -1,5 +1,5 @@
 /**
- * Médicaments : pas encore autorisés sur Kwetu Shop (parapharmacie seulement,
+ * Médicaments : pas encore autorisés sur Kuetu Shop (parapharmacie seulement,
  * en attendant l'avis juridique). Un article dont le titre ou la description
  * nomme un médicament connu est refusé, quelle que soit la catégorie et
  * quoi que le vendeur ait coché : une case ne suffit jamais à autoriser un
@@ -11,7 +11,7 @@
  */
 
 export const MEDICINE_MESSAGE =
-  "Kwetu Shop ne vend pas encore de médicaments : seuls les produits de parapharmacie (soins, hygiène, compléments, matériel) sont acceptés.";
+  "Kuetu Shop ne vend pas encore de médicaments : seuls les produits de parapharmacie (soins, hygiène, compléments, matériel) sont acceptés.";
 
 /** Mots repliés (sans accents, minuscules), comparés mot à mot. */
 const MEDICINE_WORDS = [

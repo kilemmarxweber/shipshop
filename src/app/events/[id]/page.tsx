@@ -3,6 +3,8 @@
 import { AuthInline } from "@/components/auth-inline";
 import { useLeaveGuard, usePageBack } from "@/components/back-nav-context";
 import { useI18n } from "@/components/i18n-provider";
+import { LiveEntry } from "@/components/events/live-entry";
+import type { LiveInfo } from "@/components/events/live-types";
 import { PageLoader } from "@/components/page-loader";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
@@ -55,6 +57,7 @@ export default function EventPage() {
   const [typeId, setTypeId] = useState<string | null>(null);
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [live, setLive] = useState<LiveInfo | null>(null);
 
   usePageBack({ fallbackHref: "/discover" });
   useLeaveGuard({ busy });
@@ -71,6 +74,13 @@ export default function EventPage() {
       })
       .catch(() => setError("Introuvable"));
   }, [id]);
+
+  const userId = session?.user?.id ?? null;
+  useEffect(() => {
+    void fetchJson<LiveInfo>(`/api/events/${id}/live`)
+      .then(({ res, data }) => setLive(res.ok ? data : null))
+      .catch(() => {});
+  }, [id, userId]);
 
   async function buy() {
     if (!event || !typeId) return;
@@ -173,6 +183,7 @@ export default function EventPage() {
       {event.accessNote ? (
         <p className="mt-2 text-sm text-muted-foreground">{event.accessNote}</p>
       ) : null}
+      <LiveEntry info={live} />
 
       <div className="mt-5 space-y-2">
         {event.ticketTypes.map((type) => (

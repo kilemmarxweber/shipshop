@@ -99,7 +99,7 @@ type ShopProfile = {
   } | null;
   followedByMe?: boolean;
   followersCount?: number;
-  /** KYC du vendeur approuvé par Kwetu Shop. */
+  /** KYC du vendeur approuvé par Kuetu Shop. */
   verified?: boolean;
   canManage?: boolean;
   isActive?: boolean;

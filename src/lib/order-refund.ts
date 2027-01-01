@@ -1,5 +1,5 @@
 /**
- * Remboursement APRÈS remise, décidé par l'équipe Kwetu Shop sur un
+ * Remboursement APRÈS remise, décidé par l'équipe Kuetu Shop sur un
  * signalement (« Signaler un souci »).
  *
  * Règles :
@@ -8,14 +8,14 @@
  * 2. l'article est toujours remboursé. Les frais de livraison ne le sont que
  *    si le livreur n'a jamais récupéré l'article (la course n'a pas eu lieu) ;
  * 3. on reprend au vendeur exactement ce qu'il a reçu pour cette vente (prix
- *    net + ShipCash), montants lus dans le journal. Les commissions Kwetu Shop
+ *    net + ShipCash), montants lus dans le journal. Les commissions Kuetu Shop
  *    de la vente sont annulées ;
  * 4. si son portefeuille ne couvre pas la somme, rien ne bouge : le
  *    remboursement reste en attente (PENDING_FUNDS), ses retraits, transferts
  *    et précommandes sont bloqués, et l'acheteur est remboursé dès que le
  *    portefeuille couvre la somme. Délai dépassé : boutiques suspendues ;
  * 5. les parts versées au créateur et au livreur sont reprises dans le pot où
- *    elles ont été versées, dans la limite du disponible ; Kwetu Shop prend le
+ *    elles ont été versées, dans la limite du disponible ; Kuetu Shop prend le
  *    reste à sa charge (sortie de trésorerie tracée).
  *
  * Jamais de solde négatif, jamais de crédit sans contrepartie. N'importe pas
@@ -418,8 +418,8 @@ export async function decideOrderRefund(
     const amount = formatMoney(plan.refundCents, plan.currency);
     const lines = [
       settled.status === "refunded"
-        ? `Équipe Kwetu Shop : commande remboursée (${amount}).`
-        : `Équipe Kwetu Shop : remboursement de ${amount} accordé. Il sera versé dès que le Business aura rendu l'argent de la vente.`,
+        ? `Équipe Kuetu Shop : commande remboursée (${amount}).`
+        : `Équipe Kuetu Shop : remboursement de ${amount} accordé. Il sera versé dès que le Business aura rendu l'argent de la vente.`,
       shippingLine(plan),
       note ? `Motif : ${note}` : null,
     ].filter(Boolean);
@@ -500,7 +500,7 @@ async function debitWallet(
 
 /**
  * Reprend une part déjà versée (créateur, livreur) dans le pot où elle a été
- * versée, dans la limite du disponible. Kwetu Shop absorbe ce qui manque : ces
+ * versée, dans la limite du disponible. Kuetu Shop absorbe ce qui manque : ces
  * personnes ne sont pas en faute, leurs autres pots ne sont pas touchés.
  */
 async function reclaimShare(
@@ -817,7 +817,7 @@ export async function settleOrderRefund(
     data: {
       orderId: order.id,
       status: "REFUNDED",
-      note: "Remboursement accordé par l'équipe Kwetu Shop",
+      note: "Remboursement accordé par l'équipe Kuetu Shop",
       actorUserId: refund.decidedById,
     },
   });

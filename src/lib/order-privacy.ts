@@ -2,14 +2,14 @@ import { TRACKED_STAGES, currentStage } from "./delivery/stages";
 
 /**
  * Ce qu'une réponse API ne doit pas montrer hors de la boutique : la part
- * Kwetu Shop et la part créateur sont prises sur l'argent du vendeur. Ni
+ * Kuetu Shop et la part créateur sont prises sur l'argent du vendeur. Ni
  * l'acheteur ni le livreur ne les reçoivent.
  */
 const SELLER_ONLY_FIELDS = [
   "saleFeeCents",
   "saleFeeBps",
   "creatorFeeCents",
-  /** Part Kwetu Shop prise sur la course ; l'acheteur paie `shippingCents`. */
+  /** Part Kuetu Shop prise sur la course ; l'acheteur paie `shippingCents`. */
   "shippingFeeCents",
 ] as const;
 
@@ -31,7 +31,7 @@ export const ORDER_COURIER_SELECT = {
   userId: true,
 } as const;
 
-/** Fiche boutique : ce qui ne regarde que la boutique et l’équipe Kwetu Shop. */
+/** Fiche boutique : ce qui ne regarde que la boutique et l’équipe Kuetu Shop. */
 const SHOP_PRIVATE_FIELDS = [
   "contactEmail",
   "suspendedAt",

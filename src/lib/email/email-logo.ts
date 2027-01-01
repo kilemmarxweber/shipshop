@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 
-export const EMAIL_LOGO_CID = "logo@kwetu-shop";
+export const EMAIL_LOGO_CID = "logo@kuetu-shop";
 
 function fileExists(filePath: string) {
   try {
@@ -20,7 +20,7 @@ export function resolveEmailLogoFilePath(): string | null {
   }
 
   // Le logo de l'en-tête du site.
-  const file = path.join(process.cwd(), "public", "kwetu-shop-logo.png");
+  const file = path.join(process.cwd(), "public", "kuetu-shop-logo.png");
   return fileExists(file) ? file : null;
 }
 
@@ -33,7 +33,7 @@ export function getEmailLogoSrc(): string {
     process.env.BETTER_AUTH_URL ||
     "https://shipshop.klambocore.com"
   ).replace(/\/$/, "");
-  return `${origin}/kwetu-shop-logo.png`;
+  return `${origin}/kuetu-shop-logo.png`;
 }
 
 export function buildEmailLogoAttachment(): {

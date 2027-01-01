@@ -55,7 +55,7 @@ function printLabel(order: ParcelLabelOrder, label: Label) {
     .code { font-family: "Courier New", monospace; font-weight: 800; font-size: 20pt; letter-spacing: 2pt; margin-top: 3mm; }
     .muted { font-size: 9pt; color: #333; margin-top: 2mm; }
   </style></head><body><div class="label">
-    <div class="brand">Kwetu Shop · ShopDelivery</div>
+    <div class="brand">Kuetu Shop · ShopDelivery</div>
     <div style="margin-top:4mm">${qrSvgMarkup(label.qrPayload, "60mm")}</div>
     <div class="code">${escapeHtml(label.code)}</div>
     <div class="muted">${escapeHtml(order.productTitle)}</div>

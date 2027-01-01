@@ -44,7 +44,7 @@ export function playStorePublished() {
 const KNOWN_FINGERPRINTS = [
   // Clé EAS : APK et AAB construits par `eas build`.
   "95:FE:C1:2E:54:24:26:81:14:AE:B3:E0:E5:19:03:04:2E:C4:74:91:DD:7D:7A:57:42:D2:D7:2F:87:0B:EB:BB",
-  // Clé de débogage du PC de développement : APK montés à la main (KwetuShop.apk).
+  // Clé de débogage du PC de développement : APK montés à la main (KuetuShop.apk).
   // À retirer quand les téléphones sont passés à une version EAS ou Play Store.
   "5B:F5:5A:B1:B2:E5:03:B6:C9:9D:BE:F9:7A:83:68:53:0B:80:01:43:08:A5:18:75:A7:30:CD:DC:22:C9:64:5F",
 ];
@@ -115,7 +115,7 @@ export function installPageHtml(path: string, published = playStorePublished() &
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="robots" content="noindex" />
-  <title>Ouvrir Kwetu Shop</title>
+  <title>Ouvrir Kuetu Shop</title>
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
@@ -150,7 +150,7 @@ export function installPageHtml(path: string, published = playStorePublished() &
 </head>
 <body>
   <main>
-    <h1>Ouvre Kwetu Shop</h1>
+    <h1>Ouvre Kuetu Shop</h1>
     <p>${text}</p>
     ${buttons}
   </main>

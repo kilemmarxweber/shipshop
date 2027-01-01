@@ -561,7 +561,7 @@ export async function applyCourierAction(input: CourierActionInput) {
     }),
   );
 
-  // Colis revenu : une annulation acceptée par Kwetu Shop rembourse le client.
+  // Colis revenu : une annulation acceptée par Kuetu Shop rembourse le client.
   if (input.action === "return" && !declaringReturn) {
     const { settleCancelReturn } = await import("@/lib/cancel-request/settle");
     await settleCancelReturn(order.id).catch((error) => console.error("[cancel-request] settle", error));
@@ -622,7 +622,7 @@ export async function applyCourierAction(input: CourierActionInput) {
   return { stage: to, from };
 }
 
-/** Qui reprend le colis, et donc autorise son retour : boutique, Kwetu Shop, ou point de retrait partenaire. */
+/** Qui reprend le colis, et donc autorise son retour : boutique, Kuetu Shop, ou point de retrait partenaire. */
 async function takesBack(userId: string, order: DeliveryOrder) {
   // Comme la remise au livreur : propriétaire ou équipier qui gère les commandes.
   const access = await assertCanManageShop(userId, order.shopId, "orders.manage");

@@ -53,17 +53,17 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     "slug": "aide",
     "title": "Aide et guide d’utilisation",
     "label": "Aide et guide",
-    "intro": "Kwetu Shop est un réseau social de commerce : tu découvres des produits en vidéo, tu achètes en quelques touches et tu suis ta livraison jusqu’à chez toi. Ce guide explique les gestes essentiels. Les mots propres à Kwetu Shop sont expliqués dans le Lexique.",
+    "intro": "Kuetu Shop est un réseau social de commerce : tu découvres des produits en vidéo, tu achètes en quelques touches et tu suis ta livraison jusqu’à chez toi. Ce guide explique les gestes essentiels. Les mots propres à Kuetu Shop sont expliqués dans le Lexique.",
     "version": "1.3",
     "updatedAt": "2026-12-29",
     "sections": [
       {
         "title": "Créer un compte et se connecter",
         "body": [
-          "1. Ouvre Kwetu Shop et touche « Se connecter ».",
+          "1. Ouvre Kuetu Shop et touche « Se connecter ».",
           "2. Inscris-toi avec ton téléphone ou ton e-mail et un mot de passe, ou continue avec Google, Facebook ou TikTok.",
           "3. Indique ta date de naissance et ton pays : il faut au moins 13 ans pour créer un compte (plus dans certains pays), et 18 ans pour vendre.",
-          "4. Si ton compte Google, Facebook ou TikTok utilise l’e-mail d’un compte Kwetu Shop existant, Kwetu Shop te demande un code reçu par e-mail ou ton mot de passe avant de relier les deux.",
+          "4. Si ton compte Google, Facebook ou TikTok utilise l’e-mail d’un compte Kuetu Shop existant, Kuetu Shop te demande un code reçu par e-mail ou ton mot de passe avant de relier les deux.",
           "Mot de passe oublié ? Touche « Mot de passe oublié » sur l’écran de connexion : tu reçois un code de vérification."
         ]
       },
@@ -93,10 +93,10 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Négocier avec un vendeur (ShopDeal)",
         "body": [
-          "1. Ouvre la page de la boutique et touche le bouton de message (« Message dans Kwetu Shop »).",
+          "1. Ouvre la page de la boutique et touche le bouton de message (« Message dans Kuetu Shop »).",
           "2. Le vendeur peut t’envoyer un ShopDeal : un prix spécial, la quantité, la livraison et le total.",
           "3. Accepte, refuse ou fais une contre-proposition, puis paie par le lien sécurisé.",
-          "Ne paie jamais un vendeur en dehors de l’application : sans trace, pas de remboursement ni d’aide de Kwetu Shop."
+          "Ne paie jamais un vendeur en dehors de l’application : sans trace, pas de remboursement ni d’aide de Kuetu Shop."
         ]
       },
       {
@@ -125,7 +125,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• Tant que tu n’as pas confirmé la réception, le vendeur n’est pas payé.",
           "• Tu peux annuler une commande tant que le QR n’a pas été scanné et que la réception n’est pas en cours de confirmation.",
           "• Écris d’abord au vendeur depuis la commande. Sans solution, contacte le support à ShipShop@klambocore.com avec ta référence de commande.",
-          "• Un souci après la remise (article cassé, mauvaise taille, mauvais produit) : ouvre ta commande et touche « Signaler un souci » dans les 48 heures. La boutique reçoit un message urgent et l’équipe Kwetu Shop peut t’accorder un remboursement. L’article est remboursé en entier ; la livraison, seulement si le livreur n’a jamais récupéré l’article.",
+          "• Un souci après la remise (article cassé, mauvaise taille, mauvais produit) : ouvre ta commande et touche « Signaler un souci » dans les 48 heures. La boutique reçoit un message urgent et l’équipe Kuetu Shop peut t’accorder un remboursement. L’article est remboursé en entier ; la livraison, seulement si le livreur n’a jamais récupéré l’article.",
           "• Les règles de remboursement sont dans les CGU (article 12)."
         ]
       },
@@ -135,12 +135,12 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• Profil > Portefeuille : tes trois compartiments (Recharges, Ventes, Livraisons) en USD et CDF.",
           "• Déposer : par Mobile Money (frais 5 %).",
           "• Retirer : vers ton numéro Mobile Money. Les gains de ventes se retirent gratuitement ; les recharges et les gains de livraison, avec 5 % de frais.",
-          "• Envoyer à un autre compte Kwetu Shop : gratuit.",
+          "• Envoyer à un autre compte Kuetu Shop : gratuit.",
           "• Minimum d’un dépôt ou d’un retrait : 5 $US ou 5 000 CDF."
         ]
       },
       {
-        "title": "Vendre sur Kwetu Shop",
+        "title": "Vendre sur Kuetu Shop",
         "body": [
           "1. Profil > Ouvrir ma boutique : nom, photo, contacts, horaires.",
           "2. Fais vérifier ton identité (Profil > Paramètres > Compte > Vérification d’identité) pour obtenir le badge Boutique vérifiée et 3 étoiles.",
@@ -170,7 +170,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "title": "Livraison et espace livreur",
         "body": [
           "• Les frais de livraison s’affichent avant le paiement. Tu suis ton livreur sur la carte.",
-          "• Les livreurs Kwetu Shop gèrent leurs courses dans Profil > Espace livreur et peuvent y signaler un incident."
+          "• Les livreurs Kuetu Shop gèrent leurs courses dans Profil > Espace livreur et peuvent y signaler un incident."
         ]
       },
       {
@@ -207,16 +207,16 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
   },
   "lexique": {
     "slug": "lexique",
-    "title": "Lexique Kwetu Shop",
-    "label": "Lexique Kwetu Shop",
-    "intro": "Les mots de Kwetu Shop expliqués simplement : ce que c’est, à quoi ça sert, et où le trouver dans l’application. Les règles complètes figurent dans les CGU et la Politique vendeur.",
+    "title": "Lexique Kuetu Shop",
+    "label": "Lexique Kuetu Shop",
+    "intro": "Les mots de Kuetu Shop expliqués simplement : ce que c’est, à quoi ça sert, et où le trouver dans l’application. Les règles complètes figurent dans les CGU et la Politique vendeur.",
     "version": "1.1",
     "updatedAt": "2026-12-29",
     "sections": [
       {
         "title": "ShopDeal",
         "body": [
-          "Une offre à prix négocié. Dans une conversation, le vendeur t’envoie un prix spécial pour un produit : prix, quantité, livraison, total, et parfois une date limite. Tu acceptes, tu refuses ou tu fais une contre-proposition. Tu paies par le lien sécurisé Kwetu Shop, et ton argent reste protégé comme pour un achat normal. Où : Messages, ou le bouton de message sur la page d’une boutique."
+          "Une offre à prix négocié. Dans une conversation, le vendeur t’envoie un prix spécial pour un produit : prix, quantité, livraison, total, et parfois une date limite. Tu acceptes, tu refuses ou tu fais une contre-proposition. Tu paies par le lien sécurisé Kuetu Shop, et ton argent reste protégé comme pour un achat normal. Où : Messages, ou le bouton de message sur la page d’une boutique."
         ]
       },
       {
@@ -246,7 +246,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Outil Réduction",
         "body": [
-          "L’outil qui crée une promotion officielle sur un produit : pourcentage, durée (période ou définitif). Le prix barré est calculé par Kwetu Shop sur les prix des 14 derniers jours, pour éviter les fausses réductions. Où : dans l’application, Profil > Paramètres > Ma boutique > Mes produits > « Promo & boost » (ou bloc « Promo et visibilité » sur la fiche du produit), onglet « Réduction » ; aussi sur le site, page du produit."
+          "L’outil qui crée une promotion officielle sur un produit : pourcentage, durée (période ou définitif). Le prix barré est calculé par Kuetu Shop sur les prix des 14 derniers jours, pour éviter les fausses réductions. Où : dans l’application, Profil > Paramètres > Ma boutique > Mes produits > « Promo & boost » (ou bloc « Promo et visibilité » sur la fiche du produit), onglet « Réduction » ; aussi sur le site, page du produit."
         ]
       },
       {
@@ -270,7 +270,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Comptes connectés",
         "body": [
-          "La connexion de tes comptes externes à Kwetu Shop : Google, TikTok, TikTok Shop, Facebook, Facebook Business, Instagram Business, Google Merchant. Pour te connecter plus vite et, si tu vends, importer ton catalogue et tes médias. Tu peux déconnecter un compte à tout moment. Où : Profil > Paramètres > Sécurité et autorisations > Comptes connectés."
+          "La connexion de tes comptes externes à Kuetu Shop : Google, TikTok, TikTok Shop, Facebook, Facebook Business, Instagram Business, Google Merchant. Pour te connecter plus vite et, si tu vends, importer ton catalogue et tes médias. Tu peux déconnecter un compte à tout moment. Où : Profil > Paramètres > Sécurité et autorisations > Comptes connectés."
         ]
       },
       {
@@ -282,7 +282,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Portefeuille (ShopWallet)",
         "body": [
-          "Ton argent dans Kwetu Shop, en USD et en CDF, rangé en trois compartiments : Recharges (l’argent que tu déposes pour acheter), Ventes (tes gains de vendeur et ton ShopCash, retrait gratuit) et Livraisons (tes gains de livreur). Dépôt et retrait par Mobile Money (M-Pesa, Orange Money, Airtel Money). Où : Profil > Portefeuille."
+          "Ton argent dans Kuetu Shop, en USD et en CDF, rangé en trois compartiments : Recharges (l’argent que tu déposes pour acheter), Ventes (tes gains de vendeur et ton ShopCash, retrait gratuit) et Livraisons (tes gains de livreur). Dépôt et retrait par Mobile Money (M-Pesa, Orange Money, Airtel Money). Où : Profil > Portefeuille."
         ]
       },
       {
@@ -300,7 +300,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Boutique vérifiée et étoiles",
         "body": [
-          "Une boutique vérifiée a un vendeur dont l’identité a été contrôlée par Kwetu Shop. Elle affiche le badge Boutique vérifiée et 3 étoiles ; 5 étoiles si elle a aussi au moins 20 ventes et des réductions sur au moins 30 % de ses produits. Une boutique non vérifiée n’a pas d’étoiles."
+          "Une boutique vérifiée a un vendeur dont l’identité a été contrôlée par Kuetu Shop. Elle affiche le badge Boutique vérifiée et 3 étoiles ; 5 étoiles si elle a aussi au moins 20 ventes et des réductions sur au moins 30 % de ses produits. Une boutique non vérifiée n’a pas d’étoiles."
         ]
       },
       {
@@ -324,29 +324,29 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Pour toi",
         "body": [
-          "Le fil vidéo de Kwetu Shop. Il peut être personnalisé selon ton activité si tu l’as accepté (Profil > Paramètres > Confidentialité). Les produits mis en avant y portent la mention « Sponsorisé »."
+          "Le fil vidéo de Kuetu Shop. Il peut être personnalisé selon ton activité si tu l’as accepté (Profil > Paramètres > Confidentialité). Les produits mis en avant y portent la mention « Sponsorisé »."
         ]
       },
       {
         "title": "Missions et challenges",
         "body": [
-          "Des défis proposés par Kwetu Shop ou par des marques partenaires : visiter des boutiques, découvrir des catégories, partager un produit, publier une vidéo sur un thème… Les règles et les récompenses sont indiquées dans chaque challenge. Où : Profil > Missions & classement."
+          "Des défis proposés par Kuetu Shop ou par des marques partenaires : visiter des boutiques, découvrir des catégories, partager un produit, publier une vidéo sur un thème… Les règles et les récompenses sont indiquées dans chaque challenge. Où : Profil > Missions & classement."
         ]
       },
       {
         "title": "Billets",
         "body": [
-          "Les places de concerts et d’événements vendues par Kwetu Shop pour un artiste ou une organisation. Ton billet contient un QR unique, scanné à l’entrée. Où : Profil > Mes billets."
+          "Les places de concerts et d’événements vendues par Kuetu Shop pour un artiste ou une organisation. Ton billet contient un QR unique, scanné à l’entrée. Où : Profil > Mes billets."
         ]
       },
       {
-        "title": "Assistant Kwetu Shop",
+        "title": "Assistant Kuetu Shop",
         "body": [
-          "L’assistant qui répond à tes questions sur Kwetu Shop (acheter, payer, vendre, livraison) et cherche des produits pour toi. Il ne peut ni annuler ni rembourser une commande : pour ça, passe par la commande ou le support."
+          "L’assistant qui répond à tes questions sur Kuetu Shop (acheter, payer, vendre, livraison) et cherche des produits pour toi. Il ne peut ni annuler ni rembourser une commande : pour ça, passe par la commande ou le support."
         ]
       },
       {
-        "title": "Livreur Kwetu Shop",
+        "title": "Livreur Kuetu Shop",
         "body": [
           "La personne qui apporte ta commande. Tu la suis sur la carte pendant la course. Les livreurs ont leur espace (Profil > Espace livreur) et leurs gains arrivent dans le compartiment Livraisons du portefeuille."
         ]
@@ -354,7 +354,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Commission",
         "body": [
-          "La part que Kwetu Shop garde sur une vente payée dans l’application : 5 % de base, jusqu’à 3,5 % pour les boutiques qui vendent beaucoup. Elle est retenue seulement quand le client confirme la réception. Aucune commission sur une vente payée hors Kwetu Shop, mais aucune protection non plus."
+          "La part que Kuetu Shop garde sur une vente payée dans l’application : 5 % de base, jusqu’à 3,5 % pour les boutiques qui vendent beaucoup. Elle est retenue seulement quand le client confirme la réception. Aucune commission sur une vente payée hors Kuetu Shop, mais aucune protection non plus."
         ]
       }
     ]
@@ -370,9 +370,9 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Créer une promotion",
         "body": [
-          "• La réduction se crée dans l’application (Profil > Paramètres > Ma boutique > Mes produits, bouton « Promo & boost », ou sur la fiche de votre produit, bloc « Promo et visibilité ») ou sur le site Kwetu Shop (page du produit), onglet « Réduction ». Choisissez le pourcentage (1 à 90 %), puis une durée (de 24 heures à 30 jours) ou « Sans fin », et activez. Vous pouvez arrêter la promotion à tout moment.",
+          "• La réduction se crée dans l’application (Profil > Paramètres > Ma boutique > Mes produits, bouton « Promo & boost », ou sur la fiche de votre produit, bloc « Promo et visibilité ») ou sur le site Kuetu Shop (page du produit), onglet « Réduction ». Choisissez le pourcentage (1 à 90 %), puis une durée (de 24 heures à 30 jours) ou « Sans fin », et activez. Vous pouvez arrêter la promotion à tout moment.",
           "• Une seule promotion active par produit. Durée minimale : 1 heure.",
-          "• Le prix barré est le prix de référence calculé par Kwetu Shop : le prix pratiqué 14 jours avant, ou le dernier prix de vente des 14 derniers jours s’il est plus bas. Remonter un prix juste avant une promotion ne sert donc à rien.",
+          "• Le prix barré est le prix de référence calculé par Kuetu Shop : le prix pratiqué 14 jours avant, ou le dernier prix de vente des 14 derniers jours s’il est plus bas. Remonter un prix juste avant une promotion ne sert donc à rien.",
           "• Le prix vert, seul facturé, est le prix de référence moins la réduction."
         ]
       },
@@ -384,7 +384,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "| Standard | Réduction : 10 à 14 % | Récompenses à l’activation : 120 ShopPoints, 48 h de mise en avant, commission réduite de 1 point sur les 10 ventes suivantes",
           "| Forte | Réduction : 15 à 19 % | Récompenses à l’activation : 250 ShopPoints, 72 h de mise en avant",
           "| Flash | Réduction : 20 % et plus | Récompenses à l’activation : 500 ShopPoints, 72 h de mise en avant ; 3 promotions Flash par semaine au maximum",
-          "• Une réduction de plus de 70 % est vérifiée par Kwetu Shop avant toute récompense.",
+          "• Une réduction de plus de 70 % est vérifiée par Kuetu Shop avant toute récompense.",
           "• Le ShopCash s’ajoute à chaque vente en promotion, à la confirmation de remise."
         ]
       },
@@ -406,8 +406,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "title": "Interdits et clawback",
         "body": [
           "• Interdit : gonfler un prix pour afficher une fausse réduction, acheter ses propres produits ou les faire acheter par un proche ou un second compte, créer des commandes fictives, promettre un autre prix que le prix vert.",
-          "• Clawback : si une commande est annulée, remboursée ou frauduleuse, Kwetu Shop reprend le ShopCash et les ShopPoints liés à cette vente.",
-          "• En cas d’abus, Kwetu Shop peut suspendre la promotion, retirer les badges ou suspendre le compte (Politique d’utilisation).",
+          "• Clawback : si une commande est annulée, remboursée ou frauduleuse, Kuetu Shop reprend le ShopCash et les ShopPoints liés à cette vente.",
+          "• En cas d’abus, Kuetu Shop peut suspendre la promotion, retirer les badges ou suspendre le compte (Politique d’utilisation).",
           "• Le cashback pour les Clients n’est pas encore proposé."
         ]
       }
@@ -417,39 +417,39 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     "slug": "cgu",
     "title": "Conditions générales d’utilisation",
     "label": "Conditions générales (CGU)",
-    "intro": "Ces CGU forment un ensemble avec la Politique d’utilisation, la Politique vendeur, la Politique de confidentialité et les Mentions légales. Le Lexique Kwetu Shop explique les noms de nos services ; il n’ajoute aucune obligation. En cas de contradiction, une disposition légale impérative l’emporte toujours sur ces documents.",
+    "intro": "Ces CGU forment un ensemble avec la Politique d’utilisation, la Politique vendeur, la Politique de confidentialité et les Mentions légales. Le Lexique Kuetu Shop explique les noms de nos services ; il n’ajoute aucune obligation. En cas de contradiction, une disposition légale impérative l’emporte toujours sur ces documents.",
     "version": "1.5",
     "updatedAt": "2026-12-29",
     "sections": [
       {
         "title": "Article 1 – Objet",
         "body": [
-          "Les présentes conditions générales d’utilisation (les « CGU ») fixent les règles d’accès et d’utilisation de l’application mobile et du site Kwetu Shop, réseau social de commerce édité par Kwetu Shop SARL (« Kwetu Shop », « nous »).",
-          "Kwetu Shop permet notamment :",
+          "Les présentes conditions générales d’utilisation (les « CGU ») fixent les règles d’accès et d’utilisation de l’application mobile et du site Kuetu Shop, réseau social de commerce édité par Kuetu Shop SARL (« Kuetu Shop », « nous »).",
+          "Kuetu Shop permet notamment :",
           "• de créer et gérer un compte, de suivre des boutiques et des créateurs ;",
           "• de découvrir des produits en photo, en vidéo, en story et en live ;",
           "• d’acheter et de vendre des produits entre Vendeurs et Clients, y compris à un prix négocié (ShopDeal) ;",
           "• de publier un besoin et de recevoir des offres (Je cherche, aussi appelé ShopNeeds) ;",
-          "• de payer via le Portefeuille Kwetu Shop et le Mobile Money, et de suivre les commandes et les livraisons ;",
+          "• de payer via le Portefeuille Kuetu Shop et le Mobile Money, et de suivre les commandes et les livraisons ;",
           "• de promouvoir des produits (outil Réduction, ShopRewards, ShopBoost, ShopCreator) et d’utiliser des outils vendeur (ShopPro, Comptes connectés) ;",
           "• d’acheter des billets d’événements, de participer à des challenges et d’envoyer des cadeaux pendant les lives.",
-          "Principe du paiement Kwetu Shop : l’argent est bloqué à la commande, puis versé au Vendeur quand le Client confirme la réception. Seule exception : la précommande ShopDeal d’une boutique vérifiée (article 15)."
+          "Principe du paiement Kuetu Shop : l’argent est bloqué à la commande, puis versé au Vendeur quand le Client confirme la réception. Seule exception : la précommande ShopDeal d’une boutique vérifiée (article 15)."
         ]
       },
       {
         "title": "Article 2 – Définitions",
         "body": [
-          "• Plateforme : l’application mobile, le site web et les services Kwetu Shop.",
+          "• Plateforme : l’application mobile, le site web et les services Kuetu Shop.",
           "• Utilisateur : toute personne qui crée un compte. Il peut être Client, Vendeur, Créateur, Livreur, ou plusieurs à la fois.",
           "• Client (ou Acheteur) : utilisateur qui commande et paie des produits, répond à une offre ou achète un billet.",
-          "• Vendeur : utilisateur majeur qui ouvre une boutique sur Kwetu Shop et y publie des produits.",
+          "• Vendeur : utilisateur majeur qui ouvre une boutique sur Kuetu Shop et y publie des produits.",
           "• Créateur : utilisateur qui publie des vidéos, fait des lives ou fait la promotion de produits via ShopCreator.",
-          "• Livreur : personne employée par Kwetu Shop SARL, ou partenaire logistique autorisé, chargée d’acheminer les commandes.",
+          "• Livreur : personne employée par Kuetu Shop SARL, ou partenaire logistique autorisé, chargée d’acheminer les commandes.",
           "• Portefeuille (ShopWallet) : l’espace de paiement de l’utilisateur dans l’application. Il comprend trois compartiments : Recharges (argent déposé), Ventes (gains de Vendeur) et Livraisons (gains de Livreur).",
           "• Prestataire de paiement : CinetPay ou tout autre établissement agréé qui traite les paiements Mobile Money.",
           "• Solde bloqué : le montant payé par le Client, réservé jusqu’à la confirmation de remise, puis versé au Vendeur.",
           "• QR de remise : le code unique affiché dans l’application du Client et scanné à la remise pour confirmer la réception.",
-          "• Commission : la rémunération de Kwetu Shop prélevée sur une vente payée via Kwetu Shop.",
+          "• Commission : la rémunération de Kuetu Shop prélevée sur une vente payée via Kuetu Shop.",
           "• Je cherche (ShopNeeds) : la fonction où un Client publie un besoin et reçoit des offres de Vendeurs.",
           "• ShopDeal : une offre à prix négocié envoyée par un Vendeur à un Client dans la messagerie.",
           "• Outil Réduction : l’outil qui permet au Vendeur de créer une promotion officielle.",
@@ -459,37 +459,37 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• ShopCreator : le programme qui rémunère un Créateur pour les ventes qu’il apporte.",
           "• Comptes connectés : la connexion de comptes externes (Google, TikTok, Facebook, Instagram…) pour se connecter ou importer un catalogue.",
           "• Niveau de confiance : les étoiles affichées sur une boutique selon sa vérification et son activité (article 6).",
-          "• Organisateur : l’artiste ou l’organisation pour qui Kwetu Shop vend des billets d’événement."
+          "• Organisateur : l’artiste ou l’organisation pour qui Kuetu Shop vend des billets d’événement."
         ]
       },
       {
         "title": "Article 3 – Acceptation des CGU",
         "body": [
-          "L’utilisateur prend connaissance des CGU avant d’utiliser les services. L’acceptation se fait à l’inscription ; Kwetu Shop conserve la date et la version acceptée. La création d’un compte ou l’utilisation de l’application vaut acceptation, sous réserve des exigences légales relatives au consentement. Si vous n’acceptez pas les CGU, vous ne devez pas utiliser la Plateforme.",
+          "L’utilisateur prend connaissance des CGU avant d’utiliser les services. L’acceptation se fait à l’inscription ; Kuetu Shop conserve la date et la version acceptée. La création d’un compte ou l’utilisation de l’application vaut acceptation, sous réserve des exigences légales relatives au consentement. Si vous n’acceptez pas les CGU, vous ne devez pas utiliser la Plateforme.",
           "La Politique d’utilisation fait partie des CGU et s’applique à tous. Les Vendeurs acceptent en plus la Politique vendeur, qui fait aussi partie des CGU."
         ]
       },
       {
         "title": "Article 4 – Compte, âge, vérification et sécurité",
         "body": [
-          "1. Âge minimum. Pour créer un compte, il faut avoir au moins 13 ans, ou l’âge plus élevé que fixe la loi de votre pays pour utiliser seul un service en ligne (par exemple 15 ans en France, 16 ans en Allemagne). Kwetu Shop demande la date de naissance et le pays.",
+          "1. Âge minimum. Pour créer un compte, il faut avoir au moins 13 ans, ou l’âge plus élevé que fixe la loi de votre pays pour utiliser seul un service en ligne (par exemple 15 ans en France, 16 ans en Allemagne). Kuetu Shop demande la date de naissance et le pays.",
           "2. Utilisateurs mineurs. Un utilisateur mineur peut acheter avec l’accord et sous la responsabilité de ses parents ou de son tuteur légal.",
           "3. Vendre est réservé aux personnes majeures selon la loi de leur pays, et jamais avant 18 ans (21 ans dans certains pays, par exemple au Cameroun ou au Gabon). La date de naissance du Vendeur est comparée à sa pièce d’identité lors de la vérification.",
-          "4. Informations exactes. L’utilisateur fournit des informations exactes, complètes et à jour (nom, e-mail, téléphone, date de naissance, adresse de livraison). Un seul compte par personne, sauf autorisation de Kwetu Shop.",
-          "5. Connexion. Vous vous connectez avec votre téléphone ou votre e-mail et un mot de passe, ou avec un compte Google, Facebook ou TikTok. Si l’e-mail de ce compte correspond à un compte Kwetu Shop existant, Kwetu Shop demande une preuve (code envoyé par e-mail ou mot de passe Kwetu Shop) avant de relier les deux. Kwetu Shop peut vous demander d’ajouter et de confirmer une adresse e-mail.",
-          "6. Vérification des Vendeurs (KYC). Une boutique peut être publiée avant la vérification : elle s’affiche alors « non vérifiée ». La vérification d’identité donne le badge Boutique vérifiée et ses étoiles. Kwetu Shop peut demander une pièce d’identité, un justificatif d’adresse, des documents d’entreprise (RCCM, patente) ou faire une visite sur place.",
-          "7. Kwetu Shop peut demander des informations supplémentaires lorsque c’est nécessaire à la vérification du compte, à la sécurité ou au respect de ses obligations légales, et limiter un compte (plafonds de paiement, retraits) tant que la vérification n’est pas terminée.",
-          "8. Sécurité. L’utilisateur est responsable de la confidentialité de ses identifiants et codes de validation, et des activités faites depuis son compte. Il informe Kwetu Shop sans délai de toute utilisation qu’il soupçonne non autorisée. Toute action faite depuis le compte est réputée faite par son titulaire, sauf signalement préalable d’un vol ou d’un piratage."
+          "4. Informations exactes. L’utilisateur fournit des informations exactes, complètes et à jour (nom, e-mail, téléphone, date de naissance, adresse de livraison). Un seul compte par personne, sauf autorisation de Kuetu Shop.",
+          "5. Connexion. Vous vous connectez avec votre téléphone ou votre e-mail et un mot de passe, ou avec un compte Google, Facebook ou TikTok. Si l’e-mail de ce compte correspond à un compte Kuetu Shop existant, Kuetu Shop demande une preuve (code envoyé par e-mail ou mot de passe Kuetu Shop) avant de relier les deux. Kuetu Shop peut vous demander d’ajouter et de confirmer une adresse e-mail.",
+          "6. Vérification des Vendeurs (KYC). Une boutique peut être publiée avant la vérification : elle s’affiche alors « non vérifiée ». La vérification d’identité donne le badge Boutique vérifiée et ses étoiles. Kuetu Shop peut demander une pièce d’identité, un justificatif d’adresse, des documents d’entreprise (RCCM, patente) ou faire une visite sur place.",
+          "7. Kuetu Shop peut demander des informations supplémentaires lorsque c’est nécessaire à la vérification du compte, à la sécurité ou au respect de ses obligations légales, et limiter un compte (plafonds de paiement, retraits) tant que la vérification n’est pas terminée.",
+          "8. Sécurité. L’utilisateur est responsable de la confidentialité de ses identifiants et codes de validation, et des activités faites depuis son compte. Il informe Kuetu Shop sans délai de toute utilisation qu’il soupçonne non autorisée. Toute action faite depuis le compte est réputée faite par son titulaire, sauf signalement préalable d’un vol ou d’un piratage."
         ]
       },
       {
-        "title": "Article 5 – Catégories d’utilisateurs et rôle de Kwetu Shop",
+        "title": "Article 5 – Catégories d’utilisateurs et rôle de Kuetu Shop",
         "body": [
           "5.1 Clients. Les Clients consultent les produits, passent des commandes, paient selon les moyens disponibles, suivent leurs livraisons, laissent des avis et peuvent publier un besoin (Je cherche).",
           "5.2 Vendeurs. Les Vendeurs ouvrent une boutique, publient des produits, gèrent les commandes reçues et peuvent utiliser les outils vendeur (outil Réduction, ShopDeal, ShopBoost, ShopPro, ShopCreator, Comptes connectés, stories). Ils restent responsables de leurs produits, de leurs descriptions, de leur conformité et de leurs obligations de vendeur (article 6 et Politique vendeur).",
           "5.3 Créateurs. Les Créateurs et artistes publient des vidéos, font des lives, peuvent recevoir des cadeaux et promouvoir des produits via ShopCreator (article 18).",
-          "5.4 Livreurs. Les livraisons sont assurées par des Livreurs employés par Kwetu Shop SARL et, le cas échéant, par des partenaires logistiques autorisés. Les Livreurs respectent les procédures internes, prennent soin des colis et suivent les consignes de livraison et de sécurité.",
-          "5.5 Rôle de Kwetu Shop. Kwetu Shop est un intermédiaire. Le contrat de vente est conclu directement entre le Vendeur et le Client ; Kwetu Shop n’est ni le vendeur, ni le fabricant, ni le propriétaire des produits (sauf les billets vendus selon l’article 20). Kwetu Shop fournit l’application, la mise en relation, le blocage du paiement avec le Prestataire de paiement, le QR de remise, la livraison lorsqu’elle est choisie, le niveau de confiance des boutiques et la médiation en cas de litige."
+          "5.4 Livreurs. Les livraisons sont assurées par des Livreurs employés par Kuetu Shop SARL et, le cas échéant, par des partenaires logistiques autorisés. Les Livreurs respectent les procédures internes, prennent soin des colis et suivent les consignes de livraison et de sécurité.",
+          "5.5 Rôle de Kuetu Shop. Kuetu Shop est un intermédiaire. Le contrat de vente est conclu directement entre le Vendeur et le Client ; Kuetu Shop n’est ni le vendeur, ni le fabricant, ni le propriétaire des produits (sauf les billets vendus selon l’article 20). Kuetu Shop fournit l’application, la mise en relation, le blocage du paiement avec le Prestataire de paiement, le QR de remise, la livraison lorsqu’elle est choisie, le niveau de confiance des boutiques et la médiation en cas de litige."
         ]
       },
       {
@@ -501,7 +501,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "3. Tenir le stock et les prix à jour et honorer toute commande qu’il a acceptée, au prix affiché ou au prix du ShopDeal accepté.",
           "4. Répondre aux messages et aux commandes dans les délais indiqués dans l’application (objectif : 10 minutes pour une réservation) et préparer le produit dans le délai annoncé.",
           "5. Respecter les droits des consommateurs et les règles applicables à ses produits.",
-          "6. Ne jamais demander à un Client de payer hors de Kwetu Shop une commande passée ou négociée dans l’application, ni contourner la Commission.",
+          "6. Ne jamais demander à un Client de payer hors de Kuetu Shop une commande passée ou négociée dans l’application, ni contourner la Commission.",
           "7. Respecter ses obligations légales et fiscales (immatriculation, patente, impôts, taxes), dont il reste seul responsable.",
           "8. Respecter la Politique d’utilisation et la Politique vendeur.",
           "9. Accepter le niveau de confiance affiché sur sa boutique : aucune étoile tant que la boutique n’est pas vérifiée, 3 étoiles une fois l’identité vérifiée, 5 étoiles pour une boutique vérifiée qui compte au moins 20 ventes et des réductions sur au moins 30 % de ses produits. Les avis, le respect des commandes et les sanctions peuvent aussi influencer la visibilité de la boutique."
@@ -522,7 +522,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "title": "Article 8 – Produits et comportements interdits",
         "body": [
           "Les produits, services, contenus et comportements interdits sont détaillés dans la Politique d’utilisation. Il est notamment interdit :",
-          "• d’utiliser Kwetu Shop à des fins frauduleuses ou illégales ;",
+          "• d’utiliser Kuetu Shop à des fins frauduleuses ou illégales ;",
           "• de publier ou vendre des produits interdits, contrefaits ou volés ;",
           "• de fournir sciemment de fausses informations ou d’usurper l’identité d’une autre personne ;",
           "• de porter atteinte à la sécurité ou au fonctionnement de la Plateforme ;",
@@ -530,7 +530,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• de contourner les mécanismes de sécurité ou de paiement ;",
           "• de porter atteinte aux droits de propriété intellectuelle de tiers ;",
           "• de créer de faux comptes, faux avis, faux abonnés ou faux rabais, ou de pratiquer l’auto-achat.",
-          "Kwetu Shop peut retirer ou rendre inaccessible une annonce, une story, un live ou un message contraire aux CGU, aux règles de la Plateforme ou à la loi, sans préavis, et appliquer l’article 25."
+          "Kuetu Shop peut retirer ou rendre inaccessible une annonce, une story, un live ou un message contraire aux CGU, aux règles de la Plateforme ou à la loi, sans préavis, et appliquer l’article 25."
         ]
       },
       {
@@ -539,7 +539,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "1. Les prix sont fixés librement par le Vendeur, en dollars américains (USD), en francs congolais (CDF) ou dans la devise affichée, toutes taxes comprises le cas échéant.",
           "2. Le prix vert affiché est le prix facturé. L’ancien prix barré n’est jamais débité. Il est calculé par l’application à partir des prix réellement pratiqués avant la promotion (Politique vendeur).",
           "3. Avant la validation définitive, le Client voit le montant total : prix, frais de livraison lorsqu’ils sont connus, autres frais applicables.",
-          "4. Commission. Kwetu Shop prélève une Commission sur chaque vente payée via Kwetu Shop, calculée sur le prix du produit (hors livraison) et retenue à la confirmation de remise, sur le montant versé au Vendeur. Aucune commission n’est prélevée sur une vente payée hors Kwetu Shop. Le taux de base est de 5 % ; il baisse avec le volume de ventes du mois de la boutique :",
+          "4. Commission. Kuetu Shop prélève une Commission sur chaque vente payée via Kuetu Shop, calculée sur le prix du produit (hors livraison) et retenue à la confirmation de remise, sur le montant versé au Vendeur. Aucune commission n’est prélevée sur une vente payée hors Kuetu Shop. Le taux de base est de 5 % ; il baisse avec le volume de ventes du mois de la boutique :",
           "| Jusqu’à 500 $ | 5 %",
           "| De 500 à 2 500 $ | 4,5 %",
           "| De 2 500 à 10 000 $ | 4 %",
@@ -550,53 +550,53 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "| Dépôt par Mobile Money | 5 % (frais du Prestataire de paiement inclus)",
           "| Retrait des gains de ventes (compartiment Ventes) | Gratuit",
           "| Retrait des Recharges ou des gains de livraison | 5 %",
-          "| Envoi vers un autre compte Kwetu Shop | Gratuit",
-          "| Envoi hors Kwetu Shop | 5 %",
+          "| Envoi vers un autre compte Kuetu Shop | Gratuit",
+          "| Envoi hors Kuetu Shop | 5 %",
           "| Montant minimum d’un dépôt ou d’un retrait | 5 $US ou 5 000 CDF",
-          "8. Livraison. Kwetu Shop retient 10 % des frais de livraison.",
+          "8. Livraison. Kuetu Shop retient 10 % des frais de livraison.",
           "9. Services payants pour Vendeurs. ShopBoost et ShopPro sont facturés au tarif affiché au moment de l’achat (article 17).",
-          "10. Kwetu Shop peut modifier ses tarifs, taux et frais en prévenant les utilisateurs concernés au moins 15 jours avant ; les commandes déjà passées restent au tarif d’origine."
+          "10. Kuetu Shop peut modifier ses tarifs, taux et frais en prévenant les utilisateurs concernés au moins 15 jours avant ; les commandes déjà passées restent au tarif d’origine."
         ]
       },
       {
         "title": "Article 10 – Paiement, portefeuille et solde bloqué",
         "body": [
           "1. Moyens de paiement. Le paiement se fait dans l’application, avant l’envoi : par Mobile Money (M-Pesa, Orange Money, Airtel Money) via CinetPay, ou avec le solde du Portefeuille. Le paiement en espèces à la livraison n’est pas proposé.",
-          "2. Qui garde l’argent. Les paiements Mobile Money sont traités par le Prestataire de paiement. Kwetu Shop donne les instructions de blocage et de libération selon les CGU.",
+          "2. Qui garde l’argent. Les paiements Mobile Money sont traités par le Prestataire de paiement. Kuetu Shop donne les instructions de blocage et de libération selon les CGU.",
           "3. Compartiments. Le Portefeuille garde séparément les Recharges (argent déposé, pour vos achats), les Ventes (gains de Vendeur et ShopCash) et les Livraisons (gains de Livreur), en USD et en CDF.",
           "4. Rechargement et retrait. L’utilisateur recharge son Portefeuille et retire son argent vers son numéro Mobile Money. Les frais (article 9) sont affichés avant l’opération.",
           "5. Blocage. À la commande, le montant total est débité et devient un Solde bloqué. Le Vendeur voit que la commande est payée mais ne peut pas encore retirer cet argent.",
-          "6. Libération. Le Solde bloqué, moins la Commission, la commission Créateur éventuelle et les frais de livraison, est crédité au compartiment Ventes du Vendeur dès le scan du QR de remise ou la confirmation de réception. Si le Client ne confirme pas et n’ouvre pas de litige dans les 48 heures suivant une preuve de livraison valable, Kwetu Shop peut libérer le paiement au Vendeur.",
+          "6. Libération. Le Solde bloqué, moins la Commission, la commission Créateur éventuelle et les frais de livraison, est crédité au compartiment Ventes du Vendeur dès le scan du QR de remise ou la confirmation de réception. Si le Client ne confirme pas et n’ouvre pas de litige dans les 48 heures suivant une preuve de livraison valable, Kuetu Shop peut libérer le paiement au Vendeur.",
           "7. Échec de paiement. Une commande n’est validée qu’au statut affiché dans l’application. Un paiement échoué ou en attente ne crée pas de commande ; un montant débité à tort est restitué selon les délais du Prestataire de paiement. Le Client conserve la référence de transaction.",
-          "8. Pas de trace, pas de protection. Un paiement fait hors Kwetu Shop (espèces, virement direct, Mobile Money hors application) ne laisse aucune preuve sur la Plateforme. Il n’ouvre droit ni au remboursement ni à la médiation Kwetu Shop.",
-          "9. Contrôles. Pour lutter contre la fraude et le blanchiment, Kwetu Shop et le Prestataire de paiement peuvent appliquer des plafonds, demander des justificatifs, retarder ou bloquer une opération suspecte et la signaler aux autorités compétentes.",
-          "10. Erreurs. Un montant crédité par erreur peut être repris par Kwetu Shop après information de l’utilisateur."
+          "8. Pas de trace, pas de protection. Un paiement fait hors Kuetu Shop (espèces, virement direct, Mobile Money hors application) ne laisse aucune preuve sur la Plateforme. Il n’ouvre droit ni au remboursement ni à la médiation Kuetu Shop.",
+          "9. Contrôles. Pour lutter contre la fraude et le blanchiment, Kuetu Shop et le Prestataire de paiement peuvent appliquer des plafonds, demander des justificatifs, retarder ou bloquer une opération suspecte et la signaler aux autorités compétentes.",
+          "10. Erreurs. Un montant crédité par erreur peut être repris par Kuetu Shop après information de l’utilisateur."
         ]
       },
       {
         "title": "Article 11 – Livraison et remise",
         "body": [
           "1. La remise se fait par retrait en boutique, en main propre au rendez-vous convenu, ou par livraison. La livraison est optionnelle : si elle est choisie, son devis s’ajoute au total avant le paiement.",
-          "2. Kwetu Shop SARL organise les livraisons par ses Livreurs et, le cas échéant, par des partenaires logistiques autorisés. Le Client suit le Livreur sur la carte pendant la course.",
+          "2. Kuetu Shop SARL organise les livraisons par ses Livreurs et, le cas échéant, par des partenaires logistiques autorisés. Le Client suit le Livreur sur la carte pendant la course.",
           "3. Les délais communiqués sont indicatifs sauf mention expresse contraire. Ils peuvent varier selon la destination, la disponibilité du produit, les contraintes logistiques et les formalités douanières.",
           "4. International. Pour une commande livrée hors de RDC, des droits, taxes ou frais d’importation peuvent être dus selon le pays de destination. Avant la validation, l’application indique qui doit les payer et, s’ils sont connus, leur montant. Le Vendeur s’assure que le produit peut être exporté et importé légalement.",
           "5. À la remise, le Client contrôle le produit, puis le Vendeur ou le Livreur scanne son QR de remise. Après le scan, la remise est considérée comme conforme, sauf vice caché signalé selon l’article 12.",
           "6. La preuve de livraison est le scan du QR ou, à défaut, une autre preuve numérique enregistrée dans l’application (code, photo autorisée, horodatage, position). Une déclaration verbale ne suffit pas.",
-          "7. Kwetu Shop répond du colis confié à ses Livreurs, de la collecte jusqu’à la remise ou au retour, dans la limite de la valeur de la commande. Le risque passe au Client au moment du scan."
+          "7. Kuetu Shop répond du colis confié à ses Livreurs, de la collecte jusqu’à la remise ou au retour, dans la limite de la valeur de la commande. Le risque passe au Client au moment du scan."
         ]
       },
       {
         "title": "Article 12 – Annulation, retour, échange et remboursement",
         "body": [
-          "Les remboursements concernent les commandes payées via Kwetu Shop. Ils sont crédités sur le Portefeuille du Client ou sur le moyen de paiement d’origine, selon les possibilités du Prestataire de paiement. Une commande ne peut plus être annulée dans l’application une fois le QR scanné ou la réception en cours de confirmation.",
+          "Les remboursements concernent les commandes payées via Kuetu Shop. Ils sont crédités sur le Portefeuille du Client ou sur le moyen de paiement d’origine, selon les possibilités du Prestataire de paiement. Une commande ne peut plus être annulée dans l’application une fois le QR scanné ou la réception en cours de confirmation.",
           "| Le Client annule avant que le Vendeur confirme | Remboursement intégral",
           "| Le Vendeur annule, n’a plus le stock ou change le prix | Remboursement intégral ; effet sur la visibilité de la boutique",
           "| Produit non remis dans le délai annoncé | Le Client peut annuler : remboursement intégral",
           "| Le Client annule après confirmation ou est absent au rendez-vous | Remboursement moins les frais de livraison déjà engagés ; absences répétées suivies",
           "| Produit refusé avant le scan car non conforme à l’annonce | Pas de scan, ouverture d’un litige, remboursement ou échange si la non-conformité est confirmée",
           "| Vice caché découvert après le scan | Signalement dans les 48 heures avec photos ; médiation selon l’article 13",
-          "| Kwetu Shop accorde le remboursement après la remise | Prix du produit remboursé en entier. Frais de livraison remboursés seulement si le Livreur n’a jamais récupéré le produit",
-          "| Paiement hors Kwetu Shop | Aucun remboursement ni médiation Kwetu Shop",
+          "| Kuetu Shop accorde le remboursement après la remise | Prix du produit remboursé en entier. Frais de livraison remboursés seulement si le Livreur n’a jamais récupéré le produit",
+          "| Paiement hors Kuetu Shop | Aucun remboursement ni médiation Kuetu Shop",
           "• Délai de remboursement : 3 jours ouvrables après la décision, hors délai propre au Prestataire de paiement.",
           "• Retours et échanges : le produit est retourné dans son état d’origine. Après la remise et la vérification de l’article, les frais de transport d’un retour ou d’une nouvelle livraison sont à la charge du Client, sauf accord contraire du Vendeur. Un Vendeur peut proposer un échange au lieu d’un remboursement si le Client l’accepte.",
           "• Produits exclus du retour, sauf défaut : denrées périssables, produits d’hygiène ouverts, produits personnalisés, billets (article 20).",
@@ -609,8 +609,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "body": [
           "1. Ouverture. Le Client ou le Vendeur signale le problème depuis la commande, avec une description et des preuves (photos, messages, reçus). Tant qu’un litige est ouvert, le Solde bloqué reste bloqué. Si le produit n’est pas conforme, le Client ne confirme pas la réception.",
           "2. Échange. Les parties ont 48 heures pour trouver un accord dans la messagerie de l’application.",
-          "3. Médiation Kwetu Shop. Sans accord, le Client ou le Vendeur contacte le support (Aide et guide, ou ShipShop@klambocore.com). Kwetu Shop examine les preuves disponibles sur la Plateforme (statuts, horodatages, QR, messages, photos) et décide sous 7 jours : libération au Vendeur, remboursement total ou partiel au Client. Après la remise, le remboursement suit les règles de l’article 12. Seuls les échanges et paiements faits dans l’application servent de preuve.",
-          "4. Portée. La décision de Kwetu Shop règle l’utilisation du Solde bloqué ou, après la remise, le remboursement du Client. Elle n’empêche pas une partie de saisir le juge compétent (article 27).",
+          "3. Médiation Kuetu Shop. Sans accord, le Client ou le Vendeur contacte le support (Aide et guide, ou ShipShop@klambocore.com). Kuetu Shop examine les preuves disponibles sur la Plateforme (statuts, horodatages, QR, messages, photos) et décide sous 7 jours : libération au Vendeur, remboursement total ou partiel au Client. Après la remise, le remboursement suit les règles de l’article 12. Seuls les échanges et paiements faits dans l’application servent de preuve.",
+          "4. Portée. La décision de Kuetu Shop règle l’utilisation du Solde bloqué ou, après la remise, le remboursement du Client. Elle n’empêche pas une partie de saisir le juge compétent (article 27).",
           "5. Abus. Les litiges abusifs ou de mauvaise foi peuvent entraîner les mesures de l’article 25."
         ]
       },
@@ -618,8 +618,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "title": "Article 14 – Je cherche (ShopNeeds)",
         "body": [
           "1. Un Client publie gratuitement un besoin (photo, budget, quartier) ; les Vendeurs y répondent par une offre (prix, délai, photos).",
-          "2. Accepter une offre avec paiement Kwetu Shop crée une commande identique à une vente boutique : Solde bloqué, QR à la remise, Commission à la confirmation. Les articles 9 à 13 s’appliquent.",
-          "3. Sans paiement Kwetu Shop (espèces, virement direct), il n’y a pas de preuve sur la Plateforme : ni remboursement ni litige Kwetu Shop.",
+          "2. Accepter une offre avec paiement Kuetu Shop crée une commande identique à une vente boutique : Solde bloqué, QR à la remise, Commission à la confirmation. Les articles 9 à 13 s’appliquent.",
+          "3. Sans paiement Kuetu Shop (espèces, virement direct), il n’y a pas de preuve sur la Plateforme : ni remboursement ni litige Kuetu Shop.",
           "4. La livraison est optionnelle ; si elle est choisie, son devis s’ajoute au total.",
           "5. Les besoins publiés servent aussi, de façon agrégée et sans identifier le Client, à montrer aux Vendeurs les demandes de leur catégorie.",
           "6. La Politique d’utilisation s’applique aux besoins publiés comme aux offres."
@@ -631,9 +631,9 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "1. Un ShopDeal est une offre qu’un Vendeur envoie à un Client dans la messagerie, pour un produit de sa boutique. Il indique le prix unitaire négocié, la quantité, les frais de livraison éventuels, le total, une note et, le cas échéant, une date d’expiration.",
           "2. Le prix négocié ne dépasse jamais le prix public du produit au moment de l’offre. Ce prix public est enregistré avec l’offre et ne change plus.",
           "3. Le Client peut accepter, refuser ou faire une contre-proposition ; le Vendeur peut y répondre. Le Vendeur peut annuler une offre tant qu’elle n’est pas payée. Une offre expirée ne peut plus être payée.",
-          "4. L’offre est personnelle : seul le Client destinataire peut la payer, par le lien sécurisé Kwetu Shop. Un ShopDeal payé sur un produit en stock devient aussitôt une commande normale : Solde bloqué, QR de remise, Commission. Les articles 9 à 13 s’appliquent. La précommande suit les points 6 à 9.",
+          "4. L’offre est personnelle : seul le Client destinataire peut la payer, par le lien sécurisé Kuetu Shop. Un ShopDeal payé sur un produit en stock devient aussitôt une commande normale : Solde bloqué, QR de remise, Commission. Les articles 9 à 13 s’appliquent. La précommande suit les points 6 à 9.",
           "5. Négocier dans l’application puis payer en dehors est interdit et n’ouvre aucune protection (article 10.8).",
-          "6. Précommande. Seule une boutique vérifiée (identité du Vendeur contrôlée et approuvée par Kwetu Shop) et autorisée par Kwetu Shop peut proposer un ShopDeal en précommande, pour un produit pas encore en stock.",
+          "6. Précommande. Seule une boutique vérifiée (identité du Vendeur contrôlée et approuvée par Kuetu Shop) et autorisée par Kuetu Shop peut proposer un ShopDeal en précommande, pour un produit pas encore en stock.",
           "7. Le Client paie le prix du produit à l’avance. Ce montant n’est pas bloqué jusqu’à la remise : dès le paiement, il est versé au Vendeur, moins la Commission, sur son Portefeuille, pour lui permettre de se procurer ou de fabriquer le produit. La date de disponibilité indiquée est une estimation, pas un engagement de délai ; le Vendeur informe le Client de tout retard.",
           "8. La commande de remise n’est créée que lorsque le colis est prêt : le Client choisit alors le retrait en boutique ou la livraison. Les frais de livraison sont calculés à ce moment, présentés au Client et payés séparément ; le produit n’est jamais facturé deux fois.",
           "9. Si le produit est indisponible, ou si le Vendeur accepte une demande d’annulation faite avant la remise, la somme versée au Vendeur est reprise sur son Portefeuille et le Client est remboursé de l’intégralité du prix payé dans son Portefeuille. Si le Portefeuille du Vendeur ne couvre pas cette somme, l’annulation est enregistrée et le remboursement du Client est mis en attente : le Vendeur dispose de 7 jours pour recharger son Portefeuille. Pendant ce délai, ses retraits, ses transferts et ses nouvelles précommandes sont bloqués. Dès que son Portefeuille couvre la somme, le Client est remboursé automatiquement. Passé ce délai, les boutiques du Vendeur sont suspendues jusqu’au remboursement du Client, sans préjudice des autres mesures prévues à l’article 25 et des recours du Client. Après la remise, les articles 9 à 13 s’appliquent."
@@ -647,7 +647,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "3. ShopCash. Le ShopCash vaut 10 % du montant de la réduction. Il est crédité au compartiment Ventes du Vendeur seulement quand le Client confirme la réception. Exemple : un produit à 100 $ vendu avec 20 % de réduction ; le Client paie 80 $ ; le Vendeur reçoit 2 $ de ShopCash à la remise.",
           "4. ShopPoints. Les ShopPoints font monter la boutique de palier (Bronze, Silver, Gold, Platinum, Legend) et donnent des badges et des avantages de commission. Ils n’ont pas de valeur en argent, ne sont ni retirables ni cessibles.",
           "5. Abus. Faux rabais (prix gonflé avant la promotion), auto-achat, commandes fictives et fraudes entraînent, selon la gravité : reprise du ShopCash et des ShopPoints (clawback), suspension de la promotion ou du compte. Une commande annulée ou remboursée entraîne toujours la reprise du ShopCash et des ShopPoints liés.",
-          "6. Kwetu Shop peut modifier ou arrêter le programme en prévenant les Vendeurs ; le ShopCash déjà crédité reste acquis, sauf clawback.",
+          "6. Kuetu Shop peut modifier ou arrêter le programme en prévenant les Vendeurs ; le ShopCash déjà crédité reste acquis, sauf clawback.",
           "7. Il n’y a pas encore de cashback pour les Clients."
         ]
       },
@@ -656,7 +656,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "body": [
           "1. ShopBoost. Le Vendeur peut payer pour mettre un produit en avant dans le fil « Pour toi » d’une zone (ville, commune, quartier ou avenue). Le produit apparaît environ une carte sur six, avec la mention « Sponsorisé ». Le Vendeur voit le nombre de vues et de clics.",
           "2. Le prix d’un ShopBoost dépend de sa durée (de 1 jour à 1 an, tarifs affichés dans l’application et dans la Politique vendeur). Il est débité du Portefeuille du Vendeur, dans la devise de la boutique. Racheter un pack pour la même zone prolonge la mise en avant.",
-          "3. Kwetu Shop peut refuser ou arrêter un ShopBoost pour un produit contraire aux règles. Un ShopBoost n’est pas remboursable une fois la diffusion commencée et ne garantit aucune vente.",
+          "3. Kuetu Shop peut refuser ou arrêter un ShopBoost pour un produit contraire aux règles. Un ShopBoost n’est pas remboursable une fois la diffusion commencée et ne garantit aucune vente.",
           "4. ShopPro. ShopPro est un abonnement optionnel de 10 $US pour 30 jours, débité du Portefeuille du Vendeur et prolongeable. Il donne des outils de productivité étendus (rapports et analyses). Il n’est nécessaire ni pour vendre, ni pour être visible."
         ]
       },
@@ -664,10 +664,10 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "title": "Article 18 – ShopCreator, lives, cadeaux et badges",
         "body": [
           "1. ShopCreator. Le Vendeur peut fixer, pour un produit, une commission Créateur de 0 à 50 % du prix. Un Créateur partage le lien du produit ; si la vente vient de ce lien, cette commission est retenue sur le montant versé au Vendeur à la confirmation de remise et créditée au Créateur. Aucune commission n’est due sur une commande annulée ou remboursée.",
-          "2. Lives. Les Vendeurs et les Créateurs présentent des produits en direct ; le Client peut acheter sans quitter le live. Un achat fait pendant un live suit les mêmes règles qu’un achat boutique. Kwetu Shop peut interrompre un live contraire aux règles.",
-          "3. Cadeaux. Pendant un live, ou à un compte Influenceur, un utilisateur peut envoyer un cadeau virtuel payé avec son Portefeuille : Spark (0,10 $US), Boost (0,50 $US), Crown (2 $US) ou un montant libre. Le Créateur reçoit 70 % du montant ; le reste revient à Kwetu Shop et à ses programmes communautaires. Un cadeau est un don : il ne donne droit à aucun produit et n’est pas remboursable, sauf fraude ou erreur technique.",
+          "2. Lives. Les Vendeurs et les Créateurs présentent des produits en direct ; le Client peut acheter sans quitter le live. Un achat fait pendant un live suit les mêmes règles qu’un achat boutique. Kuetu Shop peut interrompre un live contraire aux règles.",
+          "3. Cadeaux. Pendant un live, ou à un compte Influenceur, un utilisateur peut envoyer un cadeau virtuel payé avec son Portefeuille : Spark (0,10 $US), Boost (0,50 $US), Crown (2 $US) ou un montant libre. Le Créateur reçoit 70 % du montant ; le reste revient à Kuetu Shop et à ses programmes communautaires. Un cadeau est un don : il ne donne droit à aucun produit et n’est pas remboursable, sauf fraude ou erreur technique.",
           "4. Badges. Le badge Actif est attribué chaque mois aux comptes qui ont au moins 12 jours d’activité et 20 interactions sur 30 jours. Le badge Influenceur est attribué aux comptes qui ont au moins 2 000 abonnés et une identité vérifiée ; il ouvre les cadeaux hors live et la publicité rémunérée. Une sanction grave dans les 30 derniers jours retire ces badges.",
-          "5. Challenges et missions. Kwetu Shop et ses partenaires proposent des challenges et des missions (par exemple visiter des boutiques, partager un produit). Les règles et les récompenses sont indiquées dans chaque challenge. La triche entraîne la perte des récompenses.",
+          "5. Challenges et missions. Kuetu Shop et ses partenaires proposent des challenges et des missions (par exemple visiter des boutiques, partager un produit). Les règles et les récompenses sont indiquées dans chaque challenge. La triche entraîne la perte des récompenses.",
           "6. Contenus sponsorisés. Les contenus payés par un Vendeur ou une marque partenaire (ShopBoost, campagnes en story, challenge ou fil) portent la mention « Sponsorisé »."
         ]
       },
@@ -676,60 +676,60 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "body": [
           "1. Stories. Les Vendeurs peuvent publier des stories. Une story reste visible 72 heures, puis elle est supprimée automatiquement.",
           "2. Comptes connectés. Le Vendeur peut connecter ses comptes Google, TikTok, TikTok Shop, Facebook, Facebook Business, Instagram Business ou Google Merchant pour se connecter, importer ses produits et ses médias dans sa boutique, ou les synchroniser.",
-          "3. Le Vendeur n’importe que des contenus dont il détient les droits. Les conditions de la plateforme d’origine s’appliquent aussi. Kwetu Shop n’accède qu’aux informations autorisées par le Vendeur ; les jetons d’accès sont chiffrés.",
+          "3. Le Vendeur n’importe que des contenus dont il détient les droits. Les conditions de la plateforme d’origine s’appliquent aussi. Kuetu Shop n’accède qu’aux informations autorisées par le Vendeur ; les jetons d’accès sont chiffrés.",
           "4. Le Vendeur peut déconnecter un compte à tout moment depuis Comptes connectés. Certains connecteurs dépendent d’une validation par la plateforme concernée et peuvent ne pas être disponibles."
         ]
       },
       {
         "title": "Article 20 – Billets d’événements",
         "body": [
-          "1. Kwetu Shop peut vendre des billets pour un artiste ou une organisation, à sa demande. Cette vente est opérée uniquement par la direction ou un administrateur de Kwetu Shop, au nom et pour le compte de l’Organisateur.",
+          "1. Kuetu Shop peut vendre des billets pour un artiste ou une organisation, à sa demande. Cette vente est opérée uniquement par la direction ou un administrateur de Kuetu Shop, au nom et pour le compte de l’Organisateur.",
           "2. L’Organisateur reste seul responsable de l’événement : tenue, contenu, sécurité, autorisations, horaires et accès.",
-          "3. Une commission (pourcentage ou montant fixe, convenue avec l’Organisateur) est prélevée à l’achat et créditée au compte de revenu Kwetu Shop. Le solde revient à l’Organisateur après le début de l’événement.",
+          "3. Une commission (pourcentage ou montant fixe, convenue avec l’Organisateur) est prélevée à l’achat et créditée au compte de revenu Kuetu Shop. Le solde revient à l’Organisateur après le début de l’événement.",
           "4. Chaque billet porte un QR qui donne un accès unique. Il se trouve dans Profil > Mes billets. Copier, falsifier ou revendre un billet à plusieurs personnes est interdit.",
-          "5. Le billet n’est pas remboursable, sauf demande examinée par Kwetu Shop ou annulation de l’événement. En cas d’annulation, le prix est remboursé sur le Portefeuille du Client. En cas de report, le billet reste valable pour la nouvelle date, ou le Client peut demander un remboursement dans le délai annoncé.",
+          "5. Le billet n’est pas remboursable, sauf demande examinée par Kuetu Shop ou annulation de l’événement. En cas d’annulation, le prix est remboursé sur le Portefeuille du Client. En cas de report, le billet reste valable pour la nouvelle date, ou le Client peut demander un remboursement dans le délai annoncé.",
           "6. Après le scan du QR à l’entrée, aucun remboursement individuel n’est possible."
         ]
       },
       {
         "title": "Article 21 – Assistant, recommandations et modération automatique",
         "body": [
-          "1. Assistant Kwetu Shop. L’assistant répond aux questions sur Kwetu Shop et cherche des produits dans le catalogue. Ses réponses sont informatives : il ne peut ni passer, ni annuler, ni rembourser une commande, et seules les CGU et les informations affichées au moment de l’achat engagent Kwetu Shop.",
+          "1. Assistant Kuetu Shop. L’assistant répond aux questions sur Kuetu Shop et cherche des produits dans le catalogue. Ses réponses sont informatives : il ne peut ni passer, ni annuler, ni rembourser une commande, et seules les CGU et les informations affichées au moment de l’achat engagent Kuetu Shop.",
           "2. Recommandations personnalisées. Le fil et la recherche ne sont personnalisés à partir de votre activité (vues, j’aime, abonnements, recherches, paniers, achats, besoins publiés) que si vous l’avez accepté. Vous changez ce choix à tout moment dans Profil > Paramètres > Confidentialité.",
-          "3. Modération automatique. Les photos et vidéos publiées sont analysées automatiquement pour détecter les contenus interdits ; un contenu peut être bloqué avant ou après sa publication. Vous pouvez contester une décision auprès du support : une personne de l’équipe Kwetu Shop la réexamine.",
+          "3. Modération automatique. Les photos et vidéos publiées sont analysées automatiquement pour détecter les contenus interdits ; un contenu peut être bloqué avant ou après sa publication. Vous pouvez contester une décision auprès du support : une personne de l’équipe Kuetu Shop la réexamine.",
           "4. Filtres AR. Les filtres de réalité augmentée (chapeaux, lunettes…) utilisent la caméra de votre appareil pendant leur utilisation."
         ]
       },
       {
         "title": "Article 22 – Responsabilité",
         "body": [
-          "1. Kwetu Shop met en œuvre des moyens raisonnables pour assurer le fonctionnement et la sécurité de la Plateforme, sous réserve des interruptions de maintenance, des incidents techniques et des événements qui échappent raisonnablement à son contrôle.",
-          "2. Kwetu Shop n’est pas responsable : de la qualité, de la conformité ou de la légalité des produits des Vendeurs ; des transactions payées hors Kwetu Shop ; des contenus publiés par les utilisateurs, y compris en live ; des pannes de réseau, d’électricité, des opérateurs, du Prestataire de paiement ou des plateformes connectées via Comptes connectés ; des cas de force majeure.",
-          "3. Les Vendeurs restent responsables des produits qu’ils proposent et des informations qu’ils publient. Chaque utilisateur est responsable de l’exactitude des informations qu’il communique et garantit Kwetu Shop contre toute réclamation d’un tiers causée par son non-respect des CGU ou de la loi.",
-          "4. Lorsqu’elle est engagée, la responsabilité de Kwetu Shop envers un utilisateur est limitée au montant de la commande concernée ou, pour un Vendeur, aux commissions perçues sur les 3 derniers mois. Cette limite ne s’applique pas en cas de faute lourde ou intentionnelle de Kwetu Shop.",
+          "1. Kuetu Shop met en œuvre des moyens raisonnables pour assurer le fonctionnement et la sécurité de la Plateforme, sous réserve des interruptions de maintenance, des incidents techniques et des événements qui échappent raisonnablement à son contrôle.",
+          "2. Kuetu Shop n’est pas responsable : de la qualité, de la conformité ou de la légalité des produits des Vendeurs ; des transactions payées hors Kuetu Shop ; des contenus publiés par les utilisateurs, y compris en live ; des pannes de réseau, d’électricité, des opérateurs, du Prestataire de paiement ou des plateformes connectées via Comptes connectés ; des cas de force majeure.",
+          "3. Les Vendeurs restent responsables des produits qu’ils proposent et des informations qu’ils publient. Chaque utilisateur est responsable de l’exactitude des informations qu’il communique et garantit Kuetu Shop contre toute réclamation d’un tiers causée par son non-respect des CGU ou de la loi.",
+          "4. Lorsqu’elle est engagée, la responsabilité de Kuetu Shop envers un utilisateur est limitée au montant de la commande concernée ou, pour un Vendeur, aux commissions perçues sur les 3 derniers mois. Cette limite ne s’applique pas en cas de faute lourde ou intentionnelle de Kuetu Shop.",
           "5. Aucune disposition des CGU n’a pour objet d’exclure ou de limiter une responsabilité qui ne peut légalement être exclue ou limitée."
         ]
       },
       {
         "title": "Article 23 – Propriété intellectuelle et contenus",
         "body": [
-          "1. Les éléments de Kwetu Shop SARL (nom, marque, logo, mascotte renard, noms de services listés dans les Mentions légales, interface, textes, éléments graphiques, code) sont protégés. Toute utilisation sans autorisation écrite est interdite.",
+          "1. Les éléments de Kuetu Shop SARL (nom, marque, logo, mascotte renard, noms de services listés dans les Mentions légales, interface, textes, éléments graphiques, code) sont protégés. Toute utilisation sans autorisation écrite est interdite.",
           "2. L’utilisateur garde la propriété de ses photos, vidéos, stories, lives et textes. Il garantit en détenir les droits, y compris l’accord des personnes reconnaissables qui y apparaissent.",
-          "3. En publiant sur Kwetu Shop, l’utilisateur accorde à Kwetu Shop une licence gratuite et non exclusive, pour le monde entier, pendant la durée de publication plus 12 mois, pour afficher, adapter (format, compression) et diffuser ces contenus dans l’application, sur le site et dans la promotion de Kwetu Shop. L’utilisateur peut demander le retrait d’un contenu des supports promotionnels futurs.",
-          "4. Tout titulaire de droits peut signaler une contrefaçon à ShipShop@klambocore.com ; Kwetu Shop retire le contenu en cause après vérification."
+          "3. En publiant sur Kuetu Shop, l’utilisateur accorde à Kuetu Shop une licence gratuite et non exclusive, pour le monde entier, pendant la durée de publication plus 12 mois, pour afficher, adapter (format, compression) et diffuser ces contenus dans l’application, sur le site et dans la promotion de Kuetu Shop. L’utilisateur peut demander le retrait d’un contenu des supports promotionnels futurs.",
+          "4. Tout titulaire de droits peut signaler une contrefaçon à ShipShop@klambocore.com ; Kuetu Shop retire le contenu en cause après vérification."
         ]
       },
       {
         "title": "Article 24 – Données personnelles",
         "body": [
-          "Kwetu Shop traite les données personnelles conformément au Code du numérique de la RDC (ordonnance-loi n° 23/010 du 13 mars 2023) et aux lois des autres pays concernés. Les données collectées, les finalités, les destinataires, les transferts internationaux, les durées de conservation et vos droits sont décrits dans la Politique de confidentialité, qui fait partie des CGU. Kwetu Shop ne vend jamais vos données."
+          "Kuetu Shop traite les données personnelles conformément au Code du numérique de la RDC (ordonnance-loi n° 23/010 du 13 mars 2023) et aux lois des autres pays concernés. Les données collectées, les finalités, les destinataires, les transferts internationaux, les durées de conservation et vos droits sont décrits dans la Politique de confidentialité, qui fait partie des CGU. Kuetu Shop ne vend jamais vos données."
         ]
       },
       {
         "title": "Article 25 – Suspension, fermeture et suppression de compte",
         "body": [
-          "1. En cas de fraude, d’abus, de risque pour la sécurité, de manquement aux CGU ou d’obligation légale, Kwetu Shop peut, selon la gravité : avertir, retirer un contenu, baisser la visibilité de la boutique, retirer un badge, suspendre une promotion ou un ShopBoost, reprendre des récompenses, bloquer temporairement les retraits, restreindre, suspendre ou fermer le compte. Le barème figure dans la Politique d’utilisation.",
-          "2. Lorsque c’est approprié et légalement possible, Kwetu Shop informe l’utilisateur du motif et du moyen de contester, et lui laisse 7 jours pour s’expliquer, sauf urgence (fraude, sécurité, demande des autorités).",
+          "1. En cas de fraude, d’abus, de risque pour la sécurité, de manquement aux CGU ou d’obligation légale, Kuetu Shop peut, selon la gravité : avertir, retirer un contenu, baisser la visibilité de la boutique, retirer un badge, suspendre une promotion ou un ShopBoost, reprendre des récompenses, bloquer temporairement les retraits, restreindre, suspendre ou fermer le compte. Le barème figure dans la Politique d’utilisation.",
+          "2. Lorsque c’est approprié et légalement possible, Kuetu Shop informe l’utilisateur du motif et du moyen de contester, et lui laisse 7 jours pour s’expliquer, sauf urgence (fraude, sécurité, demande des autorités).",
           "3. En cas de fermeture, les commandes en cours sont terminées ou remboursées. Le solde disponible du Portefeuille est restitué à son titulaire, sauf montants retenus pour un litige, une fraude ou une demande légale.",
           "4. L’utilisateur peut supprimer son compte à tout moment : dans l’application ou sur le site (Profil > Paramètres > Compte > Supprimer mon compte, aussi accessible depuis Confidentialité), via la page publique https://shipshop.klambocore.com/legal/suppression-donnees, ou en écrivant à ShipShop@klambocore.com. Les commandes en cours, les litiges et le solde du Portefeuille doivent être réglés avant. Certaines données sont conservées pendant une durée limitée pour des obligations légales, comptables, la prévention de la fraude ou la gestion des litiges (voir la Politique de confidentialité)."
         ]
@@ -737,26 +737,26 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Article 26 – Modification des CGU",
         "body": [
-          "Kwetu Shop peut mettre à jour les CGU pour tenir compte de l’évolution des services ou de la réglementation. Les modifications importantes sont annoncées dans l’application au moins 15 jours avant leur entrée en vigueur, sauf changement imposé par la loi. Lorsque la loi l’exige, une nouvelle acceptation est demandée. Sinon, continuer à utiliser Kwetu Shop après cette date vaut acceptation. L’utilisateur qui refuse peut supprimer son compte."
+          "Kuetu Shop peut mettre à jour les CGU pour tenir compte de l’évolution des services ou de la réglementation. Les modifications importantes sont annoncées dans l’application au moins 15 jours avant leur entrée en vigueur, sauf changement imposé par la loi. Lorsque la loi l’exige, une nouvelle acceptation est demandée. Sinon, continuer à utiliser Kuetu Shop après cette date vaut acceptation. L’utilisateur qui refuse peut supprimer son compte."
         ]
       },
       {
         "title": "Article 27 – Droit applicable et litiges",
         "body": [
           "Les CGU sont soumises au droit de la République démocratique du Congo et aux Actes uniformes OHADA, sous réserve des dispositions impératives qui protègent l’utilisateur dans son pays de résidence.",
-          "En cas de difficulté avec Kwetu Shop, l’utilisateur contacte d’abord le support (ShipShop@klambocore.com) pour une solution amiable dans les 30 jours. À défaut, le Tribunal de commerce de Kinshasa/Gombe est compétent pour les litiges entre professionnels ; pour un utilisateur non professionnel, les juridictions compétentes selon les règles applicables."
+          "En cas de difficulté avec Kuetu Shop, l’utilisateur contacte d’abord le support (ShipShop@klambocore.com) pour une solution amiable dans les 30 jours. À défaut, le Tribunal de commerce de Kinshasa/Gombe est compétent pour les litiges entre professionnels ; pour un utilisateur non professionnel, les juridictions compétentes selon les règles applicables."
         ]
       },
       {
         "title": "Article 28 – Dispositions diverses",
         "body": [
-          "Si une clause des CGU est jugée nulle, les autres restent valables. Le fait pour Kwetu Shop de ne pas appliquer une clause ne vaut pas renonciation. Les CGU sont rédigées en français ; en cas de traduction (lingala, anglais, portugais), la version française fait foi. Les enregistrements de l’application (horodatages, scans, messages) font preuve entre les parties, sauf preuve contraire."
+          "Si une clause des CGU est jugée nulle, les autres restent valables. Le fait pour Kuetu Shop de ne pas appliquer une clause ne vaut pas renonciation. Les CGU sont rédigées en français ; en cas de traduction (lingala, anglais, portugais), la version française fait foi. Les enregistrements de l’application (horodatages, scans, messages) font preuve entre les parties, sauf preuve contraire."
         ]
       },
       {
         "title": "Article 29 – Contact",
         "body": [
-          "Kwetu Shop SARL · E-mail : ShipShop@klambocore.com · E-mail secondaire : contact@klambocore.com · Siège : Kinshasa, RDC"
+          "Kuetu Shop SARL · E-mail : ShipShop@klambocore.com · E-mail secondaire : contact@klambocore.com · Siège : Kinshasa, RDC"
         ]
       }
     ]
@@ -765,7 +765,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     "slug": "utilisation",
     "title": "Politique d’utilisation",
     "label": "Politique d’utilisation",
-    "intro": "Cette politique dit ce qui est permis et interdit sur Kwetu Shop, et ce qui se passe en cas d’abus. Elle fait partie des Conditions générales d’utilisation (CGU) et s’applique aux Clients, aux Vendeurs, aux Créateurs et aux Livreurs. Les mots propres à Kwetu Shop (ShopDeal, ShopRewards, ShopBoost…) sont expliqués dans le Lexique Kwetu Shop.",
+    "intro": "Cette politique dit ce qui est permis et interdit sur Kuetu Shop, et ce qui se passe en cas d’abus. Elle fait partie des Conditions générales d’utilisation (CGU) et s’applique aux Clients, aux Vendeurs, aux Créateurs et aux Livreurs. Les mots propres à Kuetu Shop (ShopDeal, ShopRewards, ShopBoost…) sont expliqués dans le Lexique Kuetu Shop.",
     "version": "1.2",
     "updatedAt": "2026-12-29",
     "sections": [
@@ -775,17 +775,17 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "1. Un compte, une personne. Utilisez votre vraie identité, votre vraie date de naissance et votre vrai numéro. Pas de faux comptes, pas de compte au nom d’un autre, pas de revente de compte.",
           "2. Respect. Pas d’insultes, de menaces, de harcèlement, de tromperie, de propos haineux (ethnie, religion, origine, sexe, handicap), ni de spam dans les messages, les commentaires, les stories, les vidéos ou les lives.",
           "3. Annonces honnêtes. Photos réelles du produit vendu, prix exact, état (neuf ou occasion), stock disponible et défauts connus. Une annonce par produit, sans doublon.",
-          "4. Payer dans l’application. Une commande passée ou négociée dans Kwetu Shop se paie via Kwetu Shop. Il est interdit de demander à un Client de payer ailleurs pour éviter la commission. Un paiement hors Kwetu Shop (espèces, virement direct) ne laisse aucune trace : ni remboursement ni litige Kwetu Shop.",
+          "4. Payer dans l’application. Une commande passée ou négociée dans Kuetu Shop se paie via Kuetu Shop. Il est interdit de demander à un Client de payer ailleurs pour éviter la commission. Un paiement hors Kuetu Shop (espèces, virement direct) ne laisse aucune trace : ni remboursement ni litige Kuetu Shop.",
           "5. QR de remise. Le Client vérifie le produit avant de laisser scanner son QR. Ne partagez jamais votre QR avant d’avoir le produit en main.",
-          "6. Sécurité du compte. Utilisez un mot de passe robuste et unique. Ne communiquez jamais vos identifiants, vos codes de validation ou votre code Mobile Money. Personne chez Kwetu Shop ne vous les demandera.",
-          "7. Sécurité de la Plateforme. Il est interdit de pirater, perturber, copier massivement (scraping) ou contourner les mécanismes de sécurité ou de paiement de Kwetu Shop.",
+          "6. Sécurité du compte. Utilisez un mot de passe robuste et unique. Ne communiquez jamais vos identifiants, vos codes de validation ou votre code Mobile Money. Personne chez Kuetu Shop ne vous les demandera.",
+          "7. Sécurité de la Plateforme. Il est interdit de pirater, perturber, copier massivement (scraping) ou contourner les mécanismes de sécurité ou de paiement de Kuetu Shop.",
           "8. Droits sur les contenus. Publiez seulement des photos, vidéos et musiques que vous avez le droit d’utiliser, avec l’accord des personnes reconnaissables. Ne copiez pas les photos, textes ou marques d’autrui."
         ]
       },
       {
         "title": "2. Produits, services et contenus interdits",
         "body": [
-          "Cette liste n’est pas complète : tout ce que la loi du pays de vente ou de livraison interdit est aussi interdit sur Kwetu Shop.",
+          "Cette liste n’est pas complète : tout ce que la loi du pays de vente ou de livraison interdit est aussi interdit sur Kuetu Shop.",
           "• armes, munitions, explosifs et leurs pièces ;",
           "• drogues, stupéfiants, médicaments sur ordonnance et produits pharmaceutiques sans autorisation ;",
           "• produits contrefaits, copiés ou portant une marque sans autorisation ;",
@@ -795,8 +795,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• contenus pornographiques, violents, haineux, ou exploitant des mineurs ;",
           "• services financiers, jeux d’argent ou loteries non autorisés ;",
           "• documents officiels, comptes ou données personnelles d’autrui ;",
-          "• animaux vivants, sauf catégorie autorisée par Kwetu Shop.",
-          "La liste des catégories autorisées est publiée dans l’application et peut évoluer. Kwetu Shop retire sans préavis toute annonce interdite."
+          "• animaux vivants, sauf catégorie autorisée par Kuetu Shop.",
+          "La liste des catégories autorisées est publiée dans l’application et peut évoluer. Kuetu Shop retire sans préavis toute annonce interdite."
         ]
       },
       {
@@ -805,7 +805,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• Le prix vert affiché est le prix facturé. L’ancien prix barré n’est jamais débité. Il est calculé par l’application à partir des prix pratiqués les 14 jours précédents : remonter un prix juste avant une promotion ne change pas le prix barré.",
           "• Seules les promotions créées via l’outil Réduction ouvrent des récompenses ShopRewards. Un simple changement de prix n’en ouvre pas.",
           "• Sont interdits : les faux rabais (prix barré gonflé), l’auto-achat (acheter ses propres produits ou les faire acheter par un proche ou un second compte) et les commandes fictives.",
-          "• Une réduction de plus de 70 % est vérifiée par Kwetu Shop avant toute récompense.",
+          "• Une réduction de plus de 70 % est vérifiée par Kuetu Shop avant toute récompense.",
           "• Un avis décrit une vraie commande. Les faux avis, les avis achetés et les avis laissés sur sa propre boutique sont interdits.",
           "• Un Vendeur ne peut pas menacer ou payer un Client pour changer son avis."
         ]
@@ -813,7 +813,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "4. Messages et ShopDeal",
         "body": [
-          "• Les échanges avec un Vendeur restent dans la messagerie Kwetu Shop : c’est plus sûr et c’est la seule preuve en cas de litige.",
+          "• Les échanges avec un Vendeur restent dans la messagerie Kuetu Shop : c’est plus sûr et c’est la seule preuve en cas de litige.",
           "• Un prix négocié s’envoie par un ShopDeal. Il est interdit d’envoyer un lien de paiement externe, un numéro Mobile Money personnel ou des coordonnées bancaires pour payer une commande.",
           "• Pas de relance insistante, pas de pression, pas de message groupé non sollicité.",
           "• Le prix d’un ShopDeal ne dépasse jamais le prix public du produit."
@@ -823,7 +823,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "title": "5. Je cherche (ShopNeeds)",
         "body": [
           "• Publiez un vrai besoin. Répondez avec une vraie offre (photos réelles, prix, délai).",
-          "• Une offre acceptée avec paiement Kwetu Shop devient une commande normale : solde bloqué, QR à la remise, commission.",
+          "• Une offre acceptée avec paiement Kuetu Shop devient une commande normale : solde bloqué, QR à la remise, commission.",
           "• Pas de besoin publié pour faire de la publicité, ni d’offre sans rapport avec le besoin."
         ]
       },
@@ -849,14 +849,14 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "title": "8. Comptes connectés et contenus importés",
         "body": [
           "• N’importez que vos propres produits, photos et vidéos, depuis des comptes qui vous appartiennent.",
-          "• Les produits importés respectent les règles de Kwetu Shop, même s’ils étaient acceptés sur la plateforme d’origine."
+          "• Les produits importés respectent les règles de Kuetu Shop, même s’ils étaient acceptés sur la plateforme d’origine."
         ]
       },
       {
         "title": "9. Billets et challenges",
         "body": [
           "• Un QR de billet donne un seul accès. Copier, falsifier ou revendre un billet à plusieurs personnes est interdit.",
-          "• Seuls la direction et les administrateurs Kwetu Shop publient des billets, à la demande d’un artiste ou d’une organisation.",
+          "• Seuls la direction et les administrateurs Kuetu Shop publient des billets, à la demande d’un artiste ou d’une organisation.",
           "• Dans un challenge ou une mission, la triche (faux comptes, fausses interactions, contenus copiés) entraîne la perte des récompenses."
         ]
       },
@@ -871,14 +871,14 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "11. Signalement, modération et sanctions",
         "body": [
-          "Tout utilisateur connecté peut signaler un contenu avec le bouton « Signaler » (icône drapeau) : sur la fiche d’un produit, la page d’une boutique, une story, un live, un commentaire (lien « Signaler » sous le commentaire), une conversation ou une demande « Je cherche ». Il choisit un motif (mineur en danger, contenu sexuel, violence, haine ou harcèlement, arnaque, produit interdit, contrefaçon, usurpation, atteinte à ses droits, données personnelles, spam, autre) et peut ajouter des précisions. Il est aussi possible d’écrire à ShipShop@klambocore.com. Kwetu Shop examine chaque signalement, traite en priorité ceux qui concernent des mineurs, un contenu sexuel ou des violences, et ne révèle pas l’identité de la personne qui signale. Le contenu peut être masqué ou supprimé et le compte suspendu selon le barème ci-dessous.",
+          "Tout utilisateur connecté peut signaler un contenu avec le bouton « Signaler » (icône drapeau) : sur la fiche d’un produit, la page d’une boutique, une story, un live, un commentaire (lien « Signaler » sous le commentaire), une conversation ou une demande « Je cherche ». Il choisit un motif (mineur en danger, contenu sexuel, violence, haine ou harcèlement, arnaque, produit interdit, contrefaçon, usurpation, atteinte à ses droits, données personnelles, spam, autre) et peut ajouter des précisions. Il est aussi possible d’écrire à ShipShop@klambocore.com. Kuetu Shop examine chaque signalement, traite en priorité ceux qui concernent des mineurs, un contenu sexuel ou des violences, et ne révèle pas l’identité de la personne qui signale. Le contenu peut être masqué ou supprimé et le compte suspendu selon le barème ci-dessous.",
           "Les photos et vidéos sont aussi analysées automatiquement pour détecter les contenus interdits. Un contenu peut être bloqué automatiquement ; vous pouvez contester auprès du support, et une personne de l’équipe réexamine la décision.",
           "Les sanctions dépendent de la gravité et de la répétition :",
           "| Légère | Exemples : Annonce incomplète, doublon, réponse lente, absence à un rendez-vous | Mesures possibles : Avertissement, retrait de l’annonce, baisse de visibilité",
           "| Moyenne | Exemples : Prix ou stock non respecté, annulations répétées, demande de paiement hors application, faux avis, spam | Mesures possibles : Baisse de visibilité, suspension de promotion ou de ShopBoost, retrait d’un badge, suspension temporaire du compte",
           "| Grave | Exemples : Faux rabais, auto-achat, commandes fictives, faux abonnés, triche aux challenges, fraude aux cadeaux ou à ShopCreator | Mesures possibles : Reprise des récompenses (clawback), suspension de promotion ou du compte, retrait des badges",
           "| Très grave | Exemples : Fraude, arnaque, contrefaçon, produit interdit, menaces, usurpation d’identité, contenu exploitant des mineurs, atteinte à la sécurité de la Plateforme | Mesures possibles : Fermeture définitive, blocage des retraits le temps de l’enquête, signalement aux autorités",
-          "Sauf urgence (fraude, sécurité, demande des autorités), Kwetu Shop informe l’utilisateur du motif et du moyen de contester, et lui laisse 7 jours pour s’expliquer. Les détails juridiques (fermeture de compte, solde du portefeuille, recours) figurent à l’article 25 des CGU."
+          "Sauf urgence (fraude, sécurité, demande des autorités), Kuetu Shop informe l’utilisateur du motif et du moyen de contester, et lui laisse 7 jours pour s’expliquer. Les détails juridiques (fermeture de compte, solde du portefeuille, recours) figurent à l’article 25 des CGU."
         ]
       }
     ]
@@ -887,14 +887,14 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     "slug": "confidentialite",
     "title": "Politique de confidentialité",
     "label": "Confidentialité",
-    "intro": "Kwetu Shop SARL (« Kwetu Shop », « nous ») protège les données personnelles des utilisateurs de son application et de son site. Cette politique explique quelles données sont traitées, pourquoi, avec qui elles sont partagées, combien de temps elles sont gardées et comment exercer vos droits.",
+    "intro": "Kuetu Shop SARL (« Kuetu Shop », « nous ») protège les données personnelles des utilisateurs de son application et de son site. Cette politique explique quelles données sont traitées, pourquoi, avec qui elles sont partagées, combien de temps elles sont gardées et comment exercer vos droits.",
     "version": "1.2",
     "updatedAt": "2026-12-29",
     "sections": [
       {
         "title": "1. Responsable du traitement",
         "body": [
-          "• Responsable du traitement : Kwetu Shop SARL",
+          "• Responsable du traitement : Kuetu Shop SARL",
           "• Adresse du siège : Kinshasa, République démocratique du Congo",
           "• Contact données personnelles : ShipShop@klambocore.com · contact secondaire : contact@klambocore.com",
           "• Cadre légal : Code du numérique de la RDC (ordonnance-loi n° 23/010 du 13 mars 2023) et, pour les utilisateurs d’autres pays, les lois de protection des données qui s’y appliquent."
@@ -910,7 +910,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• adresse et informations de livraison, commune ou ville ;",
           "• mot de passe (enregistré sous forme chiffrée), langue, thème et informations de sécurité du compte (sessions, journaux de connexion).",
           "# Connexion avec Google, Facebook ou TikTok",
-          "• l’identifiant du compte, le nom, la photo et, s’il est fourni, l’e-mail et son statut de vérification. Kwetu Shop ne reçoit jamais votre mot de passe Google, Facebook ou TikTok.",
+          "• l’identifiant du compte, le nom, la photo et, s’il est fourni, l’e-mail et son statut de vérification. Kuetu Shop ne reçoit jamais votre mot de passe Google, Facebook ou TikTok.",
           "# Vérification des Vendeurs",
           "• pièce d’identité, justificatif d’adresse, documents d’entreprise (RCCM, patente), photo de la boutique.",
           "# Commandes, messages et activité",
@@ -921,13 +921,13 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• abonnements, j’aime, cadeaux envoyés et reçus, badges, missions et challenges ;",
           "• ShopPoints, ShopCash, promotions et ShopBoost des Vendeurs, ventes apportées par un Créateur (ShopCreator) ;",
           "• billets achetés et scans à l’entrée ;",
-          "• questions posées à l’assistant Kwetu Shop ;",
+          "• questions posées à l’assistant Kuetu Shop ;",
           "• échanges avec le service client, réclamations et litiges ;",
           "• signalements envoyés avec le bouton « Signaler » : contenu ou compte signalé, motif, précisions, date. Le contenu signalé (titre, extrait de message ou de commentaire) est conservé tel qu’il était au moment du signalement.",
           "# Paiements",
           "• références et statut des transactions, montants, dates, moyens de paiement utilisés, numéro Mobile Money de dépôt ou de retrait ;",
           "• soldes et opérations du Portefeuille (Recharges, Ventes, Livraisons).",
-          "Les codes Mobile Money sont saisis chez le Prestataire de paiement (CinetPay) et Kwetu Shop ne les reçoit pas.",
+          "Les codes Mobile Money sont saisis chez le Prestataire de paiement (CinetPay) et Kuetu Shop ne les reçoit pas.",
           "# Comptes connectés",
           "• si vous connectez un compte externe : le nom du compte, les jetons d’accès (enregistrés chiffrés), les produits et médias importés, la date de la dernière synchronisation.",
           "# Données techniques et de diagnostic",
@@ -983,7 +983,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "body": [
           "Les données sont communiquées uniquement dans la mesure nécessaire à :",
           "• le Vendeur ou le Client concerné, pour préparer et exécuter la commande (nom, téléphone, lieu de remise) ;",
-          "• les Livreurs employés par Kwetu Shop et les partenaires logistiques autorisés, pour effectuer la livraison, et seulement pour cela ;",
+          "• les Livreurs employés par Kuetu Shop et les partenaires logistiques autorisés, pour effectuer la livraison, et seulement pour cela ;",
           "• l’Organisateur d’un événement, pour le contrôle des billets (nom et billet uniquement) ;",
           "• les prestataires listés ci-dessous, pour faire fonctionner le service ;",
           "• les autorités publiques ou judiciaires, lorsque la loi l’exige.",
@@ -994,13 +994,13 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "| Expo | Rôle : Notifications push | Données concernées : Identifiant de notification, contenu de la notification",
           "| OpenStreetMap, CARTO, Nominatim | Rôle : Cartes et recherche d’adresse | Données concernées : Position ou adresse recherchée, adresse IP",
           "| Google, Meta, TikTok | Rôle : Connexion et Comptes connectés, à votre demande | Données concernées : Identifiant du compte, jetons d’accès",
-          "Kwetu Shop encadre par contrat les prestataires qui traitent des données pour son compte et limite les informations communiquées au strict nécessaire. Kwetu Shop ne vend jamais vos données personnelles."
+          "Kuetu Shop encadre par contrat les prestataires qui traitent des données pour son compte et limite les informations communiquées au strict nécessaire. Kuetu Shop ne vend jamais vos données personnelles."
         ]
       },
       {
         "title": "7. Transferts internationaux",
         "body": [
-          "Kwetu Shop exerce en RDC et à l’international. Certaines données sont hébergées ou traitées dans un autre pays que le vôtre, notamment chez l’hébergeur et chez les prestataires techniques ci-dessus, dont plusieurs sont établis aux États-Unis ou dans l’Union européenne. Ces transferts ont lieu seulement vers des pays ou des prestataires offrant un niveau de protection suffisant, ou avec les garanties exigées par la loi applicable."
+          "Kuetu Shop exerce en RDC et à l’international. Certaines données sont hébergées ou traitées dans un autre pays que le vôtre, notamment chez l’hébergeur et chez les prestataires techniques ci-dessus, dont plusieurs sont établis aux États-Unis ou dans l’Union européenne. Ces transferts ont lieu seulement vers des pays ou des prestataires offrant un niveau de protection suffisant, ou avec les garanties exigées par la loi applicable."
         ]
       },
       {
@@ -1024,7 +1024,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "9. Sécurité",
         "body": [
-          "Kwetu Shop applique des mesures techniques et organisationnelles adaptées aux risques : chiffrement des échanges, mots de passe et jetons d’accès chiffrés, codes de vérification à usage unique et limités dans le temps, limitation des tentatives, accès par rôle et comptes nominatifs, journalisation des accès, sauvegardes, confidentialité imposée aux employés et aux Livreurs. Aucun système n’étant parfaitement sûr, Kwetu Shop ne peut garantir une sécurité absolue. En cas de violation de données présentant un risque, Kwetu Shop prévient l’autorité compétente et les personnes concernées dans les conditions prévues par la loi."
+          "Kuetu Shop applique des mesures techniques et organisationnelles adaptées aux risques : chiffrement des échanges, mots de passe et jetons d’accès chiffrés, codes de vérification à usage unique et limités dans le temps, limitation des tentatives, accès par rôle et comptes nominatifs, journalisation des accès, sauvegardes, confidentialité imposée aux employés et aux Livreurs. Aucun système n’étant parfaitement sûr, Kuetu Shop ne peut garantir une sécurité absolue. En cas de violation de données présentant un risque, Kuetu Shop prévient l’autorité compétente et les personnes concernées dans les conditions prévues par la loi."
         ]
       },
       {
@@ -1032,8 +1032,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "body": [
           "• Il faut avoir au moins 13 ans pour créer un compte, ou l’âge plus élevé que fixe la loi de votre pays (de 14 à 16 ans dans plusieurs pays d’Europe).",
           "• Un utilisateur mineur peut acheter avec l’accord de ses parents ou de son tuteur légal. Vendre est réservé aux personnes majeures selon la loi de leur pays, et jamais avant 18 ans.",
-          "• La date de naissance n’est jamais affichée aux autres utilisateurs. Seule l’équipe Kwetu Shop la compare à la pièce d’identité d’un Vendeur.",
-          "• Kwetu Shop ne collecte pas sciemment les données d’un enfant de moins de l’âge minimum. Si un tel compte est détecté, il est suspendu et ses données supprimées, sauf obligation légale."
+          "• La date de naissance n’est jamais affichée aux autres utilisateurs. Seule l’équipe Kuetu Shop la compare à la pièce d’identité d’un Vendeur.",
+          "• Kuetu Shop ne collecte pas sciemment les données d’un enfant de moins de l’âge minimum. Si un tel compte est détecté, il est suspendu et ses données supprimées, sauf obligation légale."
         ]
       },
       {
@@ -1046,7 +1046,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• la limitation de certains traitements ;",
           "• l’opposition à certains traitements, dont la prospection commerciale et les recommandations personnalisées ;",
           "• le retrait de votre consentement.",
-          "Envoyez votre demande à ShipShop@klambocore.com. Kwetu Shop peut demander des informations raisonnables pour vérifier votre identité avant de répondre, et répond dans un délai de 30 jours. Vous pouvez aussi saisir l’autorité de protection des données compétente en RDC (ou celle de votre pays)."
+          "Envoyez votre demande à ShipShop@klambocore.com. Kuetu Shop peut demander des informations raisonnables pour vérifier votre identité avant de répondre, et répond dans un délai de 30 jours. Vous pouvez aussi saisir l’autorité de protection des données compétente en RDC (ou celle de votre pays)."
         ]
       },
       {
@@ -1056,14 +1056,14 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• dans l’application ou sur le site : Profil > Paramètres > Compte > Supprimer mon compte (aussi accessible depuis Confidentialité) ;",
           "• sur le web, sans l’application : https://shipshop.klambocore.com/legal/suppression-donnees ;",
           "• par e-mail : ShipShop@klambocore.com, depuis l’e-mail du compte ou en indiquant le numéro de téléphone du compte.",
-          "La suppression efface le profil, les connexions Google, Facebook et TikTok, les photos et les publications. Si vous vendez sur Kwetu Shop, votre boutique est fermée en même temps. Les commandes et écritures financières sont conservées sans lien avec votre profil, le temps imposé par les litiges et les obligations comptables (article 8). Les commandes et litiges en cours doivent être terminés avant la suppression ; le solde du Portefeuille est restitué au titulaire.",
+          "La suppression efface le profil, les connexions Google, Facebook et TikTok, les photos et les publications. Si vous vendez sur Kuetu Shop, votre boutique est fermée en même temps. Les commandes et écritures financières sont conservées sans lien avec votre profil, le temps imposé par les litiges et les obligations comptables (article 8). Les commandes et litiges en cours doivent être terminés avant la suppression ; le solde du Portefeuille est restitué au titulaire.",
           "Pour retirer seulement l’accès d’un réseau social, sans supprimer votre compte : Facebook > Paramètres > Apps et sites web ; Google > myaccount.google.com/permissions ; TikTok > Paramètres et confidentialité > Sécurité > Apps et services autorisés."
         ]
       },
       {
         "title": "13. Cookies, SDK et technologies similaires",
         "body": [
-          "L’application et le site utilisent uniquement les technologies nécessaires au service et au diagnostic. Kwetu Shop n’intègre aucun SDK publicitaire ni outil de mesure d’audience tiers.",
+          "L’application et le site utilisent uniquement les technologies nécessaires au service et au diagnostic. Kuetu Shop n’intègre aucun SDK publicitaire ni outil de mesure d’audience tiers.",
           "| Session de connexion (stockage sécurisé du téléphone, cookie sur le site) | Finalité : Vous garder connecté | Choix : Indispensable",
           "| Préférences (langue, thème, son du fil) | Finalité : Mémoriser vos réglages | Choix : Indispensable",
           "| Sentry | Finalité : Diagnostiquer les plantages | Choix : Indispensable au bon fonctionnement",
@@ -1081,7 +1081,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "15. Contact",
         "body": [
-          "Kwetu Shop SARL · ShipShop@klambocore.com · contact@klambocore.com · Siège : Kinshasa, RDC"
+          "Kuetu Shop SARL · ShipShop@klambocore.com · contact@klambocore.com · Siège : Kinshasa, RDC"
         ]
       }
     ]
@@ -1090,7 +1090,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     "slug": "vendeur",
     "title": "Politique vendeur",
     "label": "Politique vendeur",
-    "intro": "Cette politique s’applique à toute personne qui vend sur Kwetu Shop. Elle fait partie des Conditions générales d’utilisation (CGU), avec la Politique d’utilisation. Elle explique comment ouvrir sa boutique, être payé, et utiliser les outils vendeur : outil Réduction et ShopRewards, ShopDeal, ShopBoost, ShopPro, ShopCreator et Comptes connectés.",
+    "intro": "Cette politique s’applique à toute personne qui vend sur Kuetu Shop. Elle fait partie des Conditions générales d’utilisation (CGU), avec la Politique d’utilisation. Elle explique comment ouvrir sa boutique, être payé, et utiliser les outils vendeur : outil Réduction et ShopRewards, ShopDeal, ShopBoost, ShopPro, ShopCreator et Comptes connectés.",
     "version": "1.2",
     "updatedAt": "2026-12-29",
     "sections": [
@@ -1100,14 +1100,14 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• Il faut être majeur selon la loi de son pays, et jamais avoir moins de 18 ans, pour ouvrir une boutique (Profil > Ouvrir ma boutique). Un même compte peut gérer plusieurs boutiques.",
           "• Renseignez le nom, la photo, les contacts et les horaires de la boutique. Les horaires s’affichent aux clients.",
           "• Faites vérifier votre identité (Profil > Paramètres > Compte > Vérification d’identité). Une boutique non vérifiée peut vendre, mais elle s’affiche « non vérifiée » et sans étoiles. Une boutique vérifiée reçoit le badge Boutique vérifiée et 3 étoiles.",
-          "• Kwetu Shop compare votre date de naissance à votre pièce d’identité. Des documents d’entreprise (RCCM, patente) peuvent être demandés."
+          "• Kuetu Shop compare votre date de naissance à votre pièce d’identité. Des documents d’entreprise (RCCM, patente) peuvent être demandés."
         ]
       },
       {
         "title": "Publier des produits",
         "body": [
           "• Publiez depuis l’onglet Publier : photos ou vidéo réelles, titre, description, prix, devise, stock, options (taille, couleur…), état et défauts connus.",
-          "• Kwetu Shop peut proposer automatiquement une catégorie ou une description à partir de vos photos. Vérifiez-les : vous restez responsable de l’annonce.",
+          "• Kuetu Shop peut proposer automatiquement une catégorie ou une description à partir de vos photos. Vérifiez-les : vous restez responsable de l’annonce.",
           "• Les photos et vidéos sont analysées automatiquement ; un contenu interdit est bloqué (Politique d’utilisation).",
           "• Tenez le stock et les prix à jour. Un produit sans stock ne doit pas rester en vente."
         ]
@@ -1124,11 +1124,11 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Paiement, commission et retraits",
         "body": [
-          "• À la confirmation de remise, le montant de la vente, moins la commission Kwetu Shop et la commission Créateur éventuelle, est crédité au compartiment Ventes de votre Portefeuille.",
+          "• À la confirmation de remise, le montant de la vente, moins la commission Kuetu Shop et la commission Créateur éventuelle, est crédité au compartiment Ventes de votre Portefeuille.",
           "• Commission : 5 % de base, puis 4,5 %, 4 % ou 3,5 % selon les ventes du mois de la boutique (barème à l’article 9 des CGU). Les paliers Platinum et Legend et les promotions Standard la réduisent encore.",
           "• Retirer vos gains de ventes vers Mobile Money est gratuit. Montant minimum : 5 $US ou 5 000 CDF.",
           "• Une commande annulée ou remboursée après versement est reprise sur votre Portefeuille, avec le ShopCash et les ShopPoints liés.",
-          "• Après la remise, seul le support Kwetu Shop peut accorder un remboursement, à la suite d’un souci signalé par le Client. Vous rendez exactement ce que vous avez reçu pour cette vente. Si votre Portefeuille ne couvre pas cette somme, vous avez 7 jours pour la réunir ; d’ici là, retraits, transferts et nouvelles précommandes sont bloqués, puis vos boutiques sont suspendues jusqu’au remboursement."
+          "• Après la remise, seul le support Kuetu Shop peut accorder un remboursement, à la suite d’un souci signalé par le Client. Vous rendez exactement ce que vous avez reçu pour cette vente. Si votre Portefeuille ne couvre pas cette somme, vous avez 7 jours pour la réunir ; d’ici là, retraits, transferts et nouvelles précommandes sont bloqués, puis vos boutiques sont suspendues jusqu’au remboursement."
         ]
       },
       {
@@ -1143,9 +1143,9 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "ShopRewards – Créer une promotion",
         "body": [
-          "• La réduction se crée dans l’application (Profil > Paramètres > Ma boutique > Mes produits, bouton « Promo & boost », ou sur la fiche de votre produit, bloc « Promo et visibilité ») ou sur le site Kwetu Shop (page du produit), onglet « Réduction ». Choisissez le pourcentage (1 à 90 %), puis une durée (de 24 heures à 30 jours) ou « Sans fin », et activez. Vous pouvez arrêter la promotion à tout moment.",
+          "• La réduction se crée dans l’application (Profil > Paramètres > Ma boutique > Mes produits, bouton « Promo & boost », ou sur la fiche de votre produit, bloc « Promo et visibilité ») ou sur le site Kuetu Shop (page du produit), onglet « Réduction ». Choisissez le pourcentage (1 à 90 %), puis une durée (de 24 heures à 30 jours) ou « Sans fin », et activez. Vous pouvez arrêter la promotion à tout moment.",
           "• Une seule promotion active par produit. Durée minimale : 1 heure.",
-          "• Le prix barré est le prix de référence calculé par Kwetu Shop : le prix pratiqué 14 jours avant, ou le dernier prix de vente des 14 derniers jours s’il est plus bas. Remonter un prix juste avant une promotion ne sert donc à rien.",
+          "• Le prix barré est le prix de référence calculé par Kuetu Shop : le prix pratiqué 14 jours avant, ou le dernier prix de vente des 14 derniers jours s’il est plus bas. Remonter un prix juste avant une promotion ne sert donc à rien.",
           "• Le prix vert, seul facturé, est le prix de référence moins la réduction."
         ]
       },
@@ -1157,7 +1157,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "| Standard | Réduction : 10 à 14 % | Récompenses à l’activation : 120 ShopPoints, 48 h de mise en avant, commission réduite de 1 point sur les 10 ventes suivantes",
           "| Forte | Réduction : 15 à 19 % | Récompenses à l’activation : 250 ShopPoints, 72 h de mise en avant",
           "| Flash | Réduction : 20 % et plus | Récompenses à l’activation : 500 ShopPoints, 72 h de mise en avant ; 3 promotions Flash par semaine au maximum",
-          "• Une réduction de plus de 70 % est vérifiée par Kwetu Shop avant toute récompense.",
+          "• Une réduction de plus de 70 % est vérifiée par Kuetu Shop avant toute récompense.",
           "• Le ShopCash s’ajoute à chaque vente en promotion, à la confirmation de remise."
         ]
       },
@@ -1179,8 +1179,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "title": "ShopRewards – Interdits et clawback",
         "body": [
           "• Interdit : gonfler un prix pour afficher une fausse réduction, acheter ses propres produits ou les faire acheter par un proche ou un second compte, créer des commandes fictives, promettre un autre prix que le prix vert.",
-          "• Clawback : si une commande est annulée, remboursée ou frauduleuse, Kwetu Shop reprend le ShopCash et les ShopPoints liés à cette vente.",
-          "• En cas d’abus, Kwetu Shop peut suspendre la promotion, retirer les badges ou suspendre le compte (Politique d’utilisation).",
+          "• Clawback : si une commande est annulée, remboursée ou frauduleuse, Kuetu Shop reprend le ShopCash et les ShopPoints liés à cette vente.",
+          "• En cas d’abus, Kuetu Shop peut suspendre la promotion, retirer les badges ou suspendre le compte (Politique d’utilisation).",
           "• Le cashback pour les Clients n’est pas encore proposé."
         ]
       },
@@ -1189,10 +1189,10 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "body": [
           "• Dans une conversation avec un Client, créez un ShopDeal : produit, prix unitaire négocié, quantité, frais de livraison éventuels, note et date d’expiration (facultative).",
           "• Le prix négocié ne peut pas dépasser le prix public. Le Client accepte, refuse ou fait une contre-proposition ; vous pouvez répondre ou annuler tant que l’offre n’est pas payée.",
-          "• Le Client paie par le lien sécurisé Kwetu Shop ; un ShopDeal sur un produit en stock devient aussitôt une commande normale (solde bloqué, QR de remise, commission).",
+          "• Le Client paie par le lien sécurisé Kuetu Shop ; un ShopDeal sur un produit en stock devient aussitôt une commande normale (solde bloqué, QR de remise, commission).",
           "# Précommande ShopDeal (boutiques vérifiées uniquement)",
           "• La précommande permet de vendre un produit pas encore en stock : le Client paie le produit à l’avance, vous l’approvisionnez, puis il le retire en boutique ou se le fait livrer.",
-          "• Elle est réservée aux boutiques vérifiées : votre identité vendeur (KYC) doit être approuvée, et l’équipe Kwetu Shop doit avoir activé la précommande pour votre boutique. Si la vérification est retirée, aucune nouvelle précommande ne peut être envoyée ni payée ; celles déjà payées vont jusqu’à la remise.",
+          "• Elle est réservée aux boutiques vérifiées : votre identité vendeur (KYC) doit être approuvée, et l’équipe Kuetu Shop doit avoir activé la précommande pour votre boutique. Si la vérification est retirée, aucune nouvelle précommande ne peut être envoyée ni payée ; celles déjà payées vont jusqu’à la remise.",
           "• Dans le ShopDeal, choisissez « Précommande » : variante exacte (couleur, taille), quantité, prix négocié et date de disponibilité estimée. Aucun frais de livraison à l’avance : ils sont calculés quand le colis est prêt et payés à part.",
           "• La date est une estimation, jamais une garantie. En cas de retard, indiquez la nouvelle date et le motif : le Client est prévenu.",
           "• Dès que le Client paie, le prix net (commission déduite) est versé sur votre portefeuille vendeur pour préparer la commande : achat ou fabrication du produit. Le prix du produit ne vous est pas versé une seconde fois à la remise.",
@@ -1207,7 +1207,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "title": "ShopBoost – Mettre un produit en avant",
         "body": [
           "• ShopBoost affiche votre produit dans le fil « Pour toi » d’une zone que vous choisissez (ville, commune, quartier ou avenue), environ une carte sur six, avec la mention « Sponsorisé ».",
-          "• Il s’achète dans l’application (Profil > Paramètres > Ma boutique > Mes produits, bouton « Promo & boost », ou sur la fiche de votre produit, bloc « Promo et visibilité ») ou sur le site Kwetu Shop (page du produit), onglet « ShopBoost », et se paie avec votre Portefeuille. Le prix est converti dans la devise de la boutique. Sans zone choisie, le boost couvre toutes les zones.",
+          "• Il s’achète dans l’application (Profil > Paramètres > Ma boutique > Mes produits, bouton « Promo & boost », ou sur la fiche de votre produit, bloc « Promo et visibilité ») ou sur le site Kuetu Shop (page du produit), onglet « ShopBoost », et se paie avec votre Portefeuille. Le prix est converti dans la devise de la boutique. Sans zone choisie, le boost couvre toutes les zones.",
           "| 1 jour | 3 $US",
           "| 3 jours | 9 $US",
           "| 7 jours (le plus choisi) | 25 $US",
@@ -1229,7 +1229,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "ShopCreator – Vendre avec des créateurs",
         "body": [
-          "• Fixez une commission Créateur (de 0 à 50 % du prix) dans l’application (Profil > Paramètres > Ma boutique > Mes produits, bouton « Promo & boost », ou sur la fiche de votre produit, bloc « Promo et visibilité ») ou sur le site Kwetu Shop (page du produit), onglet « ShopCreator ». À 0 %, le produit n’est pas proposé aux créateurs.",
+          "• Fixez une commission Créateur (de 0 à 50 % du prix) dans l’application (Profil > Paramètres > Ma boutique > Mes produits, bouton « Promo & boost », ou sur la fiche de votre produit, bloc « Promo et visibilité ») ou sur le site Kuetu Shop (page du produit), onglet « ShopCreator ». À 0 %, le produit n’est pas proposé aux créateurs.",
           "• Un Créateur ajoute le produit à ShopCreator et partage le lien de la fiche. Si la vente vient de ce lien, sa commission est retenue sur votre versement, à la confirmation de remise.",
           "• Aucune commission n’est due sur une commande annulée ou remboursée."
         ]
@@ -1261,15 +1261,15 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     "slug": "mentions-legales",
     "title": "Mentions légales",
     "label": "Mentions légales",
-    "intro": "L’application mobile Kwetu Shop (Android et iOS) et le site https://shipshop.klambocore.com sont édités par la société ci-dessous. Ces informations sont accessibles dans l’application (Profil > Aide et informations > Conditions et politiques > Mentions légales) et sur le site (https://shipshop.klambocore.com/legal/mentions-legales).",
+    "intro": "L’application mobile Kuetu Shop (Android et iOS) et le site https://shipshop.klambocore.com sont édités par la société ci-dessous. Ces informations sont accessibles dans l’application (Profil > Aide et informations > Conditions et politiques > Mentions légales) et sur le site (https://shipshop.klambocore.com/legal/mentions-legales).",
     "version": "1.2",
     "updatedAt": "2026-12-29",
     "sections": [
       {
         "title": "Éditeur",
         "body": [
-          "| Nom commercial | Kwetu Shop",
-          "| Dénomination sociale | Kwetu Shop SARL",
+          "| Nom commercial | Kuetu Shop",
+          "| Dénomination sociale | Kuetu Shop SARL",
           "| Forme juridique | Société à responsabilité limitée (SARL), régie par l’Acte uniforme OHADA relatif au droit des sociétés commerciales et du GIE",
           "| Siège social | Kinshasa, République démocratique du Congo",
           "| Associés fondateurs | Nathan Ifasane Ngambili Lokombe (fondateur) et Kilem Ndoy Yannick (CTO), à parts égales",
@@ -1283,13 +1283,13 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Hébergement et prestataires techniques",
         "body": [
-          "Kwetu Shop s’appuie sur les prestataires suivants. Chacun ne reçoit que les données nécessaires à son rôle (voir la Politique de confidentialité).",
+          "Kuetu Shop s’appuie sur les prestataires suivants. Chacun ne reçoit que les données nécessaires à son rôle (voir la Politique de confidentialité).",
           "| Paiements Mobile Money (M-Pesa, Orange Money, Airtel Money), dépôts et retraits | CinetPay",
           "| Analyse automatique des photos et vidéos (modération, aide à la description des produits) | Amazon Web Services (Amazon Rekognition)",
           "| Diffusion des lives vidéo | LiveKit",
           "| Rapports de plantage et diagnostic des erreurs | Sentry",
           "| Notifications push | Expo (Expo Application Services)",
-          "| Contenus éditoriaux publiés par Kwetu Shop | Sanity",
+          "| Contenus éditoriaux publiés par Kuetu Shop | Sanity",
           "| Cartes, recherche d’adresse et suivi de livraison | OpenStreetMap, CARTO et Nominatim",
           "| Connexion avec un compte tiers et import de catalogue (Comptes connectés) | Google, Meta (Facebook, Instagram) et TikTok",
           "Cartes : © les contributeurs d’OpenStreetMap (licence ODbL) et © CARTO."
@@ -1308,7 +1308,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "• Politique d’utilisation : https://shipshop.klambocore.com/legal/utilisation",
           "• Politique de confidentialité : https://shipshop.klambocore.com/legal/confidentialite",
           "• Politique vendeur : https://shipshop.klambocore.com/legal/vendeur",
-          "• Lexique Kwetu Shop : https://shipshop.klambocore.com/legal/lexique",
+          "• Lexique Kuetu Shop : https://shipshop.klambocore.com/legal/lexique",
           "• Guide d’utilisation : https://shipshop.klambocore.com/legal/aide",
           "• Suppression du compte et des données : https://shipshop.klambocore.com/legal/suppression-donnees"
         ]
@@ -1316,15 +1316,15 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Propriété intellectuelle",
         "body": [
-          "La marque Kwetu Shop, son logo (maison orange avec un sac de courses blanc, sur un sourire vert), la mascotte, le slogan « La créativité devient une opportunité », l’interface, les textes, les éléments graphiques et le code de l’application appartiennent à Kwetu Shop SARL.",
-          "Les noms ShopDeal, ShopRewards, ShopCash, ShopPoints, ShopBoost, ShopPro, ShopCreator, ShopNeeds, ShopWallet, ShopFeed et ShopStore désignent des services de Kwetu Shop SARL. Leur sens est expliqué dans le Lexique Kwetu Shop.",
+          "La marque Kuetu Shop, son logo (maison orange avec un sac de courses blanc, sur un sourire vert), la mascotte, le slogan « La créativité devient une opportunité », l’interface, les textes, les éléments graphiques et le code de l’application appartiennent à Kuetu Shop SARL.",
+          "Les noms ShopDeal, ShopRewards, ShopCash, ShopPoints, ShopBoost, ShopPro, ShopCreator, ShopNeeds, ShopWallet, ShopFeed et ShopStore désignent des services de Kuetu Shop SARL. Leur sens est expliqué dans le Lexique Kuetu Shop.",
           "Toute reproduction ou utilisation sans autorisation écrite est interdite."
         ]
       },
       {
         "title": "Données personnelles",
         "body": [
-          "Le responsable du traitement est Kwetu Shop SARL. Contact : ShipShop@klambocore.com. Le détail figure dans la Politique de confidentialité."
+          "Le responsable du traitement est Kuetu Shop SARL. Contact : ShipShop@klambocore.com. Le détail figure dans la Politique de confidentialité."
         ]
       },
       {

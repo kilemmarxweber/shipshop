@@ -296,7 +296,7 @@ export async function decideCancelRequest(input: {
       async (tx) => {
         await claim(tx, request.id, "PENDING", { ...decided, status: "DONE", closedAt: now });
         await cancelOrderByPlatform(tx, input.actorUserId, order.id, {
-          note: `Annulation acceptée par Kwetu Shop : ${note}`.slice(0, 500),
+          note: `Annulation acceptée par Kuetu Shop : ${note}`.slice(0, 500),
           restoreStock: request.restoreStock,
         });
       },
@@ -358,7 +358,7 @@ export async function decideCancelRequest(input: {
         status: order.status,
         stage: stopRun ? "DELIVERY_FAILED" : order.deliveryStage,
         fromStage: currentStage(order),
-        note: "Annulation acceptée par Kwetu Shop : le colis retourne au Business",
+        note: "Annulation acceptée par Kuetu Shop : le colis retourne au Business",
         actorUserId: input.actorUserId,
       },
     });
@@ -390,7 +390,7 @@ export async function confirmParcelBack(requestId: string, actorUserId: string) 
         data: {
           orderId: order.id,
           status: order.status,
-          note: "Retour du colis constaté par Kwetu Shop",
+          note: "Retour du colis constaté par Kuetu Shop",
           actorUserId,
         },
       });

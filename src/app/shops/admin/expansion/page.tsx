@@ -47,7 +47,7 @@ export default function ExpansionPlaybookPage() {
   if (!session || allowed === false) {
     return (
       <p className="px-4 py-12 text-center text-sm text-muted-foreground">
-        Réservé à l’owner Kwetu Shop.
+        Réservé à l’owner Kuetu Shop.
       </p>
     );
   }

@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   if (!session) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   const { isOwner } = await assertChipShopOwner(session.user.id);
   if (!isOwner) {
-    return NextResponse.json({ error: "Réservé à l'owner ou à un admin Kwetu Shop" }, { status: 403 });
+    return NextResponse.json({ error: "Réservé à l'owner ou à un admin Kuetu Shop" }, { status: 403 });
   }
   const raw = new URL(req.url).searchParams.get("status") ?? "PENDING";
   const status = (VERIFICATION_FILTERS as readonly string[]).includes(raw)

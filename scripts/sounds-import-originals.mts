@@ -1,5 +1,5 @@
 /**
- * Import des créations Kwetu Shop (morceaux originaux générés avec une IA
+ * Import des créations Kuetu Shop (morceaux originaux générés avec une IA
  * musicale autorisée pour le commerce) dans la bibliothèque.
  *
  *   pnpm exec tsx scripts/sounds-import-originals.mts --dir C:\sons-shipshop
@@ -69,7 +69,7 @@ async function main() {
         source: "SHIPSHOP",
         sourceKey: `shipshop:${slug(name.replace(/\.[a-z0-9]+$/i, ""))}`,
         title: row.title.trim(),
-        artist: "Kwetu Shop Studio",
+        artist: "Kuetu Shop Studio",
         genre: row.genre as SoundGenre,
         moods: (row.moods ?? []).filter(isSoundMood),
         energy: row.energy && row.energy >= 1 && row.energy <= 3 ? row.energy : null,

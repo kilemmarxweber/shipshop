@@ -27,7 +27,7 @@ export function isShopOpen(shop: { isActive: boolean; businessType: { isActive: 
 export const SHOP_CLOSED_CODE = "SHOP_CLOSED";
 export const SHOP_NOT_SELLING_MESSAGE = "Ce Business n’accepte pas d’achat pour le moment";
 export const TYPE_DISABLED_MESSAGE =
-  "Ce type de commerce est désactivé sur Kwetu Shop pour le moment : aucun nouvel article ni nouvelle vente. Tes commandes en cours continuent.";
+  "Ce type de commerce est désactivé sur Kuetu Shop pour le moment : aucun nouvel article ni nouvelle vente. Tes commandes en cours continuent.";
 
 /**
  * À poser sur toute remise en ligne : un Business qui attend sa vérification
@@ -42,7 +42,7 @@ type ClosedShop = TypedShop & { suspendedAt?: Date | null; verification?: string
 
 export function closedShopMessage(shop: ClosedShop) {
   if (shop.verification === "PENDING") {
-    return "Ce Business attend la vérification de Kwetu Shop : tu pourras mettre des articles en vente dès qu’elle sera validée.";
+    return "Ce Business attend la vérification de Kuetu Shop : tu pourras mettre des articles en vente dès qu’elle sera validée.";
   }
   if (shop.verification === "REJECTED") {
     return "La vérification de ce Business a été refusée : corrige le dossier depuis Mes Business.";
@@ -50,7 +50,7 @@ export function closedShopMessage(shop: ClosedShop) {
   if (typeDisabled(shop)) return TYPE_DISABLED_MESSAGE;
   return shop.suspendedAt
     ? "Ce Business est suspendu : aucun article ne peut y être mis en vente tant qu’un remboursement est en attente."
-    : "Ce Business est désactivé : aucun article ne peut y être mis en vente. Contacte Kwetu Shop.";
+    : "Ce Business est désactivé : aucun article ne peut y être mis en vente. Contacte Kuetu Shop.";
 }
 
 /**
@@ -70,5 +70,5 @@ export async function closedSellerMessage(userId: string) {
   if (!shop) return null;
   return shop.suspendedAt
     ? "Ton Business est suspendu : règle le remboursement en attente avant d’en ouvrir un autre."
-    : "Ton Business a été désactivé : tu ne peux pas en ouvrir un autre. Contacte Kwetu Shop.";
+    : "Ton Business a été désactivé : tu ne peux pas en ouvrir un autre. Contacte Kuetu Shop.";
 }

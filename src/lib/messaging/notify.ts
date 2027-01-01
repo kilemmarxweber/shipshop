@@ -82,7 +82,7 @@ export async function buildOrderNotifyVars(orderId: string): Promise<TemplateVar
       : "—";
 
   return {
-    brand: config.brandPrefix || "Kwetu Shop",
+    brand: config.brandPrefix || "Kuetu Shop",
     shop_name: order.shop.name,
     customer_name: order.buyer.name,
     customer_phone: order.contactPhone || reachablePhone(order.buyer.phone) || "",
@@ -120,7 +120,7 @@ async function deliverMessage(input: {
 
   if (input.channel === "email") {
     if (!config.notifyEmail) throw new Error("E-mail désactivé");
-    const brand = String(input.vars.brand || "Kwetu Shop");
+    const brand = String(input.vars.brand || "Kuetu Shop");
     const walletUrl = String(input.vars.wallet_url || "").trim();
     const trackingUrl = String(input.vars.tracking_url || "").trim();
     const cta = walletUrl
@@ -235,7 +235,7 @@ async function notifyContact(input: {
         infobipTemplateName: tpl.infobipTemplateName,
         infobipLanguage: tpl.infobipLanguage,
         vars: input.vars,
-        subject: `${input.vars.brand || "Kwetu Shop"} · ${tpl.name}`,
+        subject: `${input.vars.brand || "Kuetu Shop"} · ${tpl.name}`,
       });
       await withDbRetry(() =>
         prisma.notificationLog.create({
@@ -427,8 +427,8 @@ function railFromProvider(provider?: string | null) {
   if (provider === "MPESA" || provider === "ORANGE" || provider === "AIRTEL") {
     return railLabel(provider as RailProvider);
   }
-  if (provider === "INTERNAL") return "Solde Kwetu Shop";
-  return "Kwetu Shop";
+  if (provider === "INTERNAL") return "Solde Kuetu Shop";
+  return "Kuetu Shop";
 }
 
 export function scheduleWalletNotify(input: WalletNotifyInput) {
@@ -450,7 +450,7 @@ export async function notifyWalletMovement(input: WalletNotifyInput) {
 
   const amount = formatMoney(input.amountCents, input.currency);
   const vars: TemplateVars = {
-    brand: config.brandPrefix || "Kwetu Shop",
+    brand: config.brandPrefix || "Kuetu Shop",
     amount,
     currency: input.currency,
     payer_name: payer.name,

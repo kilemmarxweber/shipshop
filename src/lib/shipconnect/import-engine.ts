@@ -64,7 +64,7 @@ export async function upsertExternalProductSnapshot(input: {
   });
 }
 
-/** Import selected external products into Kwetu Shop as DRAFT products. */
+/** Import selected external products into Kuetu Shop as DRAFT products. */
 export async function importProductsToShop(input: {
   userId: string;
   shopId: string;

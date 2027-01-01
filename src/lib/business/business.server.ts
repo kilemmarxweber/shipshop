@@ -1,6 +1,6 @@
 /**
  * Types de Business côté serveur : lecture des types, données de création et
- * de modification d'un établissement, revue par l'équipe Kwetu Shop.
+ * de modification d'un établissement, revue par l'équipe Kuetu Shop.
  *
  * La publication reste `isActive` : un établissement soumis à vérification
  * (pharmacie…) est créé fermé et n'ouvre qu'une fois validé. Toutes les
@@ -26,6 +26,7 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { isPublicUploadPath } from "@/lib/upload-url";
 import { typeDisabled } from "@/lib/shop-open";
 import { trustWords } from "@/lib/business/shop-words";
+import { currentBrandJson } from "@/lib/brand";
 
 export const BUSINESS_TYPE_SELECT = {
   id: true,
@@ -46,7 +47,7 @@ type BusinessTypeRow = Prisma.BusinessTypeGetPayload<{ select: typeof BUSINESS_T
 
 /** Type tel que l'app et le site le lisent : champs déjà contrôlés. */
 export function businessTypePublic(row: BusinessTypeRow) {
-  return { ...row, fields: parseBusinessFields(row.fields) };
+  return { ...row, fields: parseBusinessFields(currentBrandJson(row.fields)) };
 }
 
 export async function listBusinessTypes(options: { all?: boolean } = {}) {
@@ -224,7 +225,7 @@ export async function businessUpdateData(shop: ShopForUpdate, body: BusinessBody
     );
     if (current && !current.isActive) {
       throw new BusinessInputError(
-        "Ce type de commerce est désactivé sur Kwetu Shop : celui de ce Business ne change pas. Contacte l’équipe.",
+        "Ce type de commerce est désactivé sur Kuetu Shop : celui de ce Business ne change pas. Contacte l’équipe.",
         "BUSINESS_TYPE_DISABLED",
         409,
       );
@@ -255,7 +256,7 @@ export async function businessUpdateData(shop: ShopForUpdate, body: BusinessBody
 
   if (!typeChanged && type?.requiresVerification && shop.verification === "APPROVED") {
     throw new BusinessInputError(
-      "Ces informations ont été vérifiées par Kwetu Shop : contacte l’équipe pour les modifier.",
+      "Ces informations ont été vérifiées par Kuetu Shop : contacte l’équipe pour les modifier.",
       "BUSINESS_INFO_LOCKED",
       409,
     );

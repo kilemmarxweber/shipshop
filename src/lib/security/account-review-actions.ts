@@ -28,7 +28,7 @@ export class ReviewError extends Error {
 }
 
 export const CONTACT_REVIEW_MESSAGE =
-  "Demande envoyée : l'équipe Kwetu Shop doit la valider, car ton code PIN a changé il y a moins de 48 heures";
+  "Demande envoyée : l'équipe Kuetu Shop doit la valider, car ton code PIN a changé il y a moins de 48 heures";
 
 async function platformAdmins() {
   const org = await ensureSystemOrganization();
@@ -62,7 +62,7 @@ export async function sendPinToReview(userId: string, pin: string, activeAt: Dat
     event: "wallet_pin_review_requested",
     severity: "high",
     title: "Nouveau code PIN à valider",
-    body: "Ton numéro ou ton e-mail a changé il y a moins de 48 heures : l'équipe Kwetu Shop doit valider ton nouveau code PIN. L'ancien reste valable en attendant. Si ce n'est pas toi, annule la demande dans ton portefeuille et change ton mot de passe.",
+    body: "Ton numéro ou ton e-mail a changé il y a moins de 48 heures : l'équipe Kuetu Shop doit valider ton nouveau code PIN. L'ancien reste valable en attendant. Si ce n'est pas toi, annule la demande dans ton portefeuille et change ton mot de passe.",
     message: true,
     link: await createCancelLink(userId, expiresAt),
   });
@@ -77,7 +77,7 @@ export async function sendContactToReview(userId: string, value: ContactReview) 
     event: "contact_review_requested",
     severity: "high",
     title: "Nouvelles coordonnées à valider",
-    body: "Ton code PIN a changé il y a moins de 48 heures : l'équipe Kwetu Shop doit valider ton nouveau numéro ou e-mail. Les anciens restent valables en attendant. Si ce n'est pas toi, change ton mot de passe et contacte le support.",
+    body: "Ton code PIN a changé il y a moins de 48 heures : l'équipe Kuetu Shop doit valider ton nouveau numéro ou e-mail. Les anciens restent valables en attendant. Si ce n'est pas toi, change ton mot de passe et contacte le support.",
     message: true,
   });
   tellAdmins(userId, "contact");
@@ -154,8 +154,8 @@ function tellOwner({ userId, kind }: OpenReview, approved: boolean, pinAt: Date)
       href: "/wallet",
       title: approved ? "Demande validée" : "Demande refusée",
       body: approved
-        ? `L'équipe Kwetu Shop a validé ton ${what}${later ? ". Il sera actif 24 heures après ta demande." : "."}`
-        : `L'équipe Kwetu Shop a refusé ton ${what} : rien n'a changé. Pour en parler, contacte le support.`,
+        ? `L'équipe Kuetu Shop a validé ton ${what}${later ? ". Il sera actif 24 heures après ta demande." : "."}`
+        : `L'équipe Kuetu Shop a refusé ton ${what} : rien n'a changé. Pour en parler, contacte le support.`,
     }),
   );
 }

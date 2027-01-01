@@ -183,7 +183,7 @@ export async function answerShopQuestion(
     } else if (ask === "trust") {
       lines.push(
         verified
-          ? `✅ ${trustWords(shop.businessType).verifiedShort} : l’identité du vendeur a été contrôlée par Kwetu Shop.`
+          ? `✅ ${trustWords(shop.businessType).verifiedShort} : l’identité du vendeur a été contrôlée par Kuetu Shop.`
           : `⚠️ ${trustWords(shop.businessType).unverifiedShort}. Tu restes protégé si tu paies dans l’app : le vendeur n’est payé qu’après ta confirmation de réception.`,
       );
     } else if (ask === "products") {
@@ -197,7 +197,7 @@ export async function answerShopQuestion(
         "🚚 Les frais et options (livraison ou retrait au Business) s’affichent au moment de payer, selon ton adresse.",
       );
     } else if (ask === "contact") {
-      lines.push("💬 Touche Message sur la page du Business : la conversation reste dans Kwetu Shop.");
+      lines.push("💬 Touche Message sur la page du Business : la conversation reste dans Kuetu Shop.");
     }
   }
   if (!asks.length && shop.description) lines.unshift(shop.description);

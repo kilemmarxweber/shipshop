@@ -61,7 +61,7 @@ th, td { border-bottom: 1px solid #ddd; padding: 4px 5px; text-align: left; vert
 th { background: #FFE3CC; font-size: 10px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .num { text-align: right; white-space: nowrap; }
 </style></head><body>
-<header><div class="brand">Kwetu Shop</div><h1>${e(doc.title)}</h1>
+<header><div class="brand">Kuetu Shop</div><h1>${e(doc.title)}</h1>
 <p class="meta">Période : ${e(doc.period)} · établi le ${e(formatDate(doc.generatedAt, doc.tz))}</p></header>
 <div class="kpis">${summary}</div>
 ${sections}

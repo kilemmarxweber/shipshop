@@ -344,7 +344,7 @@ export function ShopCard({
 }: {
   shop: SellerShop;
   open: boolean;
-  /** Équipe Kwetu Shop : la liste mélange les boutiques de plusieurs vendeurs. */
+  /** Équipe Kuetu Shop : la liste mélange les boutiques de plusieurs vendeurs. */
   showOwner: boolean;
   proBusy: boolean;
   onToggle: () => void;
@@ -389,7 +389,7 @@ export function ShopCard({
     { label: "Entrer", icon: Store, href: `/shop/${shop.slug}` },
     { label: "Produits", icon: Package, href: `/shops/products?shopId=${shop.id}` },
     { label: "Publier", icon: Plus, href: `/publish?shopId=${shop.id}` },
-    // Propriétaire (ou équipe Kwetu Shop) : inviter et choisir les rôles.
+    // Propriétaire (ou équipe Kuetu Shop) : inviter et choisir les rôles.
     { label: "Équipe", icon: Users, href: `/shops/team?shopId=${shop.id}` },
   ];
 

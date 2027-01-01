@@ -41,18 +41,18 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   // Adresses complètes des aperçus de partage et des liens canoniques.
   metadataBase: new URL(siteUrl()),
-  title: "Kwetu Shop — Marketplace de confiance",
+  title: "Kuetu Shop — Marketplace de confiance",
   description:
     "Achetez et vendez en sécurité avec portefeuille Mobile Money prépayé.",
   openGraph: {
-    siteName: "Kwetu Shop",
+    siteName: "Kuetu Shop",
     type: "website",
     locale: "fr_FR",
     images: [DEFAULT_SHARE_IMAGE],
   },
   appleWebApp: {
     capable: true,
-    title: "Kwetu Shop",
+    title: "Kuetu Shop",
     statusBarStyle: "black-translucent",
   },
   icons: {

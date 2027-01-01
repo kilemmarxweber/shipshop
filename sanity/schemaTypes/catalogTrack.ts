@@ -15,7 +15,7 @@ export const catalogTrackType = defineType({
       name: "artist",
       title: "Artiste",
       type: "string",
-      initialValue: "Kwetu Shop",
+      initialValue: "Kuetu Shop",
     }),
     defineField({
       name: "mood",

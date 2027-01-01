@@ -59,7 +59,7 @@ const PROVIDERS: Record<string, string> = {
   ORANGE: "Orange",
   AIRTEL: "Airtel",
   CARD: "Visa / Mastercard",
-  INTERNAL: "Solde Kwetu Shop",
+  INTERNAL: "Solde Kuetu Shop",
 };
 
 const GROUPS: [string, string][] = [
@@ -192,7 +192,7 @@ export default function AdminLedgerPage() {
         </Link>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        Tout l’argent qui circule sur Kwetu Shop.
+        Tout l’argent qui circule sur Kuetu Shop.
         {tab === "movements"
           ? " Poster manuellement seulement avec une preuve caisse. Un POSTED ne se recrédite pas."
           : ""}

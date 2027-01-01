@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "Kwetu Shop API",
+    "name": "Kuetu Shop API",
     "description": "Chemins réels du shop Next.js (Better Auth). Aucun secret dans cette collection : utiliser l'environnement et les variables.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },

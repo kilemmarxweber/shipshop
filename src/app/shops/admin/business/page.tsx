@@ -105,7 +105,7 @@ export default function AdminBusinessTypesPage() {
     return (
       <div className="px-5 py-16 text-center text-sm text-muted-foreground">
         {view.status === "forbidden"
-          ? "Réservé à l’owner ou à un admin Kwetu Shop."
+          ? "Réservé à l’owner ou à un admin Kuetu Shop."
           : "Liste indisponible. Rechargez la page."}
       </div>
     );

@@ -9,6 +9,7 @@ export type IdempotencyScope =
   | "ORDER"
   | "GIFT"
   | "TICKET"
+  | "LIVE_PASS"
   | "SHIPPRO"
   | "BOOST";
 

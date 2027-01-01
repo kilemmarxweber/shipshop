@@ -315,7 +315,7 @@ async function maybeSendSecurityAlert(input: {
           to: user.email,
           subject: t.securityEmailSubject,
           text: body,
-          // Même texte, dans la mise en page Kwetu Shop (pastille « Sécurité »).
+          // Même texte, dans la mise en page Kuetu Shop (pastille « Sécurité »).
           html: wrapTextEmail({
             title,
             text: body,

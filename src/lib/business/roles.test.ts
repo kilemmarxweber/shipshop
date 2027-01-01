@@ -11,7 +11,7 @@ import {
   stockOnlyIssue,
 } from "./roles";
 
-// Propriétaire et équipe Kwetu Shop : tout.
+// Propriétaire et équipe Kuetu Shop : tout.
 for (const permission of SHOP_PERMISSIONS) {
   assert.equal(roleCan("OWNER", permission), true);
   assert.equal(roleCan("PLATFORM", permission), true);

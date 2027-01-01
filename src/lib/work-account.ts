@@ -39,7 +39,7 @@ export async function workAccount(userId: string): Promise<WorkAccount> {
   const partner = Boolean(member);
   if (!courier && !partner) return ORDINARY;
 
-  // L'équipe Kwetu Shop garde son profil et ses droits.
+  // L'équipe Kuetu Shop garde son profil et ses droits.
   const platform = await assertChipShopOwner(userId);
   if (platform.isOwner) return { role: null, courier, partner, canOpenShop: true, canBuy: true };
 

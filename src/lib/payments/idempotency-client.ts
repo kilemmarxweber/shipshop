@@ -25,7 +25,8 @@ type PaymentInit = RequestInit & {
     | "CHECKOUT"
     | "ORDER"
     | "GIFT"
-    | "TICKET";
+    | "TICKET"
+    | "LIVE_PASS";
 };
 
 export function fetchPaymentJson<T>(

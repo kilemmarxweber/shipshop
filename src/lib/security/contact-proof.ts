@@ -147,10 +147,10 @@ async function sendCode(
     }),
   ]);
   const message = {
-    subject: "Kwetu Shop — code de vérification",
+    subject: "Kuetu Shop — code de vérification",
     title: input.title,
     text:
-      `Kwetu Shop — code de vérification\n\nBonjour ${user.name},\nTon code est : ${code}\n` +
+      `Kuetu Shop — code de vérification\n\nBonjour ${user.name},\nTon code est : ${code}\n` +
       `Il sert à ${input.purpose} et expire dans ${minutes} minutes. Ne le donne à personne.`,
     code,
   };
@@ -238,10 +238,10 @@ export async function noticeContactChange(previous: {
   await sendSecurityCode({
     phone: previous.phone,
     email: previous.email,
-    subject: "Kwetu Shop — coordonnées modifiées",
+    subject: "Kuetu Shop — coordonnées modifiées",
     title: "Coordonnées modifiées",
     text:
-      `Bonjour ${previous.name},\nLe numéro ou l'e-mail de ton compte Kwetu Shop vient d'être modifié.\n` +
+      `Bonjour ${previous.name},\nLe numéro ou l'e-mail de ton compte Kuetu Shop vient d'être modifié.\n` +
       `Si ce n'est pas toi, contacte le support tout de suite.`,
   });
 }

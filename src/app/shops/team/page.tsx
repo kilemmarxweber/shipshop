@@ -309,7 +309,7 @@ function ShopTeamInner() {
         <section className="space-y-2.5 rounded-2xl border border-[rgba(127,127,140,0.22)] bg-card p-3.5">
           <h2 className="text-base font-extrabold">Inviter quelqu’un</h2>
           <p className="text-xs text-muted-foreground">
-            La personne doit déjà avoir un compte Kwetu Shop. Elle n’a aucun accès tant qu’elle n’a pas accepté.
+            La personne doit déjà avoir un compte Kuetu Shop. Elle n’a aucun accès tant qu’elle n’a pas accepté.
           </p>
           <PhoneField
             id="team-contact"

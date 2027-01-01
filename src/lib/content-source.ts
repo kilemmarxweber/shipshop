@@ -71,7 +71,7 @@ export type SeoDefaults = {
 };
 
 const SYSTEM_SEO: SeoDefaults = {
-  titleTemplate: "Kwetu Shop — Marketplace de confiance",
+  titleTemplate: "Kuetu Shop — Marketplace de confiance",
   description:
     "Achetez et vendez en sécurité avec portefeuille Mobile Money prépayé.",
   faq: [],
@@ -80,9 +80,9 @@ const SYSTEM_SEO: SeoDefaults = {
 const SYSTEM_NSFW: Omit<NsfwPolicy, "humanReview"> = {
   forbidden: true,
   blockedLabels: [],
-  rejectFr: "Contenu pornographique interdit sur Kwetu Shop",
-  rejectEn: "Pornographic content is forbidden on Kwetu Shop",
-  rejectPt: "Conteúdo pornográfico é proibido no Kwetu Shop",
+  rejectFr: "Contenu pornographique interdit sur Kuetu Shop",
+  rejectEn: "Pornographic content is forbidden on Kuetu Shop",
+  rejectPt: "Conteúdo pornográfico é proibido no Kuetu Shop",
 };
 
 function parseSource(value: string | null | undefined): ContentSource {

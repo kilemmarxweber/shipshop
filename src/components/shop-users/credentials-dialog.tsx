@@ -13,12 +13,12 @@ export function CredentialsDialog({ shown, onClose }: { shown: ShownCredentials;
   async function copy() {
     const text = [
       `Bonjour ${shown.name},`,
-      "votre compte livreur Kwetu Shop est prêt.",
+      "votre compte livreur Kuetu Shop est prêt.",
       "",
       `Numéro : ${shown.login}`,
       `Mot de passe provisoire : ${shown.temporaryPassword}`,
       "",
-      "Connectez-vous dans Kwetu Shop avec ce numéro. Vous devrez choisir votre propre mot de passe à la première connexion.",
+      "Connectez-vous dans Kuetu Shop avec ce numéro. Vous devrez choisir votre propre mot de passe à la première connexion.",
     ].join("\n");
     try {
       await navigator.clipboard.writeText(text);

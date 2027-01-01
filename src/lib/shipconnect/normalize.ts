@@ -1,6 +1,6 @@
 import type { NormalizedExternalProduct } from "@/lib/shipconnect/types";
 
-/** Normalize heterogeneous marketplace payloads into Kwetu Shop product fields. */
+/** Normalize heterogeneous marketplace payloads into Kuetu Shop product fields. */
 export function normalizeExternalProduct(
   input: Partial<NormalizedExternalProduct> & { externalId: string; title: string },
 ): NormalizedExternalProduct {

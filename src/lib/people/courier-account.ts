@@ -1,11 +1,11 @@
 /**
- * Compte Kwetu Shop d'un livreur créé par une organisation (partenaire de
- * livraison ou équipe Kwetu Shop).
+ * Compte Kuetu Shop d'un livreur créé par une organisation (partenaire de
+ * livraison ou équipe Kuetu Shop).
  *
  * - Le mot de passe provisoire n'est jamais stocké en clair : il est renvoyé
  *   une seule fois à celui qui crée le compte, qui le transmet au livreur.
  * - Le livreur doit le changer à sa première connexion (même marque que la
- *   réinitialisation par l'équipe Kwetu Shop).
+ *   réinitialisation par l'équipe Kuetu Shop).
  * - Un compte personnel déjà inscrit avec ce numéro est seulement relié :
  *   l'organisation ne reçoit jamais de mot de passe pour un compte qu'elle n'a
  *   pas créé, et ne peut pas le réinitialiser.
@@ -138,7 +138,7 @@ export async function attachCourierAccount(
     name: string;
     phone: string;
     email: string | null;
-    /** null : créé par l'équipe Kwetu Shop */
+    /** null : créé par l'équipe Kuetu Shop */
     companyId: string | null;
     temporaryPassword: string;
     passwordHash: string;
@@ -234,13 +234,13 @@ export async function createAccountForCourier(courierId: string, companyId: stri
 
 /**
  * Nouveau mot de passe provisoire. Un partenaire ne le peut que pour un compte
- * qu'il a lui-même créé ; l'équipe Kwetu Shop suit la règle des
+ * qu'il a lui-même créé ; l'équipe Kuetu Shop suit la règle des
  * réinitialisations (jamais un owner ou un admin de la plateforme).
  */
 export async function resetCourierPassword(input: {
   courierId: string;
   actorId: string;
-  /** null : équipe Kwetu Shop */
+  /** null : équipe Kuetu Shop */
   companyId: string | null;
 }): Promise<CourierCredentials> {
   const courier = await withDbRetry(() =>

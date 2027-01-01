@@ -68,7 +68,7 @@ export function PartnerParcels({ companyId }: { companyId: string }) {
       <EmptyState
         icon={Package}
         title="Pas encore de point de retrait"
-        body="L’équipe Kwetu Shop peut vous confier les colis qui arrivent d’autres villes : contactez-la pour ouvrir un point de retrait."
+        body="L’équipe Kuetu Shop peut vous confier les colis qui arrivent d’autres villes : contactez-la pour ouvrir un point de retrait."
       />
     );
   }

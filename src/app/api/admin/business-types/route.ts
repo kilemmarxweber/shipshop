@@ -15,7 +15,7 @@ async function team() {
   if (!session) return { error: NextResponse.json({ error: "Non authentifié" }, { status: 401 }) };
   const { isOwner } = await assertChipShopOwner(session.user.id);
   if (!isOwner) {
-    return { error: NextResponse.json({ error: "Réservé à l'owner ou à un admin Kwetu Shop" }, { status: 403 }) };
+    return { error: NextResponse.json({ error: "Réservé à l'owner ou à un admin Kuetu Shop" }, { status: 403 }) };
   }
   return { session };
 }

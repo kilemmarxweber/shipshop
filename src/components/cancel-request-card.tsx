@@ -18,7 +18,7 @@ type View = {
 };
 
 /**
- * Demande d'annulation à Kwetu Shop, quand l'annulation directe n'est plus
+ * Demande d'annulation à Kuetu Shop, quand l'annulation directe n'est plus
  * possible. N'affiche rien si la commande s'annule autrement.
  */
 export function CancelRequestCard({ orderId, lazy = false }: { orderId: string; lazy?: boolean }) {
@@ -69,7 +69,7 @@ export function CancelRequestCard({ orderId, lazy = false }: { orderId: string; 
       toast.error(data?.error ?? "Envoi impossible");
       return;
     }
-    toast.success("Demande envoyée à Kwetu Shop");
+    toast.success("Demande envoyée à Kuetu Shop");
     setWriting(false);
     setReason("");
     await load();
@@ -106,7 +106,7 @@ export function CancelRequestCard({ orderId, lazy = false }: { orderId: string; 
         writing ? (
           <div className={cn(request && "mt-3")}>
             <p className="text-muted-foreground">
-              {view.explanation} L’équipe Kwetu Shop décide.
+              {view.explanation} L’équipe Kuetu Shop décide.
             </p>
             {view.role === "SHOP" ? (
               <select

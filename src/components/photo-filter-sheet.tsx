@@ -42,7 +42,7 @@ const INTENSITIES: { id: Intensity; label: string }[] = [
   { id: "fort", label: "Fort" },
 ];
 
-/** Photo déjà envoyée sur Kwetu Shop (le serveur ne filtre que celles-là). */
+/** Photo déjà envoyée sur Kuetu Shop (le serveur ne filtre que celles-là). */
 export function canFilterPhoto(url: string | null | undefined) {
   if (!url || isVideoUrl(url)) return false;
   return !/^(blob|data|file):/i.test(url.trim());

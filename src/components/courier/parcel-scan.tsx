@@ -43,7 +43,7 @@ const SCAN: Phase = { kind: "scan" };
 
 /** Codes renvoyés par /api/courier/pickup-scan → phrase pour le livreur. */
 const ERROR_TEXT: Record<string, string> = {
-  PARCEL_INVALID: "Ce code n’est pas une étiquette colis Kwetu Shop.",
+  PARCEL_INVALID: "Ce code n’est pas une étiquette colis Kuetu Shop.",
   WRONG_QR: "C’est le QR de remise du client. Scanne l’étiquette du colis.",
   PARCEL_UNKNOWN: "Colis inconnu. Vérifie la référence.",
   NOT_YOUR_PARCEL: "Ce colis n’est pas attribué à ta course.",

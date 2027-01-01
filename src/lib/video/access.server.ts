@@ -1,6 +1,6 @@
 /**
  * Droits sur les vidéos longues d'un article : seuls la boutique de l'article
- * (et l'équipe Kwetu Shop) peuvent en ajouter ou en retirer une.
+ * (et l'équipe Kuetu Shop) peuvent en ajouter ou en retirer une.
  */
 import { prisma } from "@/lib/prisma";
 import { assertCanManageShop } from "@/lib/shop-access";

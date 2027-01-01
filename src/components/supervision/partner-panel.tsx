@@ -12,7 +12,7 @@ type Action = {
 };
 type View = { actions?: Action[]; role?: string; error?: string };
 
-/** Ce que Kwetu Shop demande ou reproche à la société, avec ses réponses. */
+/** Ce que Kuetu Shop demande ou reproche à la société, avec ses réponses. */
 export function PartnerSupervision({ companyId }: { companyId: string }) {
   const url = `/api/partners/${companyId}/supervision`;
   const [data, setData] = useState<View | null>(null);
@@ -53,7 +53,7 @@ export function PartnerSupervision({ companyId }: { companyId: string }) {
           <p className="mt-1 text-xs">{row.reason}</p>
           {row.response ? <p className="mt-1 text-xs">Votre réponse : {row.response}</p> : null}
           {row.contest ? <p className="mt-1 text-xs">Votre contestation : {row.contest}</p> : null}
-          {row.contestDecision ? <p className="text-xs">Décision de Kwetu Shop : {row.contestDecision}</p> : null}
+          {row.contestDecision ? <p className="text-xs">Décision de Kuetu Shop : {row.contestDecision}</p> : null}
           {data.role === "partner" && row.awaitingResponse ? <Answer label="Répondre" busy={busy} onSend={(text) => send(row.id, "respond", text)} /> : null}
           {data.role === "partner" && row.canContest ? <Answer label="Contester" busy={busy} onSend={(text) => send(row.id, "contest", text)} /> : null}
         </div>

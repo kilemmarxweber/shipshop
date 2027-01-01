@@ -23,7 +23,7 @@ export function POST(req: Request, ctx: Ctx) {
     const { id } = await ctx.params;
     const access = await partnerAccess(userId, id);
     if (!access.ok) return jsonError(access.status, access.error);
-    // La réponse engage la société : l'équipe Kwetu Shop ne l'écrit pas à sa place.
+    // La réponse engage la société : l'équipe Kuetu Shop ne l'écrit pas à sa place.
     if (access.role !== "partner") return jsonError(403, "Réservé aux responsables de la société", "FORBIDDEN");
     const input = schema.parse(await readJson(req));
     await partnerReply(id, userId, input.id, input.text, input.mode);

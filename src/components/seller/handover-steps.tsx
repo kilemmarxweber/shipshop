@@ -174,7 +174,7 @@ export function HandoverSteps({
           <Reveal delay={REVEAL_AT} className="flex max-w-[360px] flex-col items-center gap-1.5">
             <p className="line-clamp-2 text-[17px] font-extrabold text-primary">{phase.title}</p>
             <p className="text-[15px] leading-[21px] text-muted-foreground">
-              {phase.buyerName ?? "Le client"} doit maintenant confirmer la réception dans Kwetu Shop.
+              {phase.buyerName ?? "Le client"} doit maintenant confirmer la réception dans Kuetu Shop.
             </p>
             {remaining > 0 ? (
               <p className="mt-1.5 text-[15px] font-bold">

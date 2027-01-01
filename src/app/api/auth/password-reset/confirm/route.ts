@@ -186,13 +186,13 @@ export async function POST(req: Request) {
       try {
         await sendDirectEmail({
           to: user.email,
-          subject: "Kwetu Shop — mot de passe modifié",
+          subject: "Kuetu Shop — mot de passe modifié",
           title: "Mot de passe modifié",
           tone: "success",
           cta: { href: `${publicAppUrl()}/auth/login`, label: "Me connecter" },
           text:
             `Bonjour ${user.name},\n` +
-            `Le mot de passe de votre compte Kwetu Shop vient d'être modifié.\n` +
+            `Le mot de passe de votre compte Kuetu Shop vient d'être modifié.\n` +
             `Si vous n'êtes pas à l'origine de ce changement, contactez le support.`,
         });
       } catch {

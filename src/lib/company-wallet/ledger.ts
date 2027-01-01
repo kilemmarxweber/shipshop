@@ -63,7 +63,7 @@ export async function companyPaidFor(tx: Tx, orderId: string) {
 
 /**
  * Transport rendu à l'acheteur : reprend la part de la société, dans la limite
- * de son solde. Rend ce qui a pu être repris ; Kwetu Shop absorbe le reste.
+ * de son solde. Rend ce qui a pu être repris ; Kuetu Shop absorbe le reste.
  */
 export async function reclaimCompanyDelivery(
   tx: Tx,

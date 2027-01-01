@@ -238,7 +238,7 @@ export type BusinessCard = {
   coverUrl: string | null;
   type: { id: string; label: string; icon: string; sector: string } | null;
   entry: MarketEntryId;
-  /** Vérifié par l'équipe Kwetu Shop (pharmacies, santé). */
+  /** Vérifié par l'équipe Kuetu Shop (pharmacies, santé). */
   verified: boolean;
   city: { id: string; name: string } | null;
   commune: string | null;

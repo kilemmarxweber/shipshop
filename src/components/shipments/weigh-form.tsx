@@ -67,7 +67,7 @@ export function WeighForm({
   if (!option) {
     return (
       <p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
-        Aucun tarif n’est actif de {shipment.from} à {shipment.to}. Demande à l’équipe Kwetu Shop d’en ajouter un.
+        Aucun tarif n’est actif de {shipment.from} à {shipment.to}. Demande à l’équipe Kuetu Shop d’en ajouter un.
       </p>
     );
   }
@@ -212,7 +212,7 @@ export function WeighForm({
           {option.customsCents != null ? (
             <p className="text-sm">
               Douane et formalités : <strong>{formatMoney(option.customsCents, option.currency)}</strong>, fixées par
-              Kwetu Shop pour ce tarif.
+              Kuetu Shop pour ce tarif.
             </p>
           ) : (
             <Field label={`Douane et formalités (${option.currency})`} hint="0 s’il n’y en a pas">

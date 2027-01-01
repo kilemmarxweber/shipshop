@@ -15,7 +15,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ shopId: string
   if (!session) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   const { isOwner } = await assertChipShopOwner(session.user.id);
   if (!isOwner) {
-    return NextResponse.json({ error: "Réservé à l'owner ou à un admin Kwetu Shop" }, { status: 403 });
+    return NextResponse.json({ error: "Réservé à l'owner ou à un admin Kuetu Shop" }, { status: 403 });
   }
   try {
     const { shopId } = await ctx.params;

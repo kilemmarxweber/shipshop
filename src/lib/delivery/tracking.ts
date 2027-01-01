@@ -235,7 +235,7 @@ export async function buildTrackingView(order: TrackingOrder, role: TrackingRole
           name: order.courier.firstName?.trim() || order.courier.name,
           photoUrl: order.courier.user?.image ?? null,
           phone: showPhone ? order.courier.phone : null,
-          /** Le livreur a l'app : l'acheteur peut lui écrire dans Kwetu Shop. */
+          /** Le livreur a l'app : l'acheteur peut lui écrire dans Kuetu Shop. */
           inApp: Boolean(order.courier.userId),
         }
       : null,

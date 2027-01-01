@@ -190,7 +190,7 @@ export default function BoostAdminPage() {
 
   if (isPending || (session && allowed === null)) return <PageLoader />;
   if (!session || allowed === false) {
-    return <p className="px-4 py-12 text-center text-sm text-muted-foreground">Réservé à l’owner Kwetu Shop.</p>;
+    return <p className="px-4 py-12 text-center text-sm text-muted-foreground">Réservé à l’owner Kuetu Shop.</p>;
   }
   if (!data) return <PageLoader />;
 

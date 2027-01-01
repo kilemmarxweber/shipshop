@@ -80,7 +80,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         error:
-          "L'envoi d'e-mails n'est pas encore activé sur Kwetu Shop. Réessaie plus tard.",
+          "L'envoi d'e-mails n'est pas encore activé sur Kuetu Shop. Réessaie plus tard.",
         code: "EMAIL_UNAVAILABLE",
       },
       { status: 503 },
@@ -117,10 +117,10 @@ export async function POST(req: Request) {
     try {
       await sendDirectEmail({
         to: email,
-        subject: "Kwetu Shop — vérifie ton e-mail",
+        subject: "Kuetu Shop — vérifie ton e-mail",
         title: "Code de vérification",
         text:
-          `Kwetu Shop — vérification de l'e-mail\n\n` +
+          `Kuetu Shop — vérification de l'e-mail\n\n` +
           `Bonjour ${user.name},\n` +
           `Ton code est : ${code}\n` +
           `Il expire dans ${EMAIL_CLAIM_CODE_TTL_MINUTES} minutes.\n\n` +

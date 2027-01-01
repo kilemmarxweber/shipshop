@@ -334,7 +334,7 @@ export function buildCatalogReply(message: string, products: AssistProduct[]) {
     .map((p) => `• ${p.title} (${p.category})`)
     .join("\n");
   return {
-    reply: `Voici des articles actifs du catalogue Kwetu Shop :\n${lines}\n\nLes prix affichés viennent de la base — ouvrez une fiche pour le détail et le stock.`,
+    reply: `Voici des articles actifs du catalogue Kuetu Shop :\n${lines}\n\nLes prix affichés viennent de la base — ouvrez une fiche pour le détail et le stock.`,
     products,
   };
 }

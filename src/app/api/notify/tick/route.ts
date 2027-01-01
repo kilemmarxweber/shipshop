@@ -10,6 +10,7 @@ import { runBoostJob } from "@/lib/boost/job";
 import { runSupervisionJob } from "@/lib/supervision/job";
 import { reconcilePendingWithdrawals } from "@/lib/payments/settle-withdrawal";
 import { runLotJob } from "@/lib/lots/lots.server";
+import { runEventPassJob } from "@/lib/events/live.server";
 
 function authorized(req: Request) {
   const secret = process.env.NOTIFY_WORKER_SECRET?.trim();
@@ -66,5 +67,9 @@ export async function POST(req: Request) {
   const lots = await runLotJob().catch((error) => ({
     error: error instanceof Error ? error.message : "lots",
   }));
-  return NextResponse.json({ jobs, receipts, purged, refundsDue, cession, losses, supervision, courierRetry, boost, withdrawals, lots });
+  // Directs annulés ou jamais diffusés : forfaits prolongés d'un jour
+  const passes = await runEventPassJob().catch((error) => ({
+    error: error instanceof Error ? error.message : "live_passes",
+  }));
+  return NextResponse.json({ jobs, receipts, purged, refundsDue, cession, losses, supervision, courierRetry, boost, withdrawals, lots, passes });
 }

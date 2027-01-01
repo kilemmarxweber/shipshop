@@ -1,8 +1,8 @@
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
-  title: "Découvrir les produits, Business et événements · Kwetu Shop",
-  description: "Parcourez les articles, les vidéos, les Business et les événements publiés sur Kwetu Shop.",
+  title: "Découvrir les produits, Business et événements · Kuetu Shop",
+  description: "Parcourez les articles, les vidéos, les Business et les événements publiés sur Kuetu Shop.",
   path: "/discover",
 });
 

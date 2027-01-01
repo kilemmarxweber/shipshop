@@ -20,7 +20,7 @@ export async function GET() {
   const { isOwner } = await assertChipShopOwner(session.user.id);
   if (!isOwner) {
     return NextResponse.json(
-      { error: "Réservé à l'owner ou à un admin Kwetu Shop" },
+      { error: "Réservé à l'owner ou à un admin Kuetu Shop" },
       { status: 403 },
     );
   }
@@ -73,7 +73,7 @@ export async function PATCH(req: Request) {
     const { isOwner } = await assertChipShopOwner(session.user.id);
     if (!isOwner) {
       return NextResponse.json(
-        { error: "Réservé à l'owner ou à un admin Kwetu Shop" },
+        { error: "Réservé à l'owner ou à un admin Kuetu Shop" },
         { status: 403 },
       );
     }

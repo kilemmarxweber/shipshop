@@ -1,7 +1,7 @@
 import { prisma, withDbRetry } from "@/lib/prisma";
 
 export const SYSTEM_ORG_SLUG = "chipshop";
-export const SYSTEM_ORG_NAME = "Kwetu Shop";
+export const SYSTEM_ORG_NAME = "Kuetu Shop";
 
 /** Organisation plateforme unique — tous les comptes (acheteurs et vendeurs) y sont membres. */
 export async function ensureSystemOrganization(ownerUserId?: string) {
@@ -76,7 +76,7 @@ export async function ensureMembership(userId: string) {
 /** @deprecated alias — même comportement que ensureMembership */
 export const ensureSellerMembership = ensureMembership;
 
-/** Tous les users existants deviennent members Kwetu Shop (rôle member par défaut). */
+/** Tous les users existants deviennent members Kuetu Shop (rôle member par défaut). */
 export async function backfillSystemMemberships() {
   const org = await ensureSystemOrganization();
   const missing = await withDbRetry(() =>

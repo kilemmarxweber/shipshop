@@ -47,7 +47,7 @@ export async function currentShopFeeBps(shopId: string) {
 }
 
 /**
- * Ce que Kwetu Shop et le créateur retiennent sur une vente. Sert au paiement du
+ * Ce que Kuetu Shop et le créateur retiennent sur une vente. Sert au paiement du
  * vendeur ET à ce qu'il voit avant la remise : les deux ne divergent pas.
  * Taux réglé par l'équipe : celui du jour de la commande.
  */

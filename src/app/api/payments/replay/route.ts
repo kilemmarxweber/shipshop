@@ -12,6 +12,7 @@ const SCOPES = new Set<IdempotencyScope>([
   "ORDER",
   "GIFT",
   "TICKET",
+  "LIVE_PASS",
 ]);
 
 export async function GET(req: Request) {

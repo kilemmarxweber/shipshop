@@ -13,7 +13,7 @@ import { walletPinFailure } from "@/lib/security/wallet-pin/guard";
 import { HOLD_HOURS_MAX, HOLD_HOURS_MIN } from "@/lib/security/wallet-pin/rules";
 import { getSession } from "@/lib/session";
 
-/** Réservé à l'owner ou à un admin Kwetu Shop. */
+/** Réservé à l'owner ou à un admin Kuetu Shop. */
 async function requireAdmin(req: Request) {
   const session = await getSession();
   if (!session) {
@@ -23,7 +23,7 @@ async function requireAdmin(req: Request) {
   if (blocked) return { error: blocked };
   const { isOwner } = await assertChipShopOwner(session.user.id);
   if (!isOwner) {
-    return { error: NextResponse.json({ error: "Réservé à l'owner ou à un admin Kwetu Shop" }, { status: 403 }) };
+    return { error: NextResponse.json({ error: "Réservé à l'owner ou à un admin Kuetu Shop" }, { status: 403 }) };
   }
   return { actor: { id: session.user.id, name: session.user.name } };
 }
