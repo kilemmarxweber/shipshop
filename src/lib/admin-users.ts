@@ -7,6 +7,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { ageProfile } from "@/lib/age";
 import { isPhoneBackedEmail } from "@/lib/auth-register";
 import { kycPublic } from "@/lib/kyc";
+import { shopFxRates, WALLET_BALANCE_SELECT, walletUsdCents } from "@/lib/money";
 import { reactivateUser } from "@/lib/moderation.server";
 import { PLATFORM_ROLES } from "@/lib/org-access";
 import { partnerStatus } from "@/lib/people/partner-status";
@@ -97,7 +98,7 @@ const userSelect = {
   disabledReason: true,
   liveAccessGrantedAt: true,
   sellerKyc: true,
-  wallet: { select: { balanceCents: true } },
+  wallet: { select: WALLET_BALANCE_SELECT },
   deletionRequest: { select: { status: true, requestedAt: true } },
   _count: { select: { orders: true } },
   members: {
@@ -112,6 +113,8 @@ const userSelect = {
       slug: true,
       isActive: true,
       logoUrl: true,
+      fxCdfPerUsd: true,
+      fxKwPerUsd: true,
       _count: { select: { products: true, orders: true } },
     },
     orderBy: { createdAt: "asc" },
@@ -166,13 +169,18 @@ function toDto(user: UserRow) {
     role: member?.role ?? "member",
     roles,
     ordersCount: user._count.orders,
-    walletBalanceCents: user.wallet?.balanceCents ?? 0,
+    // Au taux de son premier Business, sinon au taux par défaut.
+    walletBalanceCents: walletUsdCents(user.wallet ?? {}, shopFxRates(user.ownedShops[0])),
     deletionRequestedAt:
       user.deletionRequest?.status === "PENDING" ? user.deletionRequest.requestedAt : null,
     liveAccessGranted: Boolean(user.liveAccessGrantedAt),
     kyc: user.sellerKyc ? kycPublic(user.sellerKyc) : null,
-    shops: user.ownedShops.map(({ _count, ...shop }) => ({
-      ...shop,
+    shops: user.ownedShops.map(({ _count, id, name, slug, isActive, logoUrl }) => ({
+      id,
+      name,
+      slug,
+      isActive,
+      logoUrl,
       productsCount: _count.products,
       ordersCount: _count.orders,
     })),

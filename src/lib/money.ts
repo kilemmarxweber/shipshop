@@ -118,6 +118,14 @@ export function toUsdCents(
   return Math.floor(Math.max(0, amountCents) / rate);
 }
 
+/** Les soldes à lire pour `walletUsdCents`. */
+export const WALLET_BALANCE_SELECT = {
+  balanceCents: true,
+  usdCents: true,
+  cdfCents: true,
+  kwCents: true,
+} as const;
+
 /** USD cents needed to cover `amountCents` in `currency` (arrondi supérieur). */
 export function usdCentsNeeded(
   amountCents: number,

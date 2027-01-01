@@ -357,7 +357,7 @@ export default function ReportsPage() {
               hint={
                 isOwner
                   ? `Take rate ${((report.summary.takeRateBps ?? 0) / 100).toFixed(1)} %`
-                  : "CA − commission Kuetu Shop"
+                  : "CA − commission et promoteurs"
               }
             />
             <Kpi

@@ -1,7 +1,7 @@
 import type { OrderStatus, Prisma } from "@/generated/prisma/client";
 import { DAILY_MAX_DAYS } from "@/lib/day-filter";
 import { assertChipShopOwner } from "@/lib/kyc";
-import { shopFxRates, toUsdCents } from "@/lib/money";
+import { shopFxRates, toUsdCents, WALLET_BALANCE_SELECT, walletUsdCents } from "@/lib/money";
 import { DAY_HOURS, hourKey, hourOf, seriesKey } from "@/lib/platform-revenue";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { customRange } from "@/lib/report-custom-range";
@@ -189,6 +189,8 @@ export type OrderRow = {
   shippingCents: number;
   protectionFeeCents: number;
   saleFeeCents: number;
+  /** Part du promoteur, prise sur le vendeur. */
+  creatorFeeCents: number;
   totalCents: number;
   amountCents: number;
   createdAt: Date;
@@ -201,6 +203,17 @@ export type OrderRow = {
 
 export function productRevenue(o: OrderRow) {
   return o.productCents || o.amountCents || 0;
+}
+
+/**
+ * Ce que le vendeur reçoit d'une vente : le prix, moins la commission
+ * Kuetu Shop et la part du promoteur. Comme au paiement (vendorNetCents).
+ */
+export function sellerNetCents(
+  o: Pick<OrderRow, "productCents" | "amountCents" | "saleFeeCents" | "creatorFeeCents">,
+) {
+  const price = o.productCents || o.amountCents || 0;
+  return Math.max(0, price - (o.saleFeeCents || 0) - (o.creatorFeeCents || 0));
 }
 
 /**
@@ -330,6 +343,8 @@ export function summarizeOrders(orders: OrderRow[]) {
   let shippingCents = 0;
   let protectionCents = 0;
   let saleFees = 0;
+  let creatorFees = 0;
+  let vendorGain = 0;
   let refundedCents = 0;
   let cancelledCents = 0;
   let inProgressCents = 0;
@@ -345,6 +360,8 @@ export function summarizeOrders(orders: OrderRow[]) {
       shippingCents += o.shippingCents;
       protectionCents += o.protectionFeeCents;
       saleFees += o.saleFeeCents || 0;
+      creatorFees += o.creatorFeeCents || 0;
+      vendorGain += sellerNetCents(o);
       soldCount += 1;
     } else if (o.status === "REFUNDED") {
       refundedCents += amount;
@@ -363,8 +380,9 @@ export function summarizeOrders(orders: OrderRow[]) {
     gmvCents: soldCents,
     aovCents: soldCount > 0 ? Math.round(soldCents / soldCount) : 0,
     takeRateBps: soldCents > 0 ? Math.round((saleFees * 10_000) / soldCents) : 0,
-    vendorGainCents: Math.max(0, soldCents - saleFees),
+    vendorGainCents: vendorGain,
     platformFeeCents: saleFees,
+    creatorFeeCents: creatorFees,
     shippingCents,
     refundedCents,
     cancelledCents,
@@ -395,6 +413,7 @@ export async function loadOrdersForShops(
         shippingCents: true,
         protectionFeeCents: true,
         saleFeeCents: true,
+        creatorFeeCents: true,
         totalCents: true,
         amountCents: true,
         createdAt: true,
@@ -430,6 +449,7 @@ export function toUsdOrder<
     shippingCents: number;
     protectionFeeCents: number;
     saleFeeCents: number;
+    creatorFeeCents: number;
     totalCents: number;
     amountCents: number;
     product: { currency: string; priceCents: number };
@@ -444,6 +464,7 @@ export function toUsdOrder<
     shippingCents: usd(order.shippingCents),
     protectionFeeCents: usd(order.protectionFeeCents),
     saleFeeCents: usd(order.saleFeeCents),
+    creatorFeeCents: usd(order.creatorFeeCents),
     totalCents: usd(order.totalCents),
     amountCents: usd(order.amountCents),
     product: { ...order.product, priceCents: usd(order.product.priceCents) },
@@ -642,39 +663,34 @@ export type AttentionIssue = {
 export async function loadVendorBalances(
   shops: { id: string; name: string; ownerUserId: string | null }[],
 ) {
-  const ownerIds = [
-    ...new Set(shops.map((s) => s.ownerUserId).filter(Boolean) as string[]),
-  ];
-  if (ownerIds.length === 0) {
-    return shops.map((s) => ({
-      shopId: s.id,
-      shopName: s.name,
-      ownerUserId: s.ownerUserId,
-      ownerName: null as string | null,
-      balanceCents: 0,
-    }));
-  }
-
-  const users = await withDbRetry(() =>
-    prisma.user.findMany({
-      where: { id: { in: ownerIds } },
+  if (shops.length === 0) return [];
+  const rows = await withDbRetry(() =>
+    prisma.shop.findMany({
+      where: { id: { in: shops.map((s) => s.id) } },
       select: {
         id: true,
-        name: true,
-        wallet: { select: { balanceCents: true } },
+        fxCdfPerUsd: true,
+        fxKwPerUsd: true,
+        owner: {
+          select: {
+            name: true,
+            wallet: { select: WALLET_BALANCE_SELECT },
+          },
+        },
       },
     }),
   );
-  const byId = new Map(users.map((u) => [u.id, u]));
+  const byId = new Map(rows.map((row) => [row.id, row]));
 
   return shops.map((s) => {
-    const owner = s.ownerUserId ? byId.get(s.ownerUserId) : null;
+    const row = byId.get(s.id);
     return {
       shopId: s.id,
       shopName: s.name,
       ownerUserId: s.ownerUserId,
-      ownerName: owner?.name ?? null,
-      balanceCents: owner?.wallet?.balanceCents ?? 0,
+      ownerName: row?.owner?.name ?? null,
+      // Toutes monnaies : un vendeur payé en francs n'a rien en dollars.
+      balanceCents: walletUsdCents(row?.owner?.wallet ?? {}, shopFxRates(row)),
     };
   });
 }
