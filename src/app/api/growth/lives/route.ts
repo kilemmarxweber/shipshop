@@ -1,4 +1,5 @@
 import { enrichLiveTeasers } from "@/lib/growth/enrich-live-teasers";
+import { endAbandonedLives } from "@/lib/growth/live-abandoned";
 import { endActiveLivesForHost } from "@/lib/growth/live-backdrop-purge";
 import { notifySubscribersLiveStarted } from "@/lib/growth/live-notify";
 import {
@@ -17,6 +18,8 @@ const schema = z.object({
 });
 
 export async function GET() {
+  // Un direct fini ne reste pas proposé ; en cas d'échec, la liste sort quand même.
+  await endAbandonedLives().catch((error) => console.error("[api/growth/lives] abandonnés", error));
   const lives = await withDbRetry(() =>
     prisma.creatorLive.findMany({
       where: { status: { in: ["LIVE", "PAUSED"] } },

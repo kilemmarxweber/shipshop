@@ -55,6 +55,7 @@ async function main() {
   const promoters = await import("../src/app/api/shops/[slug]/promoters/route");
   const promoter = await import("../src/app/api/shops/[slug]/promoters/[id]/route");
   const lives = await import("../src/app/api/growth/lives/route");
+  const livePromo = await import("../src/app/api/growth/lives/[id]/promo/route");
   const growthMe = await import("../src/app/api/growth/me/route");
   const profile = await import("../src/app/api/profile/route");
 
@@ -403,6 +404,24 @@ async function main() {
     assert.equal(order.attributedCreatorId, promoterX.id);
     assert.equal(order.creatorSource, "LIVE");
     assert.equal(order.creatorLiveId, promoLiveId);
+  });
+
+  const promoOf = (token: string | undefined, liveId: string) =>
+    call(livePromo.GET as never, { path: `/api/growth/lives/${liveId}/promo`, token, params: { id: liveId } });
+
+  await step("écran du direct : réservé au promoteur, ses ventes et sa part par article", async () => {
+    assert.equal((await promoOf(undefined, promoLiveId)).status, 401);
+    assert.equal((await promoOf(seller.token, promoLiveId)).status, 404, "le propriétaire n'est pas le diffuseur");
+    const sellerLive = await prisma.creatorLive.findFirstOrThrow({ where: { userId: seller.id, status: "LIVE" } });
+    assert.equal((await promoOf(seller.token, sellerLive.id)).status, 404, "live normal");
+    const mine = await promoOf(promoterX.token, promoLiveId);
+    assert.equal(mine.status, 200, JSON.stringify(mine.json));
+    assert.equal(mine.json.orders, 1);
+    const pending = mine.json.pending as { cents: number }[];
+    assert.ok(pending.length === 1 && pending[0].cents > 0);
+    const rows = mine.json.products as { id: string; creatorCommissionBps: number }[];
+    assert.ok(rows.some((row) => row.id === bag.id && row.creatorCommissionBps > 0));
+    assert.ok(!rows.some((row) => row.id === shoe.id), "rien d'un autre Business");
   });
 
   await step("accord retiré : live arrêté, plus de live ni d'ouverture par ce live", async () => {

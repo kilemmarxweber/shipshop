@@ -178,6 +178,27 @@ export async function listPromoProducts(userId: string) {
 
 type SaleStatus = "PENDING" | "CONFIRMED" | "CANCELLED";
 
+/** Ce qu'il faut lire d'une commande pour dire où en est sa commission. */
+export const COMMISSION_FIELDS = {
+  status: true,
+  productCents: true,
+  creatorBps: true,
+  creatorFeeCents: true,
+  escrowReleasedAt: true,
+  product: { select: { title: true, currency: true, creatorCommissionBps: true } },
+} satisfies Prisma.OrderSelect;
+
+export function commissionOf(order: Prisma.OrderGetPayload<{ select: typeof COMMISSION_FIELDS }>) {
+  const cancelled = order.status === "CANCELLED" || order.status === "REFUNDED" || order.status === "FAILED";
+  const status: SaleStatus = order.escrowReleasedAt ? (order.creatorFeeCents > 0 ? "CONFIRMED" : "CANCELLED") : cancelled ? "CANCELLED" : "PENDING";
+  // Avant la remise : ce que le taux figé donnera ; après : ce qui a été versé.
+  const amountCents =
+    status === "CONFIRMED"
+      ? order.creatorFeeCents
+      : creatorGainCents(order.productCents, order.creatorBps ?? order.product.creatorCommissionBps);
+  return { status, amountCents, currency: parseCurrency(order.product.currency) };
+}
+
 /** Gains du promoteur : ouvertures, commandes, totaux par devise et ventes récentes. */
 export async function creatorEarnings(userId: string) {
   const [opens, orders] = await Promise.all([
@@ -187,30 +208,13 @@ export async function creatorEarnings(userId: string) {
         where: { attributedCreatorId: userId },
         orderBy: { createdAt: "desc" },
         take: 500,
-        select: {
-          id: true,
-          status: true,
-          productCents: true,
-          creatorBps: true,
-          creatorFeeCents: true,
-          creatorSource: true,
-          escrowReleasedAt: true,
-          product: { select: { title: true, currency: true, creatorCommissionBps: true } },
-          shop: { select: { name: true } },
-        },
+        select: { ...COMMISSION_FIELDS, id: true, creatorSource: true, shop: { select: { name: true } } },
       }),
     ),
   ]);
   const totals = new Map<string, { currency: string; confirmedCents: number; pendingCents: number }>();
   const sales = orders.map((order) => {
-    const currency = parseCurrency(order.product.currency);
-    const cancelled = order.status === "CANCELLED" || order.status === "REFUNDED" || order.status === "FAILED";
-    const status: SaleStatus = order.escrowReleasedAt ? (order.creatorFeeCents > 0 ? "CONFIRMED" : "CANCELLED") : cancelled ? "CANCELLED" : "PENDING";
-    // Avant la remise : ce que le taux figé donnera ; après : ce qui a été versé.
-    const amountCents =
-      status === "CONFIRMED"
-        ? order.creatorFeeCents
-        : creatorGainCents(order.productCents, order.creatorBps ?? order.product.creatorCommissionBps);
+    const { status, amountCents, currency } = commissionOf(order);
     const row = totals.get(currency) ?? { currency, confirmedCents: 0, pendingCents: 0 };
     if (status === "CONFIRMED") row.confirmedCents += amountCents;
     if (status === "PENDING") row.pendingCents += amountCents;

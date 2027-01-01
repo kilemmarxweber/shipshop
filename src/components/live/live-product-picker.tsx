@@ -3,6 +3,7 @@
 import { useBackLevel } from "@/components/back-nav-context";
 import { Input } from "@/components/ui/input";
 import { fetchJson } from "@/lib/fetch-json";
+import { showcaseRows } from "@/lib/live-showcase";
 import { cn, formatMoney } from "@/lib/utils";
 import {
   ChevronLeft,
@@ -314,6 +315,25 @@ export function LiveProductPicker({
                     ? "Fais défiler et choisis. Touche « Suivre le vendeur » pour revoir sa présentation."
                     : "Fais défiler le Business et achète quand tu veux."}
             </p>
+            {isHost && showcaseRows(liveId, products).length ? (
+              <div className="flex shrink-0 items-center gap-2 overflow-x-auto px-4 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <span className="shrink-0 text-[11px] text-white/55">À montrer</span>
+                {showcaseRows(liveId, products).map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => show(p)}
+                    aria-label={`Présenter ${p.title}`}
+                    className={cn(
+                      "max-w-44 shrink-0 truncate rounded-full border px-3.5 py-2 text-[12px] font-extrabold",
+                      p.id === presentedProductId ? "border-[#7dffb3]/70" : "border-white/20",
+                    )}
+                  >
+                    {p.title}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             {viewer && !following && presentedProductId && remoteTitle ? (
               <button
                 type="button"
