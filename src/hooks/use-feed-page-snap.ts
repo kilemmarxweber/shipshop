@@ -2,8 +2,9 @@
 
 import { type RefObject, useEffect } from "react";
 
+/** À partir de 600 px de large, le mur montre deux cartes (globals.css). */
 function isMobileReel() {
-  return window.matchMedia("(orientation: portrait) and (max-width: 767px)")
+  return window.matchMedia("(orientation: portrait) and (max-width: 599px)")
     .matches;
 }
 

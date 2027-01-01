@@ -94,7 +94,8 @@ export function FeedBuyCard({
             <span className="font-extrabold text-[#ff4d9a]">−{percent}%</span>
           ) : null}
         </p>
-        <p className="mt-0.5 flex items-baseline gap-x-1.5 whitespace-nowrap">
+        {/* Carte étroite : l'ancien prix passe à la ligne, hors de vue, plutôt que sous « Acheter ». */}
+        <p className="mt-0.5 flex h-[1.4rem] flex-wrap items-baseline gap-x-1.5 overflow-hidden whitespace-nowrap sm:h-6">
           <span className="font-heading text-[15px] font-black tracking-tight text-trust sm:text-base">
             {formatMoney(product.priceCents, product.currency ?? undefined)}
           </span>

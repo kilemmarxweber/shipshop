@@ -52,6 +52,7 @@ import {
 import { WantedHomePane } from "@/components/wanted-home-pane";
 import { useFeedOrientation } from "@/hooks/use-feed-orientation";
 import { useFeedPageSnap } from "@/hooks/use-feed-page-snap";
+import { useFeedRowPaging } from "@/hooks/use-feed-row-paging";
 import {
     FEED_WARM_RADIUS,
     isFeedIndexWarm,
@@ -481,6 +482,7 @@ export default function FeedPage() {
     `${tab}:${audioEpoch}`,
   );
   useFeedPageSnap(snapRef, tab === "foryou" || tab === "following");
+  useFeedRowPaging(snapRef, tab !== "wanted" && feedRows.length > 0);
 
   // Son TikTok : index snap → une card, ferme la précédente / ouvre la suivante
   useEffect(() => {
@@ -1192,7 +1194,7 @@ export default function FeedPage() {
                     </div>
                   )}
                   {p.description && (
-                    <p className="mb-2 line-clamp-2 text-xs text-white/85">
+                    <p className="feed-buy-text mb-2 line-clamp-2 text-xs text-white/85">
                       {p.description}
                     </p>
                   )}
