@@ -54,6 +54,7 @@ import { WantedHomePane } from "@/components/wanted-home-pane";
 import { useFeedOrientation } from "@/hooks/use-feed-orientation";
 import { useFeedPageSnap } from "@/hooks/use-feed-page-snap";
 import { useFeedRowPaging } from "@/hooks/use-feed-row-paging";
+import { FeedTapZone } from "@/components/feed-tap-zone";
 import {
     FEED_WARM_RADIUS,
     isFeedIndexWarm,
@@ -132,8 +133,8 @@ type Product = {
   likesCount: number;
   viewsCount?: number;
   commentsCount: number;
-  likedByMe: boolean;
   sharesCount?: number;
+  likedByMe: boolean;
   favoritedByMe?: boolean;
   favoritesCount?: number;
   soundtrackStartMs?: number;
@@ -650,6 +651,12 @@ export default function FeedPage() {
     await withLikeLock(product.id, () => runToggleLike(product));
   }
 
+  /** Double appui sur une carte : les cœurs partent du doigt vers « J'aime ». */
+  function likeFromWall(product: Product, point: { x: number; y: number }) {
+    launchHearts(point.x, point.y, document.querySelector(`[data-like="${product.id}"]`));
+    void toggleLike(product, { forceLike: true });
+  }
+
   async function runToggleLike(product: Product) {
     const wasLiked = product.likedByMe;
     const nextLiked = !wasLiked;
@@ -945,6 +952,7 @@ export default function FeedPage() {
               <ProductImageCarousel
                 images={p.images}
                 fit="cover"
+                wall
                 overlay
                 className="absolute inset-0"
                 muted={mediaSound(p.id).muted}
@@ -968,12 +976,7 @@ export default function FeedPage() {
                     : undefined
                 }
                 onDoubleLike={(point) => {
-                  launchHearts(
-                    point.x,
-                    point.y,
-                    document.querySelector(`[data-like="${p.id}"]`),
-                  );
-                  void toggleLike(p, { forceLike: true });
+                  likeFromWall(p, point);
                   return true;
                 }}
               />
@@ -1162,9 +1165,6 @@ export default function FeedPage() {
                     {compactCount(p.sharesCount || 0, locale)}
                   </span>
                 </ShareMenu>
-              </div>
-
-              <div className="feed-buy-pad relative z-10 mt-auto px-3 pt-3 text-white sm:px-4">
                 {/* Direct en cours : le cadeau ouvre le direct, comme l'app. */}
                 {liveId ? (
                   <button
@@ -1178,7 +1178,10 @@ export default function FeedPage() {
                     </span>
                   </button>
                 ) : null}
-                <div className="pr-12">
+              </div>
+
+              <div className="feed-buy-pad relative z-10 mt-auto px-3 pt-3 text-white sm:px-4">
+                <FeedTapZone className="pr-12" onDoubleTap={(point) => likeFromWall(p, point)}>
                   {p.sponsored ? (
                     <SponsoredMark productId={p.id} boost={p.boost} className="mb-2" />
                   ) : null}
@@ -1221,11 +1224,11 @@ export default function FeedPage() {
                     </div>
                   )}
                   {p.description && (
-                    <p className="feed-buy-text mb-2 line-clamp-2 text-xs text-white/85">
+                    <p data-caption className="feed-buy-text mb-2 line-clamp-2 cursor-pointer text-xs text-white/85">
                       {p.description}
                     </p>
                   )}
-                </div>
+                </FeedTapZone>
                 <FeedBuyCard
                   product={p}
                   onBuy={() => setBuyProduct(p)}

@@ -35,12 +35,11 @@ import {
     useFeedAudioFocus,
 } from "@/lib/feed-audio-focus";
 import { applyExclusiveVideoSound } from "@/lib/feed-video-sound";
-import { fetchJson } from "@/lib/fetch-json";
 import { firstVisualUrl } from "@/lib/growth/challenge-look";
 import { useGrowthSurface } from "@/lib/growth/use-growth-surface";
 import { PUBLIC_PAGE_SIZE } from "@/lib/list-cursor";
 import { mediaCoverUrl } from "@/lib/media";
-import { eventPosterUrl } from "@/lib/tickets/posters";
+import { eventCardPoster, usePublicEvents } from "@/lib/public-events";
 import {
     disableFeedSound,
     enableFeedSound,
@@ -149,18 +148,26 @@ function cardMediaUrls(product: Product, max = 8) {
   return cover ? [cover] : urls.slice(0, 1);
 }
 
+/** Toute première visite : la section garde sa place en attendant la liste. */
+function EventsPlaceholder({ title }: { title: string }) {
+  return (
+    <section className="mb-6" aria-busy="true">
+      <h2 className="mb-3.5 font-heading text-[1.05rem] font-bold tracking-tight">{title}</h2>
+      <div className="flex gap-2.5 overflow-hidden">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="w-44 shrink-0 rounded-2xl border border-border bg-surface md:w-[22.625rem]">
+            <div className="aspect-[3/4] animate-pulse motion-reduce:animate-none md:aspect-auto md:h-[14.5rem]" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function DiscoverPage() {
   const { t, locale } = useI18n();
   const appConfig = useAppConfig();
-  const [liveEvents, setLiveEvents] = useState<
-    {
-      id: string;
-      title: string;
-      organizerName: string;
-      organizerKind?: string;
-      imageUrl: string | null;
-    }[]
-  >([]);
+  const liveEvents = usePublicEvents();
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [category, setCategory] = useState<string | null>(null);
@@ -178,17 +185,6 @@ export default function DiscoverPage() {
     const timer = setTimeout(() => setDebouncedQ(q.trim()), 200);
     return () => clearTimeout(timer);
   }, [q]);
-
-  useEffect(() => {
-    void fetchJson<{
-      events?: {
-        id: string;
-        title: string;
-        organizerName: string;
-        imageUrl: string | null;
-      }[];
-    }>("/api/events").then(({ data }) => setLiveEvents(data?.events ?? []));
-  }, []);
 
   const feed = usePaginatedList<Product>({
     prefetchRemaining: 4,
@@ -417,14 +413,16 @@ export default function DiscoverPage() {
       {searching ? null : (
       <>
       <TodayLives />
-      {liveEvents.length ? (
+      {liveEvents === null ? (
+        <EventsPlaceholder title={t("tickets.events")} />
+      ) : liveEvents.length ? (
         <section className="mb-6">
           <h2 className="mb-3.5 font-heading text-[1.05rem] font-bold tracking-tight">
             {t("tickets.events")}
           </h2>
           <EventCarousel>
             {liveEvents.map((event) => {
-              const poster = eventPosterUrl(event.imageUrl, event.id);
+              const poster = eventCardPoster(event);
               return (
                 <Link
                   key={event.id}

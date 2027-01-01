@@ -14,6 +14,7 @@ import { useBumpOnIncrease } from "@/components/motion/animated-counter";
 import { CART_UPDATED_EVENT, cartCountFromEvent } from "@/lib/cart-events";
 import { fetchJson } from "@/lib/fetch-json";
 import { useBindPageMediaSession } from "@/lib/page-media-session";
+import { prefetchPublicEvents } from "@/lib/public-events";
 import { loginHref } from "@/lib/safe-next";
 import { usePartnerAccount } from "@/lib/use-work-account";
 import { armFeedSoundUnlock, enableFeedSound } from "@/lib/try-play-media";
@@ -170,6 +171,13 @@ export function AppShell({
   useEffect(() => {
     if (blocked) router.replace("/profile");
   }, [blocked, router]);
+
+  // Événements de Découvrir demandés d'avance, une fois la page affichée.
+  useEffect(() => {
+    if (hideChrome || partner) return;
+    const timer = window.setTimeout(prefetchPublicEvents, 1500);
+    return () => window.clearTimeout(timer);
+  }, [hideChrome, partner]);
 
   useEffect(() => {
     const root = document.documentElement;

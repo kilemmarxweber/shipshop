@@ -829,6 +829,13 @@
   }
 }
 
+/* Accueil : le cadre prend presque toute la hauteur, pour des cartes plus hautes (1er janv.). */
+@media (min-width: 768px) and (min-height: 600px) {
+  .app-viewport:has(.app-main-feed:not(.app-main-shop-feed)) {
+    padding-block: 0.25rem;
+  }
+}
+
 /* Tablette : assistant IA, « Je cherche » et réglages plus larges et plus grands.
    Même seuil que le cadre `.app-shell` ; le mobile ne change pas. */
 @media (min-width: 768px) and (min-height: 600px) {
@@ -934,13 +941,6 @@
  * trop basse. Rien ici ne dépend du compte, pour qu'il ne disparaisse pas après.
  */
 @media (max-height: 700px) {
-  .feed-actions-rail .feed-rail-favorite {
-    display: none;
-  }
-}
-
-/* « Je cherche » : mêmes teintes que l'app. */
-.wanted-pane,
   .feed-actions-rail[data-live] .feed-rail-favorite {
     display: none;
   }
@@ -965,16 +965,23 @@
   }
 }
 @media (max-height: 599px) {
-.sell-pane {
-  --card: #ffffff;
-  --muted: #ececf2;
-  --border: rgba(0, 0, 0, 0.08);
+  .feed-actions-rail .feed-rail-favorite {
+    display: none;
+  }
+}
 /* Téléphone très bas : sans le bouton IA non plus, comme l'app. */
 @media (max-width: 639px) and (max-height: 539px) {
   .feed-actions-rail.feed-rail-app > .ai-chat-rail-hit {
     display: none;
   }
 }
+
+/* « Je cherche » : mêmes teintes que l'app. */
+.wanted-pane,
+.sell-pane {
+  --card: #ffffff;
+  --muted: #ececf2;
+  --border: rgba(0, 0, 0, 0.08);
   --foreground: #0f0f16;
   --muted-foreground: #5b6475;
   --trust: #007a55;
@@ -1151,7 +1158,7 @@ html[data-tabbar-open] .feed-actions-rail.feed-rail-app {
  */
 @media (min-width: 768px), (orientation: landscape) and (min-width: 640px), (orientation: portrait) and (min-width: 600px) {
   .app-main.app-main-feed:not(.app-main-shop-feed):has(.feed-product-list) {
-    --feed-head: calc(4.25rem + env(safe-area-inset-top, 0px));
+    --feed-head: calc(3.75rem + env(safe-area-inset-top, 0px));
     container-type: size;
     overflow-x: hidden;
     overflow-y: auto;
@@ -1177,7 +1184,7 @@ html[data-tabbar-open] .feed-actions-rail.feed-rail-app {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    height: var(--feed-head, calc(4.25rem + env(safe-area-inset-top, 0px)));
+    height: var(--feed-head, calc(3.75rem + env(safe-area-inset-top, 0px)));
     padding-block: env(safe-area-inset-top, 0px) 0;
     background: var(--background);
     font-size: 1.05rem;
@@ -1273,8 +1280,24 @@ html[data-tabbar-open] .feed-actions-rail.feed-rail-app {
     grid-column: span 2;
   }
 
+  /* Menu du bas affiché : la zone réserve déjà la place du bouton « + ». */
+  html[data-tabbar-open] .app-main.app-main-feed:not(.app-main-shop-feed) .feed-snap.feed-product-list {
+    padding-bottom: 0;
+  }
+
+  html[data-tabbar-open] .app-main.app-main-feed:not(.app-main-shop-feed) .feed-snap.feed-product-list > .feed-snap-item {
+    height: calc(100cqh - var(--feed-head));
+  }
+
   html[data-tabbar-open] .app-main-feed:not(.app-main-shop-feed) .feed-buy-pad {
     padding-bottom: 0.75rem;
+  }
+}
+
+/* Téléphone : « Partager » entier, dégagé de la carte d'achat (comme l'app). */
+@media (orientation: portrait) and (max-width: 599px) {
+  html[data-tabbar-open] .app-main-feed:not(.app-main-shop-feed) .feed-actions-rail.feed-rail-app {
+    bottom: calc(12rem + max(0.5rem, env(safe-area-inset-bottom, 0px)));
   }
 }
 
@@ -1292,10 +1315,27 @@ html[data-tabbar-open] .feed-actions-rail.feed-rail-app {
   }
 }
 
-/* Fenêtre basse : les boutons descendent juste au-dessus de la carte d'achat. */
-@media (min-width: 640px) and (max-height: 599px) {
+/*
+ * Fenêtre basse : la barre du haut prend de la place aux cartes. Les boutons se
+ * rapprochent de la carte d'achat, sans la toucher, pour tenir en entier.
+ */
+@media (min-width: 640px) and (max-height: 760px) {
   html[data-tabbar-open] .app-main-feed:not(.app-main-shop-feed) .feed-actions-rail.feed-rail-app {
-    bottom: 6.5rem;
+    bottom: 8.5rem;
+  }
+}
+@media (min-width: 640px) and (max-height: 699px) {
+  html[data-tabbar-open] .app-main-feed:not(.app-main-shop-feed) .feed-actions-rail.feed-rail-app {
+    bottom: 7.25rem;
+  }
+}
+/* Encore plus basse : sans le bouton IA, comme l'app. */
+@media (min-width: 640px) and (max-height: 565px) {
+  html[data-tabbar-open] .app-main-feed:not(.app-main-shop-feed) .feed-actions-rail.feed-rail-app {
+    bottom: 6.75rem;
+  }
+  .app-main-feed:not(.app-main-shop-feed) .feed-product-list .feed-rail-app > .ai-chat-rail-hit {
+    display: none;
   }
 }
 
@@ -1456,6 +1496,62 @@ html[data-tabbar-open] .feed-actions-rail.feed-rail-app {
     filter: blur(18px) saturate(1.15) brightness(0.85) contrast(1.04);
   }
 }
+/*
+ * Mur « Pour toi » : le cadrage de l'application (ReelCover).
+ * Photo calée en haut : ce qui dépasse part en bas, sous la carte d'achat.
+ * Téléphone : une photo ou vidéo bien plus large que l'écran est montrée
+ * entière sur fond flou, entre l'en-tête et la carte d'achat.
+ */
+img.ss-reel-wall {
+  object-position: 50% 0;
+}
+.ss-reel-wall.ss-reel-wide {
+  top: calc(52px + env(safe-area-inset-top, 0px));
+  bottom: auto;
+  height: calc(100% - 224px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  object-fit: contain;
+  object-position: center;
+}
+.ss-reel-wall-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(36px) brightness(0.8);
+  transform: scale(1.1);
+  pointer-events: none;
+}
+/* Écran trop bas pour réserver l'en-tête et la carte : toute la hauteur. */
+@media (max-height: 407px) {
+  .ss-reel-wall.ss-reel-wide {
+    top: 0;
+    height: 100%;
+  }
+}
+/* Deux cartes (grand écran) : la photo remplit la carte, jamais de bandes. */
+@media (min-width: 768px), (orientation: landscape) and (min-width: 640px), (orientation: portrait) and (min-width: 600px) {
+  .ss-reel-wall.ss-reel-wide {
+    top: 0;
+    height: 100%;
+    object-fit: cover;
+  }
+  /* Vidéos aussi : dans une carte basse, le haut reste visible. */
+  img.ss-reel-wall.ss-reel-wide,
+  video.ss-reel-fg-cover.ss-reel-wall {
+    object-position: 50% 0;
+  }
+  .ss-reel-wall-bg {
+    display: none;
+  }
+}
+
+/* Description dépliée d'un appui, comme dans l'application (6 lignes). */
+.feed-product-list [data-caption][data-open] {
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+}
+
 .ss-reel-vignette {
   pointer-events: none;
   position: absolute;

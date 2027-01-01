@@ -73,6 +73,11 @@ type Props = {
    * false → poster léger seulement (hors ±N du snap actif).
    */
   feedWarm?: boolean;
+  /**
+   * Mur du fil : cadrage de l'application. Photo calée en haut et sans zoom ;
+   * sur téléphone, entière sur fond flou si elle est bien plus large que l'écran.
+   */
+  wall?: boolean;
 };
 
 function HeartBurst() {
@@ -88,8 +93,8 @@ const TAP_MAX_PX = 12;
 const IN_VIEW_RATIO = 0.5;
 const LEFT_VIEW_RATIO = 0.35;
 
-/** Même règle que l'app : au-delà de 1,3 × la largeur de la carte, vidéo entière. */
-const VIDEO_COVER_TOLERANCE = 1.3;
+/** Même règle que l'app : au-delà de 1,3 × la largeur de la carte, média entier. */
+const COVER_TOLERANCE = 1.3;
 
 function mediaClass(fit: "cover" | "contain" | "reel") {
   if (fit === "reel") return "ss-reel-fg";
@@ -122,6 +127,8 @@ function SlideMedia({
   motion,
   motionMs,
   animate,
+  wall,
+  frameRatio,
 }: {
   src: string;
   playing: boolean;
@@ -135,6 +142,9 @@ function SlideMedia({
   motion?: SlideMotion;
   motionMs?: number;
   animate?: boolean;
+  wall: boolean;
+  /** Largeur / hauteur de la carte (mur seulement). */
+  frameRatio: number | null;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const wasPlayingRef = useRef(false);
@@ -155,10 +165,11 @@ function SlideMedia({
   const displaySrc = imgBroken && !video ? null : src;
   const displayPoster = posterBroken ? undefined : poster;
 
+  // Le format lu n'est pas remis à zéro ici : chaque média a sa propre instance
+  // (clé `src`), et une photo en cache se charge avant cet effet.
   useEffect(() => {
     setImgBroken(false);
     setPosterBroken(false);
-    setMediaRatio(null);
     setVideoWide(false);
     wasPlayingRef.current = false;
   }, [src]);
@@ -248,7 +259,12 @@ function SlideMedia({
     return () => document.removeEventListener("visibilitychange", onVis);
   }, [playing, shouldLoad, video, muted]);
 
-  const ken = Boolean(!video && applied && animate);
+  // Mur : pas de zoom, comme l'application (il coupait le haut de la photo).
+  const ken = Boolean(!video && applied && animate && !wall);
+  // Bien plus large que la carte : entière sur téléphone (voir globals.css).
+  const wide = Boolean(
+    wall && mediaRatio && frameRatio && mediaRatio > frameRatio * COVER_TOLERANCE,
+  );
   const kenStyle = {
     ["--ss-ms" as string]: `${Math.max(2800, motionMs ?? 5500)}ms`,
   };
@@ -256,6 +272,10 @@ function SlideMedia({
 
   return (
     <>
+      {wide && displayPoster ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={displayPoster} alt="" draggable={false} aria-hidden className="ss-reel-wall-bg" />
+      ) : null}
       {fill && displayPoster ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -309,7 +329,7 @@ function SlideMedia({
                 const ratio = el.videoWidth / el.videoHeight;
                 setMediaRatio(ratio);
                 const box = el.parentElement?.getBoundingClientRect();
-                setVideoWide(Boolean(box && box.height > 0 && ratio > (box.width / box.height) * VIDEO_COVER_TOLERANCE));
+                setVideoWide(Boolean(box && box.height > 0 && ratio > (box.width / box.height) * COVER_TOLERANCE));
               }
             }}
             onEnded={() => {
@@ -320,6 +340,8 @@ function SlideMedia({
               // la vidéo remplit la carte comme sur le mur, sans zoom.
               fit === "contain" && !videoWide ? "ss-reel-fg-cover" : mediaClass(fit),
               portraitFocus && "ss-reel-fg-portrait",
+              wall && "ss-reel-wall",
+              wide && "ss-reel-wide",
             )}
             style={portraitVars}
           />
@@ -379,16 +401,23 @@ function SlideMedia({
           className={cn(
             mediaClass(fit),
             ken && kenClass,
-            portraitFocus && "ss-reel-fg-portrait",
+            portraitFocus && !wall && "ss-reel-fg-portrait",
+            wall && "ss-reel-wall",
+            wide && "ss-reel-wide",
           )}
           data-motion={ken ? applied : undefined}
-          style={{
-            ...kenStyle,
-            ...portraitVars,
-            ...(applyRatio && mediaRatio
-              ? { aspectRatio: `${mediaRatio}`, height: "auto" }
-              : {}),
-          }}
+          style={
+            // Mur : la photo remplit la carte (le cadrage vient de globals.css).
+            wall
+              ? undefined
+              : {
+                  ...kenStyle,
+                  ...portraitVars,
+                  ...(applyRatio && mediaRatio
+                    ? { aspectRatio: `${mediaRatio}`, height: "auto" }
+                    : {}),
+                }
+          }
           onError={() => setImgBroken(true)}
           onLoad={(e) => {
             if (!applyRatio) return;
@@ -438,6 +467,7 @@ export function ProductImageCarousel({
   clipMs,
   forcePlay = false,
   feedWarm,
+  wall = false,
 }: Props) {
   const videoMuted = hasSoundtrack || muted;
   const cleaned = images.filter((u) => typeof u === "string" && u.trim());
@@ -468,6 +498,7 @@ export function ProductImageCarousel({
   /** Clic 1 = pause, clic 2 = lecture */
   const [userPaused, setUserPaused] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const [frameRatio, setFrameRatio] = useState<number | null>(null);
   const startRef = useRef<{ x: number; y: number; id: number } | null>(null);
   const lockedAxis = useRef<"x" | "y" | null>(null);
   const captureRef = useRef(false);
@@ -653,6 +684,16 @@ export function ProductImageCarousel({
       if (audioKey) clearFeedAudioScore(audioKey);
     };
   }, [audioKey, eager, feedId, feedWarm, hasVideo, pageKey]);
+
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!wall || !el) return;
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth && el.clientHeight) setFrameRatio(el.clientWidth / el.clientHeight);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [wall]);
 
   const slotMs = clipMs
     ? slideshowSlotMs(list.length, clipMs)
@@ -874,7 +915,7 @@ export function ProductImageCarousel({
           src={shellPoster}
           alt=""
           draggable={false}
-          className="absolute inset-0 size-full object-cover"
+          className={cn("absolute inset-0 size-full object-cover", wall && "object-top")}
           onError={() => {
             setColdPosterFailed(true);
             setNearView(true);
@@ -954,6 +995,8 @@ export function ProductImageCarousel({
                 motion={isVid ? undefined : playbackMotion(motionIndex[i] ?? i, motions)}
                 motionMs={Math.max(slotMs, 4200)}
                 animate={Boolean(active && playing && !isVid)}
+                wall={wall}
+                frameRatio={frameRatio}
               />
             ) : null}
             {overlay && <div className="ss-reel-vignette" />}

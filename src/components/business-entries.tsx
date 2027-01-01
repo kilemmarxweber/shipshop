@@ -8,6 +8,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { HScroll } from "@/components/h-scroll";
 import { MARKET_ENTRIES, type MarketEntryId } from "@/lib/marketplace/directory";
 import { cn } from "@/lib/utils";
 
@@ -34,8 +35,9 @@ export function BusinessEntries({ className }: { className?: string }) {
           Tout voir
         </Link>
       </div>
-      {/* Téléphone : une seule ligne qui défile ; plus large : 6 colonnes. */}
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-6 sm:overflow-visible sm:px-0">
+      {/* Téléphone : une seule ligne qui glisse, sans barre (comme les catégories) ;
+          dès 600 px (comme l'application) : 6 colonnes. Les `!` passent devant `.h-scroll`. */}
+      <HScroll className="items-stretch! py-0! pb-1! min-[600px]:mx-0! min-[600px]:grid! min-[600px]:grid-cols-6 min-[600px]:overflow-visible! min-[600px]:px-0! min-[600px]:[mask-image:none]!">
         {MARKET_ENTRIES.map((entry) => {
           const look = ENTRY_LOOK[entry.id];
           const Icon = look.icon;
@@ -43,7 +45,9 @@ export function BusinessEntries({ className }: { className?: string }) {
             <Link
               key={entry.id}
               href={`/businesses?entry=${entry.id}`}
-              className="flex w-[6.75rem] shrink-0 flex-col items-center gap-1.5 rounded-2xl border border-border bg-surface px-2 py-3 text-center no-underline sm:w-auto sm:min-w-0"
+              // Sinon la souris emporte le lien au lieu de faire glisser la rangée.
+              draggable={false}
+              className="flex w-[6.75rem] shrink-0 flex-col items-center gap-1.5 rounded-2xl border border-border bg-surface px-2 py-3 text-center no-underline min-[600px]:w-auto min-[600px]:min-w-0 min-[600px]:px-0.5"
             >
               <span
                 className="flex size-10 items-center justify-center rounded-full"
@@ -51,11 +55,11 @@ export function BusinessEntries({ className }: { className?: string }) {
               >
                 <Icon aria-hidden className="size-5" />
               </span>
-              <span className="w-full break-words text-xs font-bold leading-tight text-foreground">{entry.label}</span>
+              <span className="w-full break-words text-xs font-bold leading-tight text-foreground min-[600px]:max-sm:text-[11px]">{entry.label}</span>
             </Link>
           );
         })}
-      </div>
+      </HScroll>
     </section>
   );
 }

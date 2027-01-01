@@ -8,9 +8,9 @@ import { useWheelPaging } from "@/hooks/use-wheel-paging";
 const SETTLE_MS = 700;
 
 /**
- * Mur « Pour toi » à deux cartes (tablette, Fold ouvert, ordinateur) : une
- * rangée occupe la zone visible de `.app-main` sous la barre fixe (voir
- * globals.css), et un geste de molette avance d'une rangée, jamais entre deux.
+ * Mur « Pour toi » : un geste de molette avance d'une rangée, jamais entre deux.
+ * Deux cartes (tablette, Fold ouvert, ordinateur) : c'est `.app-main` qui défile,
+ * sous la barre fixe (globals.css). Une carte (fenêtre étroite) : la liste.
  */
 export function useFeedRowPaging(
   listRef: RefObject<HTMLElement | null>,
@@ -23,16 +23,15 @@ export function useFeedRowPaging(
     return main instanceof HTMLElement ? main : null;
   }, [listRef]);
 
-  // Téléphone : c'est la liste qui défile, une carte à la fois.
-  const canPage = useCallback(() => {
-    const list = listRef.current;
-    return Boolean(list && getComputedStyle(list).display === "grid");
-  }, [listRef]);
+  const getList = useCallback(() => listRef.current, [listRef]);
+  const canPage = useCallback(() => Boolean(listRef.current), [listRef]);
 
   const onStep = useCallback(
     (direction: 1 | -1) => {
-      const scroller = getScroller();
       const list = listRef.current;
+      // Deux cartes côte à côte : la zone entière défile ; sinon la liste.
+      const scroller =
+        list && getComputedStyle(list).display === "grid" ? getScroller() : list;
       const cards = list?.querySelectorAll<HTMLElement>(":scope > .feed-snap-item");
       const first = cards?.[0];
       const end = cards?.[cards.length - 1];
@@ -61,5 +60,5 @@ export function useFeedRowPaging(
     [getScroller, listRef],
   );
 
-  useWheelPaging(getScroller, canPage, onStep, enabled);
+  useWheelPaging(getScroller, canPage, onStep, enabled, getList);
 }
