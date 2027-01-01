@@ -108,6 +108,7 @@ export async function buildPlatformReport(input: {
           { label: "CinetPay (USD)", kind: "money" },
           { label: "Partenaires (USD)", kind: "money" },
           { label: "Net (USD)", kind: "money" },
+          { label: "Note", width: 40 },
         ],
         rows: detail.map((fee) => {
           const usd = feeUsd(fee);
@@ -123,6 +124,7 @@ export async function buildPlatformReport(input: {
             usd.provider,
             usd.partner,
             usd.net,
+            fee.note ?? "",
           ];
         }),
       },

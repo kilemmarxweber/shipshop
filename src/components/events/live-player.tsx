@@ -42,7 +42,9 @@ export function LivePlayer({
   const [now, setNow] = useState(() => Date.now());
   const [muted, setMuted] = useState(false);
   const handlers = useRef({ onPaywall, onOver });
-  handlers.current = { onPaywall, onOver };
+  useEffect(() => {
+    handlers.current = { onPaywall, onOver };
+  }, [onPaywall, onOver]);
 
   useEffect(() => {
     let alive = true;

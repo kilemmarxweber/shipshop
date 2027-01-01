@@ -21,27 +21,24 @@ export type MyLives = {
 export function useMyLives() {
   const { data: session } = authClient.useSession();
   const userId = session?.user?.id ?? null;
-  const [data, setData] = useState<MyLives | null>(null);
-  const [failed, setFailed] = useState(false);
+  // La réponse garde son compte : après un changement de compte, elle est ignorée.
+  const [result, setResult] = useState<{ userId: string; data: MyLives | null } | null>(null);
 
   useEffect(() => {
-    setData(null);
-    setFailed(false);
     if (!userId) return;
     let alive = true;
     void fetchJson<MyLives>("/api/events/mine")
       .then(({ res, data }) => {
-        if (!alive) return;
-        if (res.ok && data) setData(data);
-        else setFailed(true);
+        if (alive) setResult({ userId, data: res.ok && data ? data : null });
       })
-      .catch(() => alive && setFailed(true));
+      .catch(() => alive && setResult({ userId, data: null }));
     return () => {
       alive = false;
     };
   }, [userId]);
 
-  return { userId, data, failed };
+  const current = result && result.userId === userId ? result : null;
+  return { userId, data: current?.data ?? null, failed: Boolean(current && !current.data) };
 }
 
 /** Raccourci de l'onglet Abonnements, seulement quand quelque chose est payé. */

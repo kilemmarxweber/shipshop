@@ -3401,6 +3401,7 @@ enum PlatformFeeKind {
   ADS
   /// Forfait jour ou mois des directs (part des organisateurs à répartir)
   LIVE_PASS
+  LIVE_PASS_HELD
 }
 
 enum WalletBucket {
@@ -3433,7 +3434,7 @@ model PlatformFeeSettings {
   contactHoldHours            Int      @default(24)
   /// Forfaits des directs, en centimes de dollar ; 0 = non proposé
   liveDayPassCents            Int      @default(0)
-  liveMonthPassCents          Int      @default(0)
+  liveMonthPassCents          Int      @default(1000)
   /// Part des artistes sur chaque forfait (6000 = 60 %, le reste à Kuetu Shop).
   liveOrganizerShareBps       Int      @default(6000)
   updatedAt                   DateTime @updatedAt
@@ -3756,6 +3757,8 @@ model LivePassShare {
   event           Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
   organizerUserId String
   amountCents     Int
+  /// Organisateur sans compte : Kuetu Shop a gardé la somme pour la reverser.
+  heldByPlatform  Boolean  @default(false)
   createdAt       DateTime @default(now())
 
   @@unique([passId, eventId])

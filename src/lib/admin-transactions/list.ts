@@ -368,7 +368,7 @@ async function services(filter: TxFilter): Promise<TxRow[]> {
       where: {
         AND: [
           ...when(filter, "service"),
-          { kind: { in: ["BOOST", "PRO", "GIFT", "ADS", "LIVE_PASS"] } },
+          { kind: { in: ["BOOST", "PRO", "GIFT", "ADS", "LIVE_PASS", "LIVE_PASS_HELD"] } },
           filter.shopId ? { shopId: filter.shopId } : {},
           filter.state === "all" ? {} : { reversedAt: filter.state === "failed" ? { not: null } : null },
         ] as Prisma.PlatformFeeWhereInput[],

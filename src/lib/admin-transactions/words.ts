@@ -63,4 +63,5 @@ export const SERVICE_LABEL: Record<string, string> = {
   GIFT: "Part Kuetu Shop sur un cadeau",
   ADS: "Publicité",
   LIVE_PASS: "Forfait direct",
+  LIVE_PASS_HELD: "Forfait à reverser à un artiste",
 };

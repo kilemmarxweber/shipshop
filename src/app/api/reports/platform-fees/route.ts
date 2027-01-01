@@ -50,7 +50,7 @@ export async function GET(req: Request) {
       prisma.platformFee.findMany({ where, orderBy: { createdAt: "desc" }, include: WITH_ORDER }),
     );
     const header =
-      "date,kind,amountCents,grossFeeCents,providerCostCents,netAmountCents,partnerShareCents,currency,amountUsdCents,orderId,shop,courier\n";
+      "date,kind,amountCents,grossFeeCents,providerCostCents,netAmountCents,partnerShareCents,currency,amountUsdCents,orderId,shop,courier,note\n";
     const rows = all
       .map((f) =>
         [
@@ -66,6 +66,7 @@ export async function GET(req: Request) {
           f.orderId ?? "",
           f.order?.shop.name ?? "",
           f.order?.courier?.name ?? "",
+          `"${(f.note ?? "").replace(/"/g, '""')}"`,
         ].join(","),
       )
       .join("\n");
@@ -168,6 +169,7 @@ export async function GET(req: Request) {
       orderId: f.orderId,
       shopName: f.order?.shop.name ?? null,
       courierName: f.order?.courier?.name ?? null,
+      note: f.note,
     })),
   });
 }

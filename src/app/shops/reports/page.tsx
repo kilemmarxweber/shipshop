@@ -206,6 +206,7 @@ export default function ReportsPage() {
       createdAt: string;
       shopName: string | null;
       courierName: string | null;
+      note: string | null;
     }[];
   } | null>(null);
 
@@ -445,7 +446,10 @@ export default function ReportsPage() {
                 {platform.fees.slice(0, 20).map((f) => (
                   <li key={f.id}>
                     {statusWord("fee", f.kind)} · {formatMoney(f.amountUsdCents, "USD")} ·{" "}
-                    {f.shopName ?? f.courierName ?? new Date(f.createdAt).toLocaleDateString("fr-FR")}
+                    {(f.kind === "LIVE_PASS_HELD" ? f.note : null) ??
+                      f.shopName ??
+                      f.courierName ??
+                      new Date(f.createdAt).toLocaleDateString("fr-FR")}
                   </li>
                 ))}
               </ul>

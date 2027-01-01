@@ -36,12 +36,15 @@ export default function EventLivePage() {
   }, [id]);
 
   useEffect(() => {
-    void load().catch(() => setError("Connexion impossible"));
+    const first = setTimeout(() => void load().catch(() => setError("Connexion impossible")), 0);
     // En attendant le début, ou pendant le direct : l'état est relu.
     const timer = setInterval(() => {
       if (!document.hidden) void load().catch(() => {});
     }, 15_000);
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
   }, [load, userId]);
 
   if (!info) {

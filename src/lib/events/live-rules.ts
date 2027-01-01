@@ -41,6 +41,23 @@ export function liveState(event: Timed, cameraOn: boolean, now = Date.now()): Li
 /** La part des artistes n'est versée qu'un jour après la fin du forfait. */
 export const SHARE_DELAY_MS = 24 * 60 * 60_000;
 export const DEFAULT_ORGANIZER_SHARE_BPS = 6000;
+/** Prix de départ du forfait mois ; l'admin le change quand il veut. */
+export const DEFAULT_MONTH_PASS_CENTS = 1000;
+
+/**
+ * Sans compte : aucun compte d'organisateur n'a été choisi (la fiche porte alors
+ * celui de l'admin qui l'a créée), ou ce compte a été supprimé.
+ */
+export function hasOrganizerAccount(event: {
+  organizerUserId: string;
+  createdByUserId: string;
+  organizer: { email: string };
+}) {
+  return (
+    event.organizerUserId !== event.createdByUserId &&
+    !event.organizer.email.endsWith("@deleted.placeholder.invalid")
+  );
+}
 
 /** Part des artistes sur un forfait ; le reste revient à la plateforme. */
 export function organizerShareCents(priceCents: number, bps: number) {

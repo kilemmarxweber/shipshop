@@ -17,7 +17,7 @@ export const REVENUE_GROUPS: { label: string; sources: string[] }[] = [
   { label: "Recharges et retraits", sources: ["deposit", "withdrawal", "transferExternal", "transferInternal"] },
   { label: "ShopBoost et ShopPro", sources: ["boost", "pro"] },
   { label: "Publicité", sources: ["ads"] },
-  { label: "Cadeaux et billets", sources: ["gift", "ticket", "livePass"] },
+  { label: "Cadeaux et billets", sources: ["gift", "ticket", "livePass", "livePassHeld"] },
   { label: "Autres", sources: ["challenges", "other"] },
 ];
 
@@ -40,6 +40,7 @@ export const REVENUE_SOURCES = [
   "gift",
   "ads",
   "livePass",
+  "livePassHeld",
   "challenges",
   "other",
 ] as const;
@@ -59,6 +60,7 @@ export const REVENUE_SOURCE_LABELS: Record<RevenueSource, string> = {
   gift: "Cadeaux",
   ads: "Publicité",
   livePass: "Forfaits direct",
+  livePassHeld: "Forfaits à reverser (artistes sans compte)",
   challenges: "Défis",
   other: "Autres",
 };
@@ -76,6 +78,7 @@ const SOURCE_BY_KIND: Record<string, RevenueSource> = {
   GIFT: "gift",
   ADS: "ads",
   LIVE_PASS: "livePass",
+  LIVE_PASS_HELD: "livePassHeld",
 };
 
 export const REVENUE_KINDS = [...Object.keys(SOURCE_BY_KIND), "LOSS_PENALTY"];

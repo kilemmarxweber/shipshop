@@ -56,6 +56,7 @@ async function main() {
   const mine = await import("../src/app/api/events/mine/route");
   const passes = await import("../src/app/api/live-passes/route");
   const prices = await import("../src/app/api/admin/live-passes/route");
+  const reports = await import("../src/app/api/reports/platform-fees/route");
 
   // ─── Fausse salle vidéo ──
   const room = { camera: false, connected: new Set<string>(), kicked: [] as string[], inputs: new Set<string>() };
@@ -143,7 +144,7 @@ async function main() {
         status: "ON_SALE",
         organizerName: "Orchestre",
         organizerUserId: organizer.user.id,
-        createdByUserId: organizer.user.id,
+        createdByUserId: admin.user.id,
         startsAt,
         endsAt,
         ticketTypes: { create: { name: "Entrée", priceCents: 500, quota: 100 } },
@@ -288,7 +289,9 @@ async function main() {
     assert.equal((await info(holder.token)).json.right, "TICKET");
   });
 
-  await step("prix des forfaits : admin seulement, 0 = pas vendu", async () => {
+  await step("prix des forfaits : 10 $ le mois au départ ; admin seulement, 0 = pas vendu", async () => {
+    const start = await call(prices.GET, { token: admin.token });
+    assert.deepEqual(start.json.passes, { dayCents: 0, monthCents: 1000 });
     assert.equal(
       (await call(prices.PATCH, { method: "PATCH", token: organizer.token, body: { dayCents: 1, monthCents: 1 } })).status,
       403,
@@ -488,6 +491,52 @@ async function main() {
     assert.equal(await organizerCents(), before);
     assert.equal(await treasury(), box);
     assert.equal(await prisma.platformFee.count({ where: { sourceRef: `live_pass_rest:${pass.id}` } }), 1);
+  });
+
+  await step("artiste sans compte : Kuetu Shop encaisse sa part, comptée dans les bénéfices", async () => {
+    const pass = await oldPass(54, 101);
+    const known = await mkEvent("connu", minutes(-36 * 60), minutes(-34 * 60));
+    // Aucun compte choisi à la création : la fiche porte celui de l'admin.
+    const unknown = await mkEvent("inconnu", minutes(-35 * 60), minutes(-33 * 60));
+    await prisma.event.update({
+      where: { id: unknown.id },
+      data: { organizerUserId: admin.user.id, organizerName: "Orchestre sans compte" },
+    });
+    await prisma.event.updateMany({
+      where: { id: { in: [known.id, unknown.id] } },
+      data: { liveEnabled: true, liveStartedAt: minutes(-35 * 60) },
+    });
+    const box = await treasury();
+    const before = await organizerCents();
+    assert.equal(await live.settlePassShares(), 1);
+
+    const shares = await prisma.livePassShare.findMany({ where: { passId: pass.id }, orderBy: { amountCents: "desc" } });
+    assert.deepEqual(
+      shares.map((row) => [row.eventId, row.amountCents, row.heldByPlatform]),
+      [[known.id, 51, false], [unknown.id, 50, true]],
+    );
+    assert.equal(await organizerCents(), before + 51);
+    const adminWallet = await prisma.wallet.findFirstOrThrow({ where: { userId: admin.user.id } });
+    assert.equal(adminWallet.usdCents, 0, "l'admin ne reçoit rien");
+    assert.equal(await treasury(), box - 51, "la part sans compte reste en caisse");
+    const fee = await prisma.platformFee.findFirstOrThrow({ where: { sourceRef: `live_pass_share:${shares[1]!.id}` } });
+    assert.equal(fee.kind, "LIVE_PASS_HELD");
+    assert.equal(fee.netAmountCents, 50);
+    assert.match(fee.note ?? "", /Orchestre sans compte/);
+
+    const report = await call(reports.GET, { token: admin.token, url: "/api/reports/platform-fees?period=30d" });
+    assert.equal(report.status, 200, JSON.stringify(report.json));
+    const row = report.json.bySource.find((item: Json) => item.source === "livePassHeld");
+    assert.equal(row.shipshopNetUsdCents, 50);
+    assert.ok(report.json.fees.some((item: Json) => item.note?.includes("Orchestre sans compte")));
+
+    const { buildPlatformReport } = await import("../src/lib/report-export/platform");
+    const doc = await buildPlatformReport({
+      range: { label: "test", from: null, created: undefined },
+      kind: "LIVE_PASS_HELD",
+      tz: -60,
+    });
+    assert.ok(JSON.stringify(doc.sections).includes("Orchestre sans compte"), "l'export nomme l'artiste");
   });
 
   await step("la part des artistes se règle par l'admin", async () => {

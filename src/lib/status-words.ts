@@ -47,6 +47,7 @@ export const STATUS_WORDS = {
     GIFT: "Part sur les cadeaux",
     ADS: "Publicité",
     LIVE_PASS: "Forfait direct",
+    LIVE_PASS_HELD: "Forfait à reverser",
   },
   issue: {
     WRONG_SIZE: "Mauvaise taille",

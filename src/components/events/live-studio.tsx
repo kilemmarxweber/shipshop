@@ -88,9 +88,12 @@ export function LiveStudio({ eventId, onChange }: { eventId: string; onChange: (
   }, [eventId]);
 
   useEffect(() => {
-    void load().catch(() => {});
+    const first = setTimeout(() => void load().catch(() => {}), 0);
     const timer = setInterval(() => void load().catch(() => {}), 5_000);
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
   }, [load]);
 
   async function act(action: "announce" | "cancel" | "prepare" | "end") {

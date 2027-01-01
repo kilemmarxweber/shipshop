@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  hasOrganizerAccount,
   LIVE_GRACE_MS,
   liveState,
   organizerShareCents,
@@ -48,5 +49,14 @@ assert.equal(organizerShareCents(300, 20_000), 300);
 assert.deepEqual(splitEqually(101, 2), [51, 50]);
 assert.deepEqual(splitEqually(100, 3), [34, 33, 33]);
 assert.deepEqual(splitEqually(100, 0), []);
+
+const sheet = (organizerUserId: string, email = "a@b.cd") => ({
+  organizerUserId,
+  createdByUserId: "admin",
+  organizer: { email },
+});
+assert.ok(hasOrganizerAccount(sheet("artiste")));
+assert.ok(!hasOrganizerAccount(sheet("admin")), "aucun compte choisi");
+assert.ok(!hasOrganizerAccount(sheet("artiste", "x@deleted.placeholder.invalid")), "compte supprimé");
 
 console.log("direct des événements : règles ok");

@@ -24,7 +24,7 @@ function fee(kind: string, cents: number, createdAt: Date, extra?: Partial<Reven
 }
 
 // Les nouvelles sources ne tombent plus dans « Autre ».
-for (const [kind, source] of [["BOOST", "boost"], ["PRO", "pro"], ["GIFT", "gift"], ["ADS", "ads"]]) {
+for (const [kind, source] of [["BOOST", "boost"], ["PRO", "pro"], ["GIFT", "gift"], ["ADS", "ads"], ["LIVE_PASS", "livePass"], ["LIVE_PASS_HELD", "livePassHeld"]]) {
   assert.equal(sourceFromKind(kind), source);
 }
 assert.equal(sourceFromKind("LOSS_PENALTY"), "other");

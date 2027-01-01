@@ -13,7 +13,9 @@ import { prisma, withDbRetry } from "@/lib/prisma";
 import { TicketError } from "@/lib/tickets/ledger";
 import { isSalesWindowOpen } from "@/lib/tickets/fee";
 import {
+  DEFAULT_MONTH_PASS_CENTS,
   DEFAULT_ORGANIZER_SHARE_BPS,
+  hasOrganizerAccount,
   LIVE_GRACE_MS,
   LIVE_OPEN_BEFORE_MS,
   liveState,
@@ -89,7 +91,7 @@ export async function passPrices() {
       select: { liveDayPassCents: true, liveMonthPassCents: true },
     }),
   );
-  return { dayCents: row?.liveDayPassCents ?? 0, monthCents: row?.liveMonthPassCents ?? 0 };
+  return { dayCents: row?.liveDayPassCents ?? 0, monthCents: row?.liveMonthPassCents ?? DEFAULT_MONTH_PASS_CENTS };
 }
 
 /** Part des artistes sur chaque forfait, réglée par l'administrateur. */
@@ -531,7 +533,8 @@ export async function settlePassShares(now = new Date()) {
 /**
  * Parts égales entre les concerts diffusés que le détenteur a regardés avec ce
  * forfait ; s'il n'en a regardé aucun, entre tous ceux diffusés pendant sa
- * période. Aucun concert diffusé : la somme reste à Kuetu Shop.
+ * période. Aucun concert diffusé : la somme reste à Kuetu Shop. Organisateur
+ * sans compte : Kuetu Shop encaisse sa part et la reverse elle-même plus tard.
  */
 async function settlePass(
   pass: { id: string; userId: string; startsAt: Date; endsAt: Date; organizerCents: number },
@@ -545,7 +548,18 @@ async function settlePass(
         startsAt: { lte: pass.endsAt },
         endsAt: { gte: new Date(pass.startsAt.getTime() - LIVE_GRACE_MS) },
       },
-      select: { id: true, startsAt: true, endsAt: true, liveStartedAt: true, liveEndedAt: true, organizerUserId: true },
+      select: {
+        id: true,
+        title: true,
+        startsAt: true,
+        endsAt: true,
+        liveStartedAt: true,
+        liveEndedAt: true,
+        organizerName: true,
+        organizerUserId: true,
+        createdByUserId: true,
+        organizer: { select: { email: true } },
+      },
       orderBy: [{ startsAt: "asc" }, { id: "asc" }],
     })
   ).filter((event) => passCovers(pass, event));
@@ -590,9 +604,26 @@ async function settlePass(
     for (const [index, event] of chosen.entries()) {
       const cents = parts[index]!;
       if (cents <= 0) continue;
+      const heldByPlatform = !hasOrganizerAccount(event);
       const share = await tx.livePassShare.create({
-        data: { passId: pass.id, eventId: event.id, organizerUserId: event.organizerUserId, amountCents: cents },
+        data: {
+          passId: pass.id,
+          eventId: event.id,
+          organizerUserId: event.organizerUserId,
+          amountCents: cents,
+          heldByPlatform,
+        },
       });
+      if (heldByPlatform) {
+        await creditTreasury(tx, {
+          amountCents: cents,
+          currency: "USD",
+          kind: "LIVE_PASS_HELD",
+          sourceRef: `live_pass_share:${share.id}`,
+          note: `À reverser à ${event.organizerName} · ${event.title}`,
+        });
+        continue;
+      }
       const credit = await creditWalletLocked(tx, event.organizerUserId, "USD", cents);
       await tx.walletTransaction.create({
         data: {
