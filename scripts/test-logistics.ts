@@ -641,6 +641,26 @@ async function main() {
     );
   });
 
+  await step("28 bis. Préparer un article : entre villes tout l'envoi est regroupé, en ville il reste seul", async () => {
+    const pair = (to: typeof delivery, transportMode: "BUS" | null) =>
+      tx(async (t) => {
+        const first = await purchaseProduct(t, buyer.id, heavy.id, { ...to, transportMode });
+        const next = { handoverId: first.order.handoverId!, skipShippingQuote: true, shippingCents: 0 };
+        const second = await purchaseProduct(t, buyer.id, unknown.id, { ...to, transportMode }, next);
+        return [first.order.id, second.order.id];
+      });
+    const groupsAfterPreparingFirst = async (ids: string[]) => {
+      await prepareParcelLabel({ order: (await loadOrderForLabel(ids[0]!))!, userId: seller.id, ready: true });
+      const rows = await prisma.parcelLabel.findMany({ where: { orderId: { in: ids } } });
+      return rows.map((row) => row.groupId);
+    };
+    const toKisangani = { ...delivery, deliveryCityId: KIS.id, deliveryCity: KIS.name, deliveryCommune: "" };
+    const away = await groupsAfterPreparingFirst(await pair(toKisangani, "BUS"));
+    assert.equal(away.length, 2, "une étiquette par article de l'envoi");
+    assert.ok(away[0] && away[0] === away[1], "un seul colis");
+    assert.deepEqual(await groupsAfterPreparingFirst(await pair(delivery, null)), [null], "en ville : cet article seul");
+  });
+
   // ─── Missions ──────────────────────────────────────────────────────
   const accounts = new Map<string, string>(); // livreur → compte
   let seats = 0;
