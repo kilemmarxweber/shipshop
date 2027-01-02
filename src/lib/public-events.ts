@@ -17,10 +17,15 @@ export type PublicEventCard = {
   organizerKind?: string;
   imageUrl: string | null;
   startsAt: string;
+  endsAt: string;
   liveEnabled?: boolean;
 };
 
-const STORE = "public-events.v2";
+/** Seuls les événements pas encore finis sont mis en avant (même avec une liste gardée). */
+export const upcomingEvents = (events: PublicEventCard[]) =>
+  events.filter((event) => new Date(event.endsAt).getTime() > Date.now());
+
+const STORE = "public-events.v3";
 const FRESH_MS = 60_000;
 
 let memory: PublicEventCard[] | null = null;
@@ -50,13 +55,14 @@ export function prefetchPublicEvents() {
       }
       fetchedAt = Date.now();
       const events = data.events.map(
-        ({ id, title, organizerName, organizerKind, imageUrl, startsAt, liveEnabled }) => ({
+        ({ id, title, organizerName, organizerKind, imageUrl, startsAt, endsAt, liveEnabled }) => ({
           id,
           title,
           organizerName,
           organizerKind,
           imageUrl,
           startsAt,
+          endsAt,
           liveEnabled,
         }),
       );

@@ -12,8 +12,9 @@ export async function GET(req: Request) {
     session,
   });
   if (blocked) return blocked;
+  // Promotion : ce qui n'est pas encore fini. Le passé reste chez ceux qui ont payé.
   const events = await prisma.event.findMany({
-    where: { status: "ON_SALE" },
+    where: { status: "ON_SALE", endsAt: { gt: new Date() } },
     orderBy: { startsAt: "asc" },
     take: 40,
     include: { ticketTypes: { orderBy: { sortOrder: "asc" } } },

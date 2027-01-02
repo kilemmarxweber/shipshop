@@ -2,7 +2,8 @@
  * Directs des événements — vraies routes appelées sans serveur, avec une fausse
  * salle vidéo : annonce, caméra, 5 minutes gratuites, coupure, billet, forfait
  * (PIN, idempotence), rediffusion réservée aux payants, forfait prolongé quand
- * le direct est manqué, part des artistes (40 % plateforme, 60 % artistes).
+ * le direct est manqué, part des artistes (40 % plateforme, 60 % artistes),
+ * liste publique limitée à l'à venir et recherche du passé payé.
  *
  * Refuse de tourner si le nom de la base ne contient pas « test ».
  *
@@ -54,6 +55,9 @@ async function main() {
   const replay = await import("../src/app/api/events/[id]/replay/route");
   const today = await import("../src/app/api/events/today/route");
   const mine = await import("../src/app/api/events/mine/route");
+  const listing = await import("../src/app/api/events/route");
+  const search = await import("../src/app/api/events/search/route");
+  const sheet = await import("../src/app/api/events/[id]/route");
   const passes = await import("../src/app/api/live-passes/route");
   const prices = await import("../src/app/api/admin/live-passes/route");
   const reports = await import("../src/app/api/reports/platform-fees/route");
@@ -291,7 +295,7 @@ async function main() {
 
   await step("prix des forfaits : 10 $ le mois au départ ; admin seulement, 0 = pas vendu", async () => {
     const start = await call(prices.GET, { token: admin.token });
-    assert.deepEqual(start.json.passes, { dayCents: 0, monthCents: 1000 });
+    assert.deepEqual(start.json.passes, { dayCents: 0, monthCents: 1000, replayCents: 200 });
     assert.equal(
       (await call(prices.PATCH, { method: "PATCH", token: organizer.token, body: { dayCents: 1, monthCents: 1 } })).status,
       403,
@@ -550,6 +554,171 @@ async function main() {
     assert.equal((await patch(5000)).json.organizerBps, 5000);
     assert.equal((await call(prices.GET, { token: admin.token })).json.organizerBps, 5000);
     assert.equal((await patch(6000)).status, 200);
+  });
+
+  await step("promotion : l'à venir seulement ; la recherche retrouve le passé payé", async () => {
+    const day = 24 * 60;
+    const past = await mkEvent("ancienne soirée", minutes(-40 * day), minutes(-40 * day + 120));
+    const next = await mkEvent("prochaine soirée", minutes(3 * day), minutes(3 * day + 120));
+    await prisma.event.update({ where: { id: past.id }, data: { liveEnabled: true } });
+    await prisma.ticket.create({
+      data: {
+        eventId: past.id,
+        typeId: past.ticketTypes[0]!.id,
+        buyerUserId: poor.user.id,
+        purchaseCents: 500,
+        platformFeeCents: 50,
+        organizerCents: 450,
+        qrPayload: `${tag}-qr-past`,
+        qrHmac: `${tag}-hmac-past`,
+        code: `${tag}-code-past`,
+      },
+    });
+    const passer = await mkUser("passer");
+    await prisma.livePass.create({
+      data: {
+        userId: passer.user.id,
+        kind: "DAY",
+        priceCents: 200,
+        startsAt: minutes(-40 * day - 60),
+        endsAt: minutes(-39 * day),
+        organizerBps: 6000,
+        organizerCents: 120,
+      },
+    });
+
+    const listed = (await call(listing.GET)).json.events.map((row: Json) => row.id);
+    assert.ok(listed.includes(next.id), "l'à venir est mis en avant");
+    assert.ok(!listed.includes(past.id), "le passé n'est plus mis en avant");
+
+    const find = async (title: string, token?: string) =>
+      (await call(search.GET, { token, url: `/api/events/search?q=${encodeURIComponent(`${tag} ${title}`)}` }))
+        .json.events as Json[];
+    const ids = (rows: Json[]) => rows.map((row) => row.id);
+
+    assert.deepEqual(ids(await find("prochaine")), [next.id]);
+    assert.deepEqual(ids(await find("ancienne")), [], "anonyme : pas de passé");
+    assert.deepEqual(ids(await find("ancienne", visitor.token)), [], "sans achat : pas de passé");
+    for (const [who, paid, own] of [
+      [poor, true, false],
+      [passer, true, false],
+      [organizer, false, true],
+    ] as const) {
+      const [hit, ...rest] = await find("ancienne", who.token);
+      assert.equal(hit?.id, past.id);
+      assert.equal(rest.length, 0);
+      assert.deepEqual([hit.over, hit.hasReplay, hit.paid, hit.organizer], [true, false, paid, own]);
+    }
+    assert.deepEqual(ids(await find("ancienne", rich.token)), [], "forfait d'une autre période");
+    assert.equal((await call(search.GET, { url: "/api/events/search?q=a" })).json.events.length, 0);
+  });
+
+  await step("terminé : plus de billet à vendre, la rediffusion s'achète à l'unité", async () => {
+    const { purchaseTickets } = await import("../src/lib/tickets/ledger");
+    const { auditFromRequest } = await import("../src/lib/payments/ledger");
+    const day = 24 * 60;
+    const past = await mkEvent("revoir", minutes(-3 * day), minutes(-3 * day + 120));
+    const other = await mkEvent("autre soir", minutes(-5 * day), minutes(-5 * day + 120));
+    await prisma.event.updateMany({ where: { id: { in: [past.id, other.id] } }, data: { liveEnabled: true } });
+    const late = await mkUser("tardif", 5_000);
+
+    await assert.rejects(
+      () =>
+        purchaseTickets({
+          buyerUserId: late.user.id,
+          eventId: past.id,
+          ticketTypeId: past.ticketTypes[0]!.id,
+          qty: 1,
+          acceptedNonRefundable: true,
+          audit: auditFromRequest(new Request("http://localhost"), late.user.id),
+        }),
+      /terminé/,
+    );
+    assert.equal((await info(late.token, past.id)).json.ticket.onSale, false);
+    assert.equal((await call(sheet.GET, { id: past.id })).json.event.over, true);
+
+    const replayOf = (who: { token: string }, eventId: string, key = randomBytes(16).toString("hex")) =>
+      call(passes.POST, {
+        method: "POST",
+        url: "/api/live-passes",
+        token: who.token,
+        body: { kind: "REPLAY", eventId, acceptedNonRefundable: true },
+        headers: { "idempotency-key": key },
+      });
+    const find = async (token?: string) =>
+      (await call(search.GET, { token, url: `/api/events/search?q=${encodeURIComponent(`${tag} revoir`)}` })).json
+        .events as Json[];
+
+    assert.equal((await replayOf(late, past.id)).status, 409, "pas de rediffusion en ligne : rien à vendre");
+    assert.deepEqual(await find(), []);
+    await prisma.event.updateMany({
+      where: { id: { in: [past.id, other.id] } },
+      data: { replayPath: "essai.mp4" },
+    });
+
+    const before = await info(late.token, past.id);
+    assert.equal(before.json.state, "REPLAY");
+    assert.equal(before.json.replayUrl, null);
+    assert.equal(before.json.passes.replayCents, 200);
+    const [shown] = await find();
+    assert.deepEqual([shown?.id, shown?.hasReplay, shown?.replayCents, shown?.paid], [past.id, true, 200, false]);
+
+    assert.equal((await replayOf(poor, other.id)).status, 402);
+    const ticketOwner = await mkUser("ancien", 1_000);
+    await prisma.ticket.create({
+      data: {
+        eventId: past.id,
+        typeId: past.ticketTypes[0]!.id,
+        buyerUserId: ticketOwner.user.id,
+        purchaseCents: 500,
+        platformFeeCents: 50,
+        organizerCents: 450,
+        qrPayload: `${tag}-qr-replay`,
+        qrHmac: `${tag}-hmac-replay`,
+        code: `${tag}-code-replay`,
+      },
+    });
+    assert.equal((await replayOf(ticketOwner, past.id)).status, 409, "son billet suffit");
+
+    const key = randomBytes(16).toString("hex");
+    const first = await replayOf(late, past.id, key);
+    assert.equal(first.status, 200, JSON.stringify(first.json));
+    assert.equal(first.json.chargedCents, 200);
+    assert.equal((await replayOf(late, past.id, key)).json.pass.id, first.json.pass.id);
+    assert.equal((await replayOf(late, past.id)).status, 409, "déjà achetée");
+    const walletOf = () => prisma.wallet.findFirstOrThrow({ where: { userId: late.user.id } });
+    assert.equal((await walletOf()).usdCents, 4_800, "débité une seule fois");
+
+    const after = await info(late.token, past.id);
+    assert.equal(after.json.right, "REPLAY");
+    assert.ok(after.json.replayUrl);
+    assert.equal((await info(late.token, other.id)).json.right, null, "un seul événement");
+    assert.ok((await call(mine.GET, { token: late.token })).json.events.some((row: Json) => row.id === past.id));
+    assert.equal((await call(mine.GET, { token: late.token })).json.passes.length, 0);
+    assert.equal((await find(late.token))[0]?.paid, true);
+
+    const fee = await prisma.platformFee.findFirstOrThrow({
+      where: { kind: "LIVE_PASS", sourceRef: `live_pass:${first.json.pass.id}` },
+    });
+    assert.deepEqual([fee.amountCents, fee.partnerShareCents], [80, 120]);
+
+    const organizerBefore = await prisma.wallet.findFirstOrThrow({ where: { userId: organizer.user.id } });
+    await live.settlePassShares(new Date(Date.now() + 25 * 60 * 60_000));
+    const share = await prisma.livePassShare.findFirstOrThrow({ where: { passId: first.json.pass.id } });
+    assert.deepEqual([share.eventId, share.amountCents, share.heldByPlatform], [past.id, 120, false]);
+    const organizerAfter = await prisma.wallet.findFirstOrThrow({ where: { userId: organizer.user.id } });
+    assert.ok(organizerAfter.usdCents - organizerBefore.usdCents >= 120);
+
+    // Un achat de rediffusion n'est pas un forfait en cours.
+    assert.equal((await buy(late, "MONTH")).status, 200);
+
+    // Prix à 0 : plus proposée. Une application plus ancienne n'envoie pas ce prix : il reste.
+    const patch = (body: Json) => call(prices.PATCH, { method: "PATCH", token: admin.token, body });
+    assert.equal((await patch({ dayCents: 300, monthCents: 2000, replayCents: 0 })).status, 200);
+    assert.equal((await patch({ dayCents: 300, monthCents: 2000 })).json.passes.replayCents, 0);
+    assert.equal((await replayOf(rich, other.id)).status, 409);
+    assert.deepEqual(await find(), []);
+    await patch({ dayCents: 300, monthCents: 2000, replayCents: 200 });
   });
 
   setLiveRoom(null);

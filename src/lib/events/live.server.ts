@@ -2,7 +2,7 @@
  * Directs des événements : droit d'accès, 5 minutes gratuites, forfaits et
  * rediffusion. Le billet reste celui de l'événement ; aucune autre vente.
  */
-import type { Event } from "@/generated/prisma/client";
+import type { Event, Prisma } from "@/generated/prisma/client";
 import { assertChipShopOwner } from "@/lib/kyc";
 import { beginIdempotentInTx, completeIdempotentInTx } from "@/lib/payments/idempotent-op";
 import { debitWalletWithFx } from "@/lib/payments/fx-wallet";
@@ -15,6 +15,8 @@ import { isSalesWindowOpen } from "@/lib/tickets/fee";
 import {
   DEFAULT_MONTH_PASS_CENTS,
   DEFAULT_ORGANIZER_SHARE_BPS,
+  DEFAULT_REPLAY_CENTS,
+  eventOver,
   hasOrganizerAccount,
   LIVE_GRACE_MS,
   LIVE_OPEN_BEFORE_MS,
@@ -23,6 +25,7 @@ import {
   organizerShareCents,
   PASS_MS,
   passCovers,
+  passOpens,
   PREVIEW_MS,
   previewRemainingMs,
   sameLocalDay,
@@ -33,7 +36,7 @@ import {
 import { cameraIsOn, liveRoom } from "@/lib/events/live-room.server";
 import { replayUrlFor } from "@/lib/events/replay.server";
 
-export type LiveRight = "STAFF" | "TICKET" | "PASS";
+export type LiveRight = "STAFF" | "TICKET" | "PASS" | "REPLAY";
 
 const PAID_TICKET = ["PAID", "CHECKED_IN"] as const;
 
@@ -56,17 +59,22 @@ export async function isEventStaff(
   return (await assertChipShopOwner(userId)).isOwner;
 }
 
-async function hasPaid(userId: string, event: Pick<Event, "id" | "startsAt" | "endsAt">): Promise<"TICKET" | "PASS" | null> {
+async function hasPaid(
+  userId: string,
+  event: Pick<Event, "id" | "startsAt" | "endsAt">,
+): Promise<"TICKET" | "PASS" | "REPLAY" | null> {
   const ticket = await prisma.ticket.findFirst({
     where: { eventId: event.id, buyerUserId: userId, status: { in: [...PAID_TICKET] } },
     select: { id: true },
   });
   if (ticket) return "TICKET";
   const passes = await prisma.livePass.findMany({
-    where: { userId, endsAt: { gte: event.startsAt } },
-    select: { startsAt: true, endsAt: true },
+    where: { userId, OR: [{ endsAt: { gte: event.startsAt } }, { eventId: event.id }] },
+    select: { kind: true, eventId: true, startsAt: true, endsAt: true },
   });
-  return passes.some((pass) => passCovers(pass, event)) ? "PASS" : null;
+  const opening = passes.filter((pass) => passOpens(pass, event));
+  if (!opening.length) return null;
+  return opening.some((pass) => pass.kind !== "REPLAY") ? "PASS" : "REPLAY";
 }
 
 export async function accessOf(userId: string, event: LiveEvent): Promise<LiveRight | null> {
@@ -88,10 +96,14 @@ export async function passPrices() {
   const row = await withDbRetry(() =>
     prisma.platformFeeSettings.findUnique({
       where: { id: "default" },
-      select: { liveDayPassCents: true, liveMonthPassCents: true },
+      select: { liveDayPassCents: true, liveMonthPassCents: true, liveReplayCents: true },
     }),
   );
-  return { dayCents: row?.liveDayPassCents ?? 0, monthCents: row?.liveMonthPassCents ?? DEFAULT_MONTH_PASS_CENTS };
+  return {
+    dayCents: row?.liveDayPassCents ?? 0,
+    monthCents: row?.liveMonthPassCents ?? DEFAULT_MONTH_PASS_CENTS,
+    replayCents: row?.liveReplayCents ?? DEFAULT_REPLAY_CENTS,
+  };
 }
 
 /** Part des artistes sur chaque forfait, réglée par l'administrateur. */
@@ -223,13 +235,13 @@ async function sweepRoom(eventId: string) {
       select: { buyerUserId: true },
     }),
     prisma.livePass.findMany({
-      where: { userId: { in: connected }, endsAt: { gte: event.startsAt } },
-      select: { userId: true, startsAt: true, endsAt: true },
+      where: { userId: { in: connected }, OR: [{ endsAt: { gte: event.startsAt } }, { eventId }] },
+      select: { userId: true, kind: true, eventId: true, startsAt: true, endsAt: true },
     }),
   ]);
   const allowed = new Set([
     ...tickets.map((row) => row.buyerUserId),
-    ...passes.filter((pass) => passCovers(pass, event)).map((row) => row.userId),
+    ...passes.filter((pass) => passOpens(pass, event)).map((row) => row.userId),
     ...viewers
       .filter((row) => row.access === "STAFF" || (row.previewStartedAt && previewRemainingMs(row.previewStartedAt) > 0))
       .map((row) => row.userId),
@@ -325,32 +337,44 @@ export async function todayLives(tz: number) {
   return events.sort((a, b) => Number(b.live) - Number(a.live)).slice(0, 5);
 }
 
-/** Ce que le compte a payé : directs à venir, en cours et rediffusions. */
-export async function myLives(userId: string) {
-  const [tickets, passes] = await Promise.all([
+/** Ce qu'un compte a payé : billets, rediffusions, et directs couverts par ses forfaits. */
+async function paidBy(userId: string) {
+  const [tickets, passes, replays] = await Promise.all([
     prisma.ticket.findMany({
-      where: { buyerUserId: userId, status: { in: [...PAID_TICKET] }, event: { liveEnabled: true } },
+      where: { buyerUserId: userId, status: { in: [...PAID_TICKET] } },
       select: { eventId: true },
       distinct: ["eventId"],
     }),
     prisma.livePass.findMany({
-      where: { userId },
+      where: { userId, kind: { not: "REPLAY" } },
       orderBy: { startsAt: "desc" },
       take: 60,
       select: { id: true, kind: true, startsAt: true, endsAt: true },
     }),
+    prisma.livePass.findMany({ where: { userId, kind: "REPLAY" }, select: { eventId: true } }),
   ]);
-  const covered = passes.map((pass) => ({
-    startsAt: { lte: pass.endsAt },
-    endsAt: { gte: new Date(pass.startsAt.getTime() - LIVE_GRACE_MS) },
-  }));
+  return {
+    passes,
+    /** Événements payés à l'unité. */
+    bought: [...tickets, ...replays].flatMap((row) => (row.eventId ? [row.eventId] : [])),
+    covered: passes.map((pass) => ({
+      liveEnabled: true,
+      startsAt: { lte: pass.endsAt },
+      endsAt: { gte: new Date(pass.startsAt.getTime() - LIVE_GRACE_MS) },
+    })),
+  };
+}
+
+/** Ce que le compte a payé : directs à venir, en cours et rediffusions. */
+export async function myLives(userId: string) {
+  const { passes, bought, covered } = await paidBy(userId);
   const rows =
-    tickets.length || covered.length
+    bought.length || covered.length
       ? await prisma.event.findMany({
           where: {
             liveEnabled: true,
             status: { notIn: ["DRAFT", "CANCELLED"] },
-            OR: [{ id: { in: tickets.map((row) => row.eventId) } }, ...covered],
+            OR: [{ id: { in: bought } }, ...covered],
           },
           orderBy: { startsAt: "desc" },
           take: 60,
@@ -377,6 +401,188 @@ export async function myLives(userId: string) {
   };
 }
 
+/**
+ * Recherche : les événements à venir, les passés dont la rediffusion est en
+ * vente, et ceux que le compte a payés ou organise.
+ */
+export async function searchEvents(userId: string | null, q: string) {
+  const text = { contains: q, mode: "insensitive" as const };
+  const matches = { OR: [{ title: text }, { organizerName: text }, { venue: text }, { city: text }] };
+  const [paid, { replayCents }] = await Promise.all([userId ? paidBy(userId) : null, passPrices()]);
+  const now = Date.now();
+  const [upcoming, replays, mine] = await Promise.all([
+    withDbRetry(() =>
+      prisma.event.findMany({
+        where: { AND: [matches, { status: "ON_SALE", endsAt: { gt: new Date(now) } }] },
+        orderBy: { startsAt: "asc" },
+        take: 10,
+      }),
+    ),
+    replayCents > 0
+      ? prisma.event.findMany({
+          where: {
+            AND: [matches, { status: { notIn: ["DRAFT", "CANCELLED"] }, liveEnabled: true, replayPath: { not: null } }],
+          },
+          orderBy: { startsAt: "desc" },
+          take: 10,
+        })
+      : [],
+    userId && paid
+      ? prisma.event.findMany({
+          where: {
+            AND: [
+              matches,
+              { status: { notIn: ["DRAFT", "CANCELLED"] } },
+              { OR: [{ organizerUserId: userId }, { id: { in: paid.bought } }, ...paid.covered] },
+            ],
+          },
+          orderBy: { startsAt: "desc" },
+          take: 10,
+        })
+      : [],
+  ]);
+  const rows = [...new Map([...mine, ...upcoming, ...replays].map((row) => [row.id, row])).values()];
+  const results = rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    imageUrl: row.imageUrl,
+    organizerName: row.organizerName,
+    venue: row.venue,
+    city: row.city,
+    startsAt: row.startsAt.toISOString(),
+    endsAt: row.endsAt.toISOString(),
+    liveEnabled: row.liveEnabled,
+    over: eventOver(row, now),
+    hasReplay: liveState(row, false, now) === "REPLAY",
+    replayCents,
+    paid: Boolean(
+      paid &&
+        (paid.bought.includes(row.id) || (row.liveEnabled && paid.passes.some((pass) => passCovers(pass, row)))),
+    ),
+    organizer: row.organizerUserId === userId,
+  }));
+  // À venir d'abord (le plus proche en tête), puis le passé (le plus récent).
+  return results.sort((a, b) =>
+    a.over !== b.over
+      ? Number(a.over) - Number(b.over)
+      : a.over
+        ? b.startsAt.localeCompare(a.startsAt)
+        : a.startsAt.localeCompare(b.startsAt),
+  );
+}
+
+type Tx = Prisma.TransactionClient;
+
+async function debitBuyer(tx: Tx, userId: string, cents: number, reference: string) {
+  try {
+    await debitWalletWithFx(tx, userId, "USD", cents, null, reference);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (message.includes("Solde insuffisant")) {
+      throw new TicketError(402, "Solde insuffisant : recharge ton portefeuille");
+    }
+    throw error;
+  }
+}
+
+/**
+ * Après le débit : l'achat est écrit, la part Kuetu Shop encaissée et celle des
+ * artistes gardée en caisse jusqu'à son versement.
+ */
+async function recordSale(
+  tx: Tx,
+  userId: string,
+  audit: AuditCtx,
+  sale: {
+    kind: PassKind | "REPLAY";
+    eventId?: string;
+    priceCents: number;
+    organizerBps: number;
+    startsAt: Date;
+    endsAt: Date;
+    note: string;
+  },
+) {
+  const { note, ...data } = sale;
+  const organizerCents = organizerShareCents(sale.priceCents, sale.organizerBps);
+  const pass = await tx.livePass.create({ data: { userId, ...data, organizerCents } });
+  const platformCents = sale.priceCents - organizerCents;
+  await creditTreasury(tx, {
+    amountCents: platformCents,
+    grossFeeCents: platformCents,
+    partnerShareCents: organizerCents,
+    currency: "USD",
+    kind: "LIVE_PASS",
+    sourceRef: `live_pass:${pass.id}`,
+    note,
+    actorUserId: userId,
+  });
+  if (organizerCents > 0) {
+    await ensureTreasury(tx);
+    await tx.platformTreasury.update({ where: { id: "chipshop" }, data: { usdCents: { increment: organizerCents } } });
+    await writeAudit(tx, {
+      ...audit,
+      action: "LIVE_PASS_ORGANIZER_HOLD",
+      detail: { passId: pass.id, organizerCents, currency: "USD" },
+    });
+  }
+  await writeAudit(tx, {
+    ...audit,
+    action: "LIVE_PASS_PURCHASE",
+    detail: { passId: pass.id, kind: sale.kind, eventId: sale.eventId ?? null, priceCents: sale.priceCents },
+  });
+  return pass;
+}
+
+/** Revoir un événement passé sans billet ni forfait : un achat pour ce seul événement. */
+export async function buyReplay(input: {
+  userId: string;
+  eventId: string;
+  audit: AuditCtx;
+  idempotency: { key: string; requestHash: string };
+}) {
+  const event = await findLiveEvent(input.eventId);
+  if (!event || event.status === "DRAFT") throw new TicketError(404, "Événement introuvable");
+  if (liveState(event, false) !== "REPLAY") throw new TicketError(409, "La rediffusion n’est pas en ligne");
+  const right = await accessOf(input.userId, event);
+  // Une rediffusion déjà achetée se vérifie après le débit : un renvoi de la même demande rend sa réponse.
+  if (right && right !== "REPLAY") throw new TicketError(409, "Tu as déjà accès à cette rediffusion");
+  const [{ replayCents: price }, shareBps] = await Promise.all([passPrices(), passShareBps()]);
+  if (price <= 0) throw new TicketError(409, "La rediffusion n’est pas proposée à l’achat");
+  const op = { userId: input.userId, scope: "LIVE_PASS" as const, ...input.idempotency };
+  type Result = { pass: { id: string; kind: "REPLAY"; eventId: string }; chargedCents: number; currency: "USD" };
+
+  return prisma.$transaction(async (tx) => {
+    const began = await beginIdempotentInTx(tx, op);
+    if (began.replayed) return began.replay.response as unknown as Result;
+    // Le débit verrouille le portefeuille : deux achats en même temps se suivent.
+    await debitBuyer(tx, input.userId, price, "PASS-REPLAY");
+    const owned = await tx.livePass.findFirst({
+      where: { userId: input.userId, eventId: event.id },
+      select: { id: true },
+    });
+    if (owned) throw new TicketError(409, "Tu as déjà accès à cette rediffusion");
+    const now = new Date();
+    const pass = await recordSale(tx, input.userId, input.audit, {
+      kind: "REPLAY",
+      eventId: event.id,
+      priceCents: price,
+      organizerBps: shareBps,
+      // L'événement est passé : la part des artistes part avec le prochain versement.
+      startsAt: now,
+      endsAt: now,
+      note: `Rediffusion · ${event.title}`,
+    });
+    const result: Result = {
+      pass: { id: pass.id, kind: "REPLAY", eventId: event.id },
+      chargedCents: price,
+      currency: "USD",
+    };
+    await completeIdempotentInTx(tx, { ...op, httpStatus: 200, response: result });
+    return result;
+  });
+}
+
 export async function buyPass(input: {
   userId: string;
   kind: PassKind;
@@ -385,7 +591,6 @@ export async function buyPass(input: {
 }) {
   const [prices, shareBps] = await Promise.all([passPrices(), passShareBps()]);
   const price = input.kind === "DAY" ? prices.dayCents : prices.monthCents;
-  const organizerCents = organizerShareCents(price, shareBps);
   if (price <= 0) throw new TicketError(409, "Ce forfait n’est pas proposé");
   const op = { userId: input.userId, scope: "LIVE_PASS" as const, ...input.idempotency };
   type Result = { pass: { id: string; kind: PassKind; endsAt: string }; chargedCents: number; currency: "USD" };
@@ -394,61 +599,23 @@ export async function buyPass(input: {
     const began = await beginIdempotentInTx(tx, op);
     if (began.replayed) return began.replay.response as unknown as Result;
     // Le débit verrouille le portefeuille : deux achats en même temps se suivent.
-    try {
-      await debitWalletWithFx(tx, input.userId, "USD", price, null, `PASS-${input.kind}`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      if (message.includes("Solde insuffisant")) {
-        throw new TicketError(402, "Solde insuffisant : recharge ton portefeuille");
-      }
-      throw error;
-    }
+    await debitBuyer(tx, input.userId, price, `PASS-${input.kind}`);
     const now = new Date();
     const active = await tx.livePass.findFirst({
-      where: { userId: input.userId, endsAt: { gt: now }, ...(input.kind === "MONTH" ? { kind: "MONTH" } : {}) },
+      where: { userId: input.userId, endsAt: { gt: now }, kind: input.kind === "MONTH" ? "MONTH" : { not: "REPLAY" } },
       orderBy: { endsAt: "desc" },
       select: { endsAt: true },
     });
     if (active) {
       throw new TicketError(409, `Tu as déjà un forfait actif jusqu’au ${active.endsAt.toLocaleDateString("fr-FR")}`);
     }
-    const pass = await tx.livePass.create({
-      data: {
-        userId: input.userId,
-        kind: input.kind,
-        priceCents: price,
-        startsAt: now,
-        endsAt: new Date(now.getTime() + PASS_MS[input.kind]),
-        organizerBps: shareBps,
-        organizerCents,
-      },
-    });
-    // Comme pour un billet : la part Kuetu Shop est encaissée, celle des
-    // artistes reste en caisse jusqu'à la fin du forfait.
-    const platformCents = price - organizerCents;
-    await creditTreasury(tx, {
-      amountCents: platformCents,
-      grossFeeCents: platformCents,
-      partnerShareCents: organizerCents,
-      currency: "USD",
-      kind: "LIVE_PASS",
-      sourceRef: `live_pass:${pass.id}`,
+    const pass = await recordSale(tx, input.userId, input.audit, {
+      kind: input.kind,
+      priceCents: price,
+      organizerBps: shareBps,
+      startsAt: now,
+      endsAt: new Date(now.getTime() + PASS_MS[input.kind]),
       note: `Forfait direct (${input.kind === "DAY" ? "jour" : "mois"})`,
-      actorUserId: input.userId,
-    });
-    if (organizerCents > 0) {
-      await ensureTreasury(tx);
-      await tx.platformTreasury.update({ where: { id: "chipshop" }, data: { usdCents: { increment: organizerCents } } });
-      await writeAudit(tx, {
-        ...input.audit,
-        action: "LIVE_PASS_ORGANIZER_HOLD",
-        detail: { passId: pass.id, organizerCents, currency: "USD" },
-      });
-    }
-    await writeAudit(tx, {
-      ...input.audit,
-      action: "LIVE_PASS_PURCHASE",
-      detail: { passId: pass.id, kind: input.kind, priceCents: price },
     });
     const result: Result = {
       pass: { id: pass.id, kind: input.kind, endsAt: pass.endsAt.toISOString() },
@@ -497,7 +664,11 @@ export async function runEventPassJob(now = new Date()) {
       });
       if (!claimed.count) return;
       const passes = await tx.livePass.findMany({
-        where: { startsAt: { lte: new Date(event.endsAt.getTime() + LIVE_GRACE_MS) }, endsAt: { gte: event.startsAt } },
+        where: {
+          kind: { not: "REPLAY" },
+          startsAt: { lte: new Date(event.endsAt.getTime() + LIVE_GRACE_MS) },
+          endsAt: { gte: event.startsAt },
+        },
         select: { id: true, endsAt: true },
       });
       for (const pass of passes) {
@@ -537,17 +708,29 @@ export async function settlePassShares(now = new Date()) {
  * sans compte : Kuetu Shop encaisse sa part et la reverse elle-même plus tard.
  */
 async function settlePass(
-  pass: { id: string; userId: string; startsAt: Date; endsAt: Date; organizerCents: number },
+  pass: {
+    id: string;
+    userId: string;
+    kind: string;
+    eventId: string | null;
+    startsAt: Date;
+    endsAt: Date;
+    organizerCents: number;
+  },
   now: Date,
 ) {
+  // Une rediffusion achetée : toute la part revient à cet événement.
+  const replay = pass.kind === "REPLAY";
   const covered = (
     await prisma.event.findMany({
-      where: {
-        liveEnabled: true,
-        status: { not: "CANCELLED" },
-        startsAt: { lte: pass.endsAt },
-        endsAt: { gte: new Date(pass.startsAt.getTime() - LIVE_GRACE_MS) },
-      },
+      where: replay
+        ? { id: pass.eventId ?? "", status: { not: "CANCELLED" } }
+        : {
+            liveEnabled: true,
+            status: { not: "CANCELLED" },
+            startsAt: { lte: pass.endsAt },
+            endsAt: { gte: new Date(pass.startsAt.getTime() - LIVE_GRACE_MS) },
+          },
       select: {
         id: true,
         title: true,
@@ -562,7 +745,7 @@ async function settlePass(
       },
       orderBy: [{ startsAt: "asc" }, { id: "asc" }],
     })
-  ).filter((event) => passCovers(pass, event));
+  ).filter((event) => replay || passCovers(pass, event));
   // Un concert couvert est encore en cours : on attend.
   if (covered.some((event) => !event.liveEndedAt && now.getTime() < event.endsAt.getTime() + LIVE_GRACE_MS)) {
     return false;
@@ -573,7 +756,7 @@ async function settlePass(
     select: { eventId: true },
   });
   const watched = broadcast.filter((event) => seen.some((row) => row.eventId === event.id));
-  const chosen = watched.length ? watched : broadcast;
+  const chosen = replay ? covered : watched.length ? watched : broadcast;
 
   return prisma.$transaction(async (tx) => {
     // Un seul versement, même si deux tâches passent en même temps.
@@ -596,7 +779,7 @@ async function settlePass(
         currency: "USD",
         kind: "LIVE_PASS",
         sourceRef: `live_pass_rest:${pass.id}`,
-        note: "Forfait direct sans concert diffusé",
+        note: replay ? "Rediffusion d’un événement retiré" : "Forfait direct sans concert diffusé",
       });
       return true;
     }
@@ -635,7 +818,7 @@ async function settlePass(
           provider: PURCHASE_PROVIDER,
           status: "SUCCESS",
           reference: `PASS-OUT-${share.id}`,
-          metadata: { kind: "livePass", passId: pass.id, eventId: event.id, split: "organizer" },
+          metadata: { kind: replay ? "liveReplay" : "livePass", passId: pass.id, eventId: event.id, split: "organizer" },
         },
       });
     }

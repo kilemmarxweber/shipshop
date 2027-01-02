@@ -1,4 +1,5 @@
 import { parseCurrency, type AppCurrency } from "@/lib/money";
+import { eventOver } from "@/lib/events/live-rules";
 
 export type TicketFeeMode = "PERCENT" | "FLAT";
 
@@ -31,9 +32,15 @@ export function isSalesWindowOpen(event: {
   status: string;
   salesStartsAt?: Date | null;
   salesEndsAt?: Date | null;
+  endsAt?: Date;
+  liveEnabled?: boolean;
+  liveStartedAt?: Date | null;
+  liveEndedAt?: Date | null;
 }) {
   if (event.status !== "ON_SALE") return false;
   const now = Date.now();
+  // Événement terminé : on ne vend plus de billet (la rediffusion s'achète à part).
+  if (event.endsAt && eventOver({ ...event, endsAt: event.endsAt }, now)) return false;
   if (event.salesStartsAt && event.salesStartsAt.getTime() > now) return false;
   if (event.salesEndsAt && event.salesEndsAt.getTime() < now) return false;
   return true;

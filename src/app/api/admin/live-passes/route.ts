@@ -9,6 +9,8 @@ const cents = z.number().int().min(0).max(1_000_000);
 const schema = z.object({
   dayCents: cents,
   monthCents: cents,
+  // Facultatif : une application plus ancienne ne l'envoie pas.
+  replayCents: cents.optional(),
   organizerBps: z.number().int().min(0).max(10_000).optional(),
 });
 
@@ -29,6 +31,7 @@ export async function PATCH(req: Request) {
   const data = {
     liveDayPassCents: parsed.data.dayCents,
     liveMonthPassCents: parsed.data.monthCents,
+    ...(parsed.data.replayCents === undefined ? {} : { liveReplayCents: parsed.data.replayCents }),
     ...(parsed.data.organizerBps === undefined ? {} : { liveOrganizerShareBps: parsed.data.organizerBps }),
   };
   const before = await settings();

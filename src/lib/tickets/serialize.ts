@@ -1,3 +1,5 @@
+import { eventOver } from "@/lib/events/live-rules";
+
 export function publicEvent(event: {
   id: string;
   title: string;
@@ -21,6 +23,8 @@ export function publicEvent(event: {
   accessStartsAt: Date | null;
   accessEndsAt: Date | null;
   liveEnabled?: boolean;
+  liveStartedAt?: Date | null;
+  liveEndedAt?: Date | null;
   ticketTypes?: {
     id: string;
     name: string;
@@ -52,6 +56,8 @@ export function publicEvent(event: {
     accessNote: event.accessNote,
     status: event.status,
     liveEnabled: Boolean(event.liveEnabled),
+    /** Terminé : plus de billet à vendre. */
+    over: eventOver(event),
     organizerKind: event.organizerKind,
     organizerName: event.organizerName,
     startsAt: event.startsAt.toISOString(),

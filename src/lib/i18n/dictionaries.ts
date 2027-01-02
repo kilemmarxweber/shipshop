@@ -1619,7 +1619,7 @@ const fr: Messages = {
     OTHER: "En cours",
   },
   tickets: {
-    events: "Événements",
+    events: "Événements à venir",
     myTickets: "Mes billets",
     buy: "Acheter",
     nonRefundable:
@@ -2498,7 +2498,7 @@ const en: Messages = {
     OTHER: "In progress",
   },
   tickets: {
-    events: "Events",
+    events: "Upcoming events",
     myTickets: "My tickets",
     buy: "Buy",
     nonRefundable:
@@ -3379,7 +3379,7 @@ const pt: Messages = {
     OTHER: "Em curso",
   },
   tickets: {
-    events: "Eventos",
+    events: "Próximos eventos",
     myTickets: "Os meus bilhetes",
     buy: "Comprar",
     nonRefundable:

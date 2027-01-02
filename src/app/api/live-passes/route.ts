@@ -1,4 +1,4 @@
-import { buyPass, passPrices } from "@/lib/events/live.server";
+import { buyPass, buyReplay, passPrices } from "@/lib/events/live.server";
 import { fingerprintPayload, findIdempotentOp, isUniqueConflict, replayIfComplete } from "@/lib/payments/idempotent-op";
 import { auditFromRequest, idempotencyFrom } from "@/lib/payments/ledger";
 import { refusePendingPasswordChange } from "@/lib/security/money-access";
@@ -8,7 +8,11 @@ import { refuseWorkAccountPurchase } from "@/lib/work-account";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-const schema = z.object({ kind: z.enum(["DAY", "MONTH"]), acceptedNonRefundable: z.literal(true) });
+const schema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.enum(["DAY", "MONTH"]), acceptedNonRefundable: z.literal(true) }),
+  // Revoir un événement passé.
+  z.object({ kind: z.literal("REPLAY"), eventId: z.string().min(1).max(100), acceptedNonRefundable: z.literal(true) }),
+]);
 
 export async function GET() {
   return NextResponse.json({ passes: await passPrices() });
@@ -46,13 +50,11 @@ async function handlePOST(req: Request) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Idempotence" }, { status: 409 });
   }
   try {
+    const order = { userId, audit: auditFromRequest(req, userId), idempotency: { key, requestHash } };
     return NextResponse.json(
-      await buyPass({
-        userId,
-        kind: parsed.data.kind,
-        audit: auditFromRequest(req, userId),
-        idempotency: { key, requestHash },
-      }),
+      parsed.data.kind === "REPLAY"
+        ? await buyReplay({ ...order, eventId: parsed.data.eventId })
+        : await buyPass({ ...order, kind: parsed.data.kind }),
     );
   } catch (error) {
     // Deux envois en même temps : le second rend la réponse du premier.
