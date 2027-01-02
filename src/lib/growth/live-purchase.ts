@@ -49,24 +49,22 @@ export async function announceLivePurchases(
           productCents: true,
           quantity: true,
           product: { select: { title: true, images: true, currency: true } },
-          shop: { select: { ownerUserId: true } },
         },
       }),
     );
-    const owners = [
-      ...new Set(
-        orders
-          .map((order) => order.shop.ownerUserId)
-          .filter((id): id is string => Boolean(id)),
-      ),
-    ];
-    if (!owners.length) return 0;
-    const lives = await withDbRetry(() =>
-      prisma.creatorLive.findMany({
-        where: { userId: { in: owners }, status: { in: ["LIVE", "PAUSED"] } },
-        select: { id: true, userId: true, productId: true },
+    if (!orders.length) return 0;
+    // Les directs que l'acheteur regarde : celui du vendeur comme celui d'un promoteur.
+    const seen = await withDbRetry(() =>
+      prisma.liveViewerPresence.findMany({
+        where: {
+          userId: buyerId,
+          lastSeenAt: { gte: new Date(now - LIVE_PURCHASE_WATCH_MS) },
+          live: { status: { in: ["LIVE", "PAUSED"] } },
+        },
+        select: { live: { select: { id: true, userId: true, productId: true } } },
       }),
     );
+    const lives = seen.map((row) => row.live);
     if (!lives.length) return 0;
     const buyer = await withDbRetry(() =>
       prisma.user.findUnique({
@@ -78,17 +76,6 @@ export async function announceLivePurchases(
     let announced = 0;
 
     for (const live of lives) {
-      const watching = await withDbRetry(() =>
-        prisma.liveViewerPresence.findFirst({
-          where: {
-            liveId: live.id,
-            userId: buyerId,
-            lastSeenAt: { gte: new Date(now - LIVE_PURCHASE_WATCH_MS) },
-          },
-          select: { id: true },
-        }),
-      );
-      if (!watching) continue;
       const shop = await resolveLiveShop(live);
       if (!shop) continue;
 

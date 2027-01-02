@@ -4,6 +4,8 @@ import {
   livePurchaseBuyerName,
   readLastGiftBurst,
   readPurchaseBursts,
+  readShowcaseIds,
+  showcaseRow,
   transientOverlayRows,
   withGiftBurst,
   withPurchaseBurst,
@@ -50,6 +52,14 @@ const queue = readPurchaseBursts(list);
 assert.equal(queue.length, LIVE_PURCHASE_QUEUE);
 assert.equal(queue.at(-1)?.id, `pb_${LIVE_PURCHASE_QUEUE + 3}`);
 assert.equal(queue[0]?.id, "pb_4");
+
+// La sélection choisie avant le direct : dans l'ordre, sans doublon, gardée.
+const picked = [showcaseRow(["b", "a", "b"]), text];
+assert.deepEqual(readShowcaseIds(picked), ["b", "a"]);
+assert.deepEqual(readShowcaseIds(transientOverlayRows(picked)), ["b", "a"]);
+assert.deepEqual(readShowcaseIds(withPurchaseBurst(picked, burst(99))), ["b", "a"]);
+assert.deepEqual(readShowcaseIds(withGiftBurst(picked, 100)), ["b", "a"]);
+assert.deepEqual(readShowcaseIds([text]), []);
 
 // Cadeau + achats survivent à une réécriture des overlays par le diffuseur.
 const withGift = withGiftBurst(list, 200);

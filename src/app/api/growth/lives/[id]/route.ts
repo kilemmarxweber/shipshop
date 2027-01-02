@@ -31,6 +31,7 @@ import {
     readCatalogState,
     readLastGiftBurst,
     readPurchaseBursts,
+    readShowcaseIds,
     transientOverlayRows,
     withCatalogOverlay,
     withGiftBurst,
@@ -351,8 +352,9 @@ export async function GET(
   });
   // Boutique qui diffuse : nom/logo du live et seul catalogue autorisé.
   const shop = await resolveLiveShop(live);
+  const showcaseProductIds = readShowcaseIds(overlaysRaw);
   const catalogProducts = catalog.catalogOpen
-    ? (await listLiveCatalogProducts(shop?.id)).products
+    ? (await listLiveCatalogProducts(shop?.id, { first: showcaseProductIds })).products
     : [];
   return NextResponse.json({
     live: publicLive({
@@ -369,6 +371,7 @@ export async function GET(
       presentedProductId: catalog.presentedProductId,
       catalogScrollY: catalog.scrollY,
       catalogProducts,
+      showcaseProductIds,
       lastGiftBurst: readLastGiftBurst(overlaysRaw),
       // Achats récents des viewers : effet + nom du client chez tout le monde.
       purchaseBursts: readPurchaseBursts(overlaysRaw),

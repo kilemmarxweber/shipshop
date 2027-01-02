@@ -175,8 +175,8 @@ export function withGiftBurst(raw: unknown, amountCents: number) {
   return list;
 }
 
-/** Effets de scène éphémères gardés dans `overlays` (hors overlays éditables). */
-const TRANSIENT_KINDS = new Set(["giftburst", "purchaseburst"]);
+/** Lignes gardées dans `overlays` hors overlays éditables : effets et sélection. */
+const TRANSIENT_KINDS = new Set(["giftburst", "purchaseburst", "showcase"]);
 
 function transientKind(item: unknown) {
   if (!item || typeof item !== "object") return null;
@@ -185,11 +185,29 @@ function transientKind(item: unknown) {
 }
 
 /**
- * Cadeaux / achats en cours d'annonce : à remettre quand le diffuseur réécrit
- * ses overlays ou le catalogue, sinon l'effet ne part pas chez les viewers.
+ * Cadeaux et achats en cours d'annonce, articles choisis avant le direct : à
+ * remettre quand le diffuseur réécrit ses overlays ou le catalogue.
  */
 export function transientOverlayRows(raw: unknown): unknown[] {
   return overlayList(raw).filter((item) => transientKind(item) !== null);
+}
+
+/** Articles choisis avant le direct, montrés en premier aux spectateurs. */
+export const LIVE_SHOWCASE_MAX = 20;
+
+function ids(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const list = value.filter((id): id is string => typeof id === "string" && id.length > 0 && id.length <= 64);
+  return [...new Set(list)].slice(0, LIVE_SHOWCASE_MAX);
+}
+
+export function showcaseRow(productIds: string[]) {
+  return { kind: "showcase", productIds: ids(productIds) };
+}
+
+export function readShowcaseIds(raw: unknown): string[] {
+  const row = overlayList(raw).find((item) => transientKind(item) === "showcase");
+  return ids((row as { productIds?: unknown } | undefined)?.productIds);
 }
 
 /** Achat annoncé à tout le live : nom du client, produit, prix. */

@@ -2,6 +2,7 @@ import { enrichLiveTeasers } from "@/lib/growth/enrich-live-teasers";
 import { endAbandonedLives } from "@/lib/growth/live-abandoned";
 import { endActiveLivesForHost } from "@/lib/growth/live-backdrop-purge";
 import { notifySubscribersLiveStarted } from "@/lib/growth/live-notify";
+import { LIVE_SHOWCASE_MAX, showcaseRow } from "@/lib/growth/live-overlays";
 import {
   latestShopProductId,
   listSellerLiveShops,
@@ -80,6 +81,8 @@ export async function POST(req: Request) {
       shopId?: string | null;
       /** true = viewers peuvent demander à monter (défaut : live host-only) */
       allowGuests?: boolean;
+      /** Articles choisis pour ce direct, dans l'ordre : les spectateurs les voient. */
+      productIds?: unknown;
     };
     const title = (raw.title ?? "").trim() || "Live shopping";
     const body = schema.parse({
@@ -117,6 +120,19 @@ export async function POST(req: Request) {
       // Fixe la boutique du live (catalogue, nom, logo) via son dernier produit.
       productId = await latestShopProductId(shop.id);
     }
+    // Sélection : articles en vente de ce Business seulement, le reste est ignoré.
+    const wanted = Array.isArray(raw.productIds)
+      ? raw.productIds.filter((id): id is string => typeof id === "string").slice(0, LIVE_SHOWCASE_MAX)
+      : [];
+    const onSale = wanted.length
+      ? await withDbRetry(() =>
+          prisma.product.findMany({
+            where: { id: { in: wanted }, shopId: shop.id, status: "ACTIVE" },
+            select: { id: true },
+          }),
+        )
+      : [];
+    const showcase = wanted.filter((id) => onSale.some((row) => row.id === id));
     const guestJoinLocked = raw.allowGuests !== true;
     const creatorPromo = !shops.some((own) => own.id === shop.id);
     await endActiveLivesForHost(session.user.id);
@@ -132,6 +148,7 @@ export async function POST(req: Request) {
           cameraOn: true,
           guestJoinLocked,
           creatorPromo,
+          ...(showcase.length ? { overlays: [showcaseRow(showcase)] } : {}),
         },
       }),
     );

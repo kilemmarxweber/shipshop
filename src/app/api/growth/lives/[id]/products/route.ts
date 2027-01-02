@@ -1,4 +1,5 @@
 import { listLiveCatalogProducts } from "@/lib/growth/live-catalog";
+import { readShowcaseIds } from "@/lib/growth/live-overlays";
 import { resolveLiveShop } from "@/lib/growth/live-shop";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { NextResponse } from "next/server";
@@ -12,7 +13,7 @@ export async function GET(
   const live = await withDbRetry(() =>
     prisma.creatorLive.findUnique({
       where: { id },
-      select: { userId: true, status: true, productId: true },
+      select: { userId: true, status: true, productId: true, overlays: true },
     }),
   );
   if (!live) {
@@ -25,6 +26,7 @@ export async function GET(
   const q = new URL(req.url).searchParams.get("q")?.trim() ?? "";
   const category = new URL(req.url).searchParams.get("category")?.trim() ?? "";
   const shop = await resolveLiveShop(live);
-  const data = await listLiveCatalogProducts(shop?.id, { q, category });
-  return NextResponse.json({ ...data, shop });
+  const showcaseIds = readShowcaseIds(live.overlays);
+  const data = await listLiveCatalogProducts(shop?.id, { q, category, first: showcaseIds });
+  return NextResponse.json({ ...data, shop, showcaseIds });
 }
