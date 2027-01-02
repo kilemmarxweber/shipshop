@@ -1,5 +1,6 @@
 import type { LiveInfo } from "@/components/events/live-types";
 import { eventWhen } from "@/lib/events/when";
+import { formatMoney } from "@/lib/money";
 import { Radio } from "lucide-react";
 import Link from "next/link";
 
@@ -9,6 +10,8 @@ export function LiveEntry({ info }: { info: LiveInfo | null }) {
   const href = `/events/${info.event.id}/direct`;
   const over = info.state === "ENDED" || info.state === "CANCELLED";
   if (info.enabled && over && !info.paid && !info.staff) return null;
+  // Événement passé, pas encore payé : la rediffusion s'achète.
+  const replayCents = info.enabled && info.state === "REPLAY" && !info.paid ? (info.passes.replayCents ?? 0) : 0;
   const label = !info.enabled
     ? "Diffuser cet événement en direct"
     : info.staff
@@ -16,7 +19,9 @@ export function LiveEntry({ info }: { info: LiveInfo | null }) {
       : info.state === "LIVE"
         ? "Voir en direct"
         : info.state === "REPLAY"
-          ? "Revoir l’événement"
+          ? replayCents > 0
+            ? `Revoir l’événement · ${formatMoney(replayCents, "USD")}`
+            : "Revoir l’événement"
           : "Voir le direct";
   // Pas encore annoncé : c'est le bouton à faire remarquer (halo et battement).
   if (!info.enabled && !over) {
@@ -46,14 +51,21 @@ export function LiveEntry({ info }: { info: LiveInfo | null }) {
       <Link
         href={href}
         className={`flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold ${
-          info.enabled && info.state === "LIVE" ? "bg-red-600 text-white" : "border border-border"
+          info.enabled && info.state === "LIVE"
+            ? "bg-red-600 text-white"
+            : replayCents > 0
+              ? "bg-primary text-primary-foreground"
+              : "border border-border"
         }`}
       >
-        {info.enabled ? <span className={`size-2 rounded-full ${info.state === "LIVE" ? "animate-pulse bg-white" : "bg-red-600"}`} /> : null}
+        {info.enabled && !replayCents ? <span className={`size-2 rounded-full ${info.state === "LIVE" ? "animate-pulse bg-white" : "bg-red-600"}`} /> : null}
         {label}
       </Link>
-      {info.enabled && !over && !info.paid ? (
+      {info.enabled && !over && !info.paid && info.state !== "REPLAY" ? (
         <p className="mt-1.5 text-center text-xs text-muted-foreground">5 minutes gratuites, puis billet ou forfait</p>
+      ) : null}
+      {replayCents > 0 ? (
+        <p className="mt-1.5 text-center text-xs text-muted-foreground">Payée une fois, à revoir sans limite</p>
       ) : null}
     </div>
   );

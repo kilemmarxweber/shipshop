@@ -107,13 +107,19 @@ export default function EventLivePage() {
     if (info.replayUrl) {
       screen = <ReplayVideo src={info.replayUrl} poster={poster} />;
     } else {
+      const onSale = (info.passes.replayCents ?? 0) > 0;
       screen = notice(
         "Rediffusion",
         userId
-          ? "Réservée à ceux qui avaient un billet ou un forfait pour ce direct."
-          : "Connecte-toi avec le compte qui a payé pour la revoir.",
+          ? onSale
+            ? "Paie une fois pour revoir cet événement."
+            : "Réservée à ceux qui avaient un billet ou un forfait pour ce direct."
+          : onSale
+            ? "Connecte-toi pour la revoir."
+            : "Connecte-toi avec le compte qui a payé pour la revoir.",
       );
       if (!userId) below = <AuthInline onSuccess={() => void load()} />;
+      else if (onSale) below = <LivePaywall info={info} title="Revoir cet événement" onPaid={() => void load()} />;
     }
   } else {
     screen = notice(

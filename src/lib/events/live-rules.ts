@@ -43,6 +43,28 @@ export const SHARE_DELAY_MS = 24 * 60 * 60_000;
 export const DEFAULT_ORGANIZER_SHARE_BPS = 6000;
 /** Prix de départ du forfait mois ; l'admin le change quand il veut. */
 export const DEFAULT_MONTH_PASS_CENTS = 1000;
+/** Prix de départ pour revoir un événement passé ; 0 = non proposé, l'admin le change. */
+export const DEFAULT_REPLAY_CENTS = 200;
+
+/**
+ * Terminé : la fin annoncée est passée, les billets ne se vendent plus. Un direct
+ * commencé et pas encore arrêté peut déborder (deux heures au plus).
+ */
+export function eventOver(
+  event: { endsAt: Date; liveEnabled?: boolean; liveStartedAt?: Date | null; liveEndedAt?: Date | null },
+  now = Date.now(),
+) {
+  const running = event.liveEnabled && event.liveStartedAt && !event.liveEndedAt;
+  return now > event.endsAt.getTime() + (running ? LIVE_GRACE_MS : 0);
+}
+
+/** Un forfait ouvre sa période ; une rediffusion achetée n'ouvre que son événement. */
+export function passOpens(
+  pass: { kind: string; eventId: string | null; startsAt: Date; endsAt: Date },
+  event: { id: string; startsAt: Date; endsAt: Date },
+) {
+  return pass.kind === "REPLAY" ? pass.eventId === event.id : passCovers(pass, event);
+}
 
 /**
  * Sans compte : aucun compte d'organisateur n'a été choisi (la fiche porte alors

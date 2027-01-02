@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import {
+  eventOver,
   hasOrganizerAccount,
   LIVE_GRACE_MS,
   liveState,
   organizerShareCents,
   parseTz,
   passCovers,
+  passOpens,
   PREVIEW_MS,
   previewRemainingMs,
   sameLocalDay,
@@ -58,5 +60,21 @@ const sheet = (organizerUserId: string, email = "a@b.cd") => ({
 assert.ok(hasOrganizerAccount(sheet("artiste")));
 assert.ok(!hasOrganizerAccount(sheet("admin")), "aucun compte choisi");
 assert.ok(!hasOrganizerAccount(sheet("artiste", "x@deleted.placeholder.invalid")), "compte supprimé");
+
+// Terminé : à la fin annoncée, sauf si un direct commencé déborde encore.
+const dates = { startsAt: at(0), endsAt: at(120) };
+assert.ok(!eventOver(dates, at(119).getTime()));
+assert.ok(eventOver(dates, at(121).getTime()), "plus de billet après la fin");
+const running = { ...dates, liveEnabled: true, liveStartedAt: at(1) };
+assert.ok(!eventOver(running, at(150).getTime()), "le direct déborde");
+assert.ok(eventOver(running, at(121).getTime() + LIVE_GRACE_MS));
+assert.ok(eventOver({ ...running, liveEndedAt: at(130) }, at(131).getTime()));
+assert.ok(!eventOver({ ...running, liveEndedAt: at(60) }, at(90).getTime()), "direct arrêté avant la fin");
+
+// Une rediffusion achetée ouvre son événement, quel que soit le jour de l'achat.
+const bought = { kind: "REPLAY", eventId: "e1", startsAt: at(5000), endsAt: at(5000) };
+assert.ok(passOpens(bought, { ...dates, id: "e1" }));
+assert.ok(!passOpens(bought, { ...dates, id: "e2" }));
+assert.ok(passOpens({ kind: "DAY", eventId: null, startsAt: at(-60), endsAt: at(1380) }, { ...dates, id: "e1" }));
 
 console.log("direct des événements : règles ok");

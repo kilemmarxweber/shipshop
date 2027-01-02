@@ -91,6 +91,7 @@ export function walletEntryWord(row: { type: string; reference?: string | null; 
     case "ESCROW_RELEASE":
       if (detail.preorderAdvance) return "Précommande encaissée";
       if (detail.kind === "livePass") return "Part d’un forfait direct";
+      if (detail.kind === "liveReplay") return "Part d’une rediffusion";
       return detail.kind === "ticket" ? "Billet vendu" : "Vente encaissée";
     case "COURIER_PAYOUT":
       return "Course payée";

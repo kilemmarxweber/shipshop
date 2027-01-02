@@ -3435,6 +3435,8 @@ model PlatformFeeSettings {
   /// Forfaits des directs, en centimes de dollar ; 0 = non proposé
   liveDayPassCents            Int      @default(0)
   liveMonthPassCents          Int      @default(1000)
+  /// Prix pour revoir un événement passé sans billet ni forfait ; 0 = non proposé.
+  liveReplayCents             Int      @default(200)
   /// Part des artistes sur chaque forfait (6000 = 60 %, le reste à Kuetu Shop).
   liveOrganizerShareBps       Int      @default(6000)
   updatedAt                   DateTime @updatedAt
@@ -3692,6 +3694,7 @@ model Event {
   ticketTypes      TicketType[]
   liveViewers      EventViewer[]
   livePassShares   LivePassShare[]
+  replaySales      LivePass[]
   tickets          Ticket[]
   campaigns        BrandCampaign[]
   challenges       DailyChallenge[]
@@ -3723,6 +3726,8 @@ model EventViewer {
 enum LivePassKind {
   DAY
   MONTH
+  /// Rediffusion d'un événement passé, achetée à l'unité (voir eventId).
+  REPLAY
 }
 
 /// Forfait spectateur : ouvre tous les directs de sa période, et leurs rediffusions.
@@ -3731,6 +3736,9 @@ model LivePass {
   userId     String
   user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   kind       LivePassKind
+  /// Rediffusion : l'événement acheté. Vide pour un forfait jour ou mois.
+  eventId    String?
+  event      Event?       @relation(fields: [eventId], references: [id], onDelete: SetNull)
   priceCents Int
   currency   String       @default("USD")
   startsAt   DateTime
@@ -3742,6 +3750,7 @@ model LivePass {
   createdAt  DateTime     @default(now())
   shares     LivePassShare[]
 
+  @@unique([userId, eventId])
   @@index([userId, endsAt])
   @@index([startsAt, endsAt])
   @@index([settledAt, endsAt])

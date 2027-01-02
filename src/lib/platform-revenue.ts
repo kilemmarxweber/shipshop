@@ -59,7 +59,7 @@ export const REVENUE_SOURCE_LABELS: Record<RevenueSource, string> = {
   pro: "Abonnements ShopPro",
   gift: "Cadeaux",
   ads: "Publicité",
-  livePass: "Forfaits direct",
+  livePass: "Forfaits et rediffusions",
   livePassHeld: "Forfaits à reverser (artistes sans compte)",
   challenges: "Défis",
   other: "Autres",

@@ -228,6 +228,7 @@ export async function searchEverything(
       prisma.event.findMany({
         where: {
           status: "ON_SALE",
+          endsAt: { gt: new Date() },
           OR: terms.length
             ? terms.flatMap((term) => [
                 { title: { contains: term, mode: "insensitive" as const } },

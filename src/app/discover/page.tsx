@@ -3,6 +3,7 @@
 import { ProductGridSkeleton } from "@/components/motion/skeleton";
 import { BusinessEntries } from "@/components/business-entries";
 import { TodayLives } from "@/components/events/today-lives";
+import { EventSearchResults, useEventSearch } from "@/components/events/event-search-results";
 import { staggerDelay } from "@/lib/motion";
 import { BuyProductSheet } from "@/components/buy-product-sheet";
 import { FeedLoadSentinel } from "@/components/feed-load-trigger";
@@ -40,7 +41,8 @@ import { useGrowthSurface } from "@/lib/growth/use-growth-surface";
 import { PUBLIC_PAGE_SIZE } from "@/lib/list-cursor";
 import { mediaCoverUrl } from "@/lib/media";
 import { eventWhen } from "@/lib/events/when";
-import { eventCardPoster, usePublicEvents } from "@/lib/public-events";
+import { authClient } from "@/lib/auth-client";
+import { eventCardPoster, upcomingEvents, usePublicEvents } from "@/lib/public-events";
 import {
     disableFeedSound,
     enableFeedSound,
@@ -168,7 +170,8 @@ function EventsPlaceholder({ title }: { title: string }) {
 export default function DiscoverPage() {
   const { t, locale } = useI18n();
   const appConfig = useAppConfig();
-  const liveEvents = usePublicEvents();
+  const knownEvents = usePublicEvents();
+  const liveEvents = knownEvents ? upcomingEvents(knownEvents) : null;
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [category, setCategory] = useState<string | null>(null);
@@ -287,6 +290,8 @@ export default function DiscoverPage() {
     : null;
   /** Une recherche en cours : seuls ses résultats sont montrés, comme dans l'app. */
   const searching = debouncedQ !== "";
+  const { data: session } = authClient.useSession();
+  const eventHits = useEventSearch(debouncedQ, session?.user?.id ?? null);
   const resultRows = useMemo(() => {
     const rows = placeChallenges("discover", resultEntries, (entry) => entry.key);
     return searching ? rows.filter((row) => row.kind !== "challenge") : rows;
@@ -410,6 +415,8 @@ export default function DiscoverPage() {
           className="h-full border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0"
         />
       </div>
+
+      {searching ? <EventSearchResults events={eventHits} /> : null}
 
       {searching ? null : (
       <>
@@ -844,12 +851,14 @@ export default function DiscoverPage() {
       </>
       )}
 
+      {searching && eventHits.length && !products.length ? null : (
       <h2
         id="discover-results"
         className="mb-3.5 font-heading text-[1.05rem] font-bold tracking-tight"
       >
         {t(searching ? "discover.searchHeading" : "discover.resultsHeading")}
       </h2>
+      )}
       <div className="discover-results-list">
         {resultRows.map((row) => {
           if (row.kind === "challenge") {
@@ -981,7 +990,7 @@ export default function DiscoverPage() {
       {feed.loading && products.length === 0 ? (
         <ProductGridSkeleton count={6} className="py-2" />
       ) : null}
-      {products.length === 0 && !feed.loading && (
+      {products.length === 0 && !feed.loading && !eventHits.length && (
         <p className="py-12 text-center text-sm text-muted-foreground">
           {t("discover.emptyResults")}
         </p>

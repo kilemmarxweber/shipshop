@@ -39,6 +39,7 @@ type EventDetail = {
   startsAt: string;
   endsAt: string;
   liveEnabled?: boolean;
+  over?: boolean;
   accessNote: string | null;
   ticketTypes: {
     id: string;
@@ -176,7 +177,11 @@ export default function EventPage() {
       <p className="mt-1 text-sm text-muted-foreground">
         {event.venue}, {event.city}
       </p>
-      <EventWhen startsAt={event.startsAt} endsAt={event.endsAt} live={event.liveEnabled || live?.enabled} />
+      <EventWhen
+        startsAt={event.startsAt}
+        endsAt={event.endsAt}
+        live={!event.over && (event.liveEnabled || live?.enabled)}
+      />
       {event.description ? (
         <p className="mt-3 whitespace-pre-wrap text-sm">{event.description}</p>
       ) : null}
@@ -185,6 +190,15 @@ export default function EventPage() {
       ) : null}
       <LiveEntry info={live} />
 
+      {event.over ? (
+        <div className="mt-5 rounded-2xl border border-border bg-surface p-3 text-center">
+          <p className="text-sm font-bold">Événement terminé : les billets ne sont plus en vente.</p>
+          <Link href="/tickets" className="mt-2 block text-sm text-primary">
+            {t("tickets.myTickets")}
+          </Link>
+        </div>
+      ) : (
+      <>
       <div className="mt-5 space-y-2">
         {event.ticketTypes.map((type) => (
           <button
@@ -248,6 +262,8 @@ export default function EventPage() {
       >
         {t("tickets.myTickets")}
       </Link>
+      </>
+      )}
       </>
       )}
     </div>

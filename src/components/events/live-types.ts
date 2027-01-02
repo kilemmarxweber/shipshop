@@ -19,6 +19,7 @@ export type LiveInfo = {
   previewRemainingMs: number;
   hasReplay: boolean;
   replayUrl: string | null;
-  passes: { dayCents: number; monthCents: number };
+  /** replayCents : revoir cet événement passé sans billet ni forfait (0 : non proposé). */
+  passes: { dayCents: number; monthCents: number; replayCents?: number };
   ticket: { onSale: boolean; fromCents: number | null };
 };

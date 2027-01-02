@@ -13,7 +13,10 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
-/** Continuer à regarder : un billet de l'événement, ou un forfait jour / mois. */
+/**
+ * Continuer à regarder : un billet de l'événement, ou un forfait jour / mois.
+ * Événement passé : la rediffusion s'achète à l'unité.
+ */
 export function LivePaywall({
   info,
   title,
@@ -26,25 +29,33 @@ export function LivePaywall({
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const { passes, ticket, event } = info;
-  const offers = [
-    { kind: "DAY" as const, label: "Forfait jour", hint: "Tous les directs pendant 24 h", cents: passes.dayCents },
-    { kind: "MONTH" as const, label: "Forfait mois", hint: "Tous les directs pendant 30 jours", cents: passes.monthCents },
-  ].filter((offer) => offer.cents > 0);
+  // Un forfait pris aujourd'hui n'ouvre pas un événement passé : seule la rediffusion se vend.
+  const replay = info.state === "REPLAY";
+  const offers = (
+    replay
+      ? [{ kind: "REPLAY" as const, label: "Revoir cet événement", hint: "La rediffusion, sans limite", cents: passes.replayCents ?? 0 }]
+      : [
+          { kind: "DAY" as const, label: "Forfait jour", hint: "Tous les directs pendant 24 h", cents: passes.dayCents },
+          { kind: "MONTH" as const, label: "Forfait mois", hint: "Tous les directs pendant 30 jours", cents: passes.monthCents },
+        ]
+  ).filter((offer) => offer.cents > 0);
 
-  async function buy(kind: "DAY" | "MONTH", cents: number) {
+  async function buy(kind: "DAY" | "MONTH" | "REPLAY", cents: number) {
     if (!accepted) {
       toast.error("Coche « non remboursable » avant de payer");
       return;
     }
     setBusy(true);
-    const intent = `live-pass:${kind}`;
+    // La clé d'un achat de rediffusion est propre à l'événement.
+    const eventId = kind === "REPLAY" ? event.id : undefined;
+    const intent = eventId ? `live-pass:${kind}:${eventId}` : `live-pass:${kind}`;
     try {
       const { res, data } = await fetchPaymentJson<{ error?: string }>("/api/live-passes", {
         method: "POST",
         idempotencyKey: paymentIdempotencyKey(intent),
         replayScope: "LIVE_PASS",
-        pin: { title: "Forfait direct", amounts: [{ currency: "USD", cents }] },
-        body: JSON.stringify({ kind, acceptedNonRefundable: true }),
+        pin: { title: eventId ? "Revoir l’événement" : "Forfait direct", amounts: [{ currency: "USD", cents }] },
+        body: JSON.stringify({ kind, eventId, acceptedNonRefundable: true }),
       });
       setBusy(false);
       if (!res.ok) {
@@ -53,7 +64,7 @@ export function LivePaywall({
       }
       clearPaymentIdempotencyKey(intent);
       notifyWalletUpdated();
-      toast.success("Forfait activé");
+      toast.success(eventId ? "Rediffusion débloquée" : "Forfait activé");
       onPaid();
     } catch (error) {
       setBusy(false);
@@ -94,7 +105,11 @@ export function LivePaywall({
       {offers.length ? (
         <label className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
           <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-0.5" />
-          <span>Un forfait payé n’est pas remboursable. Un direct annulé le prolonge d’un jour.</span>
+          <span>
+            {replay
+              ? "Une rediffusion payée n’est pas remboursable."
+              : "Un forfait payé n’est pas remboursable. Un direct annulé le prolonge d’un jour."}
+          </span>
         </label>
       ) : null}
       {!offers.length && !(ticket.onSale && ticket.fromCents !== null) ? (

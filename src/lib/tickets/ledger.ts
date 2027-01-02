@@ -28,6 +28,7 @@ import {
     signTicketHmac,
 } from "@/lib/tickets/qr";
 import { publicTicket } from "@/lib/tickets/serialize";
+import { eventOver } from "@/lib/events/live-rules";
 
 type Tx = Prisma.TransactionClient;
 
@@ -113,7 +114,10 @@ export async function purchaseTickets(input: {
     });
     if (!event) throw new TicketError(404, "Événement introuvable");
     if (!isSalesWindowOpen(event)) {
-      throw new TicketError(409, "La vente n’est pas ouverte");
+      throw new TicketError(
+        409,
+        eventOver(event) ? "Cet événement est terminé : les billets ne sont plus en vente" : "La vente n’est pas ouverte",
+      );
     }
     const type = event.ticketTypes.find((row) => row.id === input.ticketTypeId);
     if (!type) throw new TicketError(404, "Type de billet introuvable");
