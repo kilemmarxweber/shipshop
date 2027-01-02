@@ -49,6 +49,7 @@ async function main() {
   const { resolveLiveShop } = await import("../src/lib/growth/live-shop");
   const visits = await import("../src/app/api/growth/creator/visits/route");
   const products = await import("../src/app/api/growth/creator/products/route");
+  const productPage = await import("../src/app/api/products/[id]/route");
   const earnings = await import("../src/app/api/growth/creator/earnings/route");
   const promoShops = await import("../src/app/api/growth/creator/shops/route");
   const promoShop = await import("../src/app/api/growth/creator/shops/[shopId]/route");
@@ -424,6 +425,160 @@ async function main() {
     assert.ok(!rows.some((row) => row.id === shoe.id), "rien d'un autre Business");
   });
 
+  // ─── Part convenue et taux des promotions (live et liens) ──────────
+  const decide = (token: string, id: string, body: unknown, slug = shop.slug) =>
+    call(promoter.PATCH as never, { method: "PATCH", path: `/api/shops/${slug}/promoters/${id}`, token, body, params: { slug, id } });
+  const setPromo = (token: string | undefined, body: unknown) =>
+    call(promoters.PATCH as never, { method: "PATCH", path: `/api/shops/${shop.slug}/promoters`, token, body, params: { slug: shop.slug } });
+  const noticesOf = (userId: string, part: string) => prisma.appNotice.count({ where: { userId, body: { contains: part } } });
+  /** Les notifications partent après la réponse. */
+  const waitNotice = async (userId: string, part: string) => {
+    for (let i = 0; i < 40 && !(await noticesOf(userId, part)); i += 1) await new Promise((done) => setTimeout(done, 50));
+    return noticesOf(userId, part);
+  };
+  /** Ouverture dans le live puis achat : la commande payée. */
+  const liveSale = async (productId: string, liveId: string) => {
+    const opened = await visit(buyer.token, { productId, liveId });
+    assert.equal(opened.status, 200, JSON.stringify(opened.json));
+    return orderOf(await buy(productId));
+  };
+  /** Ouverture du lien d'un promoteur puis achat : la commande payée. */
+  const linkSale = async (productId: string, by: { id: string }) => {
+    const opened = await visit(buyer.token, { productId, code: by.id });
+    assert.equal(opened.status, 200, JSON.stringify(opened.json));
+    const order = await orderOf(await buy(productId));
+    assert.deepEqual([order.creatorSource, order.attributedCreatorId], ["LINK", by.id]);
+    return order;
+  };
+  /** Taux annoncé à ce compte : sa liste d'articles, et la fiche de l'article. */
+  const shownRates = async (token: string | undefined, productId: string) => {
+    const list = token ? await call(products.GET as never, { path: "/api/growth/creator/products", token }) : null;
+    const rows = (list?.json.products ?? []) as { id: string; creatorCommissionBps: number }[];
+    assert.ok(!JSON.stringify(rows).includes("promoterPromoBps"), "le réglage du Business reste privé");
+    const page = await call(productPage.GET as never, { path: `/api/products/${productId}`, token, params: { id: productId } });
+    assert.equal(page.status, 200, JSON.stringify(page.json));
+    return [rows.find((row) => row.id === productId)?.creatorCommissionBps, (page.json.product as { creatorCommissionBps: number }).creatorCommissionBps];
+  };
+  const promoItem = await prisma.product.create({
+    data: {
+      shopId: shop.id, title: `${tag} solde`, priceCents: 4000, compareAtCents: 5000, promoPercent: 20, currency: "USD",
+      category: "mode", quantity: 50, status: "ACTIVE", creatorCommissionBps: 1000,
+    },
+  });
+
+  await step("accord sans part (application d'avant) : le taux de l'article, promotion comprise", async () => {
+    assert.equal((await prisma.shopPromoter.findUniqueOrThrow({ where: { id: requestId } })).liveCommissionBps, null);
+    assert.equal((await liveSale(bag.id, promoLiveId)).creatorBps, 1000);
+    assert.equal((await liveSale(promoItem.id, promoLiveId)).creatorBps, 1000);
+  });
+
+  await step("fixer la part d'un promoteur déjà accepté : bornes, droits, promoteur prévenu une fois", async () => {
+    for (const commissionBps of [0, 99, 5001, 12.5, "1000"]) {
+      assert.equal((await decide(seller.token, requestId, { decision: "ACCEPTED", commissionBps })).status, 400, String(commissionBps));
+    }
+    assert.equal((await decide(outsider.token, requestId, { decision: "ACCEPTED", commissionBps: 1500 })).status, 403);
+    assert.equal((await decide(promoterX.token, requestId, { decision: "ACCEPTED", commissionBps: 5000 })).status, 403, "le promoteur ne fixe pas sa part");
+    assert.equal((await decide(manager.token, requestId, { decision: "ACCEPTED", commissionBps: 1500 })).status, 200);
+    assert.equal(await waitNotice(promoterX.id, "15 % par vente venue de tes lives ou de tes liens"), 1);
+    assert.equal((await decide(seller.token, requestId, { decision: "ACCEPTED", commissionBps: 1500 })).status, 200, "double appui");
+    await new Promise((done) => setTimeout(done, 300));
+    assert.equal(await noticesOf(promoterX.id, "15 % par vente venue de tes lives ou de tes liens"), 1, "pas de second message");
+    assert.equal((await decide(seller.token, requestId, { decision: "ACCEPTED" })).status, 409, "sans part : déjà répondu");
+  });
+
+  let agreedSale = { id: "", creatorBps: 0 as number | null };
+  await step("part convenue en live et par lien ; lien sans accord : le taux de l'article", async () => {
+    agreedSale = await liveSale(bag.id, promoLiveId);
+    assert.equal(agreedSale.creatorBps, 1500);
+    assert.equal((await linkSale(bag.id, promoterX)).creatorBps, 1500, "lien d'un promoteur accepté");
+    assert.equal((await linkSale(bag.id, promoterY)).creatorBps, 1000, "lien sans accord");
+    for (const origin of [{ liveId: promoLiveId }, { code: promoterX.id }]) {
+      const closed = await visit(buyer.token, { productId: plain.id, ...origin });
+      assert.equal(closed.json.code, "NO_COMMISSION", "article à 0 % : fermé malgré l'accord");
+    }
+  });
+
+  await step("taux des promotions : un seul pour le Business, en live et par lien, avec ou sans accord", async () => {
+    assert.equal((await setPromo(undefined, { promoBps: 300 })).status, 401);
+    assert.equal((await setPromo(outsider.token, { promoBps: 300 })).status, 403);
+    assert.equal((await setPromo(promoterX.token, { promoBps: 5000 })).status, 403);
+    for (const promoBps of [-1, 5001, "300", undefined]) assert.equal((await setPromo(seller.token, { promoBps })).status, 400, String(promoBps));
+    assert.equal((await setPromo(seller.token, { promoBps: 300 })).status, 200);
+    assert.equal(await waitNotice(promoterX.id, "3 % par vente sur les articles en promotion"), 1);
+    await setPromo(seller.token, { promoBps: 300 });
+    await new Promise((done) => setTimeout(done, 300));
+    assert.equal(await noticesOf(promoterX.id, "3 % par vente sur les articles en promotion"), 1, "même taux : pas de second message");
+    const list = await call(promoters.GET as never, { path: `/api/shops/${shop.slug}/promoters`, token: seller.token, params: { slug: shop.slug } });
+    assert.equal((list.json.shop as { promoBps: number }).promoBps, 300);
+    assert.equal((list.json.promoters as { id: string; liveCommissionBps: number }[]).find((row) => row.id === requestId)?.liveCommissionBps, 1500);
+    assert.equal((await liveSale(promoItem.id, promoLiveId)).creatorBps, 300);
+    assert.equal((await liveSale(bag.id, promoLiveId)).creatorBps, 1500, "prix normal : la part convenue");
+    assert.equal((await linkSale(promoItem.id, promoterX)).creatorBps, 300, "par lien aussi");
+    assert.equal((await linkSale(promoItem.id, promoterY)).creatorBps, 300, "et sans accord");
+  });
+
+  await step("taux annoncé = taux payé : liste et fiche, selon le compte ; le vendeur lit son réglage", async () => {
+    assert.deepEqual(await shownRates(promoterX.token, bag.id), [1500, 1500]);
+    assert.deepEqual(await shownRates(promoterX.token, promoItem.id), [300, 300]);
+    assert.deepEqual(await shownRates(promoterY.token, bag.id), [1000, 1000]);
+    assert.deepEqual(await shownRates(promoterY.token, promoItem.id), [300, 300]);
+    assert.deepEqual(await shownRates(undefined, promoItem.id), [undefined, 300], "sans compte");
+    assert.deepEqual(await shownRates(promoterX.token, plain.id), [undefined, 0]);
+    assert.deepEqual(await shownRates(seller.token, promoItem.id), [undefined, 1000], "le vendeur modifie son taux d'article");
+  });
+
+  await step("liste pleine d'articles à meilleur taux : ceux du Business qui m'a accepté y restent, une fois", async () => {
+    await prisma.product.createMany({
+      data: Array.from({ length: 205 }, (_, i) => ({
+        shopId: otherShop.id, title: `${tag} lot ${i}`, priceCents: 1000, currency: "USD", category: "mode",
+        quantity: 5, status: "ACTIVE" as const, creatorCommissionBps: 5000,
+      })),
+    });
+    const idsFor = async (token: string) => {
+      const list = await call(products.GET as never, { path: "/api/growth/creator/products", token });
+      return (list.json.products as { id: string }[]).map((row) => row.id);
+    };
+    const [mine, others] = [await idsFor(promoterX.token), await idsFor(promoterY.token)];
+    assert.ok(mine.includes(bag.id) && mine.includes(promoItem.id));
+    assert.equal(new Set(mine).size, mine.length, "aucun doublon");
+    assert.ok(!others.includes(bag.id) && others.length === 200, "sans accord : les 200 meilleurs taux");
+    await prisma.product.deleteMany({ where: { shopId: otherShop.id, title: { startsWith: `${tag} lot` } } });
+  });
+
+  await step("le promoteur voit sa part réelle : ses Business et l'écran de son direct", async () => {
+    const mine = await call(promoShops.GET as never, { path: "/api/growth/creator/shops", token: promoterX.token });
+    const row = (mine.json.shops as { id: string; liveCommissionBps: number | null; promoBps: number | null }[]).find((item) => item.id === shop.id);
+    assert.deepEqual([row?.liveCommissionBps, row?.promoBps], [1500, 300]);
+    const other = await call(promoShops.GET as never, { path: "/api/growth/creator/shops", token: promoterY.token });
+    const hidden = (other.json.shops as { id: string; liveCommissionBps: number | null; promoBps: number | null }[]).find((item) => item.id === shop.id);
+    assert.deepEqual([hidden?.liveCommissionBps, hidden?.promoBps], [null, null], "pas accepté : rien");
+    const screen = await promoOf(promoterX.token, promoLiveId);
+    const rates = new Map((screen.json.products as { id: string; creatorCommissionBps: number }[]).map((item) => [item.id, item.creatorCommissionBps]));
+    assert.deepEqual([rates.get(bag.id), rates.get(promoItem.id), rates.get(plain.id)], [1500, 300, 0]);
+  });
+
+  await step("0 % sur les promotions : plus de part, en live ni par lien ; taux retiré : la part convenue revient", async () => {
+    await setPromo(seller.token, { promoBps: 0 });
+    assert.equal((await visit(buyer.token, { productId: promoItem.id, liveId: promoLiveId })).json.code, "NO_COMMISSION");
+    assert.equal((await visit(buyer.token, { productId: promoItem.id, code: promoterY.id })).json.code, "NO_COMMISSION");
+    const before = await prisma.order.findFirstOrThrow({ where: { productId: promoItem.id }, orderBy: { createdAt: "desc" } });
+    const unpaid = await orderOf(await buy(promoItem.id));
+    assert.ok(before.attributedCreatorId && !unpaid.attributedCreatorId, "lien ouvert avant : plus rien non plus");
+    assert.deepEqual(await shownRates(promoterX.token, promoItem.id), [undefined, 0], "retiré de la liste");
+    await setPromo(seller.token, { promoBps: null });
+    assert.equal((await liveSale(promoItem.id, promoLiveId)).creatorBps, 1500);
+  });
+
+  await step("part changée après la vente : la commande payée garde la sienne, le vendeur aussi", async () => {
+    await decide(seller.token, requestId, { decision: "ACCEPTED", commissionBps: 4000 });
+    const before = { promoter: await usd(promoterX.id), seller: await usd(seller.id) };
+    await handOver(agreedSale.id);
+    const paid = await prisma.order.findUniqueOrThrow({ where: { id: agreedSale.id } });
+    assert.equal(paid.creatorFeeCents, 750, "15 % de 50 $");
+    assert.equal((await usd(promoterX.id)) - before.promoter, 750);
+    assert.equal((await usd(seller.id)) - before.seller, paid.productCents - paid.saleFeeCents - 750, "prise sur la part du vendeur");
+  });
+
   await step("accord retiré : live arrêté, plus de live ni d'ouverture par ce live", async () => {
     const res = await call(promoter.PATCH as never, {
       method: "PATCH",
@@ -467,6 +622,37 @@ async function main() {
     });
     assert.equal(del.status, 200);
     assert.equal(await prisma.shopPromoter.count({ where: { shopId: otherShop.id, userId: promoterY.id } }), 0);
+  });
+
+  await step("accord retiré : ses liens reprennent le taux de l'article", async () => {
+    assert.equal((await prisma.shopPromoter.findUniqueOrThrow({ where: { id: requestId } })).status, "REVOKED");
+    assert.equal((await linkSale(bag.id, promoterX)).creatorBps, 1000);
+    assert.deepEqual(await shownRates(promoterX.token, bag.id), [1000, 1000]);
+  });
+
+  await step("accepter fixe les deux parts : gardées, dites une fois, part remise à zéro s'il redemande", async () => {
+    await prisma.shopPromoter.deleteMany({ where: { shopId: shop.id, userId: promoterY.id } });
+    await prisma.shopPromoter.create({ data: { shopId: shop.id, userId: promoterY.id } });
+    const row = await prisma.shopPromoter.findFirstOrThrow({ where: { shopId: shop.id, userId: promoterY.id } });
+    // Un autre promoteur, déjà accepté : le nouveau taux des promotions le concerne.
+    const already = await prisma.shopPromoter.create({ data: { shopId: shop.id, userId: outsider.id, status: "ACCEPTED", decidedAt: new Date() } });
+    for (const promoBps of [-1, 5001, null]) {
+      assert.equal((await decide(seller.token, row.id, { decision: "ACCEPTED", commissionBps: 750, promoBps })).status, 400, String(promoBps));
+    }
+    assert.equal((await decide(seller.token, row.id, { decision: "ACCEPTED", commissionBps: 750, promoBps: 500 })).status, 200);
+    assert.equal((await prisma.shop.findUniqueOrThrow({ where: { id: shop.id } })).promoterPromoBps, 500);
+    assert.equal(await waitNotice(outsider.id, "5 % par vente sur les articles en promotion"), 1);
+    const accepted = await prisma.shopPromoter.findUniqueOrThrow({ where: { id: row.id } });
+    assert.deepEqual([accepted.status, accepted.liveCommissionBps, accepted.decidedById], ["ACCEPTED", 750, seller.id]);
+    assert.equal(await waitNotice(promoterY.id, "7,5 % par vente venue de tes lives ou de tes liens. Articles en promotion : 5 %."), 1);
+    assert.equal(await noticesOf(promoterY.id, "5 % par vente sur les articles en promotion"), 0, "un seul message pour lui");
+    await prisma.shopPromoter.delete({ where: { id: already.id } });
+    await decide(seller.token, row.id, { decision: "REVOKED" });
+    await prisma.$executeRaw`UPDATE "shop_promoter" SET "updatedAt" = now() - interval '8 days' WHERE "id" = ${row.id}`;
+    const again = await call(promoShops.POST as never, { method: "POST", path: "/api/growth/creator/shops", token: promoterY.token, body: { shopId: shop.id } });
+    assert.equal(again.json.status, "PENDING");
+    assert.equal((await prisma.shopPromoter.findUniqueOrThrow({ where: { id: row.id } })).liveCommissionBps, null);
+    await setPromo(seller.token, { promoBps: null });
   });
 
   await step("prix négocié (« Je cherche ») : pas de commission de lien", async () => {

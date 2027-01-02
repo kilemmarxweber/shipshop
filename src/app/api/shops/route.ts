@@ -159,6 +159,7 @@ export async function GET(req: Request) {
     const shops = await prisma.shop.findMany({
       where: { organizationId, ...OPEN_SHOP },
       orderBy: { createdAt: "desc" },
+      omit: { promoterPromoBps: true },
       include: { _count: { select: { products: true } } },
     });
     return NextResponse.json({ shops });
@@ -168,6 +169,7 @@ export async function GET(req: Request) {
     where: OPEN_SHOP,
     orderBy: { createdAt: "desc" },
     take: 24,
+    omit: { promoterPromoBps: true },
     include: { _count: { select: { products: true } } },
   });
   return NextResponse.json({ shops });

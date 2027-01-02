@@ -37,6 +37,7 @@ const SHOP_PRIVATE_FIELDS = [
   "suspendedAt",
   "suspendedReason",
   "organizationId",
+  "promoterPromoBps",
 ] as const;
 
 /** Livreur : son adresse (`lat`/`lng` = sa base) et ses rattachements. */

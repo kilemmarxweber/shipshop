@@ -3,13 +3,15 @@
  * produits à promouvoir, gains, et accord des boutiques pour les lives.
  * Règles : src/lib/creator/creator.ts.
  */
-import { createAppNotice } from "@/lib/app-notice";
+import { createAppNotice, createAppNoticesMany } from "@/lib/app-notice";
 import type { Prisma } from "@/generated/prisma/client";
 import {
   ATTRIBUTION_MS,
   CreatorError,
   creatorCodeOf,
   creatorGainCents,
+  percentLabel,
+  promoterBps,
   PROMOTER_RETRY_MS,
   VISIT_DEDUPE_MS,
   visitOpenedAt,
@@ -31,6 +33,18 @@ async function isInsider(db: Db, shop: { id: string; ownerUserId: string | null 
   return Boolean(member);
 }
 
+/**
+ * Part convenue avec ce promoteur (null : aucune). Accord retiré : ses liens
+ * reprennent le taux de l'article ; les achats déjà amenés par son live gardent la part.
+ */
+async function agreedBpsOf(db: Db, shopId: string, userId: string, source: "LINK" | "LIVE") {
+  const row = await db.shopPromoter.findUnique({
+    where: { shopId_userId: { shopId, userId } },
+    select: { status: true, liveCommissionBps: true },
+  });
+  return row && (source === "LIVE" || row.status === "ACCEPTED") ? row.liveCommissionBps : null;
+}
+
 export async function isAcceptedPromoter(db: Db, shopId: string, userId: string) {
   const row = await db.shopPromoter.findUnique({
     where: { shopId_userId: { shopId, userId } },
@@ -39,6 +53,14 @@ export async function isAcceptedPromoter(db: Db, shopId: string, userId: string)
   return row?.status === "ACCEPTED";
 }
 
+/** Ce qu'il faut lire d'un article pour connaître la part du promoteur. */
+export const RATE_FIELDS = {
+  creatorCommissionBps: true,
+  priceCents: true,
+  compareAtCents: true,
+  promoPercent: true,
+} satisfies Prisma.ProductSelect;
+
 /**
  * Ouverture d'un lien de promoteur (`code`) ou d'un produit dans son live
  * (`liveId`) par un acheteur connecté. Refus 422 : l'app oublie l'ouverture.
@@ -46,11 +68,20 @@ export async function isAcceptedPromoter(db: Db, shopId: string, userId: string)
 export async function recordVisit(db: Db, buyerId: string, body: VisitBody, now = new Date()) {
   const product = await db.product.findUnique({
     where: { id: body.productId },
-    select: { id: true, shopId: true, creatorCommissionBps: true, shop: { select: { id: true, ownerUserId: true } } },
+    select: {
+      id: true,
+      shopId: true,
+      ...RATE_FIELDS,
+      shop: { select: { id: true, ownerUserId: true, promoterPromoBps: true } },
+    },
   });
   if (!product) throw new CreatorError("Produit introuvable", 422, "PRODUCT_UNKNOWN");
   if (product.creatorCommissionBps <= 0) {
     throw new CreatorError("Ce produit ne donne pas de commission", 422, "NO_COMMISSION");
+  }
+  // Une part convenue vaut au moins 1 % : seul un taux promotion à 0 % annule ici.
+  if (promoterBps(product, { agreedBps: null, promoBps: product.shop.promoterPromoBps }) <= 0) {
+    throw new CreatorError("Cet article en promotion ne donne pas de commission", 422, "NO_COMMISSION");
   }
   let promoterId: string;
   let liveId: string | null = null;
@@ -115,12 +146,21 @@ export type SaleAttribution = {
 /**
  * Au paiement d'une ligne : dernier promoteur ouvert dans les 7 jours pour ce
  * produit et cet acheteur. Jamais l'acheteur lui-même, ni la boutique.
+ * Taux : voir promoterBps.
  */
 export async function attributeSale(
   tx: Db,
   input: {
     buyerId: string;
-    product: { id: string; shopId: string; creatorCommissionBps: number; shop: { ownerUserId: string | null } };
+    product: {
+      id: string;
+      shopId: string;
+      creatorCommissionBps: number;
+      priceCents: number;
+      compareAtCents: number | null;
+      promoPercent: number | null;
+      shop: { ownerUserId: string | null; promoterPromoBps: number | null };
+    };
     now?: Date;
   },
 ): Promise<SaleAttribution | null> {
@@ -135,7 +175,12 @@ export async function attributeSale(
   if (!visit || visit.promoterId === buyerId) return null;
   // Entré dans l'équipe depuis l'ouverture : plus de commission.
   if (await isInsider(tx, { id: product.shopId, ownerUserId: product.shop.ownerUserId }, visit.promoterId)) return null;
-  return { promoterId: visit.promoterId, bps: product.creatorCommissionBps, source: visit.source, liveId: visit.liveId };
+  const bps = promoterBps(product, {
+    agreedBps: await agreedBpsOf(tx, product.shopId, visit.promoterId, visit.source),
+    promoBps: product.shop.promoterPromoBps,
+  });
+  if (bps <= 0) return null;
+  return { promoterId: visit.promoterId, bps, source: visit.source, liveId: visit.liveId };
 }
 
 /** Boutiques du compte (propriétaire ou équipier) : leurs produits ne lui sont pas proposés. */
@@ -147,33 +192,69 @@ async function insiderShopIds(userId: string) {
   return [...new Set([...owned.map((row) => row.id), ...member.map((row) => row.shopId)])];
 }
 
-/** Produits à promouvoir : actifs, en stock, avec commission, hors de ses boutiques. */
+/** Ce que ce compte touche par un lien de cet article (sans compte : sans accord). */
+export async function linkBpsFor(
+  userId: string | null | undefined,
+  product: Prisma.ProductGetPayload<{ select: typeof RATE_FIELDS }> & { shopId: string },
+) {
+  if (product.creatorCommissionBps <= 0) return 0;
+  const [promoBps, agreedBps] = await Promise.all([
+    shopPromoterPromoBps(product.shopId),
+    userId ? withDbRetry(() => agreedBpsOf(prisma, product.shopId, userId, "LINK")) : null,
+  ]);
+  return promoterBps(product, { agreedBps, promoBps });
+}
+
+/** Produits à promouvoir : actifs, en stock, avec commission, hors de ses boutiques ; le taux est le sien. */
 export async function listPromoProducts(userId: string) {
-  const mine = await insiderShopIds(userId);
-  const products = await withDbRetry(() =>
-    prisma.product.findMany({
-      where: {
-        status: "ACTIVE",
-        quantity: { gt: 0 },
-        creatorCommissionBps: { gt: 0 },
-        shop: SELLING_SHOP,
-        ...(mine.length ? { shopId: { notIn: mine } } : {}),
-      },
-      orderBy: [{ creatorCommissionBps: "desc" }, { updatedAt: "desc" }],
-      take: 200,
-      select: {
-        id: true,
-        title: true,
-        images: true,
-        priceCents: true,
-        currency: true,
-        category: true,
-        creatorCommissionBps: true,
-        shop: { select: { id: true, name: true, slug: true } },
-      },
-    }),
-  );
-  return products;
+  const [mine, agreements] = await Promise.all([
+    insiderShopIds(userId),
+    withDbRetry(() =>
+      prisma.shopPromoter.findMany({
+        where: { userId, status: "ACCEPTED" },
+        select: { shopId: true, liveCommissionBps: true },
+      }),
+    ),
+  ]);
+  const agreed = new Map(agreements.map((row) => [row.shopId, row.liveCommissionBps]));
+  const load = (only: Prisma.ProductWhereInput = {}) =>
+    withDbRetry(() =>
+      prisma.product.findMany({
+        where: {
+          status: "ACTIVE",
+          quantity: { gt: 0 },
+          creatorCommissionBps: { gt: 0 },
+          shop: SELLING_SHOP,
+          ...(mine.length ? { shopId: { notIn: mine } } : {}),
+          AND: only,
+        },
+        orderBy: [{ creatorCommissionBps: "desc" }, { updatedAt: "desc" }],
+        take: 200,
+        select: {
+          id: true,
+          title: true,
+          images: true,
+          currency: true,
+          category: true,
+          ...RATE_FIELDS,
+          shop: { select: { id: true, name: true, slug: true, promoterPromoBps: true } },
+        },
+      }),
+    );
+  // Les Business qui l'ont accepté d'abord : leur taux d'article peut être trop bas
+  // pour entrer dans les 200 premiers, alors que sa part convenue est meilleure.
+  const [partners, best] = await Promise.all([agreed.size ? load({ shopId: { in: [...agreed.keys()] } }) : [], load()]);
+  return [...new Map([...partners, ...best].map((product) => [product.id, product])).values()]
+    .map(({ compareAtCents, promoPercent, shop: { promoterPromoBps, ...shop }, ...product }) => ({
+      ...product,
+      shop,
+      creatorCommissionBps: promoterBps(
+        { ...product, compareAtCents, promoPercent },
+        { agreedBps: agreed.get(shop.id), promoBps: promoterPromoBps },
+      ),
+    }))
+    .filter((product) => product.creatorCommissionBps > 0)
+    .sort((a, b) => b.creatorCommissionBps - a.creatorCommissionBps);
 }
 
 type SaleStatus = "PENDING" | "CONFIRMED" | "CANCELLED";
@@ -253,7 +334,7 @@ export async function acceptedPromoterShops(userId: string) {
   return rows.map((row) => row.shop);
 }
 
-/** Boutiques à commission, avec l'état de ma demande de live. */
+/** Boutiques à commission, avec l'état de ma demande de live et ma part une fois accepté. */
 export async function promoterShopsFor(userId: string) {
   const mine = await insiderShopIds(userId);
   const shops = await withDbRetry(() =>
@@ -270,11 +351,21 @@ export async function promoterShopsFor(userId: string) {
         name: true,
         slug: true,
         logoUrl: true,
-        promoters: { where: { userId }, select: { status: true, updatedAt: true } },
+        promoterPromoBps: true,
+        promoters: { where: { userId }, select: { status: true, liveCommissionBps: true } },
       },
     }),
   );
-  return shops.map(({ promoters, ...shop }) => ({ ...shop, status: promoters[0]?.status ?? null }));
+  return shops.map(({ promoters, promoterPromoBps, ...shop }) => {
+    const mineHere = promoters[0];
+    const accepted = mineHere?.status === "ACCEPTED";
+    return {
+      ...shop,
+      status: mineHere?.status ?? null,
+      liveCommissionBps: accepted ? mineHere.liveCommissionBps : null,
+      promoBps: accepted ? promoterPromoBps : null,
+    };
+  });
 }
 
 const promotersHref = (shopId: string) => `/shops/promoters?shopId=${shopId}`;
@@ -310,7 +401,7 @@ export async function requestPromotion(userId: string, shopId: string, now = new
     prisma.shopPromoter.upsert({
       where: { shopId_userId: { shopId, userId } },
       create: { shopId, userId },
-      update: { status: "PENDING", decidedAt: null, decidedById: null },
+      update: { status: "PENDING", decidedAt: null, decidedById: null, liveCommissionBps: null },
     }),
   );
   if (shop.ownerUserId) {
@@ -361,6 +452,7 @@ export async function listShopPromoters(shopId: string) {
       select: {
         id: true,
         status: true,
+        liveCommissionBps: true,
         createdAt: true,
         decidedAt: true,
         user: { select: { id: true, name: true, image: true } },
@@ -380,17 +472,82 @@ async function endPromoterLives(userId: string, shopId: string) {
   );
 }
 
-/** Accepter, refuser ou retirer un promoteur. */
+/** Taux du Business sur ses articles en promotion, pour tous, en live et par lien. */
+export async function shopPromoterPromoBps(shopId: string) {
+  const shop = await withDbRetry(() =>
+    prisma.shop.findUnique({ where: { id: shopId }, select: { promoterPromoBps: true } }),
+  );
+  return shop?.promoterPromoBps ?? null;
+}
+
+const promoPart = (promoBps: number | null) =>
+  promoBps == null ? "" : promoBps === 0 ? " Rien sur les articles en promotion." : ` Articles en promotion : ${percentLabel(promoBps)}.`;
+
+/** Changer le taux des articles en promotion ; les promoteurs acceptés sont prévenus. */
+export async function setShopPromoterPromoBps(
+  shop: { id: string; name: string },
+  promoBps: number | null,
+  /** Promoteur accepté au même moment : son accord le lui dit déjà. */
+  exceptUserId?: string,
+) {
+  const changed = await withDbRetry(() =>
+    prisma.shop.updateMany({
+      where: {
+        id: shop.id,
+        // `not` seul ne retient jamais une valeur vide.
+        ...(promoBps == null
+          ? { promoterPromoBps: { not: null } }
+          : { OR: [{ promoterPromoBps: null }, { promoterPromoBps: { not: promoBps } }] }),
+      },
+      data: { promoterPromoBps: promoBps },
+    }),
+  );
+  if (!changed.count) return { promoBps };
+  const accepted = await withDbRetry(() =>
+    prisma.shopPromoter.findMany({ where: { shopId: shop.id, status: "ACCEPTED", userId: { not: exceptUserId } }, select: { userId: true } }),
+  );
+  const body =
+    promoBps == null
+      ? `${shop.name} : sur les articles en promotion, tu touches de nouveau ta part habituelle.`
+      : promoBps === 0
+        ? `${shop.name} : plus de commission sur les articles en promotion.`
+        : `${shop.name} : ${percentLabel(promoBps)} par vente sur les articles en promotion.`;
+  void createAppNoticesMany(
+    accepted.map((row) => row.userId),
+    {
+      title: "Ta part sur les promotions change",
+      body,
+      href: "/earn",
+      dedupePrefix: `promoter-promo-rate:${shop.id}:${promoBps ?? "none"}:${Date.now()}`,
+    },
+  ).catch(() => undefined);
+  return { promoBps };
+}
+
+/**
+ * Accepter, refuser ou retirer un promoteur. `commissionBps` : sa part sur ses
+ * ventes, en live et par lien ; envoyée pour un promoteur déjà accepté, elle la
+ * modifie. Absente (application d'avant) : le taux de chaque article.
+ * `promoBps` : taux des promotions, le même pour tous, fixé en acceptant.
+ */
 export async function decidePromoter(
   actorId: string,
   shop: { id: string; name: string },
   promoterRowId: string,
   decision: "ACCEPTED" | "REFUSED" | "REVOKED",
+  commissionBps: number | null = null,
+  promoBps?: number,
 ) {
   const row = await withDbRetry(() =>
-    prisma.shopPromoter.findFirst({ where: { id: promoterRowId, shopId: shop.id }, select: { id: true, status: true, userId: true } }),
+    prisma.shopPromoter.findFirst({
+      where: { id: promoterRowId, shopId: shop.id },
+      select: { id: true, status: true, userId: true, liveCommissionBps: true },
+    }),
   );
   if (!row) throw new CreatorError("Demande introuvable", 404, "PROMOTER_UNKNOWN");
+  if (row.status === "ACCEPTED" && decision === "ACCEPTED" && commissionBps != null) {
+    return changeAgreedBps(shop, row, commissionBps);
+  }
   const allowed = row.status === "PENDING" ? ["ACCEPTED", "REFUSED"] : row.status === "ACCEPTED" ? ["REVOKED"] : [];
   if (!allowed.includes(decision)) {
     throw new CreatorError("Cette demande a déjà reçu une réponse", 409, "ALREADY_DECIDED");
@@ -399,17 +556,29 @@ export async function decidePromoter(
   const done = await withDbRetry(() =>
     prisma.shopPromoter.updateMany({
       where: { id: row.id, status: row.status },
-      data: { status: decision, decidedAt: new Date(), decidedById: actorId },
+      data: {
+        status: decision,
+        decidedAt: new Date(),
+        decidedById: actorId,
+        ...(decision === "ACCEPTED" ? { liveCommissionBps: commissionBps } : {}),
+      },
     }),
   );
   if (!done.count) throw new CreatorError("Cette demande a déjà reçu une réponse", 409, "ALREADY_DECIDED");
   if (decision === "REVOKED") await endPromoterLives(row.userId, shop.id);
+  if (decision === "ACCEPTED" && promoBps !== undefined) await setShopPromoterPromoBps(shop, promoBps, row.userId);
   const text =
     decision === "ACCEPTED"
-      ? { title: "Demande acceptée", body: `${shop.name} t'accepte : tu peux présenter son catalogue en live.` }
+      ? {
+          title: "Demande acceptée",
+          body:
+            commissionBps == null
+              ? `${shop.name} t'accepte : tu peux présenter son catalogue en live.`
+              : `${shop.name} t'accepte : ${percentLabel(commissionBps)} par vente venue de tes lives ou de tes liens.${promoPart(await shopPromoterPromoBps(shop.id))}`,
+        }
       : decision === "REFUSED"
         ? { title: "Demande refusée", body: `${shop.name} ne souhaite pas être présenté en live pour le moment.` }
-        : { title: "Accord retiré", body: `${shop.name} ne souhaite plus être présenté en live. Tes liens restent valables.` };
+        : { title: "Accord retiré", body: `${shop.name} ne souhaite plus être présenté en live. Tes liens restent valables, au taux de chaque article.` };
   void createAppNotice({
     userId: row.userId,
     ...text,
@@ -418,4 +587,30 @@ export async function decidePromoter(
     dedupeKey: `promoter-decision:${row.id}:${decision}:${Date.now()}`,
   }).catch(() => undefined);
   return { status: decision };
+}
+
+/** Nouvelle part d'un promoteur déjà accepté : les ventes payées gardent la leur. */
+async function changeAgreedBps(
+  shop: { id: string; name: string },
+  row: { id: string; userId: string; liveCommissionBps: number | null },
+  commissionBps: number,
+) {
+  // Même part (double appui) : rien à changer, personne à prévenir.
+  if (row.liveCommissionBps === commissionBps) return { status: "ACCEPTED" as const };
+  const done = await withDbRetry(() =>
+    prisma.shopPromoter.updateMany({
+      where: { id: row.id, status: "ACCEPTED", liveCommissionBps: row.liveCommissionBps },
+      data: { liveCommissionBps: commissionBps },
+    }),
+  );
+  if (!done.count) throw new CreatorError("Cet accord vient de changer : vérifie la liste", 409, "ALREADY_DECIDED");
+  void createAppNotice({
+    userId: row.userId,
+    title: "Ta part change",
+    body: `${shop.name} : ${percentLabel(commissionBps)} par vente venue de tes lives ou de tes liens, à partir de maintenant.`,
+    href: "/earn",
+    eventType: "CREATOR_PROMOTER_DECISION",
+    dedupeKey: `promoter-rate:${row.id}:${commissionBps}:${Date.now()}`,
+  }).catch(() => undefined);
+  return { status: "ACCEPTED" as const };
 }

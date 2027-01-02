@@ -5,9 +5,15 @@
 import assert from "node:assert/strict";
 import { creatorFeeCents } from "@/lib/platform-fee-math";
 import {
+  agreedBpsSchema,
   ATTRIBUTION_MS,
   creatorCodeOf,
   creatorGainCents,
+  isOnPromotion,
+  percentLabel,
+  promoBpsSchema,
+  promoterBps,
+  shareText,
   visitBodySchema,
   visitOpenedAt,
 } from "./creator";
@@ -44,6 +50,36 @@ assert.equal(creatorGainCents(5000, 1000), 500);
 assert.equal(creatorGainCents(999, 333), 33, "arrondi vers le bas");
 assert.equal(creatorGainCents(5000, null), 0);
 assert.ok(creatorGainCents(100, 10_000) <= 100);
+
+// Part du promoteur : celle convenue, le taux promotion du Business, ou celle de l'article.
+{
+  const plain = { creatorCommissionBps: 500, priceCents: 1000, compareAtCents: null, promoPercent: null };
+  const promo = { ...plain, priceCents: 800, compareAtCents: 1000, promoPercent: 20 };
+  const closed = { ...plain, creatorCommissionBps: 0 };
+  assert.deepEqual([plain, promo, closed].map(isOnPromotion), [false, true, false]);
+  assert.equal(isOnPromotion({ ...plain, compareAtCents: 1000 }), false, "ancien prix égal : pas une promotion");
+  const rate = (product: typeof plain | typeof promo, agreedBps: number | null, promoBps: number | null) =>
+    promoterBps(product, { agreedBps, promoBps });
+  assert.equal(rate(plain, 1200, 300), 1200, "prix normal : part convenue");
+  assert.equal(rate(promo, 1200, 300), 300, "promotion : taux du Business");
+  assert.equal(rate(promo, 1200, null), 1200, "pas de taux promotion : part convenue");
+  assert.equal(rate(promo, 1200, 0), 0, "0 % : rien sur les promotions");
+  assert.equal(rate(plain, null, 300), 500, "sans accord, ou accord sans part : taux de l'article");
+  assert.equal(rate(promo, null, 300), 300, "sans accord : le taux promotion compte aussi");
+  assert.equal(rate({ ...promo, creatorCommissionBps: 0 }, 1200, 300), 0, "article fermé : jamais de part");
+  assert.equal(rate(closed, 1200, null), 0);
+}
+for (const [bps, ok] of [[100, true], [5000, true], [99, false], [0, false], [5001, false], [750.5, false], ["1000", false]] as const) {
+  assert.equal(agreedBpsSchema.safeParse(bps).success, ok, `part convenue ${bps}`);
+}
+for (const [bps, ok] of [[0, true], [null, true], [5000, true], [-1, false], [5001, false], [undefined, false]] as const) {
+  assert.equal(promoBpsSchema.safeParse(bps).success, ok, `part promotion ${bps}`);
+}
+assert.deepEqual([750, 1000, 0].map(percentLabel), ["7,5 %", "10 %", "0 %"]);
+assert.equal(shareText(1200, 500), "12\u00a0% par vente · 5\u00a0% sur les promotions");
+assert.equal(shareText(1200, 0), "12\u00a0% par vente · rien sur les promotions");
+assert.equal(shareText(null, 300), "3\u00a0% sur les promotions");
+assert.equal(shareText(null, undefined), null, "ancien accord, pas de taux promotion");
 
 // Corps d'une ouverture : un code OU un live, jamais les deux, jamais aucun.
 const ok = (body: unknown) => visitBodySchema.safeParse(body).success;

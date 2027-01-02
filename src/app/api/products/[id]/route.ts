@@ -5,6 +5,7 @@ import { storedCategory } from "@/lib/categories";
 import { getAppConfig } from "@/lib/content-source";
 import { assertCanManageShop, isShopTeamMember } from "@/lib/shop-access";
 import { roleCan, stockOnlyIssue, type ShopPermission } from "@/lib/business/roles";
+import { linkBpsFor } from "@/lib/creator/creator.server";
 import { variantKey } from "@/lib/shipdeal-preorder/variant";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { isOwnProduct } from "@/lib/own-product";
@@ -185,6 +186,8 @@ export async function GET(
     return NextResponse.json({
       product: {
         ...rest,
+        /** Le vendeur lit son réglage ; les autres, ce que leur lien rapporte. */
+        creatorCommissionBps: canManage ? rest.creatorCommissionBps : await linkBpsFor(session?.user.id, rest),
         ...attributeView,
         /** Prix payé et stock par couleur × taille ; [] = article sans variantes. */
         variants: variantsView(product, variants, canManage),

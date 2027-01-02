@@ -8,7 +8,7 @@ import { usePageBack } from "@/components/back-nav-context";
 import { PageLoader } from "@/components/page-loader";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
-import { ATTRIBUTION_DAYS, creatorGainCents, PROMO_NAME } from "@/lib/creator/creator";
+import { ATTRIBUTION_DAYS, creatorGainCents, PROMO_NAME, shareText } from "@/lib/creator/creator";
 import { fetchJson } from "@/lib/fetch-json";
 import { mediaCoverUrl } from "@/lib/media";
 import { formatMoney } from "@/lib/money";
@@ -45,6 +45,9 @@ type PromoShop = {
   slug: string;
   logoUrl: string | null;
   status: "PENDING" | "ACCEPTED" | "REFUSED" | "REVOKED" | null;
+  /** Ma part une fois accepté, en live et par lien (null : le taux de chaque article). */
+  liveCommissionBps?: number | null;
+  promoBps?: number | null;
 };
 
 type Tab = "products" | "earnings" | "lives";
@@ -382,6 +385,9 @@ export default function EarnPage() {
                         <p className="text-xs text-muted-foreground">Demande refusée</p>
                       ) : shop.status === "REVOKED" ? (
                         <p className="text-xs text-muted-foreground">Accord retiré</p>
+                      ) : null}
+                      {shareText(shop.liveCommissionBps, shop.promoBps) ? (
+                        <p className="text-xs text-muted-foreground">{shareText(shop.liveCommissionBps, shop.promoBps)}</p>
                       ) : null}
                     </div>
                     {shop.status === "PENDING" || shop.status === "ACCEPTED" ? (

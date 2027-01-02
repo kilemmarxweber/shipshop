@@ -397,6 +397,9 @@ model Shop {
   promotions       ProductPromo[]
   shipPointLedger  ShipPointLedger[]
   rewardState      ShopRewardState?
+  /// Part des promoteurs sur les articles en promotion (bps), en live et par lien,
+  /// la même pour tous. null : la part habituelle de chacun.
+  promoterPromoBps Int?
   priceHistory     ProductPriceHistory[]
   shipDeals        ShipDeal[]
   stories          ShopStory[]
@@ -2655,6 +2658,9 @@ model ShopPromoter {
   userId      String
   user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   status      ShopPromoterStatus @default(PENDING)
+  /// Part convenue sur ses ventes, en live et par lien (bps). null : le taux de
+  /// chaque article.
+  liveCommissionBps Int?
   decidedById String?
   decidedAt   DateTime?
   createdAt   DateTime           @default(now())

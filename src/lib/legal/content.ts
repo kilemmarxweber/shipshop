@@ -210,8 +210,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     "title": "Lexique Kuetu Shop",
     "label": "Lexique Kuetu Shop",
     "intro": "Les mots de Kuetu Shop expliqués simplement : ce que c’est, à quoi ça sert, et où le trouver dans l’application. Les règles complètes figurent dans les CGU et la Politique vendeur.",
-    "version": "1.1",
-    "updatedAt": "2026-12-29",
+    "version": "1.2",
+    "updatedAt": "2027-01-02",
     "sections": [
       {
         "title": "ShopDeal",
@@ -264,7 +264,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "ShopCreator",
         "body": [
-          "Le programme qui rémunère les créateurs. Le vendeur fixe une commission sur un produit (jusqu’à 50 %) ; le créateur partage le lien du produit et touche cette commission quand la vente vient de son lien et que le client confirme la réception. Où : pour le vendeur, Profil > Paramètres > Ma boutique > Mes produits > « Promo & boost », onglet « ShopCreator »."
+          "Le programme qui rémunère les créateurs. Le vendeur fixe une commission sur un produit (jusqu’à 50 %) ; le créateur partage le lien du produit et touche cette commission quand la vente vient de son lien et que le client confirme la réception. Quand il accepte un créateur pour ses lives, le vendeur fixe sa part pour tous ses produits ouverts aux créateurs, et un taux à part pour ses promotions. Où : pour le vendeur, Profil > Paramètres > Ma boutique > Mes produits > « Promo & boost », onglet « ShopCreator »."
         ]
       },
       {
@@ -364,8 +364,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     "title": "Programme ShopRewards",
     "label": "Programme ShopRewards",
     "intro": "Baisse un prix avec l’outil Réduction : tu gagnes des ShopPoints, du ShopCash à la réception et une mise en avant gratuite. Un simple changement de prix ne compte pas.",
-    "version": "1.2",
-    "updatedAt": "2026-12-29",
+    "version": "1.3",
+    "updatedAt": "2027-01-02",
     "sections": [
       {
         "title": "Créer une promotion",
@@ -418,8 +418,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     "title": "Conditions générales d’utilisation",
     "label": "Conditions générales (CGU)",
     "intro": "Ces CGU forment un ensemble avec la Politique d’utilisation, la Politique vendeur, la Politique de confidentialité et les Mentions légales. Le Lexique Kuetu Shop explique les noms de nos services ; il n’ajoute aucune obligation. En cas de contradiction, une disposition légale impérative l’emporte toujours sur ces documents.",
-    "version": "1.5",
-    "updatedAt": "2026-12-29",
+    "version": "1.6",
+    "updatedAt": "2027-01-02",
     "sections": [
       {
         "title": "Article 1 – Objet",
@@ -545,7 +545,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
           "| De 2 500 à 10 000 $ | 4 %",
           "| Plus de 10 000 $ | 3,5 %",
           "5. Réductions de commission. Les Vendeurs Platinum et Legend du programme ShopRewards paient 0,5 point de moins. Une promotion Standard donne 1 point de moins sur les 10 ventes suivantes (Politique vendeur).",
-          "6. ShopCreator. Si le Vendeur a fixé une commission Créateur et que la vente vient du lien d’un Créateur, cette commission est aussi retenue sur le montant versé au Vendeur (article 18).",
+          "6. ShopCreator. Si le Vendeur a fixé une commission Créateur et que la vente vient du lien ou du live d’un Créateur, cette commission est aussi retenue sur le montant versé au Vendeur (article 18).",
           "7. Frais du Portefeuille. Les frais en vigueur sont affichés avant chaque opération :",
           "| Dépôt par Mobile Money | 5 % (frais du Prestataire de paiement inclus)",
           "| Retrait des gains de ventes (compartiment Ventes) | Gratuit",
@@ -663,7 +663,7 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
       {
         "title": "Article 18 – ShopCreator, lives, cadeaux et badges",
         "body": [
-          "1. ShopCreator. Le Vendeur peut fixer, pour un produit, une commission Créateur de 0 à 50 % du prix. Un Créateur partage le lien du produit ; si la vente vient de ce lien, cette commission est retenue sur le montant versé au Vendeur à la confirmation de remise et créditée au Créateur. Aucune commission n’est due sur une commande annulée ou remboursée.",
+          "1. ShopCreator. Le Vendeur peut fixer, pour un produit, une commission Créateur de 0 à 50 % du prix ; à 0 %, le produit ne donne aucune commission. Un Créateur partage le lien du produit ou, avec l’accord du Vendeur, présente ses produits en live. Si la vente vient de ce lien ou de ce live, la commission est retenue sur le montant versé au Vendeur à la confirmation de remise et créditée au Créateur. En acceptant un Créateur, le Vendeur fixe avec lui une part convenue, de 1 à 50 % du prix : elle remplace la commission du produit pour toutes les ventes venues des liens et des lives de ce Créateur. Le Vendeur peut fixer un taux différent, de 0 à 50 %, pour ses produits en promotion ; ce taux est le même pour tous les Créateurs, avec ou sans accord. Le taux appliqué est celui en vigueur au paiement de la commande : un changement ne vaut que pour les commandes suivantes. Si l’accord prend fin, les liens du Créateur reprennent la commission du produit. Aucune commission n’est due sur une commande annulée ou remboursée.",
           "2. Lives. Les Vendeurs et les Créateurs présentent des produits en direct ; le Client peut acheter sans quitter le live. Un achat fait pendant un live suit les mêmes règles qu’un achat boutique. Kuetu Shop peut interrompre un live contraire aux règles.",
           "3. Cadeaux. Pendant un live, ou à un compte Influenceur, un utilisateur peut envoyer un cadeau virtuel payé avec son Portefeuille : Spark (0,10 $US), Boost (0,50 $US), Crown (2 $US) ou un montant libre. Le Créateur reçoit 70 % du montant ; le reste revient à Kuetu Shop et à ses programmes communautaires. Un cadeau est un don : il ne donne droit à aucun produit et n’est pas remboursable, sauf fraude ou erreur technique.",
           "4. Badges. Le badge Actif est attribué chaque mois aux comptes qui ont au moins 12 jours d’activité et 20 interactions sur 30 jours. Le badge Influenceur est attribué aux comptes qui ont au moins 2 000 abonnés et une identité vérifiée ; il ouvre les cadeaux hors live et la publicité rémunérée. Une sanction grave dans les 30 derniers jours retire ces badges.",
@@ -1091,8 +1091,8 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
     "title": "Politique vendeur",
     "label": "Politique vendeur",
     "intro": "Cette politique s’applique à toute personne qui vend sur Kuetu Shop. Elle fait partie des Conditions générales d’utilisation (CGU), avec la Politique d’utilisation. Elle explique comment ouvrir sa boutique, être payé, et utiliser les outils vendeur : outil Réduction et ShopRewards, ShopDeal, ShopBoost, ShopPro, ShopCreator et Comptes connectés.",
-    "version": "1.2",
-    "updatedAt": "2026-12-29",
+    "version": "1.3",
+    "updatedAt": "2027-01-02",
     "sections": [
       {
         "title": "Ouvrir et faire vérifier sa boutique",
@@ -1231,6 +1231,9 @@ export const LEGAL_DOCS: Record<LegalSlug, LegalDoc> = {
         "body": [
           "• Fixez une commission Créateur (de 0 à 50 % du prix) dans l’application (Profil > Paramètres > Ma boutique > Mes produits, bouton « Promo & boost », ou sur la fiche de votre produit, bloc « Promo et visibilité ») ou sur le site Kuetu Shop (page du produit), onglet « ShopCreator ». À 0 %, le produit n’est pas proposé aux créateurs.",
           "• Un Créateur ajoute le produit à ShopCreator et partage le lien de la fiche. Si la vente vient de ce lien, sa commission est retenue sur votre versement, à la confirmation de remise.",
+          "• Un Créateur peut aussi demander à présenter vos produits en live. En l’acceptant (Mes boutiques > « Promoteurs en live »), vous fixez sa part, de 1 à 50 % du prix. Elle vaut pour tous vos produits ouverts aux créateurs, en live et par lien, à la place de la commission du produit. Un produit à 0 % reste sans commission.",
+          "• Sur vos produits en promotion, fixez un taux à part, en général plus bas, pour protéger votre marge. Il est le même pour tous les créateurs, avec ou sans accord. À 0 %, vos promotions ne donnent pas de commission. Tant que vous ne l’avez pas fixé, la part habituelle s’applique.",
+          "• Vous pouvez modifier une part ou retirer un accord à tout moment ; le Créateur est prévenu. Les commandes déjà payées gardent leur taux. Après un retrait, ses liens reprennent la commission du produit.",
           "• Aucune commission n’est due sur une commande annulée ou remboursée."
         ]
       },
